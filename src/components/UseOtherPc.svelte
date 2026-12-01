@@ -160,7 +160,7 @@
   .steps { display: flex; gap: 8px; margin-bottom: 22px; }
   .steps span { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 6px; border-radius: var(--r-pill); font-size: var(--t-s); font-weight: 800; color: var(--ink-3); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); }
   .steps i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: var(--t-xs); color: var(--ink-2); background: var(--line); }
-  .steps .on { color: var(--on); background: var(--gf); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 0 1px color-mix(in srgb, var(--f2) 75%, black); }
+  .steps .on { color: var(--on); background: var(--gf); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 0 1px color-mix(in srgb, var(--f2) 55%, white); }
   .steps .on i { background: rgba(255,255,255,.3); color: var(--on); }
   .steps .done { color: var(--ok-f, var(--ok)); }
   .steps .done i { background: var(--ok); color: var(--on); }
@@ -178,7 +178,7 @@
   .pcrow .nm b { display: block; font-size: var(--t-xl); font-weight: 800; color: var(--ink); }
   .pcrow .nm small { font-size: var(--t-s); font-weight: 500; color: var(--ink-2); }
   .pcrow .st { font-size: var(--t-s); font-weight: 700; }
-  .pcrow.f { background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 60%), var(--gf); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.8), 0 0 0 1px color-mix(in srgb, var(--f2) 75%, black), 0 0 18px -2px color-mix(in srgb, var(--f1) 45%, transparent), 0 6px 12px -8px color-mix(in srgb, var(--f2) 70%, black); }
+  .pcrow.f { background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 60%), var(--gf); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.8), 0 0 0 1px color-mix(in srgb, var(--f2) 55%, white), 0 0 18px -2px color-mix(in srgb, var(--f1) 45%, transparent), 0 6px 12px -8px color-mix(in srgb, var(--f2) 70%, black); }
   .pcrow.f .nm b, .pcrow.f .nm small, .pcrow.f .st, .pcrow.f { color: var(--on); }
   .pcrow.f .nm b { text-shadow: 0 1px 2px rgba(0,0,0,.28); }
   .pcrow.f .tile { background: rgba(255,255,255,.28); color: var(--on); box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); }
@@ -205,7 +205,7 @@
   .chk .ok { color: var(--ok-f, var(--ok)); }
   .chk .bad { color: var(--bad); }
   .err { margin: 0; font-size: var(--t-s); color: var(--ink-2); line-height: 1.4; }
-  .bigok { width: 96px; height: 96px; margin: 10px auto 18px; border-radius: 50%; display: grid; place-items: center; color: var(--on); background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 40%, var(--tint-base)), var(--ok)); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 0 0 1px color-mix(in srgb, var(--ok) 70%, black), 0 16px 26px -14px var(--ok); }
+  .bigok { width: 96px; height: 96px; margin: 10px auto 18px; border-radius: 50%; display: grid; place-items: center; color: var(--on); background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 40%, var(--tint-base)), var(--ok)); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 0 0 1px color-mix(in srgb, var(--ok) 55%, white), 0 16px 26px -14px var(--ok); }
   .bigok .ic { width: 52px; height: 52px; stroke-width: 2.6; }
   .mform { margin-top: 28px; width: 560px; }
   .fld { margin-bottom: 14px; }

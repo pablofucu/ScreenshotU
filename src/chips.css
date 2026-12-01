@@ -138,7 +138,7 @@
   :where(.cpane) .x-months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:auto;height:104px;align-items:end}
   :where(.cpane) .x-months div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%}
   :where(.cpane) .x-months span{font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);margin-top:2px}
-  :where(.cpane) .x-months i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--done) 35%,var(--tint-base)),var(--done) 70%);box-shadow:0 0 0 1px color-mix(in srgb,var(--done) 70%,black);animation:drop2 .5s var(--e-bounce) both;animation-delay:calc(var(--i) * 80ms)}
+  :where(.cpane) .x-months i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--done) 35%,var(--tint-base)),var(--done) 70%);box-shadow:0 0 0 1px color-mix(in srgb,var(--done) 55%,white);animation:drop2 .5s var(--e-bounce) both;animation-delay:calc(var(--i) * 80ms)}
   :where(.cpane) .x-months .now span{color:var(--done)}
   @keyframes drop2{from{transform:translateY(-60px);opacity:0}}
 
@@ -155,7 +155,7 @@
   :where(.cpane) .x-best>div{position:absolute;inset:0;display:flex;align-items:center;gap:var(--s-3);backface-visibility:hidden;opacity:0;transform:rotateX(90deg);transition:transform var(--d-3) var(--e-bounce),opacity var(--d-2) var(--e-soft)}
   :where(.cpane) .x-best>div.on{opacity:1;transform:none}
   :where(.cpane) .x-best>div.out{opacity:0;transform:rotateX(-90deg)}
-  :where(.cpane) .bico{width:56px;height:56px;flex:none;border-radius:var(--r-m);display:grid;place-items:center;color:var(--on);background:linear-gradient(180deg,color-mix(in srgb,var(--v1) 55%,var(--tint-base)),var(--v1));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 0 0 1px color-mix(in srgb,var(--v2) 70%,black)}
+  :where(.cpane) .bico{width:56px;height:56px;flex:none;border-radius:var(--r-m);display:grid;place-items:center;color:var(--on);background:linear-gradient(180deg,color-mix(in srgb,var(--v1) 55%,var(--tint-base)),var(--v1));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 0 0 1px color-mix(in srgb,var(--v2) 55%,white)}
   :where(.cpane) .bico svg{width:28px;height:28px}
   :where(.cpane) .x-best h4{margin:0;font:800 var(--t-l)/1.2 var(--round);color:var(--ink)}
   :where(.cpane) .x-best p{margin:2px 0 0;font:500 var(--t-s)/1.35 var(--round);color:var(--ink-2)}

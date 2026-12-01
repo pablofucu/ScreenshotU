@@ -84,7 +84,7 @@
   .schip.cur{box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 2px var(--c)}
   .schip.f{transform:scale(1.06);color:white;text-shadow:0 1px 2px rgba(0,0,0,.28);
     background:linear-gradient(180deg,color-mix(in srgb,var(--c) 70%,var(--tint-base)),var(--c) 60%,color-mix(in srgb,var(--c) 82%,black));
-    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),0 0 0 1px color-mix(in srgb,var(--c) 75%,black),0 8px 18px -8px var(--c)}
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),0 0 0 1px color-mix(in srgb,var(--c) 55%,white),0 8px 18px -8px var(--c)}
   .schip.f i{background:rgba(255,255,255,.9)}
   .shint{margin:var(--s-2) var(--s-1) 0;font:600 var(--t-m)/1.35 var(--round);color:var(--ink-2)}
   .frow{display:flex;align-items:center;gap:var(--s-3);margin-top:var(--s-1)}

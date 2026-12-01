@@ -341,7 +341,7 @@
   .pin { color: var(--warn); display: inline-flex; flex: none; }
   .pin :global(svg) { width: 15px; height: 15px; }
   .li.s { background: var(--face); }
-  .li.s.fo { background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 30%, var(--tint-base)), var(--acc)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.8), 0 0 0 1px color-mix(in srgb, var(--acc) 75%, black), 0 8px 16px -8px color-mix(in srgb, var(--acc) 70%, black); }
+  .li.s.fo { background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 30%, var(--tint-base)), var(--acc)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.8), 0 0 0 1px color-mix(in srgb, var(--acc) 55%, white), 0 8px 16px -8px color-mix(in srgb, var(--acc) 70%, black); }
   .li.s.fo .t, .li.s.fo .n, .li.s.fo .z { color: var(--on); }
   .li.s.fo .kdot { box-shadow: 0 0 0 2px var(--on); }
 
@@ -350,8 +350,8 @@
   .bt:hover { filter: brightness(1.04); transform: translateY(-1px); }
   .bt:active { transform: translateY(1px); }
   .bt:disabled { opacity: 0.55; cursor: default; transform: none; }
-  .bt.pri { color: var(--acc-ink); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 45%, var(--tint-base)), var(--acc) 60%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.7), 0 0 0 1px color-mix(in srgb, var(--acc) 75%, black), 0 8px 16px -8px var(--acc); }
-  .bt.dan { color: var(--on); background: var(--bad); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.6), 0 0 0 1px color-mix(in srgb, var(--bad) 75%, black), 0 8px 16px -8px var(--bad); }
+  .bt.pri { color: var(--acc-ink); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 45%, var(--tint-base)), var(--acc) 60%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.7), 0 0 0 1px color-mix(in srgb, var(--acc) 55%, white), 0 8px 16px -8px var(--acc); }
+  .bt.dan { color: var(--on); background: var(--bad); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.6), 0 0 0 1px color-mix(in srgb, var(--bad) 55%, white), 0 8px 16px -8px var(--bad); }
   .bt :global(svg) { width: 19px; height: 19px; flex: none; }
   .bt.sm { height: 36px; font-size: var(--t-s); padding: 0 13px; gap: 6px; }
   .bt.sm :global(svg) { width: 16px; height: 16px; }

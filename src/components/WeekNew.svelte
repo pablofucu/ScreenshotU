@@ -58,7 +58,7 @@
   .wnmodal::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--grad); z-index: 4; }
   .wntile { position: relative; z-index: 1; width: 60px; height: 60px; margin: 0 auto 12px; border-radius: 20px; display: grid; place-items: center; color: var(--on);
     background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 40%, var(--face-hi)), var(--acc));
-    box-shadow: inset 0 1px 0 var(--face-hi), 0 0 0 1px color-mix(in srgb, var(--acc) 70%, black); }
+    box-shadow: inset 0 1px 0 var(--face-hi), 0 0 0 1px color-mix(in srgb, var(--acc) 55%, white); }
   .wntile :global(svg) { width: 32px; height: 32px; }
   h1 { position: relative; z-index: 1; margin: 0; font-size: var(--t-2xl); font-weight: 800; color: var(--ink); }
   .sub { position: relative; z-index: 1; margin: 6px 0 0; font-size: var(--t-m); font-weight: 600; color: var(--ink-2); }

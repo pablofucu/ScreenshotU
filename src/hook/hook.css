@@ -62,7 +62,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.thr:focus-visible
 .ub:hover{transform:translateY(-1px)}.ub:active{transform:none}
 .ub:disabled{opacity:.5;cursor:default;transform:none}
 .ub.acc{color:var(--on);background:var(--gf);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--f2) 70%,black),0 6px 14px -6px var(--f1)}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 6px 14px -6px var(--f1)}
 .ub.danger{color:var(--bad-f)}
 .ub.sm{height:30px;padding:0 12px;font-size:var(--t-s)}
 .ub.xs{height:26px;padding:0 10px;font-size:var(--t-s)}
@@ -97,7 +97,7 @@ select.inp{appearance:none;padding-right:28px;background-image:linear-gradient(4
 .thr .acts{grid-column:2/4;display:none;flex-wrap:wrap;gap:6px;margin-top:3px}
 .thr:hover{background:color-mix(in srgb,var(--f1) 9%,transparent)}
 .thr:hover .acts,.thr:focus-within .acts,.thr.on .acts{display:flex}
-.thr.on{background:var(--gf);box-shadow:0 0 0 1px color-mix(in srgb,var(--f2) 70%,black),0 8px 16px -8px var(--f1)}
+.thr.on{background:var(--gf);box-shadow:0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 8px 16px -8px var(--f1)}
 .thr.on .nm,.thr.on .pv,.thr.on .nm .mono{color:var(--on)}
 .thr.on .badge{background:rgba(255,255,255,.25);color:var(--on)}
 .thr.dim{opacity:.6}

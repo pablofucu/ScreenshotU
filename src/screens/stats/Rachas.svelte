@@ -316,7 +316,7 @@
   .smap{left:464px;top:258px;width:768px;height:170px;padding:10px 20px 8px}
   .stabs{display:flex;align-items:center;gap:3px;height:28px;margin:-4px 0;padding:0 3px;border-radius:var(--r-pill)}
   .stabs .t{height:22px;padding:0 11px;border-radius:var(--r-pill);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:var(--ink-2);cursor:pointer}
-  .stabs .t.on{background:var(--c);color:var(--on);box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px color-mix(in srgb,var(--c) 70%,black);cursor:default}
+  .stabs .t.on{background:var(--c);color:var(--on);box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px color-mix(in srgb,var(--c) 55%,white);cursor:default}
   .smrow{display:flex;gap:18px;margin-top:6px}
   .sheat{flex:none}
   .scols{display:flex;gap:3px}

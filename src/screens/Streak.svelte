@@ -224,7 +224,7 @@
   .cats .t.on {
     background: linear-gradient(115deg, var(--tci), color-mix(in srgb, var(--tci) 72%, var(--tc2)));
     color: var(--on);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px color-mix(in srgb, var(--tc2) 70%, black);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px color-mix(in srgb, var(--tc2) 55%, white);
     cursor: default;
   }
   .cats .t.on i {

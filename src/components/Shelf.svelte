@@ -204,7 +204,7 @@
   .tinted .bsh :global(.hint .btn){background:linear-gradient(135deg,var(--g1),var(--g2));color:var(--on);text-shadow:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
   .tinted .bsh :global(.hint:active){transform:scale(.95);color:var(--on);background:linear-gradient(115deg,var(--g1),var(--g2));box-shadow:inset 0 2px 6px rgba(0,0,0,.25)}
   .tinted .bsh :global(.hint:active .btn){background:var(--tint-base);color:var(--g2)}
-  .tag{font-size:var(--t-s);font-weight:800;padding:3px 11px;border-radius:var(--r-pill);color:var(--ink);background:var(--acc);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px color-mix(in srgb,var(--acc) 70%,black)}
+  .tag{font-size:var(--t-s);font-weight:800;padding:3px 11px;border-radius:var(--r-pill);color:var(--ink);background:var(--acc);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px color-mix(in srgb,var(--acc) 55%,white)}
   .aur{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
   .aur b{position:absolute;top:-30%;width:34%;height:160%;border-radius:50%;filter:blur(16px)}
   .aur.multi{opacity:.5}
@@ -215,7 +215,7 @@
   .soft h3{color:color-mix(in srgb,var(--acc) 50%,var(--ink))}
   .shelf.dk .soft h3{color:color-mix(in srgb,var(--acc) 30%,var(--ink))}
   .lit{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 84%,white),var(--acc) 70%,color-mix(in srgb,var(--acc) 88%,black));
-    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),inset 0 -2px 5px -2px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--acc) 75%,black),0 8px 16px -8px color-mix(in srgb,var(--acc) 70%,black)}
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),inset 0 -2px 5px -2px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--acc) 55%,white),0 8px 16px -8px color-mix(in srgb,var(--acc) 70%,black)}
   .lit h3,.lit .m{color:var(--ink);text-shadow:var(--tsh)}
   /* El icono de menú enfocado: cuadro blanco con el glifo del color de la estantería (receta .srow.f .mic). */
   .lit .mic{background:rgba(255,255,255,.92);box-shadow:none;color:color-mix(in srgb,var(--acc) 80%,black)}
@@ -249,7 +249,7 @@
     font-size:var(--t-s);font-weight:700;color:var(--ink-2);transition:color .2s}
   .slab em{font-style:normal;font-size:var(--t-s);letter-spacing:-.5px;color:#d9a520}
   .slab s{text-decoration:none;display:flex;align-items:center;gap:4px;padding:2px 9px;border-radius:var(--r-pill)}
-  .slab.on s{background:var(--acc);color:var(--ink);text-shadow:var(--tsh);font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--acc) 70%,black)}
+  .slab.on s{background:var(--acc);color:var(--ink);text-shadow:var(--tsh);font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--acc) 55%,white)}
   .slab.on em{color:#FFE27A}
   .shelf.dk .slab.on em{color:#7a5a00}
   .sm{position:absolute;top:54px;z-index:6;font-style:normal;font-size:var(--t-m);font-weight:800;color:var(--ink-2);pointer-events:none;
@@ -259,7 +259,7 @@
   /* Nº de orden sobre la portada */
   .ord{position:absolute;z-index:4;left:-7px;top:-7px;min-width:28px;height:28px;box-sizing:border-box;padding:0 6px;border-radius:var(--r-pill);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:color-mix(in srgb,var(--ink),var(--ink-2));
     background:linear-gradient(180deg,var(--face-hi),var(--face));box-shadow:0 0 0 1px var(--line),0 3px 6px -2px rgba(40,50,70,.35)}
-  .scov.f .ord{background:var(--acc);color:var(--ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 70%,black),0 3px 6px -2px rgba(40,50,70,.35)}
+  .scov.f .ord{background:var(--acc);color:var(--ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 55%,white),0 3px 6px -2px rgba(40,50,70,.35)}
   .shelf.with-ord .rtrack.view{top:11px}
   /* Separadores y etiquetas de mes */
   .mdiv{position:absolute;top:6px;bottom:6px;width:0;border-left:1.5px dashed rgba(95,110,135,.35);pointer-events:none}
@@ -299,7 +299,7 @@
   .tinted .lit .aur{opacity:.9}
   .tinted .bsh h3,.tinted .bsh.lit h3{color:var(--ink);text-shadow:none}
   .tinted .bsh .m,.tinted .bsh.lit .m{color:var(--ink-2);text-shadow:none}
-  .tinted .tag{background:var(--gf);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px color-mix(in srgb,var(--f2) 70%,black)}
+  .tinted .tag{background:var(--gf);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white)}
   .tinted .bsh .mic,.tinted .bsh.lit .mic{background:rgba(255,255,255,.92);box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px color-mix(in srgb,var(--f1) 45%,transparent),0 4px 10px -5px var(--f2)}
   .tinted .bsh .mic :global(svg[fill=none] *),.tinted .bsh.lit .mic :global(svg[fill=none] *){stroke:var(--f2)}
   .tinted .bsh .mic :global(svg:not([fill=none]) *),.tinted .bsh.lit .mic :global(svg:not([fill=none]) *){fill:var(--f2)}

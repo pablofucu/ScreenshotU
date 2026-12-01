@@ -44,7 +44,7 @@
   .prmodal::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--grad); z-index: 4; }
   .prtile { position: relative; z-index: 1; width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 20px; display: grid; place-items: center; color: var(--on);
     background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 40%, #fff), var(--acc));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 0 0 1px color-mix(in srgb, var(--acc) 70%, black), 0 12px 20px -12px color-mix(in srgb, var(--acc) 80%, black); }
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 0 0 1px color-mix(in srgb, var(--acc) 55%, white), 0 12px 20px -12px color-mix(in srgb, var(--acc) 80%, black); }
   .ic { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   h1 { position: relative; z-index: 1; margin: 0; font-size: var(--t-2xl); font-weight: 800; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
   .sub { position: relative; z-index: 1; margin: 8px auto 0; max-width: 460px; font-size: var(--t-m); font-weight: 500; line-height: 1.35; color: var(--ink-2); }
