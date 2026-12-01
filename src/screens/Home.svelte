@@ -4,7 +4,7 @@
   import { ICON, RAINBOW } from '../lib/icons';
   import { orderedPlatforms, sectionRainbowIdx, type SpaceId } from '../lib/sections';
   import TopBar from '../components/TopBar.svelte';
-  import { dayKey, fmtAgo, fmtDur, fmtShort, naiveNow, nCapturas, nTitulos } from '../lib/format';
+  import { fmtAgo, fmtDur, fmtShort } from '../lib/format';
   import { GOAL_COL, type GoalKey } from '../lib/readgoals';
   import Hints from '../components/Hints.svelte';
   import RecentCard from '../components/RecentCard.svelte';
@@ -55,9 +55,6 @@
   });
 
   const totalTitles = $derived(plats.reduce((n, p) => n + p.titles.length, 0));
-  const count = (p: (typeof plats)[number]) => p.titles.reduce((s, t) => s + t.shots.length, 0);
-  const totalShots = $derived(plats.reduce((s, p) => s + count(p), 0));
-  const totalPlay = $derived(plats.reduce((s, p) => s + p.titles.reduce((a, t) => a + (t.hidden ? 0 : t.playSeconds), 0), 0));
 
   // «Seguir jugando»
   const CW = 350, CGAP = 34, RW = 440;
@@ -67,37 +64,12 @@
   const cx0 = $derived((1280 - rowW) / 2);
   const rx = $derived(cx0 + recent.length * (CW + CGAP));
   const focusRec = $derived(app.focus.startsWith('rec') ? recent[+app.focus.slice(3)] : undefined);
-  function meta(t: (typeof recent)[number]['t'], pname: string) {
-    const when = t.lastPlayed ? `Jugado ${fmtAgo(t.lastPlayed)}` : t.shots[0] ? `Captura del ${fmtShort(t.shots[0].date)}` : '';
-    const rest = [t.playSeconds >= 60 ? fmtDur(t.playSeconds) : pname, t.shots.length ? nCapturas(t.shots.length) : ''].filter(Boolean);
-    return { when, rest: rest.join(' · ') };
-  }
-
-  // Resumen de los últimos 7 días (minutos de las partidas y capturas con fecha en esos días).
-  const week = $derived.by(() => {
-    let min = 0, shots = 0;
-    const from = dayKey(naiveNow() - 6 * 864e5);
-    for (const p of plats) {
-      for (const t of p.titles) {
-        if (t.hidden) continue;
-        min += (t.week ?? []).reduce((a, b) => a + b, 0);
-        for (const s of t.shots) { if (dayKey(s.date) >= from) shots++; else break; }
-      }
-    }
-    return { min, shots };
-  });
-
-  const achSub = $derived.by(() => {
-    const o = app.achOverview;
-    if (!o || o.totalAchievements === 0) return 'Vitrina de logros';
-    if (o.completedGames > 0) return `${o.totalUnlocked.toLocaleString('es-ES')} · ${o.completedGames} al 100 %`;
-    return `${o.totalUnlocked.toLocaleString('es-ES')} de ${o.totalAchievements.toLocaleString('es-ES')}`;
-  });
-
-  function spaceSub(id: SpaceId): string {
-    if (id === 'album') return app.favs.size > 0 ? `${nCapturas(totalShots)} · ${app.favs.size} fav.` : nCapturas(totalShots);
-    if (id === 'stats') return week.min > 0 ? `${fmtDur(week.min * 60)} / sem` : totalPlay > 0 ? fmtDur(totalPlay) : 'Actividad y rachas';
-    return achSub;
+  // Debajo de cada juego, una sola idea: cuándo y las horas («Ayer · 23 h leídas»). Sin capturas.
+  function meta(t: (typeof recent)[number]['t'], p: (typeof plats)[number]) {
+    const when = t.lastPlayed ? fmtAgo(t.lastPlayed) : t.shots[0] ? `Captura del ${fmtShort(t.shots[0].date)}` : '';
+    const read = p.id === 'vn' || p.id === 'jvn';
+    const rest = t.playSeconds >= 60 ? `${fmtDur(t.playSeconds)} ${read ? 'leídas' : 'jugadas'}` : p.name;
+    return { when, rest };
   }
 
   const washTarget = $derived.by(() => {
@@ -163,14 +135,13 @@
       <div class="face">{@html ICON[p.icon] ?? ICON.pc}</div>
     </div>
     <div class="plabel" class:on={app.focus === 'plat' + i} style="left:{x - 8}px;top:280px;width:{geo.catS + 16}px;--pc:{RAINBOW[rbIdx].c};--pf:{pf.c}">
-      {p.name}<small>{nTitulos(p.titles.length)} · {nCapturas(count(p))}</small>
+      {p.name}
     </div>
   {/each}
 
   {#if shown.length > 0}
     <div class="div-v" style="left:{geo.divX}px;top:{Math.max(108, geo.catTop + 22)}px;height:{Math.max(100, CAT_BASE - Math.max(108, geo.catTop + 22) - 12)}px"></div>
   {/if}
-  <div class="group-tag" style="left:{geo.spX0}px;top:108px">Espacios</div>
 
   {#each SPACES as sp, si (sp.id)}
     {@const rbIdx = sectionRainbowIdx(sp.id)}
@@ -187,7 +158,7 @@
       <div class="face">{@html sp.ic}</div>
     </div>
     <div class="plabel sp-lbl" class:on={app.focus === 'space' + si} style="left:{x - 6}px;top:280px;width:{SP_S + 12}px;--pc:{RAINBOW[rbIdx].c};--pf:{pf.c}">
-      {sp.label}<small>{spaceSub(sp.id)}</small>
+      {sp.label}
     </div>
   {/each}
 
@@ -196,12 +167,12 @@
   {/if}
 
   {#if recent.length}
-    <div class="hsect" style="left:{cx0}px">Seguir jugando{#if week.min > 0 || week.shots > 0}<small>&nbsp;· Últimos 7 días: <b>{week.min > 0 ? fmtDur(week.min * 60) : 'sin partidas'}</b> · <b>{nCapturas(week.shots)}</b></small>{/if}</div>
+    <div class="hsect" style="left:{cx0}px">Seguir jugando</div>
     {#each recent as r, i (r.t.id)}
       {@const x = cx0 + i * (CW + CGAP)}
-      {@const m = meta(r.t, app.lib.platforms[r.pi].name)}
+      {@const m = meta(r.t, app.lib.platforms[r.pi])}
       <div class="glass rcard fx" class:f={app.focus === 'rec' + i} data-k="rec{i}" data-act="rec:{i}" style="left:{x}px;--acc:{app.titleAcc(r.pi, r.ti).c};--accv:{accv(app.titleAcc(r.pi, r.ti))};{app.pipStyle(r.pi, r.ti)}">
-        <RecentCard t={r.t} playing={!!r.t.gameId && app.playing?.id === r.t.gameId} />
+        <RecentCard t={r.t} />
       </div>
       <div class="rmeta" style="left:{x + 4}px">{m.when}{#if m.rest}<span>{m.when ? ' · ' : ''}{m.rest}</span>{/if}</div>
     {/each}
@@ -229,9 +200,4 @@
 
 {#if app.config.root}<WeekNew />{/if}
 
-<Hints list={[['A', app.focus === 'read' ? 'Ver racha' : 'Abrir', 'a'], ...(app.focus === 'read' && app.goalKeys.length > 1 ? [['LB/RB', 'Categoría', 'lb'] as [string, string, string]] : []), ...(focusRec?.t.launchable ? [['X', 'Jugar', 'x'] as [string, string, string]] : []), ['Start', 'Menú', 'menu']]} />
-
-<style>
-  .hsect small{font-size:var(--t-m);font-weight:600;letter-spacing:0}
-  .hsect small :global(b){color:var(--ink);font-weight:800}
-</style>
+<Hints list={[['A', app.focus === 'read' ? 'Ver racha' : 'Abrir', 'a'], ...(app.focus === 'read' && app.goalKeys.length > 1 ? [['LB/RB', 'Otra racha', 'lb'] as [string, string, string]] : []), ...(focusRec?.t.launchable ? [['X', 'Jugar', 'x'] as [string, string, string]] : []), ['Start', 'Menú', 'menu']]} />

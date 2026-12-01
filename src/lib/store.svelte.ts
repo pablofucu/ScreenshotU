@@ -489,6 +489,8 @@ class Store {
   statsFrom = $state<'home' | 'streak'>('home');
   /** Meta elegida en la ficha de Inicio ('' = la primera). */
   homeGoal = $state<GoalKey | ''>('');
+  /** Orden en que la ficha de Inicio enseña las rachas (activas primero); lo usan LB/RB. */
+  homeGoalOrder = $state<GoalKey[]>([]);
   inputAt = $state(0);
   /** Desde dónde se abrió la ficha (B vuelve allí). */
   detailFrom = $state<'home' | 'titles' | 'stats' | 'gstats' | 'achievements'>('titles');

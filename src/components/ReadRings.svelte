@@ -1,7 +1,7 @@
 <script lang="ts">
   // Cara de la ficha de Inicio: racha de la categoría, mini velas de los últimos 7 días y fichas de días libres.
   // Al cumplir la meta de hoy «se enciende la racha» (una vez por día y categoría).
-  import { GOAL_COL, type GoalKey, type GoalTrack } from '../lib/readgoals';
+  import { GOAL_COL, groupOf, type GoalKey, type GoalTrack } from '../lib/readgoals';
   import { fmtMin, freeDayName } from '../lib/readfmt';
   import { createReadRings } from '../lib/readrings.svelte';
   import VelasMini from './racha/VelasMini.svelte';
@@ -10,7 +10,6 @@
 
   const FLAME_D = 'M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235';
   const MOON_D = 'M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z';
-  const WARN_D = 'M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z';
 
   const rr = createReadRings({ keys: () => keys, size: 22, stroke: 3.5, gap: 1.3, empty: 'var(--face)' });
   const tracks = $derived(rr.tracks);
@@ -60,23 +59,19 @@
     });
   }
 
-  function statusOf(t: GoalTrack) {
+  /** Frase de estado: texto llano con la cifra en negrita («Te faltan **12 min** para hoy.»). */
+  function statusOf(t: GoalTrack): { cls: string; a: string; b: string; c: string } {
     if (t.state === 'urgent' && t.urgent) {
-      const when = t.urgent.left <= 1 ? 'hoy' : 'mañana';
-      return { cls: 'r', icon: 'warn' as const, text: `Plazo: ${when} · ${fmtMin(t.urgent.owe, true)}` };
+      return { cls: 'r', a: 'Debes ', b: fmtMin(t.urgent.owe, true), c: t.urgent.left <= 1 ? ' hoy.' : ' antes de mañana.' };
     }
     if (t.open.length > 0) {
       const lastDl = t.open[t.open.length - 1].deadline;
-      return { cls: '', icon: 'moon' as const, text: `Debes ${fmtMin(t.owe, true)} · ${freeDayName(lastDl, false)}` };
+      return { cls: 'w', a: 'Debes ', b: fmtMin(t.owe, true), c: ` antes del ${freeDayName(lastDl, true)}.` };
     }
-    if (t.done && !pending(t)) {
-      return { cls: 'c', icon: 'flame' as const, text: 'Encendida' };
-    }
-    if (t.done) {
-      return { cls: 'g', icon: null, text: 'Meta cumplida' };
-    }
-    const leftM = Math.max(1, Math.ceil(t.goal - t.today));
-    return { cls: 'g', icon: null, text: `Hoy faltan ${fmtMin(leftM, true)}` };
+    if (t.done) return { cls: 'g', a: '', b: 'Hoy ya cuenta.', c: '' };
+    const leftM = fmtMin(Math.max(1, Math.ceil(t.goal - t.today)), true);
+    if (t.streak === 0) return { cls: '', a: `Sin racha. ${groupOf(t.key) === 'read' ? 'Lee' : 'Juega'} `, b: leftM, c: ' hoy para empezar una.' };
+    return { cls: '', a: 'Te faltan ', b: leftM, c: ' para hoy.' };
   }
 </script>
 
@@ -92,7 +87,7 @@
       style="--c:{c.c};--c2:oklch(from {c.c} l c calc(h - 12));--ci:{c.ink};--am:var(--warn);--am2:color-mix(in srgb,var(--warn) 72%,#fde047);--amk:color-mix(in srgb,var(--warn) 55%,black);--am-soft:color-mix(in srgb,var(--warn) 22%,var(--tint-base));--hatch:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--warn) 55%,transparent) 0 3px,transparent 3px 7px)"
     >
       <div class="cl">
-        <div class="k">{c.full}</div>
+        <div class="nm">{c.full}</div>
         <div class="cn">
           <svg class="flm" width="26" height="32" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d={FLAME_D} />
@@ -100,18 +95,7 @@
           <span class="nw"><span class="rnum">{n}</span></span>
           <small>{n === 1 ? 'día' : 'días'}</small>
         </div>
-        <span class="cst">
-          <span class="tag {st.cls}">
-            {#if st.icon === 'warn'}
-              <svg class="ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d={WARN_D} /><path d="M12 9v4M12 16h.01" /></svg>
-            {:else if st.icon === 'moon'}
-              <svg class="ico" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d={MOON_D} /></svg>
-            {:else if st.icon === 'flame'}
-              <svg class="ico" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d={FLAME_D} /></svg>
-            {/if}
-            {st.text}
-          </span>
-        </span>
+        <p class="cst {st.cls}">{st.a}<b>{st.b}</b>{st.c}</p>
       </div>
 
       <VelasMini week={t.week} goal={t.goal} pending={pending(t)} />
@@ -153,14 +137,12 @@
     background:linear-gradient(120deg,var(--ci),color-mix(in srgb,var(--ci) 72%,var(--c2)));-webkit-background-clip:text;background-clip:text;color:transparent}
   :global(#stage[data-theme='dark']) .rnum{background:linear-gradient(125deg,#fff 10%,color-mix(in srgb,var(--c) 44%,white) 52%,var(--c));-webkit-background-clip:text;background-clip:text}
   .cn small{font-size:var(--t-m);font-weight:800;color:var(--ink-2);padding-bottom:6px}
-  .cst{display:block;max-width:100%}
-  .tag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 var(--s-2);border-radius:var(--r-pill);font-size:var(--t-xs);font-weight:800;
-    background:var(--am-soft);color:var(--amk);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--am) 55%,transparent);
-    white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-  .tag.c{background:var(--ci);color:var(--on);box-shadow:none}
-  .tag.r{background:var(--bad-f);color:var(--on);box-shadow:none}
-  .tag.g{background:color-mix(in srgb,var(--ink-3) 20%,var(--tint-base));color:var(--ink-2);box-shadow:none}
-  .ico{display:block;flex:none}
+  .nm{font-size:var(--t-m);font-weight:800;color:var(--ci);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cst{margin:0;font-size:var(--t-s);font-weight:600;line-height:1.3;color:var(--ink-2)}
+  .cst b{font-weight:800;color:var(--ink)}
+  .cst.g b{color:var(--ci)}
+  .cst.w b{color:var(--amk)}
+  .cst.r b{color:var(--bad-f)}
   .fch{display:flex;flex-direction:column;gap:6px;align-items:center;margin-left:auto}
   .fch .k{font-size:9px}
   .coin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--amk);

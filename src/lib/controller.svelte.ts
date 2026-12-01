@@ -871,7 +871,8 @@ function setHomeGoal(k: GoalKey) {
 }
 /** LB/RB en Inicio sobre la ficha: la meta siguiente/anterior, con vuelta. */
 function stepReadFace(d: number) {
-  const keys = app.goalKeys;
+  const ord = app.homeGoalOrder;
+  const keys = ord.length === app.goalKeys.length ? ord : app.goalKeys;
   if (keys.length < 2) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
   const i = Math.max(0, keys.indexOf(app.homeGoal || keys[0]));
   setHomeGoal(keys[(i + (d < 0 ? -1 : 1) + keys.length) % keys.length]);

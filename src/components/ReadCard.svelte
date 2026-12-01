@@ -1,67 +1,96 @@
 <script lang="ts">
-  // Ficha de metas de Inicio, de una cara por categoría (vn, jvn, pc, switch). No alterna sola:
-  // la categoría inicial es la urgente o la de la partida más reciente, y se cambia con LB/RB o los puntos.
+  // Ficha de rachas de Inicio, de una cara por categoría (vn, jvn, pc, switch). Rota sola cada 6 s
+  // (salvo con el foco encima o un menú abierto), con las activas primero y las que piden algo hoy delante.
+  // Se cambia a mano con LB/RB o los puntos.
   import { untrack } from 'svelte';
+  import { fly, fade } from 'svelte/transition';
   import { app } from '../lib/store.svelte';
-  import { GOAL_COL, GOAL_TXT, goalMin, groupOf, lastPlayAt, type GoalKey } from '../lib/readgoals';
+  import { GOAL_COL, goalMin, type GoalKey, type GoalTrack } from '../lib/readgoals';
   import { createReadRings } from '../lib/readrings.svelte';
   import { fmtGoal } from '../lib/readfmt';
   import ReadRings from './ReadRings.svelte';
 
   let { left, w }: { left: number; w: number } = $props();
 
+  const ROTATE_MS = 6000;
   const keys = $derived(app.goalKeys);
   const rr = createReadRings({ keys: () => app.goalKeys, size: 22, stroke: 3.5, gap: 1.3, empty: '' });
 
-  /** 4: racha por encender; 3: plazo urgente; 2: deuda de día libre; 1: racha en peligro hoy; 0: nada. */
-  function level(k: GoalKey) {
-    const t = rr.tracks.find((x) => x.key === k);
-    return t ? (rr.pending(t) ? 4 : t.urgent ? 3 : t.owe > 0 ? 2 : !t.done && t.streak > 0 ? 1 : 0) : 0;
-  }
+  const isOn = (t: GoalTrack) => t.streak > 0 || t.owe > 0;
+  /** 0: deuda o plazo; 1: falta la meta de hoy (o por encender); 2: hoy ya cuenta. */
+  const need = (t: GoalTrack) => (t.urgent || t.owe > 0 ? 0 : !t.done || rr.pending(t) ? 1 : 2);
 
-  // Categoría inicial al montar Inicio: la de más nivel, o la de la partida más reciente.
-  untrack(() => {
-    if (app.homeGoal && keys.includes(app.homeGoal)) return;
-    const now = Date.now();
-    let best: GoalKey | undefined, bl = 0;
-    for (const k of keys) { const l = level(k); if (l > bl) { bl = l; best = k; } }
-    if (!best) {
-      let bt = -1;
-      for (const k of keys) { const t = lastPlayAt([k], app.lib.platforms, app.playing, now); if (t > bt) { bt = t; best = k; } }
-    }
-    app.homeGoal = best ?? keys[0] ?? '';
+  // Activas primero (las que piden algo hoy delante, luego la racha más larga); las apagadas al final.
+  const order = $derived.by(() => {
+    const ts = keys.map((k, i) => ({ k, i, t: rr.tracks.find((x) => x.key === k) }));
+    const rank = (x: (typeof ts)[number]) => (x.t && isOn(x.t) ? need(x.t) : 3);
+    return ts
+      .sort((a, b) => rank(a) - rank(b) || (b.t?.streak ?? 0) - (a.t?.streak ?? 0) || a.i - b.i)
+      .map((x) => x.k);
   });
+  const onOf = (g: GoalKey) => { const t = rr.tracks.find((x) => x.key === g); return !!t && isOn(t); };
+
+  $effect(() => { app.homeGoalOrder = order; });
+
+  // Al montar Inicio se empieza por la primera del orden.
+  untrack(() => { app.homeGoal = order[0] ?? keys[0] ?? ''; });
   $effect(() => {
-    if (keys.length && (!app.homeGoal || !keys.includes(app.homeGoal))) app.homeGoal = keys[0];
+    if (keys.length && (!app.homeGoal || !keys.includes(app.homeGoal))) app.homeGoal = order[0] ?? keys[0];
+  });
+
+  // Rotación: se para con el foco en la ficha o un menú abierto, y vuelve a contar tras cada cambio a mano.
+  const paused = $derived(app.focus === 'read' || !!app.overlay);
+  $effect(() => {
+    void app.homeGoal;
+    if (paused || order.length < 2) return;
+    const h = setTimeout(() => {
+      const i = order.indexOf(app.homeGoal as GoalKey);
+      app.homeGoal = order[(i + 1) % order.length];
+    }, ROTATE_MS);
+    return () => clearTimeout(h);
   });
 
   const k = $derived(app.homeGoal);
+  // Hacia dónde entra la cara nueva: desde la derecha si avanza en el orden, desde la izquierda si vuelve.
+  let dir = $state(1);
+  let prev = '';
+  $effect.pre(() => {
+    const cur = k;
+    untrack(() => {
+      const a = order.indexOf(prev as GoalKey), b = order.indexOf(cur as GoalKey);
+      dir = a < 0 || b < 0 || b > a || (a === order.length - 1 && b === 0) ? 1 : -1;
+      prev = cur;
+    });
+  });
   const activeGoal = $derived(k ? (rr.tracks.find((x) => x.key === k)?.goal ?? goalMin(app.config, k)) : 0);
 </script>
 
 {#if k}
-  <div class="hsect" style="left:{left}px">{GOAL_TXT[groupOf(k)].crumb + ' · ' + GOAL_COL[k].tab}</div>
+  <div class="hsect" style="left:{left}px">Rachas</div>
   {#if keys.length > 1}
     <div class="rind" style="right:{1280 - left - w}px">
       <span class="rdots">
-        {#each keys as g (g)}
-          <i class:on={g === k} style="--c:{GOAL_COL[g].c}" data-hact="hgoal:{g}" title={GOAL_COL[g].name}></i>
+        {#each order as g (g)}
+          <i class:on={g === k} class:off={!onOf(g)} style="--c:{GOAL_COL[g].c}" data-hact="hgoal:{g}" title={GOAL_COL[g].name}></i>
         {/each}
       </span>
     </div>
   {/if}
   <div class="glass rcard rread fx" class:f={app.focus === 'read'} data-k="read" data-act="read" style="left:{left}px;width:{w}px;--acc:var(--acc)">
     <div class="face">
-      <div class="rface on"><ReadRings keys={[k]} active /></div>
+      {#key k}
+        <div class="rface" in:fly={{ x: 28 * dir, duration: 340, delay: 60 }} out:fade={{ duration: 160 }}><ReadRings keys={[k]} active /></div>
+      {/key}
     </div>
   </div>
-  <div class="rmeta" style="left:{left + 4}px;width:{w - 4}px">Meta diaria<span>&nbsp;· {fmtGoal(activeGoal)} de {GOAL_COL[k].name} · 2 días libres cada 7</span></div>
+  <div class="rmeta" style="left:{left + 4}px;width:{w - 4}px">{fmtGoal(activeGoal)} al día<span>&nbsp;· 2 días libres por semana</span></div>
 {/if}
 
 <style>
   .rface{position:absolute;inset:0}
   .rind{position:absolute;top:378px;height:24px;display:flex;align-items:center;gap:10px}
-  .rdots{display:flex;align-items:center;gap:6px}
-  .rdots i{display:block;position:relative;width:7px;height:7px;border-radius:var(--r-pill);overflow:hidden;cursor:pointer;background:color-mix(in srgb,var(--ink-3) 45%,transparent);transition:width .3s ease}
-  .rdots i.on{width:20px;background:var(--c)}
+  .rdots{display:flex;align-items:center;gap:7px}
+  .rdots i{display:block;position:relative;width:9px;height:9px;border-radius:var(--r-pill);cursor:pointer;background:var(--c);box-sizing:border-box;transition:width .3s ease}
+  .rdots i.off{background:transparent;border:2px solid color-mix(in srgb,var(--c) 70%,var(--ink-3))}
+  .rdots i.on{width:26px}
 </style>

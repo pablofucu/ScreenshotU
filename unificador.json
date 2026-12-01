@@ -4512,6 +4512,241 @@
           }
         }
       ]
+    },
+    {
+      "key": "IMC",
+      "name": "Inicio más claro",
+      "goal": "Inicio con menos texto y rachas que rotan",
+      "icon": "🏠",
+      "color": 5,
+      "created": "2026-12-01T21:44:53+01:00",
+      "by": "claude",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "IMC-1",
+              "title": "Propuestas de diseño de Inicio",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T21:45:17+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T21:50:30+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Cuatro propuestas en P-25; se queda la 1 (Pulida) en docs/maquetas/inicio-textos/1-pulida.html"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-01T21:50:30+01:00",
+              "result": "Cuatro propuestas en P-25; se queda la 1 (Pulida) en docs/maquetas/inicio-textos/1-pulida.html"
+            },
+            {
+              "id": "IMC-2",
+              "title": "Elegir diseño",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T21:50:30+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T21:50:30+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Elegida la 1, Pulida: misma disposición, textos limpios, rachas que giran con puntos, sin «Jugando» ni barra de tiempo"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-01T21:50:30+01:00",
+              "result": "Elegida la 1, Pulida: misma disposición, textos limpios, rachas que giran con puntos, sin «Jugando» ni barra de tiempo"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-01T21:50:35+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "IMC-3",
+              "title": "Textos y rótulos de Inicio",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T21:50:35+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T21:54:02+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Inicio sin contadores ni rótulo Espacios; Seguir jugando con «cuándo · N h jugadas/leídas» y sin chip Jugando. Comprobado con npm run check y en la vista previa (?mock)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-01T21:54:02+01:00",
+              "result": "Inicio sin contadores ni rótulo Espacios; Seguir jugando con «cuándo · N h jugadas/leídas» y sin chip Jugando. Comprobado con npm run check y en la vista previa (?mock)."
+            },
+            {
+              "id": "IMC-4",
+              "title": "Rachas que rotan, activas primero",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T21:54:02+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T21:54:02+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Rachas: cabecera «Rachas» con puntos (llenos activas, huecos apagadas), orden activas primero, rotación cada 6 s parada con el foco o un menú, frases nuevas y LB/RB en el mismo orden. Comprobado en la vista previa: rota y no se sale de la ficha."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-01T21:54:02+01:00",
+              "result": "Rachas: cabecera «Rachas» con puntos (llenos activas, huecos apagadas), orden activas primero, rotación cada 6 s parada con el foco o un menú, frases nuevas y LB/RB en el mismo orden. Comprobado en la vista previa: rota y no se sale de la ficha."
+            },
+            {
+              "id": "IMC-5",
+              "title": "Comprobar con npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T21:54:02+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T21:54:03+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check: 0 errores, 0 avisos; node --test readfmt y readgoals: 22/22."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-01T21:54:03+01:00",
+              "result": "npm run check: 0 errores, 0 avisos; node --test readfmt y readgoals: 22/22."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-01T21:54:03+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "AN",
+      "name": "Animaciones nuevas",
+      "goal": "Un set de animaciones nuevo para la navegación básica: abrir secciones, foco en iconos y juegos, entrar y volver",
+      "icon": "🎬",
+      "color": 6,
+      "created": "2026-12-01T21:51:11+01:00",
+      "by": "claude",
+      "next_id": 7,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AN-1",
+              "title": "Maquetas de varios estilos de movimiento",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-01T21:52:44+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-01T21:52:44+01:00"
+            },
+            {
+              "id": "AN-2",
+              "title": "Elegir estilo",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "decidir"
+            }
+          ]
+        },
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AN-3",
+              "title": "Tokens y utilidades de movimiento",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "AN-4",
+              "title": "Transiciones de pantalla y volver",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "AN-5",
+              "title": "Foco y pulsación de iconos y juegos",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "AN-6",
+              "title": "Comprobar con npm run check",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -5387,9 +5622,49 @@
       },
       "by": "ia",
       "created": "2026-11-26T23:32:11+01:00"
+    },
+    {
+      "id": "P-25",
+      "kind": "proposal",
+      "title": "Inicio: textos limpios y rachas que giran",
+      "text": "",
+      "step": "IMC-1",
+      "branch": "IMC",
+      "options": [
+        {
+          "label": "Pulida",
+          "desc": "la disposición de ahora, solo cambian los textos",
+          "file": ".unificador/propuestas/P-25/1.html"
+        },
+        {
+          "label": "Héroe",
+          "desc": "último juego en grande y la racha en columna alta",
+          "file": ".unificador/propuestas/P-25/2.html"
+        },
+        {
+          "label": "Cinta",
+          "desc": "nombres dentro de las teselas, tres juegos y la racha como cinta a lo ancho",
+          "file": ".unificador/propuestas/P-25/3.html"
+        },
+        {
+          "label": "Saludo",
+          "desc": "saludo con lo que toca hoy y la racha con un aro",
+          "file": ".unificador/propuestas/P-25/4.html"
+        }
+      ],
+      "recommend": 4,
+      "answer": {
+        "option": 1,
+        "text": "Elige la 1, Pulida",
+        "by": "persona",
+        "at": "2026-12-01T21:50:05+01:00",
+        "seen": true
+      },
+      "by": "claude",
+      "created": "2026-12-01T21:48:34+01:00"
     }
   ],
-  "next_ask": 25,
+  "next_ask": 26,
   "next_tweak": 12,
   "tweaks": [
     {
@@ -5492,7 +5767,22 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🏠 Inicio más claro: Propuestas",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-01T21:50:30+01:00",
+      "ref": "IMC/Propuestas"
+    },
+    {
+      "text": "🏠 Inicio más claro: Implementación",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-01T21:54:03+01:00",
+      "ref": "IMC/Implementación"
+    }
+  ],
   "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",
   "versions": [
     {

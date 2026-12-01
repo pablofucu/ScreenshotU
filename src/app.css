@@ -542,8 +542,8 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .rplaying i{width:22px;height:22px;border-radius:50%;background:var(--on);display:grid;place-items:center;animation:pulse 1.1s ease-in-out infinite}
 .rplaying i svg{width:12px;height:12px;margin-left:2px}
 .rplaying i svg path{fill:var(--acc)}
-.rmeta{position:absolute;top:566px;width:346px;font-size:var(--t-m);font-weight:700;color:var(--ink-2);line-height:1.25;white-space:normal;overflow:hidden;max-height:2.5em}
-.rmeta span{font-weight:500;color:var(--ink-3)}
+.rmeta{position:absolute;top:566px;width:346px;font-size:var(--t-m);font-weight:800;color:var(--ink);line-height:1.25;white-space:normal;overflow:hidden;max-height:2.5em}
+.rmeta span{font-weight:600;color:var(--ink-2)}
 .rnone{position:absolute;left:96px;top:412px;font-size:var(--t-l);font-weight:600;color:var(--ink-3)}
 .hdock{position:absolute;left:var(--gut);bottom:calc((var(--band) - 38px) / 2);display:flex;gap:10px;z-index:5}
 .dpill{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 5px;border-radius:var(--r-pill);font-size:var(--t-m);font-weight:700;color:var(--ink-2);cursor:pointer;white-space:nowrap;
