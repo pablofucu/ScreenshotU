@@ -5848,7 +5848,7 @@
     }
   ],
   "next_ask": 27,
-  "next_tweak": 12,
+  "next_tweak": 13,
   "tweaks": [
     {
       "id": "R-1",
@@ -5947,6 +5947,15 @@
       "at": "2026-12-01T14:47:58+01:00",
       "commits": [
         "2fca8b973c8fbd2af130f43ee78ddeb981216981"
+      ]
+    },
+    {
+      "id": "R-12",
+      "title": "Mi lista: el aro del juego seleccionado ya no se corta por la izquierda",
+      "by": "claude",
+      "at": "2026-12-01T22:21:27+01:00",
+      "commits": [
+        "f0e7855f9c23caac09f692e97cf9cdd94a3755a8"
       ]
     }
   ],
