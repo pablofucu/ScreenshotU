@@ -192,8 +192,8 @@
   .lh em { font-size: var(--t-s); font-weight: 700; font-style: normal; color: var(--ink-2); }
   .its {
     position: absolute;
-    left: 150px;
-    right: 10px;
+    left: 144px;
+    right: 4px;
     top: 0;
     bottom: 0;
     display: flex;
@@ -201,7 +201,7 @@
     align-content: flex-start;
     align-items: center;
     gap: 8px;
-    padding: 4px 0;
+    padding: 4px 6px;
     box-sizing: border-box;
     overflow: hidden;
   }
