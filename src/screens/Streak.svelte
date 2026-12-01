@@ -149,21 +149,21 @@
   .streak {
     position: absolute;
     inset: 0;
-    /* Paleta armonizada a partir de GOAL_COL (sin amarillo ajeno) + oro miel limpio para días libres */
+    /* Pareja viva (guía 3.2): el color puro de la categoría y su vecino cálido a la misma luz, sin oscurecer.
+       El tono «edge» de GOAL_COL es para texto; aquí apagaba barras, cifra y llama. */
     --v1: var(--c);
-    --v2: var(--c2);
+    --v2: oklch(from var(--c) l c calc(h - 12));
     --f1: var(--ci);
     --f2: color-mix(in srgb, var(--ci) 72%, var(--c2));
     --fi: var(--ci);
     --g1: color-mix(in srgb, var(--c) 44%, white);
     --fl-tip: color-mix(in srgb, var(--c) 48%, white);
-    --fl-core: color-mix(in srgb, var(--c) 8%, white);
     --r-gv: linear-gradient(115deg, var(--v1), var(--v2));
     --r-gf: linear-gradient(115deg, var(--f1), var(--f2));
     --am: var(--warn);
-    --gold-lo: color-mix(in srgb, var(--warn) 86%, #b45309);
-    --gold-mid: color-mix(in srgb, var(--warn) 92%, #fde047);
-    --gold-hi: color-mix(in srgb, var(--warn) 42%, white);
+    --gold-lo: var(--warn);
+    --gold-mid: color-mix(in srgb, var(--warn) 72%, #fde047);
+    --gold-hi: color-mix(in srgb, var(--warn) 40%, white);
     --amk: color-mix(in srgb, var(--warn) 58%, black);
     --am-soft: color-mix(in srgb, var(--warn) 16%, var(--tint-base));
     --ok-soft: color-mix(in srgb, var(--ok) 15%, var(--tint-base));

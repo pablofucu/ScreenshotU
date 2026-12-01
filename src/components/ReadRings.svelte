@@ -89,7 +89,7 @@
     <div
       class="cv1"
       data-g={t.key}
-      style="--c:{c.c};--c2:color-mix(in srgb,{c.c} 78%,black);--ci:{c.ink};--am:var(--warn);--am2:color-mix(in srgb,var(--warn) 65%,white);--amk:color-mix(in srgb,var(--warn) 55%,black);--am-soft:color-mix(in srgb,var(--warn) 22%,var(--tint-base));--hatch:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--warn) 55%,transparent) 0 3px,transparent 3px 7px)"
+      style="--c:{c.c};--c2:oklch(from {c.c} l c calc(h - 12));--ci:{c.ink};--am:var(--warn);--am2:color-mix(in srgb,var(--warn) 72%,#fde047);--amk:color-mix(in srgb,var(--warn) 55%,black);--am-soft:color-mix(in srgb,var(--warn) 22%,var(--tint-base));--hatch:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--warn) 55%,transparent) 0 3px,transparent 3px 7px)"
     >
       <div class="cl">
         <div class="k">{c.full}</div>
@@ -150,7 +150,8 @@
     animation:rflick 1.6s ease-in-out infinite;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--c) 55%,transparent))}
   .nw{display:inline-block;height:48px;overflow:hidden;vertical-align:bottom}
   .rnum{display:block;font-size:48px;font-weight:800;line-height:48px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
-    background:linear-gradient(120deg,var(--ci),var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent}
+    background:linear-gradient(120deg,var(--ci),color-mix(in srgb,var(--ci) 72%,var(--c2)));-webkit-background-clip:text;background-clip:text;color:transparent}
+  :global(#stage[data-theme='dark']) .rnum{background:linear-gradient(125deg,#fff 10%,color-mix(in srgb,var(--c) 44%,white) 52%,var(--c));-webkit-background-clip:text;background-clip:text}
   .cn small{font-size:var(--t-m);font-weight:800;color:var(--ink-2);padding-bottom:6px}
   .cst{display:block;max-width:100%}
   .tag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 var(--s-2);border-radius:var(--r-pill);font-size:var(--t-xs);font-weight:800;

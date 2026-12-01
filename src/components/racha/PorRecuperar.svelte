@@ -29,7 +29,7 @@
     <div class="foot">
       Plazo:
       {#each track.open as q, idx (q.day)}
-        {#if idx > 0} · {/if}<b>{freeDayName(q.deadline, false)}</b> ({freeLeft(q)})
+        {idx > 0 ? ' · ' : ''}<b>{freeDayName(q.deadline, false)}</b> ({freeLeft(q)})
       {/each}
     </div>
   {:else}

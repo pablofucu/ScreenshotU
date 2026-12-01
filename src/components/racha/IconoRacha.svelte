@@ -1,10 +1,6 @@
-<script module lang="ts">
-  let seq = 0;
-</script>
-
 <script lang="ts">
   // Iconos de trazo para la pantalla de racha (rejilla 24, extremos redondos, sin emojis).
-  // Con crystal={true} la llama usa degradado armonizado de la categoría y corazón nacarado (sin amarillo).
+  // Con crystal={true} la llama lleva el trazo vivo de la categoría, relleno suave, brillo y vaivén (como la ficha de Inicio).
   export type RachaIcon = 'flame' | 'moon' | 'check' | 'clock' | 'warn' | 'lock' | 'back' | 'star';
 
   let {
@@ -25,7 +21,6 @@
     cls?: string;
   } = $props();
 
-  const uid = `fl_${++seq}`;
 </script>
 
 {#if name === 'flame' && crystal}
@@ -36,31 +31,14 @@
     viewBox="0 0 24 24"
     aria-hidden="true"
   >
-    <defs>
-      <linearGradient id={uid} x1="0" y1="1" x2="0" y2="0">
-        <stop offset="0%" stop-color="var(--v2, var(--c2))" />
-        <stop offset="56%" stop-color="var(--v1, var(--c))" />
-        <stop offset="100%" stop-color="var(--fl-tip, color-mix(in srgb, var(--c) 48%, white))" />
-      </linearGradient>
-      <linearGradient id="{uid}_c" x1="0" y1="1" x2="0" y2="0">
-        <stop offset="0%" stop-color="var(--fl-tip, color-mix(in srgb, var(--c) 48%, white))" stop-opacity="0.65" />
-        <stop offset="100%" stop-color="var(--fl-core, color-mix(in srgb, var(--c) 8%, white))" stop-opacity="0.96" />
-      </linearGradient>
-    </defs>
     <path
       class="fl-outer"
       d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235"
-      fill="url(#{uid})"
-      fill-opacity="0.24"
-      stroke="url(#{uid})"
+      fill="color-mix(in srgb, var(--v1, var(--c)) 18%, transparent)"
+      stroke="var(--v1, var(--c))"
       stroke-width={strokeWidth}
       stroke-linecap="round"
       stroke-linejoin="round"
-    />
-    <path
-      class="fl-core"
-      d="M12 13.9c0.9 -1.2 0.4 -2.8 -0.3 -3.6c-0.2 1.3 -1.1 2.1 -1.7 2.8c-0.6 0.7 -0.9 1.5 -0.9 2.4c0 1.6 1.3 2.9 2.9 2.9s2.9 -1.3 2.9 -2.9c0 -0.9 -0.5 -1.9 -1.1 -2.5c-0.6 1.1 -1.1 1.2 -1.8 0.9z"
-      fill="url(#{uid}_c)"
     />
   </svg>
 {:else}
@@ -103,16 +81,11 @@
     overflow: visible;
   }
   .flame-svg {
-    filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--v1, var(--c)) 46%, transparent));
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--v1, var(--c)) 55%, transparent));
   }
   .fl-outer {
     transform-origin: 12px 21px;
     animation: flameSway var(--fd, 1.8s) ease-in-out var(--fdl, 0s) infinite;
-    will-change: transform;
-  }
-  .fl-core {
-    transform-origin: 12px 20px;
-    animation: corePulse var(--fd, 1.8s) ease-in-out var(--fdl, 0s) infinite;
     will-change: transform;
   }
   @keyframes flameSway {
@@ -121,13 +94,8 @@
     55% { transform: scale(1.04, 0.96) rotate(2.5deg); }
     80% { transform: scale(0.98, 1.04) rotate(3deg); }
   }
-  @keyframes corePulse {
-    0%, 100% { transform: scale(1, 1); opacity: 0.88; }
-    50% { transform: scale(0.88, 1.12); opacity: 1; }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .fl-outer,
-    .fl-core {
+    .fl-outer {
       animation: none !important;
     }
   }

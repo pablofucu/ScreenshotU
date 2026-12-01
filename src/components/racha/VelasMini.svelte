@@ -137,16 +137,16 @@
   .mstack{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column-reverse}
   .mstack>i{width:100%;flex:none;display:block;animation:vgrow .48s cubic-bezier(.22,1,.36,1) var(--d) both}
   .mstack>i.hi{border-radius:4px 4px 0 0}
-  .mstack .b{background:linear-gradient(0deg,var(--c2,var(--c)),var(--c) 72%,color-mix(in srgb,var(--c) 72%,white))}
-  :global(#stage[data-theme='dark']) .mstack .b{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 80%,black),var(--c))}
-  .mstack .x{background:color-mix(in srgb,var(--c) 26%,var(--tint-base));box-shadow:inset 0 -1px 0 rgba(255,255,255,.7),inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent)}
-  .mstack .xu{background:linear-gradient(0deg,color-mix(in srgb,var(--am) 86%,#b45309),var(--am));box-shadow:inset 0 -1px 0 rgba(255,255,255,.65)}
-  .mstack .p{background:linear-gradient(0deg,color-mix(in srgb,var(--am) 86%,#b45309),var(--am2,var(--am)))}
-  .mstack .o{background:var(--hatch);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--am) 78%,transparent)}
+  /* Igual que la pantalla de racha: una barra continua sin costuras; solo cambia el tono de cada tramo. */
+  .mstack .b{background:linear-gradient(0deg,var(--c2,var(--c)),var(--c) 80%)}
+  .mstack .x{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 64%,white),color-mix(in srgb,var(--c) 44%,white))}
+  :global(#stage[data-theme='dark']) .mstack .x{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 62%,var(--tint-base)),color-mix(in srgb,var(--c) 44%,var(--tint-base)))}
+  .mstack .xu,.mstack .p{background:linear-gradient(0deg,var(--am),var(--am2,var(--am)))}
+  .mstack .o{background:var(--hatch);box-shadow:inset 0 2px 0 color-mix(in srgb,var(--am) 70%,transparent)}
   .meta{position:absolute;left:-4px;right:-4px;height:0;border-top:2px dashed color-mix(in srgb,var(--ink-2) 55%,transparent);z-index:2;pointer-events:none}
   .top-ic{position:absolute;left:50%;z-index:5;pointer-events:none;transform:translateX(-50%);transform-origin:50% 100%}
   .top-ic svg{display:block;overflow:visible}
-  .cnd svg{stroke:var(--c);fill:color-mix(in srgb,var(--c) 24%,var(--tint-base));transform-origin:50% 95%;
+  .cnd svg{stroke:var(--c);fill:color-mix(in srgb,var(--c) 18%,transparent);transform-origin:50% 95%;
     animation:vflick var(--fd,1.4s) ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 65%,transparent))}
   .top-ic.moon svg{stroke:var(--am);fill:color-mix(in srgb,var(--am) 28%,var(--tint-base));
     animation:vbob 3s ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--am) 55%,transparent))}

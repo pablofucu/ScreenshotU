@@ -616,8 +616,7 @@
     background: linear-gradient(135deg, var(--v2), var(--v1));
   }
   .sw-ex {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--v1) 28%, var(--tint-base)), color-mix(in srgb, var(--g1) 60%, var(--tint-base)));
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v1) 62%, transparent);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--v1) 64%, white), color-mix(in srgb, var(--v1) 44%, white));
   }
   .sw-paid {
     background: linear-gradient(135deg, var(--gold-lo), var(--gold-hi));
@@ -798,57 +797,36 @@
     pointer-events: none;
     z-index: 3;
   }
+  /* Una sola barra: los tramos se suceden sin costuras ni bordes; solo cambia el tono.
+     Base = color vivo de la categoría; «de más» = el mismo tono aclarado; recuperado = oro. */
   .seg-base {
-    background: linear-gradient(0deg, var(--v2) 0%, var(--v1) 72%, color-mix(in srgb, var(--v1) 76%, white) 100%);
-  }
-  :global(#stage[data-theme='dark']) .seg-base {
-    background: linear-gradient(0deg, color-mix(in srgb, var(--v2) 86%, black) 0%, var(--v2) 45%, var(--v1) 100%);
+    background: linear-gradient(0deg, var(--v2) 0%, var(--v1) 80%);
   }
   .seg-extra {
-    background: linear-gradient(0deg, color-mix(in srgb, var(--v1) 26%, var(--tint-base)), color-mix(in srgb, var(--g1) 54%, var(--tint-base)));
-    box-shadow:
-      inset 0 -1.5px 0 rgba(255, 255, 255, 0.78),
-      inset 1.5px 0 0 color-mix(in srgb, var(--v1) 48%, transparent),
-      inset -1.5px 0 0 color-mix(in srgb, var(--v1) 48%, transparent),
-      inset 0 1.5px 0 color-mix(in srgb, var(--v1) 48%, transparent);
+    background: linear-gradient(0deg, color-mix(in srgb, var(--v1) 64%, white), color-mix(in srgb, var(--v1) 44%, white));
   }
   :global(#stage[data-theme='dark']) .seg-extra {
-    background: linear-gradient(0deg, color-mix(in srgb, var(--v1) 30%, var(--tint-base)), color-mix(in srgb, var(--v1) 48%, var(--tint-base)));
-    box-shadow:
-      inset 0 -1.5px 0 rgba(255, 255, 255, 0.32),
-      inset 1.5px 0 0 color-mix(in srgb, var(--g1) 45%, transparent),
-      inset -1.5px 0 0 color-mix(in srgb, var(--g1) 45%, transparent),
-      inset 0 1.5px 0 color-mix(in srgb, var(--g1) 45%, transparent);
+    background: linear-gradient(0deg, color-mix(in srgb, var(--v1) 62%, var(--tint-base)), color-mix(in srgb, var(--v1) 44%, var(--tint-base)));
   }
   .seg-gave {
-    background: linear-gradient(0deg, var(--gold-lo), var(--gold-mid) 68%, var(--gold-hi));
-    box-shadow: inset 0 -1.5px 0 rgba(255, 255, 255, 0.72);
+    background: linear-gradient(0deg, var(--gold-lo), var(--gold-mid));
   }
   .seg-free {
     background: var(--hatch), color-mix(in srgb, var(--am) 10%, var(--tint-base));
-    box-shadow:
-      inset 0 -1.5px 0 color-mix(in srgb, var(--am) 72%, transparent),
-      inset 1.5px 0 0 color-mix(in srgb, var(--am) 68%, transparent),
-      inset -1.5px 0 0 color-mix(in srgb, var(--am) 68%, transparent),
-      inset 0 1.5px 0 color-mix(in srgb, var(--am) 68%, transparent);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--am) 70%, transparent);
   }
   .is-urgent .seg-free {
     background:
       repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bad) 42%, transparent) 0 4px, transparent 4px 8px),
       var(--bad-soft);
-    box-shadow:
-      inset 0 -1.5px 0 var(--bad),
-      inset 1.5px 0 0 color-mix(in srgb, var(--bad) 72%, transparent),
-      inset -1.5px 0 0 color-mix(in srgb, var(--bad) 72%, transparent),
-      inset 0 1.5px 0 color-mix(in srgb, var(--bad) 72%, transparent);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--bad) 72%, transparent);
   }
   .paid-fill {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    background: linear-gradient(0deg, var(--gold-lo), var(--gold-mid) 68%, var(--gold-hi));
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.72);
+    background: linear-gradient(0deg, var(--gold-lo), var(--gold-mid));
     transition: clip-path 500ms var(--e-pour), filter 260ms;
   }
   .paid-fill.hit {

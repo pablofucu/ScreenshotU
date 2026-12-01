@@ -123,7 +123,7 @@
     {#if effState === 'urgent' && track.urgent}
       Te quedan <b class="r">{fmtMin(track.urgent.owe, true)}</b> para cubrir el día libre del <b class="a">{freeDayName(track.urgent.day, true)}</b>. El plazo acaba <b class="r">{track.urgent.left <= 1 ? 'hoy' : 'mañana'}</b>.
     {:else if effState === 'tope'}
-      Has usado tus <b class="a">2 días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b> la racha se corta.{#if track.owe > 0} Debes <b class="a">{fmtMin(track.owe, true)}</b> en total.{/if}
+      Has usado tus <b class="a">2 días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b> la racha se corta. {#if track.owe > 0}Debes <b class="a">{fmtMin(track.owe, true)}</b> en total.{/if}
     {:else if effState === 'debt' && track.open.length}
       {@const f = track.open[0]}
       El <b class="a">{freeDayName(f.day, true)}</b> usaste un día libre. Recupera <b class="a">{fmtMin(f.owe, true)}</b> antes del <b>{freeDayName(f.deadline, false)}</b> {isPlay ? 'jugando' : 'leyendo'} por encima de tu meta.
@@ -140,7 +140,7 @@
 <div class="tday glass-in">
   <div class="r1">
     <b class="big">{fmtMin(Math.round(track.today), true)} <small>de {fmtGoal(track.goal)}</small></b>
-    <span class="dt">Hoy · {freeDayName(today, false)}{#if track.nextGoal !== track.goal && track.nextGoal > 0} · mañana {fmtGoal(track.nextGoal)}{/if}</span>
+    <span class="dt">Hoy · {freeDayName(today, false)}{#if track.nextGoal !== track.goal && track.nextGoal > 0}{' · '}mañana {fmtGoal(track.nextGoal)}{/if}</span>
   </div>
   <div class="tbar">
     <div class="tbar-track">
@@ -153,7 +153,7 @@
   </div>
   <div class="sub">
     {#if track.done && !pending}
-      Meta cumplida{#if gaveToday > 0} · <b>+{fmtMin(gaveToday, true)}</b> van al día libre{:else if track.open.length} · faltan <b>{fmtMin(track.owe, true)}</b> del día libre{:else if extraToday > 0} · <b>+{fmtMin(extraToday, true)}</b> de más hoy{/if}
+      Meta cumplida{#if gaveToday > 0}{' · '}<b>+{fmtMin(gaveToday, true)}</b> van al día libre{:else if track.open.length}{' · '}faltan <b>{fmtMin(track.owe, true)}</b> del día libre{:else if extraToday > 0}{' · '}<b>+{fmtMin(extraToday, true)}</b> de más hoy{/if}
     {:else if pending}
       Meta de hoy cumplida
     {:else}
