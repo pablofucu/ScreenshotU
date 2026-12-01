@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brillo del foco</title>
+<style>
+:root{--round:"Nunito","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --r-xs:4px;--r-s:10px;--r-m:14px;--r-l:20px;--r-pill:999px;--t-s:13px;--t-m:15px;--t-l:17px;
+  --e-soft:cubic-bezier(.25,.8,.3,1);--e-bounce:cubic-bezier(.34,1.56,.64,1);--d-2:220ms;--d-3:320ms;
+  /* valores que se ajustan */
+  --rimP:55%;--rimM:white;--bViv:0%;--bTop:100%;--bMid:70%;--bBotP:60%;--bBotM:white;--bTwo:0%;--bwF:11px;--platW:2px;--pillK:100%;--glowA:40%;
+  --fHi:74%;--fStop:62%;--fLo:24%;--fTwo:0%;--fSat:1}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#d9dde4;font-family:var(--round);color:#3a414e;display:flex;min-height:100vh}
+#wrap{flex:1;min-width:0;padding:16px;display:flex;align-items:flex-start;justify-content:center}
+#holder{width:100%;max-width:1280px;position:relative;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(0,0,0,.45)}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;
+  --ink:#3a414e;--ink-2:#5f6776;--line:rgba(95,110,135,.24);--face:#dfe3e9;--face-hi:rgba(247,249,252,.94);
+  --glass-top:rgba(255,255,255,.72);--glass-mid:rgba(255,255,255,.30);--glass-bot:rgba(225,234,246,.22);
+  --hl:#fff;--hl-ring:rgba(255,255,255,.55);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;--on:#fff;
+  --g1:#00A0D8;--g2:#3F63E0;--f1:#0089be;--f2:#3253c5;--gf:linear-gradient(115deg,#0089be,#3253c5);--acc:#00A0D8;
+  color:var(--ink)}
+#stage.dark{--ink:#e6e9f0;--ink-2:#b4bccb;--line:rgba(200,210,235,.16);--face:#262a33;--face-hi:rgba(30,33,41,.94);
+  --glass-top:rgba(60,66,80,.62);--glass-mid:rgba(36,40,50,.42);--glass-bot:rgba(20,22,28,.38);
+  --hl:rgba(255,255,255,.10);--hl-ring:rgba(255,255,255,.06);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33}
+.bg{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%,#f8f9fb 0%,#eceef2 55%,#e2e5ea 100%)}
+#stage.dark .bg{background:radial-gradient(120% 90% at 50% 0%,#232631 0%,#16181e 60%,#0f1115 100%)}
+.blob{position:absolute;border-radius:50%;opacity:.5;background:radial-gradient(circle,var(--b),color-mix(in srgb,var(--b) 45%,transparent) 35%,transparent 70%)}
+#stage.dark .blob{opacity:.35}
+
+/* ---------- pestañas ---------- */
+.ttabs{position:absolute;left:88px;top:34px;height:44px;padding:4px;display:flex;gap:4px;border-radius:var(--r-pill);background:var(--face-hi);box-shadow:inset 0 1px 0 var(--glass-top),0 0 0 1px var(--line)}
+.tflt{height:36px;padding:0 18px;border-radius:var(--r-pill);display:flex;align-items:center;font-size:var(--t-m);font-weight:800;color:var(--ink-2);cursor:pointer}
+.tflt.on{background:var(--gf);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--f2) var(--rimP),var(--rimM)),0 6px 14px -8px var(--f2)}
+.clock{position:absolute;right:56px;top:42px;font-size:22px;font-weight:800;color:var(--ink-2)}
+
+/* ---------- cristal ---------- */
+.glass{position:absolute;--r:28px;--bw:10px;border-radius:var(--r);padding:var(--bw);cursor:pointer;isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  backdrop-filter:blur(14px) saturate(1.7);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.glass::before{content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:52%;pointer-events:none;border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 0 0;
+  background:linear-gradient(180deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,.14) 55%,rgba(255,255,255,0) 100%);
+  -webkit-mask-image:radial-gradient(140% 100% at 50% 0%,#000 64%,transparent 65%);mask-image:radial-gradient(140% 100% at 50% 0%,#000 64%,transparent 65%);opacity:.85}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--face)}
+.glass .face::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(20,30,50,.20),inset 0 3px 6px -2px rgba(0,0,0,.35)}
+.glass.f{transform:scale(1.06);z-index:3;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--g1) 55%,var(--tint-base)) 0%,var(--f1) 50%,var(--f2) 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 0 0 1px color-mix(in srgb,white 45%,transparent),inset 0 -10px 14px -8px color-mix(in srgb,var(--g2) 40%,var(--tint-base)),
+    0 0 0 1px color-mix(in srgb,var(--f2) var(--rimP),var(--rimM)),0 0 26px 2px color-mix(in srgb,var(--f1) var(--glowA),transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black)}
+
+/* ---------- plataformas (Inicio) ---------- */
+.plat{--r:34px;--bw:var(--bwF);--pt:var(--glass-top);--pm:var(--glass-mid);--pb:var(--glass-bot);
+  background:linear-gradient(165deg,var(--pt) 0%,var(--pm) 48%,var(--pb) 100%)}
+.plat.space{--r:28px;--bw:calc(var(--bwF) - 2px)}
+/* cara de color: reflejo blanco arriba, color hasta --fStop, abajo hacia el segundo tono y la sombra */
+.plat .face{display:grid;place-items:center;
+  background:radial-gradient(125% 105% at 28% 12%,color-mix(in srgb,var(--pc) calc(100% - var(--fHi)),#fff) 0%,var(--pc) var(--fStop),color-mix(in srgb,color-mix(in srgb,var(--pc) calc(100% - var(--fTwo)),var(--pc2)) calc(100% - var(--fLo)),black) 100%)}
+.plat .face svg{filter:saturate(1)}
+.plat .face{filter:saturate(var(--fSat))}
+#stage.dark .plat{box-shadow:inset 0 1.5px 0 color-mix(in srgb,var(--pg) 48%,rgba(255,255,255,.22)),inset 0 0 0 1px color-mix(in srgb,var(--pc) 38%,transparent),0 0 22px -6px color-mix(in srgb,var(--pc) 52%,transparent),0 18px 28px -16px rgba(0,0,0,.80)}
+.plat svg{width:56%;height:56%;filter:drop-shadow(0 2px 0 rgba(0,0,0,.10)) drop-shadow(0 8px 12px rgba(0,0,0,.22))}
+/* foco: mezcla entre el de antes (0 %) y el de ahora (100 %) */
+.plat.f{
+  /* banda gruesa entre el borde y la cara: --bc es su color (oscuro del par ↔ arcoíris vivo) */
+  --bc:color-mix(in srgb,var(--pc) var(--bViv),var(--pf));
+  --pt:color-mix(in srgb,var(--bc) calc(100% - var(--bTop)),white);
+  --pm:color-mix(in srgb,var(--bc) calc(100% - var(--bMid)),white);
+  --pb:color-mix(in srgb,color-mix(in srgb,var(--bc) calc(100% - var(--bTwo)),var(--b2,var(--pc2))) var(--bBotP),var(--bBotM));
+  background:linear-gradient(165deg,var(--pt) 0%,var(--pm) 48%,var(--pb) 100%);
+  box-shadow:inset 0 1.5px 0 #fff,inset 0 0 0 1.5px rgba(255,255,255,.9),0 0 0 var(--platW) color-mix(in srgb,var(--bc) var(--rimP),var(--rimM)),0 0 28px 4px color-mix(in srgb,var(--bc) var(--glowA),transparent),0 22px 34px -18px color-mix(in srgb,var(--pf) 60%,black)}
+/* color del foco: el suyo, el vecino del arcoíris, o uno fijo para todas */
+#stage.sel-vecino .plat.f{--bc:color-mix(in srgb,var(--pc2) var(--bViv),color-mix(in srgb,var(--pc2) 86%,black));--b2:color-mix(in srgb,var(--pc2) 60%,var(--pc))}
+#stage.sel-blanco .plat.f{--bc:color-mix(in srgb,#fff calc(100% - var(--bViv) * .35),var(--pc));--b2:var(--pc)}
+#stage.sel-dorado .plat.f{--bc:color-mix(in srgb,#F2B807 var(--bViv),#c98a00);--b2:#F27A1A}
+#stage.sel-acento .plat.f{--bc:color-mix(in srgb,#00A0D8 var(--bViv),#1f6fd0);--b2:#3F63E0}
+#stage.sel-rosa .plat.f{--bc:color-mix(in srgb,#FF4FA3 var(--bViv),#d42a7c);--b2:#9A4BD8}
+#stage.dark .plat.f{
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.88),inset 0 0 0 1px color-mix(in srgb,white 45%,transparent),0 0 0 var(--platW) color-mix(in srgb,var(--bc) var(--rimP),var(--rimM)),0 0 34px 4px color-mix(in srgb,var(--bc) calc(var(--glowA) + 20%),transparent),0 22px 34px -16px rgba(0,0,0,.6)}
+.plabel{position:absolute;text-align:center;font-size:18px;font-weight:800;color:var(--ink-2);line-height:1.15}
+.plabel small{display:block;font-size:var(--t-s);font-weight:600;margin-top:3px}
+.plabel.on{color:var(--pf)}
+#stage.dark .plabel.on{color:color-mix(in srgb,var(--pc) 82%,white)}
+
+/* ---------- portadas y lista ---------- */
+.cover{width:132px;height:178px;--r:22px;--bw:8px}
+.cover .face{background:var(--art)}
+.cover .face b{position:absolute;left:10px;right:10px;bottom:10px;font-size:14px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);line-height:1.1}
+.panel{position:absolute;left:760px;top:352px;width:432px;height:210px;border-radius:24px;padding:12px;background:var(--face-hi);box-shadow:inset 0 1px 0 var(--glass-top),0 0 0 1px var(--line),0 14px 30px -18px rgba(20,30,50,.45);display:flex;flex-direction:column;gap:6px}
+.srow{height:54px;border-radius:var(--r-m);display:flex;align-items:center;gap:12px;padding:0 14px;font-size:var(--t-l);font-weight:700;color:var(--ink-2);cursor:pointer}
+.srow .sv{margin-left:auto;font-size:var(--t-m);opacity:.8}
+.mic{width:30px;height:30px;border-radius:var(--r-s);display:grid;place-items:center;flex:none;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 30%,var(--tint-base)),var(--acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--acc) var(--rimP),var(--rimM))}
+.mic svg{width:62%;height:62%}
+.srow.f{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),var(--gf);color:var(--on);text-shadow:0 1px 2px rgba(0,0,0,.28);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),0 0 0 1px color-mix(in srgb,var(--f2) var(--rimP),var(--rimM)),0 0 18px -2px color-mix(in srgb,var(--f1) var(--glowA),transparent),0 6px 12px -8px color-mix(in srgb,var(--f2) 70%,black)}
+.srow.f .mic{background:rgba(255,255,255,.9);box-shadow:none}
+.srow.f .mic svg *{stroke:var(--acc)}
+
+/* ---------- base: píldoras y botones ---------- */
+.hdock{position:absolute;left:88px;bottom:28px;display:flex;gap:10px}
+.dpill{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 5px;border-radius:var(--r-pill);font-size:var(--t-m);font-weight:700;color:var(--ink-2);cursor:pointer;white-space:nowrap;
+  transition:transform .22s var(--e-bounce)}
+.dpill i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,color-mix(in srgb,var(--dc) 25%,var(--tint-base)),var(--dc) 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--dc) var(--rimP),var(--rimM))}
+.dpill i svg{width:58%;height:58%}
+.dpill.f{transform:scale(1.08);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);
+  background:linear-gradient(180deg,color-mix(in srgb,color-mix(in srgb,var(--dc) 55%,white) var(--pillK),var(--dc)),color-mix(in srgb,var(--dc) var(--pillK),color-mix(in srgb,var(--dc) 78%,black)));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--dc) var(--rimP),var(--rimM)),0 0 18px 2px color-mix(in srgb,var(--dc) var(--glowA),transparent),0 10px 18px -10px rgba(40,50,70,.5)}
+.dpill.f i{background:rgba(255,255,255,.28);box-shadow:none}
+.hints{position:absolute;right:56px;bottom:32px;display:flex;gap:18px;font-size:var(--t-m);font-weight:700;color:var(--ink-2)}
+.hints span{display:flex;align-items:center;gap:7px}
+.btn{min-width:28px;height:28px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:#fff;--b:#5f6776;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) var(--rimP),var(--rimM)),0 1px 2px rgba(0,0,0,.2);text-shadow:0 1px 1px rgba(0,0,0,.25)}
+.btn.a{--b:#3BB54A}.btn.b{--b:#E8384F}.btn.x{--b:#00A0D8}.btn.y{--b:#F2B807;color:#3a414e;text-shadow:none}
+
+/* ---------- panel de mandos ---------- */
+#ctl{width:340px;flex:none;background:#f7f8fa;border-left:1px solid #cfd4dc;padding:20px 20px 28px;overflow:auto;max-height:100vh;position:sticky;top:0}
+#ctl h1{font-size:20px;margin:0 0 4px}
+#ctl p.sub{margin:0 0 16px;font-size:13px;color:#6a7282;line-height:1.4}
+.grp{margin-bottom:18px}
+.grp>label{display:flex;justify-content:space-between;font-size:14px;font-weight:800;margin-bottom:2px}
+.grp>label output{font-weight:700;color:#3253c5}
+.grp .hint{font-size:12px;color:#7a8292;margin:0 0 6px;line-height:1.35}
+input[type=range]{width:100%;accent-color:#3253c5;height:28px}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:#8a92a2;margin-top:-4px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:0;font:inherit;font-size:13px;font-weight:800;padding:8px 12px;border-radius:999px;background:#e6e9ee;color:#3a414e;cursor:pointer}
+.chip.on{background:#3253c5;color:#fff}
+.chip:focus-visible,input:focus-visible{outline:3px solid #00A0D8;outline-offset:2px}
+.hold{width:100%;margin-top:8px;padding:11px;border-radius:12px;border:2px dashed #b9c0cc;background:#fff;font:inherit;font-weight:800;color:#3a414e;cursor:pointer;user-select:none}
+.hold:active{background:#3a414e;color:#fff;border-color:#3a414e}
+pre{background:#262a33;color:#e6e9f0;border-radius:12px;padding:12px;font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;margin:6px 0 8px}
+.copy{width:100%;padding:10px;border:0;border-radius:12px;background:#3253c5;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+@media (max-width:900px){body{flex-direction:column}#ctl{width:auto;position:static;max-height:none;border-left:0;border-top:1px solid #cfd4dc}#wrap{padding:16px 16px 0}}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="holder"><div id="stage">
+  <div class="bg">
+    <div class="blob" style="--b:#00A0D8;left:-120px;top:-160px;width:620px;height:620px"></div>
+    <div class="blob" style="--b:#9A4BD8;right:-160px;top:120px;width:560px;height:560px"></div>
+    <div class="blob" style="--b:#F27A1A;left:380px;bottom:-280px;width:600px;height:600px"></div>
+  </div>
+
+  <div class="ttabs" data-grp="tab">
+    <div class="tflt on">Inicio</div><div class="tflt">Catálogo</div><div class="tflt">Estadísticas</div>
+  </div>
+  <div class="clock">21:47</div>
+
+  <div id="plats"></div>
+
+  <div id="covers"></div>
+
+  <div class="panel" data-grp="row">
+    <div class="srow f"><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></span>Añadir a Mi lista</div>
+    <div class="srow"><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 10h16"/></svg></span>Colecciones<span class="sv">3</span></div>
+    <div class="srow"><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>Ajustes del juego</div>
+  </div>
+
+  <div class="hdock" data-grp="pill">
+    <div class="dpill" style="--dc:#E8384F"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></i>Mi lista</div>
+    <div class="dpill f" style="--dc:#3BB54A"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></i>Colecciones</div>
+    <div class="dpill" style="--dc:#9A4BD8"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 19V11M12 19V5M19 19v-6"/></svg></i>Estadísticas</div>
+    <div class="dpill" style="--dc:#F27A1A"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 2 1 3 3 3 3"/></svg></i>Rachas</div>
+  </div>
+  <div class="hints"><span><b class="btn a">A</b>Abrir</span><span><b class="btn x">X</b>Buscar</span><span><b class="btn y">Y</b>Ordenar</span><span><b class="btn b">B</b>Volver</span></div>
+</div></div></div>
+
+<aside id="ctl">
+  <h1>Brillo del foco</h1>
+  <p class="sub">Toca cualquier plataforma, portada, fila o píldora para mover el foco. Los cambios se ven al momento.</p>
+
+  <div class="grp"><label>Tema</label>
+    <div class="row" id="theme"><button class="chip on" data-v="light">Claro</button><button class="chip" data-v="dark">Oscuro</button></div></div>
+
+  <div class="grp"><label>Combinados intensos</label>
+    <p class="hint">Marco e interior a la vez: color fuerte con un toque de blanco.</p>
+    <div class="row" id="combos">
+      <button class="chip" data-p="cristal">Cristal de color</button>
+      <button class="chip" data-p="brillo">Color con brillo</button>
+      <button class="chip" data-p="puro">Intenso puro</button>
+      <button class="chip" data-p="arcoiris">Arcoíris</button>
+      <button class="chip" data-p="blanco">Toque blanco</button>
+      <button class="chip" data-p="caramelo">Caramelo</button>
+    </div></div>
+
+  <div class="grp"><label>Puntos de partida</label>
+    <div class="row" id="presets">
+      <button class="chip" data-p="antes">Antes (2.11.0)</button>
+      <button class="chip" data-p="ahora">Ahora (2.11.1)</button>
+      <button class="chip" data-p="medio">Término medio</button>
+      <button class="chip" data-p="suave">Suave</button>
+    </div>
+    <button class="hold" id="hold">Mantén pulsado para ver la 2.11.0</button>
+  </div>
+
+  <div class="grp"><label>Interior de las plataformas</label>
+    <p class="hint">La cara de color donde va el icono, en todas las plataformas.</p>
+    <div class="row" id="fpresets">
+      <button class="chip" data-p="f_antes">Antes (2.6)</button>
+      <button class="chip" data-p="f_ahora">Ahora</button>
+      <button class="chip" data-p="f_vivo">Vivo</button>
+      <button class="chip" data-p="f_dos">Dos tonos</button>
+      <button class="chip" data-p="f_neon">Neón</button>
+      <button class="chip" data-p="f_plano">Plano intenso</button>
+    </div></div>
+
+  <div class="grp"><label>Reflejo blanco arriba <output id="o-fHi"></output></label>
+    <p class="hint">Cuánto blanco lleva la esquina de arriba. Menos = más vivo.</p>
+    <input type="range" id="fHi" min="0" max="85" step="5"></div>
+
+  <div class="grp"><label>Dónde llega el color pleno <output id="o-fStop"></output></label>
+    <p class="hint">Más bajo = el color fuerte ocupa más superficie.</p>
+    <input type="range" id="fStop" min="20" max="80" step="5"></div>
+
+  <div class="grp"><label>Sombra abajo <output id="o-fLo"></output></label>
+    <input type="range" id="fLo" min="0" max="40" step="2"></div>
+
+  <div class="grp"><label>Segundo tono abajo <output id="o-fTwo"></output></label>
+    <p class="hint">Mezcla hacia el color vecino del arcoíris (azul hacia añil, rojo hacia naranja…).</p>
+    <input type="range" id="fTwo" min="0" max="80" step="5"></div>
+
+  <div class="grp"><label>Saturación <output id="o-fSat"></output></label>
+    <input type="range" id="fSat" min="80" max="170" step="5"></div>
+
+  <div class="grp"><label>Banda de color de la plataforma</label>
+    <p class="hint">La franja gruesa entre el borde exterior y la cara del icono, en la plataforma enfocada.</p>
+    <p class="hint"><b>Como antes, más claro y vivo</b> · cada plataforma con su color</p>
+    <div class="row" id="cpresets">
+      <button class="chip" data-p="c_antes">Antes aclarado</button>
+      <button class="chip" data-p="c_vivo">Vivo claro</button>
+      <button class="chip" data-p="c_luz">Luz de color</button>
+      <button class="chip" data-p="c_intenso">Intenso</button>
+      <button class="chip" data-p="c_cristal">Cristal vivo</button>
+      <button class="chip" data-p="c_pastel">Pastel vivo</button>
+      <button class="chip" data-p="c_dos">Degradado vecino</button>
+    </div>
+    <p class="hint"><b>Color del foco</b></p>
+    <div class="row" id="selc">
+      <button class="chip" data-v="propio">El suyo</button>
+      <button class="chip" data-v="vecino">Color vecino</button>
+      <button class="chip" data-v="blanco">Blanco</button>
+      <button class="chip" data-v="dorado">Dorado</button>
+      <button class="chip" data-v="acento">Azul acento</button>
+      <button class="chip" data-v="rosa">Rosa</button>
+    </div>
+    <p class="hint"><b>Estilo de la banda</b></p>
+    <div class="row" id="bpresets">
+      <button class="chip" data-p="b_antes">Antes (2.11.0)</button>
+      <button class="chip" data-p="b_ahora">Ahora (2.11.1)</button>
+      <button class="chip" data-p="b_vivo">Arcoíris vivo</button>
+      <button class="chip" data-p="b_cristal">Cristal de color</button>
+      <button class="chip" data-p="b_dos">Dos tonos</button>
+      <button class="chip" data-p="b_blanca">Blanca con color</button>
+      <button class="chip" data-p="b_profunda">Profunda</button>
+      <button class="chip" data-p="b_fina">Fina y viva</button>
+      <button class="chip" data-p="b_gruesa">Gruesa y viva</button>
+    </div></div>
+
+  <div class="grp"><label>Tono de la banda <output id="o-bViv"></output></label>
+    <p class="hint">0 = el color oscuro del par · 100 = el color vivo del arcoíris (el de la cara)</p>
+    <input type="range" id="bViv" min="0" max="100" step="5">
+    <div class="scale"><span>oscuro</span><span>vivo</span></div></div>
+
+  <div class="grp"><label>Blanco arriba <output id="o-bTop"></output></label>
+    <input type="range" id="bTop" min="0" max="100" step="5"></div>
+
+  <div class="grp"><label>Blanco en el centro <output id="o-bMid"></output></label>
+    <input type="range" id="bMid" min="0" max="80" step="5"></div>
+
+  <div class="grp"><label>Abajo <output id="o-bBot"></output></label>
+    <input type="range" id="bBot" min="-50" max="60" step="5">
+    <div class="scale"><span>más oscuro</span><span>color</span><span>más blanco</span></div></div>
+
+  <div class="grp"><label>Segundo tono abajo <output id="o-bTwo"></output></label>
+    <input type="range" id="bTwo" min="0" max="80" step="5"></div>
+
+  <div class="grp"><label>Grosor de la banda <output id="o-bw"></output></label>
+    <input type="range" id="bw" min="5" max="16" step="1"></div>
+
+  <div class="grp"><label>Borde fino de lo enfocado <output id="o-rim"></output></label>
+    <p class="hint">El hilo de 1 px alrededor de pestañas, filas, píldoras y botones. Izquierda aclara, derecha oscurece.</p>
+    <input type="range" id="rim" min="-50" max="35" step="5">
+    <div class="scale"><span>más blanco</span><span>color puro</span><span>más negro</span></div></div>
+
+  <div class="grp"><label>Grosor del borde de la plataforma <output id="o-w"></output></label>
+    <input type="range" id="w" min="0" max="3" step="0.5"></div>
+
+  <div class="grp"><label>Píldoras de abajo enfocadas <output id="o-pill"></output></label>
+    <p class="hint">0 = color que oscurece hacia abajo (antes) · 100 = de claro a color (ahora)</p>
+    <input type="range" id="pill" min="0" max="100" step="5"></div>
+
+  <div class="grp"><label>Halo de color alrededor <output id="o-glow"></output></label>
+    <input type="range" id="glow" min="0" max="70" step="5"></div>
+
+  <div class="grp"><label>Valores elegidos</label>
+    <pre id="out"></pre>
+    <button class="copy" id="copy">Copiar valores</button></div>
+</aside>
+
+<script>
+const PRESETS={
+  antes:{bViv:0,bTop:60,bMid:0,bBot:-20,bTwo:0,bw:11,rim:25,w:1,pill:0,glow:45},
+  ahora:{bViv:0,bTop:100,bMid:70,bBot:40,bTwo:0,bw:11,rim:-45,w:2,pill:100,glow:40},
+  medio:{bViv:0,bTop:80,bMid:35,bBot:10,bTwo:0,bw:11,rim:0,w:1.5,pill:50,glow:45},
+  suave:{bViv:0,bTop:70,bMid:20,bBot:0,bTwo:0,bw:11,rim:-15,w:1.5,pill:35,glow:45}
+};
+const FACE={
+  f_antes:{fHi:78,fStop:70,fLo:20,fTwo:0,fSat:100},
+  f_ahora:{fHi:74,fStop:62,fLo:24,fTwo:0,fSat:100},
+  f_vivo:{fHi:35,fStop:45,fLo:10,fTwo:0,fSat:130},
+  f_dos:{fHi:30,fStop:40,fLo:6,fTwo:65,fSat:120},
+  f_neon:{fHi:15,fStop:30,fLo:0,fTwo:35,fSat:155},
+  f_plano:{fHi:10,fStop:25,fLo:14,fTwo:0,fSat:125}
+};
+const COMBO={
+  cristal:{bViv:70,bTop:70,bMid:15,bBot:-10,bTwo:0,bw:11,rim:-15,w:2,pill:20,glow:55,fHi:30,fStop:45,fLo:10,fTwo:20,fSat:125},
+  brillo:{bViv:60,bTop:85,bMid:25,bBot:-5,bTwo:20,bw:11,rim:-25,w:2,pill:30,glow:50,fHi:25,fStop:40,fLo:8,fTwo:35,fSat:130},
+  puro:{bViv:100,bTop:35,bMid:0,bBot:-15,bTwo:0,bw:11,rim:0,w:1.5,pill:0,glow:60,fHi:15,fStop:35,fLo:12,fTwo:30,fSat:140},
+  arcoiris:{bViv:100,bTop:30,bMid:0,bBot:-10,bTwo:70,bw:12,rim:-20,w:2.5,pill:15,glow:65,fHi:20,fStop:30,fLo:4,fTwo:60,fSat:145},
+  blanco:{bViv:60,bTop:90,bMid:45,bBot:0,bTwo:0,bw:11,rim:-30,w:2,pill:40,glow:45,fHi:35,fStop:45,fLo:10,fTwo:25,fSat:120},
+  caramelo:{bViv:85,bTop:60,bMid:10,bBot:-20,bTwo:10,bw:11,rim:-10,w:1.5,pill:25,glow:50,fHi:45,fStop:50,fLo:16,fTwo:15,fSat:135}
+};
+const fids=['fHi','fStop','fLo','fTwo','fSat'],bids=['bViv','bTop','bMid','bBot','bTwo','bw'];
+const CLARO={
+  c_antes:{bViv:45,bTop:70,bMid:10,bBot:-10,bTwo:0,glow:50},
+  c_vivo:{bViv:100,bTop:60,bMid:20,bBot:0,bTwo:0,glow:55},
+  c_luz:{bViv:100,bTop:75,bMid:30,bBot:10,bTwo:0,glow:55},
+  c_intenso:{bViv:100,bTop:50,bMid:10,bBot:-5,bTwo:0,glow:60},
+  c_cristal:{bViv:85,bTop:85,bMid:25,bBot:-10,bTwo:0,glow:50},
+  c_pastel:{bViv:100,bTop:80,bMid:40,bBot:15,bTwo:0,glow:45},
+  c_dos:{bViv:100,bTop:65,bMid:15,bBot:0,bTwo:40,glow:55}
+};
+const BAND={
+  b_antes:{bViv:0,bTop:60,bMid:0,bBot:-20,bTwo:0,bw:11},
+  b_ahora:{bViv:0,bTop:100,bMid:70,bBot:40,bTwo:0,bw:11},
+  b_vivo:{bViv:100,bTop:35,bMid:0,bBot:-15,bTwo:0,bw:11},
+  b_cristal:{bViv:70,bTop:70,bMid:15,bBot:-10,bTwo:0,bw:11},
+  b_dos:{bViv:100,bTop:30,bMid:0,bBot:-10,bTwo:70,bw:11},
+  b_blanca:{bViv:60,bTop:90,bMid:45,bBot:0,bTwo:0,bw:11},
+  b_profunda:{bViv:30,bTop:30,bMid:0,bBot:-35,bTwo:0,bw:11},
+  b_fina:{bViv:90,bTop:45,bMid:5,bBot:-15,bTwo:0,bw:7},
+  b_gruesa:{bViv:100,bTop:40,bMid:0,bBot:-20,bTwo:30,bw:15}
+};
+const ids=[...bids,'rim','w','pill','glow',...fids];
+let st={...PRESETS.ahora,...FACE.f_ahora},theme='light',selc='propio';
+try{const s=JSON.parse(localStorage.getItem('brillo-foco')||'null');if(s){st={...st,...s.st};delete st.plat;theme=s.theme||theme;selc=s.selc||selc}}catch(e){}
+
+/* plataformas del Inicio: 4 categorías + 3 espacios */
+const C=[['Juegos','#00A0D8','#3F63E0','214 títulos'],['Novelas visuales','#9A4BD8','#E8384F','63 títulos'],['Switch','#E8384F','#F27A1A','88 títulos'],['Novelas japonesas','#F27A1A','#F2B807','41 títulos'],
+         ['Álbum','#3BB54A','#00A0D8',''],['Logros','#F2B807','#3BB54A',''],['Mi lista','#3F63E0','#9A4BD8','']];
+const ICON=[
+ '<path d="M7 9h10a4 4 0 0 1 3.9 4.8l-.8 3.6a2 2 0 0 1-3.4.9L14.5 16h-5l-2.2 2.3a2 2 0 0 1-3.4-.9l-.8-3.6A4 4 0 0 1 7 9z" fill="#fff"/><path d="M8 12v3M6.5 13.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="12.6" r="1" fill="currentColor"/><circle cx="17.6" cy="14.4" r="1" fill="currentColor"/>',
+ '<path d="M4 6.5C6.5 5 9.5 5 12 6.5V19c-2.5-1.5-5.5-1.5-8 0zM20 6.5C17.5 5 14.5 5 12 6.5V19c2.5-1.5 5.5-1.5 8 0z" fill="#fff"/>',
+ '<rect x="4" y="5" width="7" height="14" rx="3" fill="#fff"/><rect x="13" y="5" width="7" height="14" rx="3" fill="#fff"/><circle cx="7.5" cy="9" r="1.3" fill="currentColor"/><circle cx="16.5" cy="14.5" r="1.3" fill="currentColor"/>',
+ '<rect x="6" y="3.5" width="12" height="17" rx="2" fill="#fff"/><path d="M9 8h6M9 11.5h6M9 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+ '<rect x="3.5" y="6" width="17" height="13" rx="2.5" fill="#fff"/><circle cx="12" cy="12.5" r="3.3" fill="currentColor"/><rect x="8" y="4" width="8" height="3" rx="1" fill="#fff"/>',
+ '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="#fff"/>',
+ '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#fff"/>'];
+let h='',x=88;
+C.forEach((c,i)=>{const sp=i>3,s=sp?122:150,top=sp?128:114;
+  const pf=`color-mix(in srgb,${c[1]} 86%,black)`,pg=`color-mix(in srgb,${c[1]} 70%,white)`;
+  h+=`<div class="glass plat${sp?' space':''}${i===0?' f':''}" data-grp="plat" style="left:${x}px;top:${top}px;width:${s}px;height:${s}px;--pc:${c[1]};--pc2:${c[2]};--pf:${pf};--pg:${pg};--g1:${c[1]};--g2:${c[2]};--f1:${pf};--f2:color-mix(in srgb,${c[2]} 86%,black)"><div class="face" style="color:${c[1]}"><svg viewBox="0 0 24 24">${ICON[i]}</svg></div></div>`;
+  h+=`<div class="plabel${i===0?' on':''}" style="left:${x-10}px;top:282px;width:${s+20}px;--pc:${c[1]};--pf:${pf}">${c[0]}${c[3]?`<small>${c[3]}</small>`:''}</div>`;
+  x+=s+(i===3?40:22)});
+document.getElementById('plats').innerHTML=h;
+const G=[['Hollow Knight','linear-gradient(160deg,#2b3a55,#0f1626)'],['Celeste','linear-gradient(160deg,#c04a7a,#3a2a6a)'],['Steins;Gate','linear-gradient(160deg,#6a6f4a,#1f2216)'],['Zelda: Tears of the Kingdom','linear-gradient(160deg,#4aa07a,#1d4a5a)']];
+document.getElementById('covers').innerHTML=G.map((g,i)=>`<div class="glass cover${i===1?' f':''}" data-grp="cov" style="left:${88+i*152}px;top:368px"><div class="face" style="--art:${g[1]}"><b>${g[0]}</b></div></div>`).join('');
+
+/* mover el foco dentro de cada grupo */
+document.getElementById('stage').addEventListener('click',e=>{
+  const el=e.target.closest('.plat,.cover,.srow,.dpill,.tflt');if(!el)return;
+  const sel=el.classList.contains('tflt')?'.tflt':el.classList.contains('plat')?'.plat':el.classList.contains('cover')?'.cover':el.classList.contains('srow')?'.srow':'.dpill';
+  const cls=sel==='.tflt'?'on':'f';
+  document.querySelectorAll(sel).forEach(n=>n.classList.toggle(cls,n===el));
+  if(sel==='.plat'){const ps=[...document.querySelectorAll('.plat')],ls=document.querySelectorAll('.plabel');ls.forEach((l,i)=>l.classList.toggle('on',ps[i]===el))}
+});
+
+const stage=document.getElementById('stage'),holder=document.getElementById('holder'),root=document.documentElement;
+function fit(){const k=holder.clientWidth/1280;stage.style.transform=`scale(${k})`;holder.style.height=720*k+'px'}
+addEventListener('resize',fit);fit();
+
+function rimTxt(v){return v<0?`color + ${-v} % blanco`:v>0?`color + ${v} % negro`:'color puro'}
+function apply(s){
+  root.style.setProperty('--bViv',s.bViv+'%');
+  root.style.setProperty('--bTop',s.bTop+'%');
+  root.style.setProperty('--bMid',s.bMid+'%');
+  root.style.setProperty('--bBotP',(100-Math.abs(s.bBot))+'%');
+  root.style.setProperty('--bBotM',s.bBot<0?'black':'white');
+  root.style.setProperty('--bTwo',s.bTwo+'%');
+  root.style.setProperty('--bwF',s.bw+'px');
+  root.style.setProperty('--rimP',(100-Math.abs(s.rim))+'%');
+  root.style.setProperty('--rimM',s.rim<0?'white':'black');
+  root.style.setProperty('--platW',s.w+'px');
+  root.style.setProperty('--pillK',s.pill+'%');
+  root.style.setProperty('--glowA',s.glow+'%');
+  root.style.setProperty('--fHi',s.fHi+'%');
+  root.style.setProperty('--fStop',s.fStop+'%');
+  root.style.setProperty('--fLo',s.fLo+'%');
+  root.style.setProperty('--fTwo',s.fTwo+'%');
+  root.style.setProperty('--fSat',s.fSat/100);
+}
+function render(){
+  ids.forEach(k=>document.getElementById(k).value=st[k]);
+  document.getElementById('o-bViv').textContent=st.bViv;
+  document.getElementById('o-bTop').textContent=st.bTop+' %';
+  document.getElementById('o-bMid').textContent=st.bMid+' %';
+  document.getElementById('o-bBot').textContent=st.bBot<0?`${-st.bBot} % negro`:st.bBot>0?`${st.bBot} % blanco`:'color';
+  document.getElementById('o-bTwo').textContent=st.bTwo+' %';
+  document.getElementById('o-bw').textContent=st.bw+' px';
+  document.querySelectorAll('#cpresets .chip').forEach(b=>{const p=CLARO[b.dataset.p];b.classList.toggle('on',selc==='propio'&&Object.keys(p).every(k=>p[k]===st[k]))});
+  document.querySelectorAll('#bpresets .chip').forEach(b=>{const p=BAND[b.dataset.p];b.classList.toggle('on',bids.every(k=>p[k]===st[k]))});
+  document.getElementById('o-rim').textContent=rimTxt(st.rim);
+  document.getElementById('o-w').textContent=st.w+' px';
+  document.getElementById('o-pill').textContent=st.pill;
+  document.getElementById('o-glow').textContent=st.glow+' %';
+  document.getElementById('o-fHi').textContent=st.fHi+' %';
+  document.getElementById('o-fStop').textContent=st.fStop+' %';
+  document.getElementById('o-fLo').textContent=st.fLo+' %';
+  document.getElementById('o-fTwo').textContent=st.fTwo+' %';
+  document.getElementById('o-fSat').textContent=st.fSat+' %';
+  document.querySelectorAll('#combos .chip').forEach(b=>{const p=COMBO[b.dataset.p];b.classList.toggle('on',ids.every(k=>p[k]===st[k]))});
+  document.querySelectorAll('#fpresets .chip').forEach(b=>{const p=FACE[b.dataset.p];b.classList.toggle('on',fids.every(k=>p[k]===st[k]))});
+  apply(st);
+  stage.classList.toggle('dark',theme==='dark');
+  ['vecino','blanco','dorado','acento','rosa'].forEach(v=>stage.classList.toggle('sel-'+v,selc===v));
+  document.querySelectorAll('#selc .chip').forEach(b=>b.classList.toggle('on',b.dataset.v===selc));
+  document.querySelectorAll('#theme .chip').forEach(b=>b.classList.toggle('on',b.dataset.v===theme));
+  document.querySelectorAll('#presets .chip').forEach(b=>{const p=PRESETS[b.dataset.p];b.classList.toggle('on',ids.every(k=>p[k]===st[k]))});
+  const rp=100-Math.abs(st.rim),rm=st.rim<0?'white':'black';
+  document.getElementById('out').textContent=
+`Interior: reflejo ${st.fHi} · color pleno ${st.fStop} · sombra ${st.fLo} · 2.º tono ${st.fTwo} · saturación ${st.fSat}
+Color del foco: ${selc}
+Banda: tono ${st.bViv} · blanco arriba ${st.bTop} · centro ${st.bMid} · abajo ${st.bBot} · 2.º tono ${st.bTwo} · grosor ${st.bw} px
+Borde fino: ${rimTxt(st.rim)}
+Grosor plataforma: ${st.w} px
+Píldoras: ${st.pill}
+Halo: ${st.glow} %
+Tema probado: ${theme==='dark'?'oscuro':'claro'}
+
+/* borde fino */
+color-mix(in srgb,var(--f2) ${rp}%,${rm})`;
+  try{localStorage.setItem('brillo-foco',JSON.stringify({st,theme,selc}))}catch(e){}
+}
+ids.forEach(k=>document.getElementById(k).addEventListener('input',e=>{st[k]=+e.target.value;render()}));
+document.getElementById('theme').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){theme=b.dataset.v;render()}});
+document.getElementById('presets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){st={...st,...PRESETS[b.dataset.p]};render()}});
+document.getElementById('combos').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){st={...COMBO[b.dataset.p]};render()}});
+document.getElementById('cpresets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){st={...st,...CLARO[b.dataset.p]};selc='propio';render()}});
+document.getElementById('selc').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){selc=b.dataset.v;render()}});
+document.getElementById('bpresets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){st={...st,...BAND[b.dataset.p]};render()}});
+document.getElementById('fpresets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){st={...st,...FACE[b.dataset.p]};render()}});
+const hold=document.getElementById('hold');
+const on=e=>{e.preventDefault();apply(PRESETS.antes)},off=()=>apply(st);
+hold.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(t=>hold.addEventListener(t,off));
+document.getElementById('copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(document.getElementById('out').textContent);e.target.textContent='Copiado'}catch(_){e.target.textContent='No se pudo copiar'}setTimeout(()=>e.target.textContent='Copiar valores',1400)});
+render();
+</script>
+</body>
+</html>
