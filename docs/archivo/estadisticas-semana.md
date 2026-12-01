@@ -12,9 +12,9 @@ Rama SYN de Unificador. Maqueta elegida: «Riel lateral» (P-23, opción 1). No 
 
 ## Semana
 
-- **Riel a la izquierda**: Todas y cada categoría con su color fijo y las horas de la semana.
-- **Resumen (wk0)**: total, diferencia con la semana anterior, días activos y **una sola** llama de racha. Es la racha de la categoría; con Todas, la más larga. Debajo, las etiquetas (terminados, hitos, logros, capturas) o la lectura japonesa si la categoría es Novelas japonesas.
-- **Día a día (wk1)**: barras sencillas apiladas con el color de cada categoría. Con una categoría que tiene meta, una línea discontinua marca la meta.
-- **Lo más jugado (wk2)**: hasta tres títulos con portada.
-- **Metas de la semana (wk3)**: siete cuadritos por categoría con meta. El relleno depende del tiempo del día: vacío con 0 y color pleno con 2 h o más. Los días con la meta cumplida llevan una marca. Sin metas, la tarjeta se llama «Días jugados» y no lleva marcas.
+- **Riel a la izquierda**: Todas y cada categoría con su color fijo y las horas de la semana. La elegida va en blanco con aro de su color.
+- **Resumen (wk0)**, a lo ancho como en la maqueta: a la izquierda el total, la diferencia con la semana anterior, «N de 7 días · media» y la nota de la meta; a la derecha siete tubos con el tiempo de cada día apilado por categoría, una raya blanca a la altura de la meta, el día de hoy con su letra en una pastilla de color y brillo en los días con la meta cumplida.
+- **Lo más jugado (wk1)**: hasta cuatro títulos con portada, nombre y tiempo.
+- **Metas de la semana (wk2)**: siete círculos por categoría con meta (cumplida, a medias o vacío) y «N de 7». Debajo, los terminados y las etiquetas (hitos, logros, capturas). Con Novelas japonesas la tarjeta es «Lectura en japonés».
+- Desde el 1-dic (SFA) sin llamas, velas ni lunas: la racha ya no sale en la Semana.
 - Nunca se mezclan categorías: «Todas» solo apila cada una con su color.

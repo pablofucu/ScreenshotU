@@ -4885,6 +4885,119 @@
           }
         }
       ]
+    },
+    {
+      "key": "SFA",
+      "name": "Semana fiel a la maqueta",
+      "goal": "Mi actividad › Semana igual que la maqueta Riel lateral, sin llamas, velas ni lunas",
+      "icon": "📅",
+      "color": 7,
+      "created": "2026-12-01T22:26:30+01:00",
+      "by": "claude",
+      "next_id": 4,
+      "phases": [
+        {
+          "name": "Maqueta",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SFA-1",
+              "title": "Semana como la maqueta Riel lateral",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:26:36+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:32:45+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "StatsWeek rehecha como la maqueta Riel lateral: resumen ancho con total y tubos por día, Lo más jugado con cuatro portadas, Metas con círculos. Comprobado en el mock (Todas y Juegos Switch, 12-18 oct)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-01T22:32:45+01:00",
+              "result": "StatsWeek rehecha como la maqueta Riel lateral: resumen ancho con total y tubos por día, Lo más jugado con cuatro portadas, Metas con círculos. Comprobado en el mock (Todas y Juegos Switch, 12-18 oct)."
+            },
+            {
+              "id": "SFA-2",
+              "title": "Quitar llamas, velas y lunas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:32:46+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:32:46+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Sin llama de racha, sin velas de cristal ni lunas; quitado IconoRacha de la Semana."
+                },
+                {
+                  "at": "2026-12-01T22:32:54+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "Comprobado buscando IconoRacha/llama/luna en StatsWeek.svelte (sin resultados) y en la captura del mock."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-01T22:32:54+01:00",
+              "result": "Sin llama de racha, sin velas de cristal ni lunas; quitado IconoRacha de la Semana."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-01T22:32:46+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SFA-3",
+              "title": "Revisar con datos y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:32:47+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:32:47+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check sin errores; captura a 1280x720 con portada, nombre y tiempo dentro de su tarjeta."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-01T22:32:47+01:00",
+              "result": "npm run check sin errores; captura a 1280x720 con portada, nombre y tiempo dentro de su tarjeta."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-01T22:32:47+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -5993,6 +6106,20 @@
       "kind": "nuevo",
       "by": "claude",
       "at": "2026-12-01T22:17:46+01:00"
+    },
+    {
+      "text": "📅 Semana fiel a la maqueta: Maqueta",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-01T22:32:46+01:00",
+      "ref": "SFA/Maqueta"
+    },
+    {
+      "text": "📅 Semana fiel a la maqueta: Comprobación",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-01T22:32:47+01:00",
+      "ref": "SFA/Comprobación"
     }
   ],
   "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",
