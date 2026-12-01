@@ -5492,20 +5492,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "Rachas con colores vivos, barras de cada día continuas y una sola llama, también en la ficha de Inicio",
-      "kind": "arreglo",
-      "by": "claude",
-      "at": "2026-12-01T14:49:27+01:00"
-    },
-    {
-      "text": "Foco de las plataformas y bordes de selección en tonos claros, sin negro",
-      "kind": "arreglo",
-      "by": "claude",
-      "at": "2026-12-01T14:49:27+01:00"
-    }
-  ],
+  "news": [],
   "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",
   "versions": [
     {
@@ -5805,6 +5792,27 @@
       ],
       "sha": "263196078ae49de48595a23400e5c79fdf1a27b7",
       "tag": "v2.11.0"
+    },
+    {
+      "version": "2.11.1",
+      "at": "2026-12-01T14:49:32+01:00",
+      "by": "claude",
+      "news": [
+        {
+          "text": "Rachas con colores vivos, barras de cada día continuas y una sola llama, también en la ficha de Inicio",
+          "kind": "arreglo",
+          "by": "claude",
+          "at": "2026-12-01T14:49:27+01:00"
+        },
+        {
+          "text": "Foco de las plataformas y bordes de selección en tonos claros, sin negro",
+          "kind": "arreglo",
+          "by": "claude",
+          "at": "2026-12-01T14:49:27+01:00"
+        }
+      ],
+      "sha": "684ccb6c5f8383cb295e124e2d668fb9dc5450aa",
+      "tag": "v2.11.1"
     }
   ]
 }
