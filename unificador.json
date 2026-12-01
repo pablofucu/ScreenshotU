@@ -5390,7 +5390,7 @@
     }
   ],
   "next_ask": 25,
-  "next_tweak": 10,
+  "next_tweak": 11,
   "tweaks": [
     {
       "id": "R-1",
@@ -5471,6 +5471,15 @@
       "at": "2026-11-25T03:54:57+01:00",
       "commits": [
         "898c14100303583273e66cdeba7e0e3e8a43b843"
+      ]
+    },
+    {
+      "id": "R-10",
+      "title": "Rachas con colores vivos, barras de cada día continuas y una sola llama (pantalla y ficha de Inicio)",
+      "by": "claude",
+      "at": "2026-12-01T14:47:47+01:00",
+      "commits": [
+        "36c5991cf724a353796d5af35c62f863a7375114"
       ]
     }
   ],
