@@ -4685,17 +4685,24 @@
               "id": "AN-1",
               "title": "Maquetas de varios estilos de movimiento",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-01T21:52:44+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:02:47+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Cinco maquetas interactivas en docs/maquetas/animaciones-nuevas (Cristal elástico, Carril, Profundidad, Burbuja, Calma) sobre la misma pantalla de 1280x720 con Inicio, sección, ficha de juego y espacios. Recorrido completo probado en las cinco sin errores ni restos en pantalla."
                 }
               ],
               "cat": "interfaz",
-              "updated": "2026-12-01T21:52:44+01:00"
+              "updated": "2026-12-01T22:02:47+01:00",
+              "result": "Cinco maquetas interactivas en docs/maquetas/animaciones-nuevas (Cristal elástico, Carril, Profundidad, Burbuja, Calma) sobre la misma pantalla de 1280x720 con Inicio, sección, ficha de juego y espacios. Recorrido completo probado en las cinco sin errores ni restos en pantalla."
             },
             {
               "id": "AN-2",
@@ -5662,9 +5669,48 @@
       },
       "by": "claude",
       "created": "2026-12-01T21:48:34+01:00"
+    },
+    {
+      "id": "P-26",
+      "kind": "proposal",
+      "title": "Animaciones nuevas: cinco estilos de movimiento",
+      "text": "",
+      "step": "AN-2",
+      "branch": "AN",
+      "options": [
+        {
+          "label": "Cristal elástico",
+          "desc": "un panel de cristal crece desde la tesela; la portada vuela a la ficha; foco que salta con halo y brillo",
+          "file": ".unificador/propuestas/P-26/1.html"
+        },
+        {
+          "label": "Carril",
+          "desc": "un solo marco viaja entre casillas; entrar empuja la pantalla a la izquierda y volver a la derecha",
+          "file": ".unificador/propuestas/P-26/2.html"
+        },
+        {
+          "label": "Profundidad",
+          "desc": "entrar es acercarse: lo de antes se aleja y desenfoca; casillas que se inclinan y fondo con paralaje",
+          "file": ".unificador/propuestas/P-26/3.html"
+        },
+        {
+          "label": "Burbuja",
+          "desc": "una burbuja de color se infla desde el icono y los elementos brotan como gominolas; foco gelatina",
+          "file": ".unificador/propuestas/P-26/4.html"
+        },
+        {
+          "label": "Calma",
+          "desc": "fundidos cortos sin rebotes; sirve también como modo de movimiento reducido",
+          "file": ".unificador/propuestas/P-26/5.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "claude",
+      "created": "2026-12-01T22:02:47+01:00"
     }
   ],
-  "next_ask": 26,
+  "next_ask": 27,
   "next_tweak": 12,
   "tweaks": [
     {
