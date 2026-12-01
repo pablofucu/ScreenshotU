@@ -1,18 +1,15 @@
 <script lang="ts">
-  // Columna izquierda de la pantalla de racha: llama grande con brasas, número de días,
-  // chip de estado, mensaje explicativo y barra de progreso de hoy.
+  // Panel izquierdo (Altar): aura de categoría, llama cristalina con brasas, contador grande,
+  // chips de estado, mensaje breve y tarjeta de progreso de hoy.
   import { dayDate, GOAL_COL, groupOf, type GoalTrack, type StreakState } from '../../lib/readgoals';
   import { fmtGoal, fmtMin, freeDayName } from '../../lib/readfmt';
   import IconoRacha from './IconoRacha.svelte';
 
   const MON_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const EMBERS = [
-    { dx: -10, ex: '-16px', ed: '2.1s', edl: '0s' },
-    { dx: 8, ex: '14px', ed: '2.4s', edl: '0.5s' },
-    { dx: -4, ex: '-8px', ed: '1.9s', edl: '1.1s' },
-    { dx: 12, ex: '18px', ed: '2.6s', edl: '1.6s' },
-    { dx: -12, ex: '-18px', ed: '2.3s', edl: '0.8s' },
-    { dx: 3, ex: '10px', ed: '2.0s', edl: '2.0s' },
+    { left: 22, ex: '-15px', ed: '2.0s', edl: '0s', tip: false },
+    { left: 36, ex: '15px', ed: '2.3s', edl: '0.6s', tip: true },
+    { left: 29, ex: '-4px', ed: '1.9s', edl: '1.2s', tip: false },
   ];
 
   let {
@@ -32,148 +29,200 @@
   const col = $derived(GOAL_COL[track.key]);
   const isPlay = $derived(groupOf(track.key) === 'play');
   const effState: StreakState = $derived(pending && track.state === 'lit' ? 'ok' : track.state);
+  const isRecord = $derived(shownStreak > 0 && shownStreak >= track.best && track.owe === 0);
 
   const sinceText = $derived.by(() => {
     const rec = `${track.best} ${track.best === 1 ? 'día' : 'días'}`;
     if (shownStreak > 0) {
       const end = track.done && !pending ? today : today - 1;
       const from = dayDate(end - shownStreak + 1);
-      return `Desde el ${from.getUTCDate()} de ${MON_L[from.getUTCMonth()]} · récord: ${rec}`;
+      return `Desde el ${from.getUTCDate()} de ${MON_L[from.getUTCMonth()]} · Récord: ${rec}`;
     }
     if (track.best > 0) return `Récord: ${rec}`;
     return `Cumple ${fmtGoal(track.goal)} hoy para empezarla`;
   });
 
-  // Barra de hoy: si está pendiente de encender, se frena antes de la meta hasta que la animación la llena.
+  // Escala garantizada dentro del 100 %: .tz nunca puede desbordar el borde derecho.
   const goal = $derived(Math.max(1, track.goal));
   const todayShown = $derived(pending ? Math.min(track.today, goal * 0.6) : track.today);
   const needFree = $derived(track.urgent ? track.urgent.owe : track.open.length ? track.open[0].owe : 0);
-  const barMax = $derived(Math.max(goal + (todayShown > goal ? (todayShown - goal) + needFree : needFree), todayShown, 1) * 1.08);
-  const pct = (v: number) => `${Math.min(100, Math.max(0, (v / barMax) * 100)).toFixed(2)}%`;
+  const tzStart = $derived(Math.max(goal, todayShown));
+  const barMax = $derived(Math.max(goal, todayShown, tzStart + needFree, 1) * 1.06);
+  const pctNum = (v: number) => Math.min(100, Math.max(0, (v / barMax) * 100));
+  const pct = (v: number) => `${pctNum(v).toFixed(2)}%`;
+  const tzLeftPct = $derived(pctNum(tzStart));
+  const tzWidthPct = $derived(Math.max(0, Math.min(100 - tzLeftPct, pctNum(needFree))));
+
   const gaveToday = $derived(Math.round(track.week[6]?.gave ?? 0));
+  const extraToday = $derived(Math.max(0, Math.round(track.today - track.goal)));
   const leftMeta = $derived(Math.max(1, Math.ceil(track.goal - track.today)));
-  const lastOpen = $derived(track.open.length ? track.open[track.open.length - 1] : null);
 </script>
 
+<div class="aura" aria-hidden="true"></div>
+
 <div class="hero" data-g={track.key}>
-  <div class="k">Racha de {col.name}</div>
-  <div class="n">
+  <span class="kicker">Racha de {col.name}</span>
+  <div class="anum">
     <span class="flm-wrap">
       {#if !calm}
         {#each EMBERS as e}
-          <span class="emb" style="left:{28 + e.dx}px;top:22px;--ex:{e.ex};--ed:{e.ed};--edl:{e.edl}"></span>
+          <span
+            class="emb"
+            class:tip={e.tip}
+            style="left:{e.left}px;top:16px;--ex:{e.ex};--ed:{e.ed};--edl:{e.edl}"
+          ></span>
         {/each}
       {/if}
-      <svg class="flm" width="58" height="70" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235" />
-      </svg>
+      <span class="flm">
+        <IconoRacha name="flame" size={62} crystal />
+      </span>
     </span>
     <span class="nw"><span class="nn">{shownStreak}</span></span>
-    <small>{shownStreak === 1 ? 'día' : 'días'}</small>
   </div>
+  <div class="aunit">{shownStreak === 1 ? 'día seguido' : 'días seguidos'}</div>
   <div class="best">{sinceText}</div>
-  <div class="chip-wrap">
+
+  <div class="chips">
     {#if effState === 'urgent'}
-      <span class="chip bad"><IconoRacha name="warn" size={15} stroke="var(--on)" />Último plazo: {track.urgent && track.urgent.left <= 1 ? 'hoy' : 'mañana'}</span>
+      <span class="stchip bad">
+        <IconoRacha name="warn" size={15} stroke="var(--on)" />
+        Plazo: {track.urgent && track.urgent.left <= 1 ? 'hoy' : 'mañana'}
+      </span>
     {:else if effState === 'tope'}
-      <span class="chip warn"><IconoRacha name="lock" size={15} />Sin días libres hasta el {Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</span>
+      <span class="stchip warn">
+        <IconoRacha name="lock" size={15} />
+        Sin libres hasta el {Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}
+      </span>
     {:else if effState === 'debt'}
-      <span class="chip warn"><IconoRacha name="moon" size={15} />Día libre · debes {fmtMin(track.owe, true)}</span>
+      <span class="stchip warn">
+        <IconoRacha name="moon" size={15} />
+        Día libre · faltan {fmtMin(track.owe, true)}
+      </span>
     {:else if effState === 'lit'}
-      <span class="chip lit"><IconoRacha name="flame" size={15} stroke="var(--on)" />Encendida hoy</span>
+      <span class="stchip lit">
+        <IconoRacha name="flame" size={15} stroke="var(--on)" fill="rgba(255,255,255,.24)" />
+        Encendida hoy
+      </span>
     {:else}
-      <span class="chip ok"><IconoRacha name="check" size={15} stroke="var(--on)" />Al día</span>
+      <span class="stchip ok">
+        <IconoRacha name="check" size={15} stroke="var(--on)" />
+        Al día · falta poco
+      </span>
+    {/if}
+    {#if isRecord}
+      <span class="stchip rec">
+        <IconoRacha name="star" size={14} stroke="var(--amk)" fill="var(--am)" />
+        Récord
+      </span>
     {/if}
   </div>
 </div>
 
-<div class="msg gin">
-  {#if effState === 'urgent' && track.urgent}
-    Al día libre del <b class="a">{freeDayName(track.urgent.day, true)}</b> le faltan <b class="r">{fmtMin(track.urgent.owe, true)}</b> y su plazo acaba <b class="r">{track.urgent.left <= 1 ? 'hoy' : 'mañana'}</b>. Si no lo recuperas, la racha se rompe.
-  {:else if effState === 'tope'}
-    Has usado tus <b class="a">2 días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b>, la racha se rompe.{#if lastOpen} Aún debes <b class="a">{fmtMin(track.owe, true)}</b> hasta el <b>{freeDayName(lastOpen.deadline, false)}</b>.{/if}
-  {:else if effState === 'debt' && track.open.length}
-    {@const f = track.open[0]}
-    El <b class="a">{freeDayName(f.day, true)}</b> no llegaste: usaste un día libre. Recupera <b class="a">{fmtMin(f.owe, true)}</b> antes del <b>{freeDayName(f.deadline, false)}</b> {isPlay ? 'jugando' : 'leyendo'} por encima de la meta, poco a poco.
-  {:else if effState === 'lit'}
-    Racha encendida. Hoy ya has cumplido. Lo que {isPlay ? 'juegues' : 'leas'} de más <b>no se guarda</b> para otro día.
-  {:else if pending}
-    Meta de hoy alcanzada. Encendiendo la racha de {col.name}…
-  {:else}
-    Vas al día. Te faltan <b>{fmtMin(leftMeta, true)}</b> de {col.name} para encender la racha de hoy.
-  {/if}
+<div class="msg glass-in">
+  <div>
+    {#if effState === 'urgent' && track.urgent}
+      Te quedan <b class="r">{fmtMin(track.urgent.owe, true)}</b> para cubrir el día libre del <b class="a">{freeDayName(track.urgent.day, true)}</b>. El plazo acaba <b class="r">{track.urgent.left <= 1 ? 'hoy' : 'mañana'}</b>.
+    {:else if effState === 'tope'}
+      Has usado tus <b class="a">2 días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b> la racha se corta.{#if track.owe > 0} Debes <b class="a">{fmtMin(track.owe, true)}</b> en total.{/if}
+    {:else if effState === 'debt' && track.open.length}
+      {@const f = track.open[0]}
+      El <b class="a">{freeDayName(f.day, true)}</b> usaste un día libre. Recupera <b class="a">{fmtMin(f.owe, true)}</b> antes del <b>{freeDayName(f.deadline, false)}</b> {isPlay ? 'jugando' : 'leyendo'} por encima de tu meta.
+    {:else if effState === 'lit'}
+      Hoy ya has cumplido tu meta de <b>{fmtGoal(track.goal)}</b>. Lo que {isPlay ? 'juegues' : 'leas'} de más no se acumula para otros días.
+    {:else if pending}
+      Meta de hoy alcanzada. Encendiendo la racha de {col.name}…
+    {:else}
+      Vas al día. Te faltan <b>{fmtMin(leftMeta, true)}</b> hoy para encender la racha y sumar <b>{shownStreak + 1} {shownStreak + 1 === 1 ? 'día' : 'días'}</b>.
+    {/if}
+  </div>
 </div>
 
-<div class="tday gin">
-  <div class="row">
-    <span class="k">Hoy · {freeDayName(today, true)}</span>
-    <span class="k">meta {fmtGoal(track.goal)}{#if track.nextGoal !== track.goal && track.nextGoal > 0} · mañana {fmtGoal(track.nextGoal)}{/if}</span>
+<div class="tday glass-in">
+  <div class="r1">
+    <b class="big">{fmtMin(Math.round(track.today), true)} <small>de {fmtGoal(track.goal)}</small></b>
+    <span class="dt">Hoy · {freeDayName(today, false)}{#if track.nextGoal !== track.goal && track.nextGoal > 0} · mañana {fmtGoal(track.nextGoal)}{/if}</span>
   </div>
-  <div class="big">{fmtMin(Math.round(track.today), true)} <small>de {fmtGoal(track.goal)}</small></div>
   <div class="tbar">
-    {#if needFree > 0}
-      <i class="tz" style="left:{pct(Math.max(goal, todayShown))};width:{pct(needFree)}"></i>
-    {/if}
-    <i class="tf" style="width:{pct(todayShown)}"></i>
+    <div class="tbar-track">
+      {#if tzWidthPct > 0.2}
+        <i class="tz" style="left:{tzLeftPct.toFixed(2)}%;width:{tzWidthPct.toFixed(2)}%"></i>
+      {/if}
+      <i class="tf" style="width:{pct(todayShown)}"></i>
+    </div>
     <i class="tm" style="left:{pct(goal)}"></i>
   </div>
   <div class="sub">
     {#if track.done && !pending}
-      Meta cumplida{#if gaveToday > 0} · <b>{fmtMin(gaveToday, true)}</b> de más ya van al día libre{:else if track.open.length} · faltan <b>{fmtMin(track.owe, true)}</b> para el día libre{/if}
+      Meta cumplida{#if gaveToday > 0} · <b>+{fmtMin(gaveToday, true)}</b> van al día libre{:else if track.open.length} · faltan <b>{fmtMin(track.owe, true)}</b> del día libre{:else if extraToday > 0} · <b>+{fmtMin(extraToday, true)}</b> de más hoy{/if}
     {:else if pending}
       Meta de hoy cumplida
     {:else}
-      Faltan <b>{fmtMin(leftMeta, true)}</b> para la meta{#if needFree > 0} y <b>{fmtMin(needFree, true)}</b> más para el día libre{/if}
+      Faltan <b>{fmtMin(leftMeta, true)}</b> hoy {#if needFree > 0}y <b>{fmtMin(needFree, true)}</b> del día libre{:else}para encender la racha{/if}
     {/if}
   </div>
 </div>
 
-<div class="vline"></div>
-
 <style>
-  .k {
+  .aura {
+    position: absolute;
+    left: 50%;
+    top: 56px;
+    width: 300px;
+    height: 220px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--v1) 24%, transparent),
+      color-mix(in srgb, var(--v2) 10%, transparent) 48%,
+      transparent 74%
+    );
+  }
+  :global(#stage[data-theme='dark']) .aura {
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--v1) 32%, transparent),
+      color-mix(in srgb, var(--v2) 14%, transparent) 50%,
+      transparent 74%
+    );
+  }
+
+  .hero {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    animation: fade var(--d-3) var(--e-soft) both;
+  }
+  .kicker {
     font-size: var(--t-xs);
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink-2);
   }
-  .gin {
-    background: var(--glass-in);
-    border-radius: var(--r-m);
-    box-shadow: inset 0 0 0 1px var(--line);
-  }
-  .hero {
-    position: absolute;
-    left: 28px;
-    top: 24px;
-    width: 320px;
-    animation: fade 0.3s ease 0.05s both;
-  }
-  .hero .n {
+  .anum {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
+    justify-content: center;
     gap: 10px;
-    margin-top: 6px;
+    margin-top: 4px;
   }
   .flm-wrap {
     position: relative;
-    display: block;
-    width: 58px;
-    height: 70px;
-    margin-bottom: 14px;
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 72px;
     flex: none;
   }
   .flm {
     display: block;
-    width: 58px;
-    height: 70px;
-    stroke: var(--c);
-    fill: color-mix(in srgb, var(--c) 16%, transparent);
-    transform-origin: 50% 90%;
-    animation: flick2 1.6s ease-in-out infinite;
-    will-change: transform;
-    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--c) 60%, transparent));
+    transform-origin: 50% 85%;
   }
   .emb {
     position: absolute;
@@ -181,87 +230,109 @@
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: var(--c);
-    box-shadow: 0 0 6px var(--c);
+    background: var(--v1);
+    box-shadow: 0 0 6px var(--v1);
     pointer-events: none;
     opacity: 0;
     animation: embr var(--ed) ease-out var(--edl) infinite;
   }
+  .emb.tip {
+    background: var(--fl-tip);
+    box-shadow: 0 0 6px var(--fl-tip);
+  }
   .nw {
     display: inline-block;
-    height: 104px;
+    height: 92px;
     overflow: hidden;
     vertical-align: bottom;
   }
   .nn {
     display: block;
-    font-size: 104px;
-    line-height: 104px;
+    font-size: 92px;
+    line-height: 92px;
     font-weight: 800;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
-    background: linear-gradient(120deg, var(--ci), var(--c2));
+    background: var(--r-gf);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
-  .hero .n small {
-    font-size: 26px;
+  :global(#stage[data-theme='dark']) .nn {
+    background: linear-gradient(125deg, #ffffff 10%, var(--g1) 52%, var(--v1));
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  .aunit {
+    font-size: var(--t-xl);
     font-weight: 800;
+    line-height: 1.1;
     color: var(--ink-2);
-    padding-bottom: 16px;
   }
-  .hero .best {
+  .best {
     font-size: var(--t-s);
+    font-weight: 500;
+    line-height: 1.25;
     color: var(--ink-2);
+  }
+  .chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
     margin-top: 4px;
-    font-weight: 600;
   }
-  .chip-wrap {
-    margin-top: 12px;
-  }
-  .chip {
+  .stchip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 30px;
-    padding: 0 12px;
+    height: 32px;
+    padding: 0 13px;
     border-radius: var(--r-pill);
     font-size: var(--t-s);
     font-weight: 800;
-    color: var(--on);
-    background: var(--c-fill);
     white-space: nowrap;
-    box-shadow: none;
-    cursor: default;
   }
-  .chip.lit {
-    background: var(--c-fill);
+  .stchip.lit {
+    background: var(--r-gf);
+    color: var(--on);
+    box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--f2) 75%, black);
   }
-  .chip.warn {
+  .stchip.ok {
+    background: var(--ok-f);
+    color: var(--on);
+  }
+  .stchip.warn {
     background: var(--am-soft);
     color: var(--amk);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--am) 60%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--am) 62%, transparent);
   }
-  .chip.bad {
+  .stchip.bad {
     background: var(--bad-f);
     color: var(--on);
   }
+  .stchip.rec {
+    background: var(--am-soft);
+    color: var(--amk);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--am) 70%, transparent);
+  }
+
   .msg {
-    position: absolute;
-    left: 28px;
-    top: 238px;
-    width: 320px;
-    padding: 14px 16px;
-    box-sizing: border-box;
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
     font-size: var(--t-m);
-    line-height: 1.45;
-    font-weight: 600;
+    line-height: 1.38;
+    font-weight: 500;
     color: var(--ink);
-    animation: fade 0.3s ease 0.12s both;
+    animation: fade var(--d-3) var(--e-soft) 80ms both;
   }
   .msg b {
-    color: var(--ci);
+    font-weight: 800;
+    color: var(--fi);
   }
   .msg b.a {
     color: var(--amk);
@@ -269,110 +340,114 @@
   .msg b.r {
     color: var(--badk);
   }
+
   .tday {
-    position: absolute;
-    left: 28px;
-    top: 404px;
-    width: 320px;
-    height: 124px;
-    padding: 14px 16px;
-    box-sizing: border-box;
-    animation: fade 0.3s ease 0.18s both;
+    position: relative;
+    z-index: 1;
+    flex: none;
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: fade var(--d-3) var(--e-soft) 140ms both;
   }
-  .tday .row {
+  .r1 {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 8px;
   }
-  .tday .big {
-    font-size: var(--t-2xl);
+  .big {
+    font-size: var(--t-xl);
     font-weight: 800;
+    line-height: 1.1;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
-  .tday .big small {
-    font-size: var(--t-m);
-    color: var(--ink-2);
+  .big small {
+    font-size: var(--t-s);
     font-weight: 700;
+    color: var(--ink-2);
+  }
+  .dt {
+    font-size: var(--t-s);
+    font-weight: 700;
+    color: var(--ink-2);
+    white-space: nowrap;
   }
   .tbar {
     position: relative;
-    height: 16px;
+    height: 14px;
     border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--ink-3) 18%, transparent);
-    margin: 10px 0 8px;
-    overflow: visible;
+    background: color-mix(in srgb, var(--ink-3) 16%, transparent);
   }
-  .tbar .tf {
+  .tbar-track {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+  }
+  .tf {
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
     border-radius: var(--r-pill);
-    background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 62%, white));
+    background: linear-gradient(90deg, var(--v2), var(--v1));
+    box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--v1) 60%, transparent);
     transform-origin: 0 50%;
-    transition: width 0.6s var(--e-soft);
-    animation: barin 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both;
+    transition: width 560ms var(--e-pour);
+    animation: barin 650ms var(--e-pour) 140ms both;
   }
-  .tbar .tz {
+  .tz {
     position: absolute;
     top: 0;
     bottom: 0;
-    border-radius: 0 999px 999px 0;
+    border-radius: 0 var(--r-pill) var(--r-pill) 0;
     background: var(--hatch);
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--am) 60%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--am) 68%, transparent);
   }
-  .tbar .tm {
+  .tm {
     position: absolute;
-    top: -5px;
-    bottom: -5px;
+    top: -4px;
+    bottom: -4px;
     width: 3px;
     border-radius: 2px;
     background: var(--ink);
+    transform: translateX(-50%);
+    pointer-events: none;
   }
-  .tday .sub {
+  .sub {
     font-size: var(--t-s);
+    font-weight: 500;
+    line-height: 1.3;
     color: var(--ink-2);
-    font-weight: 600;
   }
-  .tday .sub b {
+  .sub b {
+    font-weight: 800;
     color: var(--ink);
-  }
-  .vline {
-    position: absolute;
-    left: 372px;
-    top: 24px;
-    bottom: 24px;
-    width: 1px;
-    background: var(--line);
   }
 
   @keyframes fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
   }
   @keyframes barin {
     from { transform: scaleX(0); }
   }
-  @keyframes flick2 {
-    0%, 100% { transform: scale(1, 1) rotate(0); }
-    25% { transform: scale(0.94, 1.08) rotate(-4deg); }
-    50% { transform: scale(1.05, 0.95) rotate(2deg); }
-    75% { transform: scale(0.97, 1.05) rotate(4deg); }
-  }
   @keyframes embr {
-    0% { opacity: 0; transform: translate(0, 0) scale(1); }
-    20% { opacity: 1; }
-    100% { opacity: 0; transform: translate(var(--ex), -60px) scale(0.3); }
+    0% { opacity: 0; transform: translate(0, 0) scale(0.9); }
+    22% { opacity: 0.9; }
+    100% { opacity: 0; transform: translate(var(--ex), -52px) scale(0.2); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .hero, .msg, .tday, .tbar .tf {
+    .hero,
+    .msg,
+    .tday,
+    .tf,
+    .emb {
       animation: none !important;
       transition: none !important;
-    }
-    .flm, .emb {
-      animation: none !important;
     }
   }
 </style>

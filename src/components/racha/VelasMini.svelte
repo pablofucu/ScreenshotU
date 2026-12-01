@@ -1,26 +1,25 @@
 <script lang="ts">
-  // Mini velas de los últimos 7 días para la tarjeta de Inicio: barras por capas (leído, de más,
-  // recuperado y por recuperar), llama encima de los días cumplidos y luna en los días libres.
+  // Mini velas de los últimos 7 días para la tarjeta de Inicio: barras soldadas dentro de
+  // cápsula interior sin costuras, llama en días cumplidos y luna en días libres.
   import { dayDate, type WeekDay } from '../../lib/readgoals';
 
   let { week, goal, pending = false }: { week: WeekDay[]; goal: number; pending?: boolean } = $props();
 
   const H = 78;
-  // Alto útil del relleno: deja sitio arriba para la llama o la luna sin salirse del tubo.
-  const MAX_H = H - 19;
+  const WELL_H = H - 4; // inset 2px arriba y abajo
+  const MAX_H = WELL_H - 17; // deja hueco arriba para llama o luna
   const DI = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
   const FLAME_D = 'M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235';
   const MOON_D = 'M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z';
 
   interface Layer {
     cls: 'b' | 'x' | 'xu' | 'p' | 'o';
-    bottom: number;
     height: number;
     delay: number;
+    topCap: boolean;
   }
 
   const refGoal = $derived(goal > 0 ? goal : (week.find((w) => w.goal > 0)?.goal ?? 0));
-  // Escala como en la pantalla de racha: la meta queda a 1/1.6 del alto salvo que algún día suba más.
   const scale = $derived.by(() => {
     if (refGoal <= 0) return 0;
     let hi = 1.6 * refGoal;
@@ -37,24 +36,30 @@
       const exMin = Math.max(0, w.min - g);
       const usedMin = Math.min(exMin, Math.max(0, w.gave));
       const freeExMin = Math.max(0, exMin - usedMin);
-      raw.push({ cls: 'b', h: bMin * scale, delay: 0.35 + i * 0.05 });
-      if (freeExMin > 0) raw.push({ cls: 'x', h: freeExMin * scale, delay: 0.6 + i * 0.05 });
-      if (usedMin > 0) raw.push({ cls: 'xu', h: usedMin * scale, delay: 0.7 + i * 0.05 });
+      raw.push({ cls: 'b', h: bMin * scale, delay: 0.16 + i * 0.045 });
+      if (freeExMin > 0) raw.push({ cls: 'x', h: freeExMin * scale, delay: 0.36 + i * 0.045 });
+      if (usedMin > 0) raw.push({ cls: 'xu', h: usedMin * scale, delay: 0.44 + i * 0.045 });
       if (w.free) {
-        if (w.free.paid > 0) raw.push({ cls: 'p', h: w.free.paid * scale, delay: 0.95 });
-        if (w.free.owe > 0) raw.push({ cls: 'o', h: w.free.owe * scale, delay: 0.85 });
+        if (w.free.paid > 0) raw.push({ cls: 'p', h: w.free.paid * scale, delay: 0.56 });
+        if (w.free.owe > 0) raw.push({ cls: 'o', h: w.free.owe * scale, delay: 0.42 });
       }
     }
-    const layers: Layer[] = [];
+    const kept: Array<{ cls: Layer['cls']; h: number; delay: number }> = [];
     let bot = 0;
     for (const r of raw) {
       const h = Math.min(r.h, MAX_H - bot);
       if (h > 0.5) {
-        layers.push({ cls: r.cls, bottom: bot, height: h, delay: r.delay });
+        kept.push({ cls: r.cls, h, delay: r.delay });
         bot += h;
       }
     }
-    const topPx = layers.length ? layers[layers.length - 1].bottom + layers[layers.length - 1].height : 0;
+    const layers: Layer[] = kept.map((r, idx) => ({
+      cls: r.cls,
+      height: r.h,
+      delay: r.delay,
+      topCap: idx === kept.length - 1,
+    }));
+    const topPx = bot;
     const lit = w.met && !(w.today && pending) && topPx >= 2;
     const moon = !lit && !!w.free;
     const wait = !lit && !w.free && w.today;
@@ -81,28 +86,31 @@
   {#each cols as c (c.w.day)}
     <div class="col" class:td={c.w.today}>
       <div class="mtb" class:met={c.lit} data-lit={c.w.today ? '' : undefined}>
-        {#each c.layers as lay, li}
-          <i
-            class={lay.cls}
-            class:lo={li === 0}
-            class:hi={li === c.layers.length - 1}
-            style="bottom:{lay.bottom.toFixed(1)}px;height:{lay.height.toFixed(1)}px;--d:{lay.delay.toFixed(2)}s"
-          ></i>
-        {/each}
+        <div class="mtb-well">
+          <div class="mstack">
+            {#each c.layers as lay, li (li)}
+              <i
+                class={lay.cls}
+                class:hi={lay.topCap}
+                style="height:{lay.height.toFixed(1)}px;--d:{lay.delay.toFixed(2)}s"
+              ></i>
+            {/each}
+          </div>
+        </div>
         {#if c.lit}
-          <span class="cnd top-ic on flame" style="bottom:{(c.topPx + 3).toFixed(1)}px;--ig:{(c.w.today ? 0.1 : 0.55 + c.i * 0.08).toFixed(2)}s">
+          <span class="cnd top-ic on flame" style="bottom:{(2 + c.topPx + 3).toFixed(1)}px;--ig:{(c.w.today ? 0.1 : 0.48 + c.i * 0.05).toFixed(2)}s">
             <svg width="12" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="--fd:{c.fd}s;--fdl:{c.fdl}s">
               <path d={FLAME_D} />
             </svg>
           </span>
         {:else if c.moon}
-          <span class="top-ic moon on" style="bottom:{c.moonBot.toFixed(1)}px;--ig:{(0.65 + c.i * 0.08).toFixed(2)}s">
+          <span class="top-ic moon on" style="bottom:{(2 + c.moonBot).toFixed(1)}px;--ig:{(0.55 + c.i * 0.05).toFixed(2)}s">
             <svg width="11" height="13" viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="--fdl:{c.fdl}s">
               <path d={MOON_D} />
             </svg>
           </span>
         {:else if c.wait}
-          <span class="top-ic wait on" style="bottom:{c.goalBot.toFixed(1)}px;--ig:0.85s">
+          <span class="top-ic wait on" style="bottom:{(2 + c.goalBot).toFixed(1)}px;--ig:0.65s">
             <svg width="12" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <path d={FLAME_D} />
             </svg>
@@ -112,7 +120,7 @@
       <span>{c.letter}</span>
     </div>
   {/each}
-  <i class="meta" style="bottom:{(19 + goalPx).toFixed(1)}px"></i>
+  <i class="meta" style="bottom:{(20 + goalPx).toFixed(1)}px"></i>
 </div>
 
 <style>
@@ -125,25 +133,25 @@
   .col.td .mtb{box-shadow:inset 0 0 0 2px var(--c);animation:vpulse 2.2s ease-in-out infinite}
   .mtb.met{box-shadow:inset 0 0 0 1px var(--line),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .col.td .mtb.met{box-shadow:inset 0 0 0 2px var(--c),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
-  .mtb>i{position:absolute;left:2px;right:2px;display:block;translate:0 -2px;border:0 solid transparent;border-top-width:1px;
-    background-clip:padding-box;border-radius:1px;box-sizing:border-box;animation:vgrow .55s cubic-bezier(.2,.8,.2,1) var(--d) both}
-  .mtb>i.lo{border-top-width:0;border-bottom-left-radius:5px;border-bottom-right-radius:5px}
-  .mtb>i.hi{border-top-left-radius:5px;border-top-right-radius:5px}
-  .mtb .b{background:linear-gradient(0deg,var(--c),color-mix(in srgb,var(--c) 62%,white))}
-  :global(#stage[data-theme='dark']) .mtb .b{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 85%,black),var(--c))}
-  .mtb .x{background:color-mix(in srgb,var(--c) 20%,var(--tint-base));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 70%,transparent)}
-  .mtb .xu{background:color-mix(in srgb,var(--am) 30%,var(--tint-base));box-shadow:inset 0 0 0 1.5px var(--am)}
-  .mtb .p{background:linear-gradient(0deg,var(--am),var(--am2))}
-  .mtb .o{background:var(--hatch);box-shadow:inset 0 0 0 1.5px var(--am)}
-  .meta{position:absolute;left:-4px;right:-4px;height:0;border-top:2px dashed color-mix(in srgb,var(--ink-2) 60%,transparent);z-index:2;pointer-events:none}
+  .mtb-well{position:absolute;inset:2px;border-radius:5px;overflow:hidden}
+  .mstack{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column-reverse}
+  .mstack>i{width:100%;flex:none;display:block;animation:vgrow .48s cubic-bezier(.22,1,.36,1) var(--d) both}
+  .mstack>i.hi{border-radius:4px 4px 0 0}
+  .mstack .b{background:linear-gradient(0deg,var(--c2,var(--c)),var(--c) 72%,color-mix(in srgb,var(--c) 72%,white))}
+  :global(#stage[data-theme='dark']) .mstack .b{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 80%,black),var(--c))}
+  .mstack .x{background:color-mix(in srgb,var(--c) 26%,var(--tint-base));box-shadow:inset 0 -1px 0 rgba(255,255,255,.7),inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent)}
+  .mstack .xu{background:linear-gradient(0deg,color-mix(in srgb,var(--am) 86%,#b45309),var(--am));box-shadow:inset 0 -1px 0 rgba(255,255,255,.65)}
+  .mstack .p{background:linear-gradient(0deg,color-mix(in srgb,var(--am) 86%,#b45309),var(--am2,var(--am)))}
+  .mstack .o{background:var(--hatch);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--am) 78%,transparent)}
+  .meta{position:absolute;left:-4px;right:-4px;height:0;border-top:2px dashed color-mix(in srgb,var(--ink-2) 55%,transparent);z-index:2;pointer-events:none}
   .top-ic{position:absolute;left:50%;z-index:5;pointer-events:none;transform:translateX(-50%);transform-origin:50% 100%}
   .top-ic svg{display:block;overflow:visible}
-  .cnd svg{stroke:var(--c);fill:color-mix(in srgb,var(--c) 28%,var(--tint-base));transform-origin:50% 95%;
-    animation:vflick var(--fd,1.4s) ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 70%,transparent))}
+  .cnd svg{stroke:var(--c);fill:color-mix(in srgb,var(--c) 24%,var(--tint-base));transform-origin:50% 95%;
+    animation:vflick var(--fd,1.4s) ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 65%,transparent))}
   .top-ic.moon svg{stroke:var(--am);fill:color-mix(in srgb,var(--am) 28%,var(--tint-base));
     animation:vbob 3s ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--am) 55%,transparent))}
   .top-ic.wait svg{stroke:var(--c);fill:none;opacity:.55;stroke-dasharray:3 3;animation:vbreath 2.4s ease-in-out infinite}
-  .top-ic.on{animation:vign .45s cubic-bezier(.34,1.4,.64,1) var(--ig,0s) both}
+  .top-ic.on{animation:vign .42s cubic-bezier(.34,1.32,.64,1) var(--ig,0s) both}
   @keyframes vgrow{from{clip-path:inset(100% 0 0 0)}}
   @keyframes vign{0%{opacity:0;transform:translateX(-50%) scale(0)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
   @keyframes vflick{0%,100%{transform:scale(1,1) rotate(0)}25%{transform:scale(.94,1.08) rotate(-4deg)}50%{transform:scale(1.05,.95) rotate(2deg)}75%{transform:scale(.97,1.05) rotate(4deg)}}

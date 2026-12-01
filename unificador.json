@@ -4416,6 +4416,86 @@
           }
         }
       ]
+    },
+    {
+      "key": "IND",
+      "name": "Interfaz nueva de rachas",
+      "goal": "Cambiar la pantalla de rachas por el diseño nuevo de mejoras",
+      "icon": "🔥",
+      "color": 4,
+      "created": "2026-12-01T13:35:26+01:00",
+      "by": "claude",
+      "next_id": 4,
+      "phases": [
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "IND-1",
+              "title": "Copiar los componentes nuevos de rachas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T13:35:30+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T13:36:56+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Copiados los 7 componentes nuevos de rachas desde Descargas/mejoras (Streak.svelte conserva CRLF); arreglado un tipo en VelasSemana y un espacio que faltaba en RachaHero. Vista con ?mock sin errores de consola."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-01T13:36:56+01:00",
+              "result": "Copiados los 7 componentes nuevos de rachas desde Descargas/mejoras (Streak.svelte conserva CRLF); arreglado un tipo en VelasSemana y un espacio que faltaba en RachaHero. Vista con ?mock sin errores de consola."
+            },
+            {
+              "id": "IND-2",
+              "title": "Comprobar con npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T13:36:56+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check: 0 errores, 0 avisos"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "result": "npm run check: 0 errores, 0 avisos",
+              "updated": "2026-12-01T13:36:56+01:00"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-01T13:36:56+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Publicación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "IND-3",
+              "title": "Sacar versión en GitHub",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -5378,7 +5458,15 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🔥 Interfaz nueva de rachas: Implementación",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-01T13:36:56+01:00",
+      "ref": "IND/Implementación"
+    }
+  ],
   "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",
   "versions": [
     {
