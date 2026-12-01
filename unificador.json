@@ -4675,7 +4675,7 @@
       "color": 6,
       "created": "2026-12-01T21:51:11+01:00",
       "by": "claude",
-      "next_id": 7,
+      "next_id": 8,
       "phases": [
         {
           "name": "Propuestas",
@@ -4708,11 +4708,33 @@
               "id": "AN-2",
               "title": "Elegir estilo",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "decidir"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:08:15+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:08:15+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Elegido Cristal elástico por defecto; Burbuja como opción en Ajustes"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-01T22:08:15+01:00",
+              "result": "Elegido Cristal elástico por defecto; Burbuja como opción en Ajustes"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-01T22:08:15+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Implementación",
@@ -4722,36 +4744,145 @@
               "id": "AN-3",
               "title": "Tokens y utilidades de movimiento",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:17:20+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:17:21+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "src/lib/motion.ts con el fantasma (inset en Cristal, círculo en Burbuja), jelly, onda y tope; ajuste motionStyle en el núcleo con prueba"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-01T22:17:21+01:00",
+              "result": "src/lib/motion.ts con el fantasma (inset en Cristal, círculo en Burbuja), jelly, onda y tope; ajuste motionStyle en el núcleo con prueba"
             },
             {
               "id": "AN-4",
               "title": "Transiciones de pantalla y volver",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:17:20+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:17:21+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "go() guarda el origen; intro() abre con el panel que crece y vuelve encogiéndolo hasta la casilla; probado en el navegador (Inicio > Racha y vuelta)"
+                },
+                {
+                  "at": "2026-12-01T22:17:35+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "go() guarda el origen; intro() abre con el panel que crece y vuelve encogiéndolo hasta la casilla. Comprobado en el navegador con capturas a mitad (Inicio > Racha y vuelta)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-01T22:17:35+01:00",
+              "result": "go() guarda el origen; intro() abre con el panel que crece y vuelve encogiéndolo hasta la casilla. Comprobado en el navegador con capturas a mitad (Inicio > Racha y vuelta)"
             },
             {
               "id": "AN-5",
               "title": "Foco y pulsación de iconos y juegos",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:17:20+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:17:22+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Foco: Cristal levanta 5 px; Burbuja gelatina y onda. Pulsar y tope con aplastado en Burbuja"
+                },
+                {
+                  "at": "2026-12-01T22:17:35+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Foco: Cristal levanta 5 px; Burbuja gelatina y onda; pulsar y tope aplastan en Burbuja. Comprobado en el navegador, sin errores en consola"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-01T22:17:35+01:00",
+              "result": "Foco: Cristal levanta 5 px; Burbuja gelatina y onda; pulsar y tope aplastan en Burbuja. Comprobado en el navegador, sin errores en consola"
             },
             {
               "id": "AN-6",
               "title": "Comprobar con npm run check",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:17:21+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:17:22+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check 0 errores; cargo test -p visor-core 343 ok; sin errores en consola"
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "updated": "2026-12-01T22:17:22+01:00",
+              "result": "npm run check 0 errores; cargo test -p visor-core 343 ok; sin errores en consola"
+            },
+            {
+              "id": "AN-7",
+              "title": "Ajuste para el modo Burbuja",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-01T22:17:20+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-01T22:17:22+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Ajustes > Apariencia > Estilo de movimiento (Cristal elástico / Burbuja); probado: burbuja de Logros llena la pantalla"
+                },
+                {
+                  "at": "2026-12-01T22:17:35+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Ajustes > Apariencia > Estilo de movimiento (Cristal elástico / Burbuja). Comprobado: la fila sale y con Burbuja la burbuja de Logros llena la pantalla"
+                }
+              ],
+              "cat": "codigo",
+              "by": "claude",
+              "updated": "2026-12-01T22:17:35+01:00",
+              "result": "Ajustes > Apariencia > Estilo de movimiento (Cristal elástico / Burbuja). Comprobado: la fila sale y con Burbuja la burbuja de Logros llena la pantalla"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-01T22:17:22+01:00",
+            "seen": true
+          }
         }
       ]
     }
@@ -5705,7 +5836,13 @@
         }
       ],
       "recommend": 1,
-      "answer": null,
+      "answer": {
+        "option": 1,
+        "text": "Cristal elástico, y además una opción en Ajustes para activar el modo Burbuja",
+        "by": "persona",
+        "at": "2026-12-01T22:08:14+01:00",
+        "seen": true
+      },
       "by": "claude",
       "created": "2026-12-01T22:02:47+01:00"
     }
@@ -5827,6 +5964,20 @@
       "by": "claude",
       "at": "2026-12-01T21:54:03+01:00",
       "ref": "IMC/Implementación"
+    },
+    {
+      "text": "🎬 Animaciones nuevas: Propuestas",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-01T22:08:15+01:00",
+      "ref": "AN/Propuestas"
+    },
+    {
+      "text": "🎬 Animaciones nuevas: Implementación",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-01T22:17:22+01:00",
+      "ref": "AN/Implementación"
     }
   ],
   "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",

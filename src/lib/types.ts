@@ -105,6 +105,8 @@ export interface Config {
   titlesZoom: number;
   /** Estilo de la pestaña de las colecciones: Aurora o multicolor armonizada. */
   collectionsStyle: 'aurora' | 'multi';
+  /** Estilo de movimiento: Cristal elástico (por defecto) o Burbuja. */
+  motionStyle: 'cristal' | 'burbuja';
   /** «Mi lista · Juegos parados»: avisar de los juegos en «Jugando» sin jugar desde hace `listStalledDays` días. */
   listStalled: boolean;
   /** Días sin jugar (7 a 180). */

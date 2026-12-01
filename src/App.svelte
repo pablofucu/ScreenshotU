@@ -7,6 +7,7 @@
   import { buildBackground } from './lib/bg';
   import { lerpH, rbGrad, variablesCSS } from './lib/atmos';
   import { parallaxFor } from './lib/juice';
+  import { leaveMs, motionOn } from './lib/motion';
   import { IS_TABLET } from './lib/backend';
   import { lastSyncLabel, remoteStatus } from './lib/remote/status.svelte';
   const RBY = rbGrad('180deg');
@@ -177,6 +178,8 @@
     node.removeAttribute('id');
     node.classList.add('leaving');
     if (!app.anim || IS_TABLET || calm()) return { duration: 0 };
+    // Cristal y Burbuja: la que se va se queda entera hasta que el fantasma la tapa (al volver, se apaga enseguida).
+    if (motionOn()) return app.anim === 'fwd' ? { duration: leaveMs('fwd') } : { duration: leaveMs('back'), css: (t) => `opacity:${t.toFixed(3)}` };
     return { duration: 220, css: (t) => `opacity:${Math.min(1, t / 0.6).toFixed(3)}` };
   }
   function modalOut(_node: Element): TransitionConfig {
@@ -219,7 +222,7 @@
 <svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={onKeyDown} onkeyup={learnKeydown} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} style="transform:translate({ox}px,{oy}px) scale({sc});{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
+<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : app.config.motionStyle ?? 'cristal'} style="transform:translate({ox}px,{oy}px) scale({sc});{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
   <div class="bg">
     {@html bg.blobs}
     <div class="bg-layer bg-ghosts" style="transform:translate3d({bgPar.gx}px,{bgPar.gy}px,0)">{@html bg.ghosts}</div>

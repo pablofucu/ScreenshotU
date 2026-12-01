@@ -162,6 +162,8 @@ pub struct Config {
     pub titles_zoom: u8,
     /// Estilo de la pestana de las colecciones: "aurora" (por defecto) | "multi" (multicolor armonizada).
     pub collections_style: String,
+    /// Estilo de movimiento de la interfaz: "cristal" (por defecto) | "burbuja".
+    pub motion_style: String,
     /// «Mi lista · Juegos parados»: avisar de los juegos en «Jugando» que llevan tiempo sin jugarse.
     pub list_stalled: bool,
     /// Dias sin jugar para considerar un juego parado (7 a 180).
@@ -271,6 +273,7 @@ impl Default for Config {
             titles_order: Default::default(),
             titles_zoom: 0,
             collections_style: "aurora".into(),
+            motion_style: "cristal".into(),
             list_stalled: true,
             list_stalled_days: 30,
             list_stalled_action: "ask".into(),
@@ -315,6 +318,9 @@ impl Config {
         c.titles_zoom = c.titles_zoom.min(3);
         if !["aurora", "multi"].contains(&c.collections_style.as_str()) {
             c.collections_style = "aurora".into();
+        }
+        if !["cristal", "burbuja"].contains(&c.motion_style.as_str()) {
+            c.motion_style = "cristal".into();
         }
         c.list_stalled_days = c.list_stalled_days.clamp(7, 180);
         if !["ask", "pending", "dropped"].contains(&c.list_stalled_action.as_str()) {
@@ -471,6 +477,17 @@ mod tests {
         assert_eq!(Config::load(&p).collections_style, "multi");
         fs::write(&p, r#"{"collectionsStyle":"raro"}"#).unwrap();
         assert_eq!(Config::load(&p).collections_style, "aurora");
+    }
+
+    #[test]
+    fn motion_style_defaults_to_cristal_and_rejects_unknown() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("config.json");
+        assert_eq!(Config::load(&p).motion_style, "cristal");
+        fs::write(&p, r#"{"motionStyle":"burbuja"}"#).unwrap();
+        assert_eq!(Config::load(&p).motion_style, "burbuja");
+        fs::write(&p, r#"{"motionStyle":"raro"}"#).unwrap();
+        assert_eq!(Config::load(&p).motion_style, "cristal");
     }
 
     #[test]

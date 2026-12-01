@@ -75,6 +75,7 @@ export const DEFAULT_CONFIG: Config = {
   titlesOrder: {},
   titlesZoom: 0,
   collectionsStyle: 'aurora',
+  motionStyle: 'cristal',
   listStalled: true,
   listStalledDays: 30,
   nintendoMinMinutes: 60,
