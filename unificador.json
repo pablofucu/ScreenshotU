@@ -5978,6 +5978,12 @@
       "by": "claude",
       "at": "2026-12-01T22:17:22+01:00",
       "ref": "AN/Implementación"
+    },
+    {
+      "text": "Animaciones nuevas: Cristal elástico por defecto y modo Burbuja en Ajustes › Apariencia",
+      "kind": "nuevo",
+      "by": "claude",
+      "at": "2026-12-01T22:17:46+01:00"
     }
   ],
   "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",
