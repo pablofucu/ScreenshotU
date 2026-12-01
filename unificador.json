@@ -5492,7 +5492,20 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "Rachas con colores vivos, barras de cada día continuas y una sola llama, también en la ficha de Inicio",
+      "kind": "arreglo",
+      "by": "claude",
+      "at": "2026-12-01T14:49:27+01:00"
+    },
+    {
+      "text": "Foco de las plataformas y bordes de selección en tonos claros, sin negro",
+      "kind": "arreglo",
+      "by": "claude",
+      "at": "2026-12-01T14:49:27+01:00"
+    }
+  ],
   "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",
   "versions": [
     {
