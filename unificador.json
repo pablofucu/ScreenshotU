@@ -6072,57 +6072,8 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "🏠 Inicio más claro: Propuestas",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-01T21:50:30+01:00",
-      "ref": "IMC/Propuestas"
-    },
-    {
-      "text": "🏠 Inicio más claro: Implementación",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-01T21:54:03+01:00",
-      "ref": "IMC/Implementación"
-    },
-    {
-      "text": "🎬 Animaciones nuevas: Propuestas",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-01T22:08:15+01:00",
-      "ref": "AN/Propuestas"
-    },
-    {
-      "text": "🎬 Animaciones nuevas: Implementación",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-01T22:17:22+01:00",
-      "ref": "AN/Implementación"
-    },
-    {
-      "text": "Animaciones nuevas: Cristal elástico por defecto y modo Burbuja en Ajustes › Apariencia",
-      "kind": "nuevo",
-      "by": "claude",
-      "at": "2026-12-01T22:17:46+01:00"
-    },
-    {
-      "text": "📅 Semana fiel a la maqueta: Maqueta",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-01T22:32:46+01:00",
-      "ref": "SFA/Maqueta"
-    },
-    {
-      "text": "📅 Semana fiel a la maqueta: Comprobación",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-01T22:32:47+01:00",
-      "ref": "SFA/Comprobación"
-    }
-  ],
-  "git_since": "ca5b9b4aa05eaf3f4fe523aa25bf7d888a3d843c",
+  "news": [],
+  "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",
   "versions": [
     {
       "version": "2.4.0",
@@ -6442,6 +6393,63 @@
       ],
       "sha": "684ccb6c5f8383cb295e124e2d668fb9dc5450aa",
       "tag": "v2.11.1"
+    },
+    {
+      "version": "2.12.0",
+      "at": "2026-12-01T22:44:12+01:00",
+      "by": "claude",
+      "news": [
+        {
+          "text": "🏠 Inicio más claro: Propuestas",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-01T21:50:30+01:00",
+          "ref": "IMC/Propuestas"
+        },
+        {
+          "text": "🏠 Inicio más claro: Implementación",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-01T21:54:03+01:00",
+          "ref": "IMC/Implementación"
+        },
+        {
+          "text": "🎬 Animaciones nuevas: Propuestas",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-01T22:08:15+01:00",
+          "ref": "AN/Propuestas"
+        },
+        {
+          "text": "🎬 Animaciones nuevas: Implementación",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-01T22:17:22+01:00",
+          "ref": "AN/Implementación"
+        },
+        {
+          "text": "Animaciones nuevas: Cristal elástico por defecto y modo Burbuja en Ajustes › Apariencia",
+          "kind": "nuevo",
+          "by": "claude",
+          "at": "2026-12-01T22:17:46+01:00"
+        },
+        {
+          "text": "📅 Semana fiel a la maqueta: Maqueta",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-01T22:32:46+01:00",
+          "ref": "SFA/Maqueta"
+        },
+        {
+          "text": "📅 Semana fiel a la maqueta: Comprobación",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-01T22:32:47+01:00",
+          "ref": "SFA/Comprobación"
+        }
+      ],
+      "sha": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",
+      "tag": "v2.12.0"
     }
   ]
 }
