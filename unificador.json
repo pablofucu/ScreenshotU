@@ -5390,7 +5390,7 @@
     }
   ],
   "next_ask": 25,
-  "next_tweak": 11,
+  "next_tweak": 12,
   "tweaks": [
     {
       "id": "R-1",
@@ -5480,6 +5480,15 @@
       "at": "2026-12-01T14:47:47+01:00",
       "commits": [
         "36c5991cf724a353796d5af35c62f863a7375114"
+      ]
+    },
+    {
+      "id": "R-11",
+      "title": "Inicio: la plataforma seleccionada se marca con un cristal claro del color, sin negro; también las píldoras de día y los bordes finos de lo seleccionado",
+      "by": "claude",
+      "at": "2026-12-01T14:47:58+01:00",
+      "commits": [
+        "2fca8b973c8fbd2af130f43ee78ddeb981216981"
       ]
     }
   ],
