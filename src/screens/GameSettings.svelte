@@ -44,7 +44,7 @@
         s: 'Organiza el juego dentro de la categoría',
         v: STATUS_LABEL[curStatus],
         kind: 'status',
-        help: 'Marca si lo estás jugando, lo tienes pendiente, terminado o aparcado.',
+        help: 'Marca si lo estás jugando, lo tienes pendiente, lo has terminado o lo has abandonado.',
       };
       case 'addcoll': return {
         l: 'Colecciones…',

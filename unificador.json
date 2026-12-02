@@ -5207,19 +5207,56 @@
               "id": "CDM-4",
               "title": "Mi lista con las franjas de los estados",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T18:07:01+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:08:35+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Mi lista tiene ahora tres franjas, una por estado: Jugando, Pendiente y Abandonado (nombres y colores sacados de STATUS_LABEL y LIST_COLOR). Terminado sigue siendo un estado, pero no va al tablero. Fuera los umbrales automáticos (14/90 días) y el aviso «Aparca en N d»; los fijados van los primeros de Jugando. Comprobado en ?mock y con npm run check."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-02T18:08:35+01:00",
+              "result": "Mi lista tiene ahora tres franjas, una por estado: Jugando, Pendiente y Abandonado (nombres y colores sacados de STATUS_LABEL y LIST_COLOR). Terminado sigue siendo un estado, pero no va al tablero. Fuera los umbrales automáticos (14/90 días) y el aviso «Aparca en N d»; los fijados van los primeros de Jugando. Comprobado en ?mock y con npm run check."
             },
             {
               "id": "CDM-5",
               "title": "Textos de estado iguales en todas partes",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T18:08:36+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:10:01+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Estanterías de Mi lista con STATUS_LABEL (Jugando, Abandonado, Pendiente), comentarios y ayuda de Ajustes del juego al día; Detalle ya usaba STATUS_LABEL. npm run check limpio."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-02T18:10:01+01:00",
+              "result": "Estanterías de Mi lista con STATUS_LABEL (Jugando, Abandonado, Pendiente), comentarios y ayuda de Ajustes del juego al día; Detalle ya usaba STATUS_LABEL. npm run check limpio."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-02T18:10:01+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Pulido",
@@ -6366,6 +6403,13 @@
       "by": "claude",
       "at": "2026-12-02T18:06:33+01:00",
       "ref": "CDM/Mando"
+    },
+    {
+      "text": "🎮 Coherencia de mando y estados: Estados",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-02T18:10:01+01:00",
+      "ref": "CDM/Estados"
     }
   ],
   "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",

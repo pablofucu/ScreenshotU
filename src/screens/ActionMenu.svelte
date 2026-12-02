@@ -75,7 +75,7 @@
       case 'closegame': return app.menu.confirm ? (closePrompt.force ? 'Pulsa A otra vez para forzar' : 'Pulsa A otra vez para cerrar') : 'Cerrar juego';
       case 'listopts': return 'Opciones de la lista…';
       case 'copy': return 'Copiar captura';
-      case 'pin': return app.config.pinned?.includes(t?.id ?? '') ? 'Soltar de «En marcha»' : 'Fijar en «En marcha»';
+      case 'pin': return app.config.pinned?.includes(t?.id ?? '') ? 'Soltar de arriba' : 'Fijar arriba en «Jugando»';
       case 'collshots': return 'Ver capturas de la colección';
       case 'colledit': return 'Editar colección';
       case 'order': return `Orden: ${TITLE_ORDER_LABEL[app.titleOrder]}`;

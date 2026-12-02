@@ -101,19 +101,14 @@
             </div>
             <div class="tx">
               <b>{t.name}</b>
-              {#if band.key === 'pend'}
+              {#if !(t.playSeconds ?? 0) && band.key === 'pending'}
                 <small>sin empezar</small>
-              {:else if t.status === 'dropped'}
-                <small>abandonado</small>
+              {:else if it.days < 0 || it.days >= 9999}
+                <small>{hours(t.playSeconds ?? 0)}</small>
               {:else}
                 <small>{hours(t.playSeconds ?? 0)} · {ago(it.days)}</small>
               {/if}
-              {#if it.warn}
-                <span class="wtxt">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4" /><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
-                  Aparca en {it.warn} d
-                </span>
-              {:else if it.pin}
+              {#if it.pin}
                 <span class="ptxt">Fijado</span>
               {/if}
             </div>
@@ -173,10 +168,10 @@
     background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 55%, var(--face-hi)));
     box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent);
   }
-  /* «En marcha» lleva un tinte muy suave de su color. */
-  .st-run { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, var(--panel)), var(--panel) 40%); }
-  .st-park .it:not(.f) { filter: saturate(0.35); opacity: 0.86; }
-  .st-park .it.f { filter: none; opacity: 1; }
+  /* «Jugando» lleva un tinte muy suave de su color. */
+  .st-playing { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, var(--panel)), var(--panel) 40%); }
+  .st-dropped .it:not(.f) { filter: saturate(0.35); opacity: 0.86; }
+  .st-dropped .it.f { filter: none; opacity: 1; }
   .lh {
     position: absolute;
     left: 26px;
@@ -293,7 +288,7 @@
     overflow-wrap: anywhere;
   }
   .tx small { font-size: var(--t-s); font-weight: 700; color: var(--ink-2); }
-  .wtxt, .ptxt {
+  .ptxt {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -302,8 +297,6 @@
     font-weight: 800;
     line-height: 1.1;
   }
-  .wtxt { color: var(--warn); filter: brightness(0.8); }
-  .wtxt svg { width: 12px; height: 12px; flex: none; }
   .ptxt { color: var(--g2); }
   .vacio {
     border: none;

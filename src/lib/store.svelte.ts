@@ -247,7 +247,7 @@ export const STATUS_ORDER: GameStatus[] = ['none', 'pending', 'playing', 'finish
 export const STATUS_LABEL: Record<GameStatus, string> = {
   none: 'Sin estado', pending: 'Pendiente', playing: 'Jugando', finished: 'Terminado', dropped: 'Abandonado',
 };
-/** Color fijo de cada estado: el de su franja en `BAND_DEF` (milista), de más caliente a más frío; «Abandonado» toma el de «Aparcado». */
+/** Color fijo de cada estado, de más caliente a más frío; las franjas de Mi lista (`BAND_DEF`) usan estos mismos. */
 export type ListKind = 'playing' | 'pending' | 'finished' | 'dropped' | 'none';
 export const LIST_COLOR: Record<ListKind, Accent> = {
   playing: RAINBOW[0], pending: RAINBOW[3], finished: RAINBOW[6], dropped: RAINBOW[4],
@@ -581,10 +581,10 @@ class Store {
       return out;
     }
     const add = (kind: ListKind, label: string, items: number[], year = 0, key: string = kind) => { if (items.length) out.push({ key, kind, label, year, items }); };
-    add('playing', 'Jugando ahora', sortTitles(titles, of('playing'), 'last'));
-    add('dropped', 'En pausa / Abandonados', sortTitles(titles, of('dropped'), 'last'));
+    add('playing', STATUS_LABEL.playing, sortTitles(titles, of('playing'), 'last'));
+    add('dropped', STATUS_LABEL.dropped, sortTitles(titles, of('dropped'), 'last'));
     const pend = of('pending').sort((a, b) => (titles[a].listPos ?? 1e9) - (titles[b].listPos ?? 1e9) || byName.compare(titles[a].name, titles[b].name) || a - b);
-    add('pending', 'Pendientes', pend);
+    add('pending', STATUS_LABEL.pending, pend);
     return out;
   });
   finShelves = $derived.by((): ListShelf[] => {
