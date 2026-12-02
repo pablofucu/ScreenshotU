@@ -91,6 +91,13 @@ body.nocursor,body.nocursor *{cursor:none !important}
 @keyframes ripple{from{outline:3px solid color-mix(in srgb,var(--f1,var(--acc)) 70%,transparent);outline-offset:0}to{outline:3px solid transparent;outline-offset:18px}}
 @media (prefers-reduced-motion: reduce){#stage[data-motion] .glass.f{translate:none;animation:none}}
 #stage.moving .blob{animation-play-state:paused}
+/* Pantalla grande (tele 4K, clase .big desde App.svelte): el fondo no se mueve solo ni funde el velo de color.
+   Cada fotograma con fondo vivo obliga a re-difuminar todos los cristales a ×3 y en Inicio parpadeaban textos y fondo. */
+.big .bg-layer{transition:none;transform:none!important;will-change:auto}
+.big .blob{animation:none}
+.big .ambwash{transition:none}
+/* La ficha de racha de Inicio tampoco late sin parar (llama, vela de hoy, icono en espera): repintaban dentro del cristal. */
+.big .rread .flm,.big .rread .mtb,.big .rread .top-ic svg{animation:none!important}
 
 /* top bar */
 .top{position:absolute;left:0;right:0;top:0;height:76px;z-index:5}
