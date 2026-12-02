@@ -3,7 +3,7 @@
   import { z } from '../lib/format';
   import { app } from '../lib/store.svelte';
   import { ICON, audioKind, audioSvg } from '../lib/icons';
-  import { closeAudioMenu, openAudioMenu, toast } from '../lib/controller.svelte';
+  import { closeAudioMenu, openAudioMenu, toast, toastErr } from '../lib/controller.svelte';
   import { backend, IS_TABLET } from '../lib/backend';
   import { pcView } from '../lib/devices.svelte';
   import { invoke } from '../lib/ipc';
@@ -39,18 +39,18 @@
     }
     clearTimeout(armT);
     armed = false;
-    try { await backend.suspendPc(); toast('Suspendiendo el PC…', 3000); } catch (e) { toast(String(e), 3000); }
+    try { await backend.suspendPc(); toast('Suspendiendo el PC…', 3000); } catch (e) { toastErr('No se pudo suspender el PC', e, 3000); }
   }
   async function wakePc() {
     // En un PC cliente la MAC del PC principal la guarda el núcleo al emparejar.
     if (pcView.client) {
-      try { await invoke('client_wake'); toast('Despertando el PC principal…', 3000); } catch (e) { toast(String(e), 3500); }
+      try { await invoke('client_wake'); toast('Despertando el PC principal…', 3000); } catch (e) { toastErr('No se pudo despertar el PC principal', e, 3500); }
       return;
     }
     const mac = readMac();
     const w = (window as unknown as { __VISOR_WAKE__?: (m: string) => Promise<void> }).__VISOR_WAKE__;
     if (!mac) { toast('Aún no se conoce la MAC del PC: conéctate una vez con el PC encendido', 3500); return; }
-    try { await w?.(mac); toast('Despertando el PC…', 3000); } catch (e) { toast(String(e), 3000); }
+    try { await w?.(mac); toast('Despertando el PC…', 3000); } catch (e) { toastErr('No se pudo despertar el PC', e, 3000); }
   }
 
   // Racha más larga de las metas; solo cuenta en Inicio con mando (`pad`). Se llama siempre porque usa la inicialización.

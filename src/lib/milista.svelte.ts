@@ -4,7 +4,7 @@ import { app, lastUse, LIST_COLOR, STATUS_LABEL, STATUS_ORDER, type ListShelf } 
 import { backend } from './backend';
 import { blip, sfx } from './sound';
 import { openAddColl } from './coleccion.svelte';
-import { bump, closeOverlay, haptic, openTitle, patchConfig, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, setTitlesTab, toast } from './controller.svelte';
+import { bump, closeOverlay, haptic, openTitle, patchConfig, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, setTitlesTab, toast, toastErr } from './controller.svelte';
 import { fmtShort, nGames } from './format';
 import type { GameStatus, Title } from './types';
 
@@ -448,7 +448,7 @@ export async function setStatus(t: Title, status: GameStatus, opts: { finishedMs
   try {
     await backend.setTitleStatus(id, status, opts.finishedMs ?? null, rating ?? 0);
   } catch (e) {
-    toast(String(e), 3200);
+    toastErr('No se pudo cambiar el estado', e, 3200);
     return false;
   }
   const now = Date.now();
@@ -615,7 +615,7 @@ async function stalledApply() {
       const ids = new Set(keep);
       const now = Date.now();
       patchTitles((t) => (ids.has(t.id) ? { snoozeMs: now } : null));
-    } catch (e) { toast(String(e), 3200); }
+    } catch (e) { toastErr('No se pudo aplicar el cambio', e, 3200); }
   }
   closeOverlay();
   toast(moved ? `${moved} ${moved === 1 ? 'juego cambiado' : 'juegos cambiados'}${keep.length ? `; ${keep.length} se quedan como están` : ''}` : 'Todo se queda como está', 3200);

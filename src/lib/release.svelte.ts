@@ -3,7 +3,7 @@
 import { app } from './store.svelte';
 import { backend } from './backend';
 import { blip } from './sound';
-import { closeOverlay, popOverlay, pushOverlay, toast } from './controller.svelte';
+import { closeOverlay, popOverlay, pushOverlay, toast, toastErr } from './controller.svelte';
 import { patchTitle } from './ops.svelte';
 import type { ReleaseDate, Title } from './types';
 
@@ -72,7 +72,7 @@ async function save(date: ReleaseDate | null) {
   try {
     await backend.setReleaseDate(t.id, date ? { year: date.year, month: date.month ?? null, day: date.day ?? null } : null);
   } catch (e) {
-    toast(String(e), 3200);
+    toastErr('No se pudo guardar la fecha', e, 3200);
     return;
   }
   patchTitle(app.p, rel.title, { release: date ? { ...date, auto: false } : null });

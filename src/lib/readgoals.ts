@@ -19,8 +19,8 @@ export const GOAL_COL: Record<GoalKey, { c: string; soft: string; ink: string; e
 };
 /** Textos de cada grupo de metas (lectura / juego). */
 export const GOAL_TXT: Record<GoalGroup, { card: string; crumb: string; what: string; when: string; none30: string; titles: string; notice1: string; sub1: string }> = {
-  read: { card: 'Lectura de hoy', crumb: 'Racha de lectura', what: 'Qué has leído este mes', when: 'A qué hora lees', none30: 'Sin lecturas en los últimos 30 días', titles: 'Novelas', notice1: '¡Meta de lectura cumplida!', sub1: 'Hoy cuenta para tu racha de lectura' },
-  play: { card: 'Juego de hoy', crumb: 'Racha de juego', what: 'Qué has jugado este mes', when: 'A qué hora juegas', none30: 'Sin partidas en los últimos 30 días', titles: 'Juegos', notice1: '¡Meta de juego cumplida!', sub1: 'Hoy cuenta para tu racha de juego' },
+  read: { card: 'Lectura de hoy', crumb: 'Racha de lectura', what: 'Qué has leído este mes', when: 'A qué hora lees', none30: 'Sin lecturas en los últimos 30 días', titles: 'Novelas', notice1: 'Meta de lectura cumplida', sub1: 'Hoy cuenta para tu racha de lectura' },
+  play: { card: 'Juego de hoy', crumb: 'Racha de juego', what: 'Qué has jugado este mes', when: 'A qué hora juegas', none30: 'Sin partidas en los últimos 30 días', titles: 'Juegos', notice1: 'Meta de juego cumplida', sub1: 'Hoy cuenta para tu racha de juego' },
 };
 export const MAP_WEEKS = 10;
 

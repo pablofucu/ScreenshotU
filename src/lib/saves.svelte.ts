@@ -4,7 +4,7 @@
 import { IS_TAURI, IS_TABLET, backend } from './backend';
 import { blip } from './sound';
 import { CONFIRM_MS } from './confirm';
-import { fmtBytes, popOverlay, pushOverlay, toast } from './controller.svelte';
+import { fmtBytes, popOverlay, pushOverlay, toast, toastErr } from './controller.svelte';
 import { fmtAgo } from './format';
 import { openOsk } from './osk.svelte';
 
@@ -255,7 +255,7 @@ function loadCmp() {
       const r = await call<CopyFilesInfo>('saves_copy_files', { id: sv.info!.gameId, file: c.file });
       if (seq === cmpSeq) sv.cmp = r;
     } catch (e) {
-      if (seq === cmpSeq) toast(String(e), 3200);
+      if (seq === cmpSeq) toastErr('No se pudo comparar la partida', e, 3200);
     }
     if (seq === cmpSeq) sv.cmpLoading = false;
   }, 140);
@@ -276,7 +276,7 @@ export async function reloadSaves() {
   const keep = sv.info.copies[sv.sel]?.file;
   try {
     sv.info = await call<SavesInfo>('saves_info', { id: sv.info.gameId });
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudieron cargar las copias', e, 3200); }
   const at = sv.info.copies.findIndex((c) => c.file === keep);
   const changed = at < 0 || at !== sv.sel;
   sv.sel = Math.max(0, Math.min(at >= 0 ? at : sv.sel, sv.info.copies.length - 1));
@@ -303,7 +303,7 @@ export async function openSaves(gameId: string, name: string) {
     // La primera vez, la base de Ludusavi se descarga sola.
     if (!sv.info.manifestGames && sv.info.hasExe) void downloadManifest();
     loadCmp();
-  } catch (e) { toast(String(e), 3200); popOverlay(); }
+  } catch (e) { toastErr('No se pudieron abrir las partidas', e, 3200); popOverlay(); }
   sv.loading = false;
 }
 
@@ -314,7 +314,7 @@ export async function downloadManifest() {
   try {
     sv.status = await call<SavesStatus>('saves_update_manifest');
     toast(`Base de Ludusavi lista: ${sv.status.games.toLocaleString('es')} juegos`, 2600);
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo descargar la lista de juegos', e, 4200); }
   sv.busy = '';
   await reloadSaves();
 }
@@ -347,7 +347,7 @@ async function act(r: SaveRow) {
       await reloadSaves();
       toast('Ubicación añadida');
     }
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo restaurar la partida', e, 4200); }
 }
 
 async function pickZip(): Promise<string | null> {
@@ -381,7 +381,7 @@ async function importCopy() {
   try {
     const rep = await call<{ files: number; registry: number }>('saves_import', { id: i.gameId, file: pend.file });
     toast(`Importados ${rep.files} archivos${rep.registry ? ` y ${rep.registry} claves del registro` : ''}. Lo que había quedó en otra copia`, 4200);
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo importar la copia', e, 4200); }
   sv.busy = '';
   await refreshAll();
 }
@@ -396,7 +396,7 @@ export async function backupNow() {
     toast(`Copia guardada (${c.files} archivos, ${fmtBytes(c.size)})`, 3200);
     sv.sel = 0; sv.fileRow = 0; sv.filter = 'all';
     await refreshAll();
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo guardar la copia', e, 4200); }
   sv.busy = '';
 }
 
@@ -411,7 +411,7 @@ export async function restoreCopy() {
   try {
     const rep = await call<{ files: number; registry: number }>('saves_restore', { id: i.gameId, file: c.file });
     toast(`Restaurados ${rep.files} archivos${rep.registry ? ` y ${rep.registry} claves del registro` : ''}. Lo que había quedó en otra copia`, 4200);
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo restaurar la copia', e, 4200); }
   sv.busy = '';
   await refreshAll();
 }
@@ -428,7 +428,7 @@ export async function restoreFile(f: CopyFile) {
   try {
     await call('saves_restore_file', { id: i.gameId, file: c.file, entry: f.entry });
     toast(`Restaurado ${f.name}. Lo que había quedó en otra copia`, 4200);
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo restaurar el archivo', e, 4200); }
   sv.busy = '';
   await refreshAll();
 }
@@ -441,7 +441,7 @@ export async function togglePin() {
     toast(c.pinned ? 'Copia sin fijar' : 'Copia fijada: no se borrará al rotar', 2400);
     blip(1320);
     await reloadSaves();
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo fijar la copia', e, 3200); }
 }
 
 function editNote() {
@@ -451,7 +451,7 @@ function editNote() {
   openOsk({
     label: 'Nota de la copia', value: c.note, maxLen: 80, capitalize: true, hint: 'Para reconocerla luego («antes del final», «ruta de Yuri»)',
     onDone: async (v) => {
-      try { await call('saves_set_note', { id: i.gameId, file, note: v }); await reloadSaves(); } catch (e) { toast(String(e), 3200); }
+      try { await call('saves_set_note', { id: i.gameId, file, note: v }); await reloadSaves(); } catch (e) { toastErr('No se pudo guardar la nota', e, 3200); }
     },
   });
 }
@@ -466,7 +466,7 @@ async function exportCopy() {
     if (!dest) return;
     await call('saves_export_copy', { id: i.gameId, file: c.file, dest });
     toast('Copia exportada');
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo exportar la copia', e, 3200); }
 }
 
 async function openCopy() {
@@ -475,7 +475,7 @@ async function openCopy() {
   try {
     if (IS_TAURI) await backend.reveal(c.file);
     else toast('Abrir en el explorador (simulado en el navegador)');
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo abrir la carpeta', e, 3200); }
 }
 
 async function deleteCopy() {
@@ -489,7 +489,7 @@ async function deleteCopy() {
     toast('Copia borrada');
     sv.sel = Math.max(0, sv.sel - (sv.sel >= i.copies.length - 1 ? 1 : 0));
     await refreshAll();
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo borrar la copia', e, 3200); }
 }
 
 /** Ejecuta una entrada del menú ⋯. */
@@ -521,7 +521,7 @@ async function removeManual(r: SaveRow) {
     await call('saves_remove', { id: i.gameId, path: i.locs[r.i].path });
     toast('Ubicación quitada');
     await reloadSaves();
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo quitar la partida', e, 3200); }
 }
 
 /** Y en el cajón: abre la ubicación enfocada (o la carpeta de copias). */
@@ -539,7 +539,7 @@ async function reveal(r: SaveRow | undefined) {
       const { invoke } = await import('./ipc');
       await invoke('saves_open_dir', { id: i.gameId });
     } else toast('Abrir carpeta (simulado en el navegador)');
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo mostrar en el Explorador', e, 3200); }
 }
 
 /** Elige una copia de la lista. */
@@ -639,7 +639,7 @@ export async function updateManifestFromSettings() {
   try {
     sv.status = await call<SavesStatus>('saves_update_manifest');
     toast(`Base de Ludusavi al día: ${sv.status.games.toLocaleString('es')} juegos`, 2600);
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo actualizar la lista de juegos', e, 4200); }
   sv.busy = '';
 }
 

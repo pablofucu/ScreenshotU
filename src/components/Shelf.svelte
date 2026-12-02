@@ -23,6 +23,7 @@
 </script>
 
 <script lang="ts">
+  import { stars } from '../lib/icons';
   import type { Snippet } from 'svelte';
   import Thumb from './Thumb.svelte';
   import { accv } from '../lib/store.svelte';
@@ -170,7 +171,7 @@
               {@const it = items[p]}
               {@const lab = showLabel(it, p)}
               <span class="slab" class:on={focus === p} style="left:{positions ? positions[p] : p * SHELF_PITCH}px;width:{SHELF_CW}px">
-                {#if lab || it.stars}<s>{#if lab}<b>{it.label}</b>{/if}{#if it.stars}<em>{'★'.repeat(it.stars)}</em>{/if}</s>{/if}
+                {#if lab || it.stars}<s>{#if lab}<b>{it.label}</b>{/if}{#if it.stars}<em aria-label="{it.stars} de 5">{@html stars(it.stars)}</em>{/if}</s>{/if}
               </span>
             {/each}
           {/if}

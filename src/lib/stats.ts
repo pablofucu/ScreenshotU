@@ -28,10 +28,12 @@ export const fmtLongDay = (ms: number, now = Date.now()) => {
 };
 export const fmtClock = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const fmtDate = (ms: number) => { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; };
-/** Duración compacta para cifras grandes: «10 h 20», «45 min», «0 min». */
+/** Duración para cifras grandes, con unidad en las dos partes como fmtDur: «10 h 20 min», «3 h», «45 min», «0 min». */
 export const fmtHM = (ms: number) => {
   const m = Math.round(ms / 60000);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h} h ${String(r).padStart(2, '0')} min` : `${h} h`;
 };
 
 type Play = [number, number];

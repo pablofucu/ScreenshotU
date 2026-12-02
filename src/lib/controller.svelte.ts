@@ -1,4 +1,5 @@
 import { bubbleBump, bubblePress, bubbly, captureOrigin, enter, motionOn } from './motion';
+import { errMessage } from './errtext';
 import { tick } from 'svelte';
 import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_LABEL, TITLES_TABS, validFilter, type MenuItem, type SortMode, type TitleFilter, type View } from './store.svelte';
 import { backend, initBackend, IS_TABLET } from './backend';
@@ -19,7 +20,7 @@ import {
 } from './ops.svelte';
 import { shotLayout, type ShotLayout } from './shotlayout';
 import { tgrid, TZOOM_MAX } from './tgrid';
-import { EVO_KINDS, GMETRICS, SERIES_KINDS, STATS_KINDS, addDays, catPerList, finishedYear } from './stats';
+import { EVO_KINDS, GMETRICS, SERIES_KINDS, addDays, catPerList, finishedYear } from './stats';
 import { nintendoCycleMin, nintendoImportCmd, nintendoToggleAccount, openNintendoImport } from './nintendo.svelte';
 import { editSgdbKey, openSgdbPicker, openSgdbTitles, sgdbAuto, sgdbCmd, sgdbTitlesCmd, toggleSgdbAuto } from './sgdb.svelte';
 import { AUDIO_COMBO_PRESETS, AUDIO_HOTKEY_PRESETS, COMBO_PRESETS, HOTKEY_PRESETS, MOUSE_PRESETS, OVERLAY_COMBO_PRESETS, OVERLAY_HOTKEY_PRESETS, learnKeydown, learnMouse, onLearnKey, onLearnPad, startLearn } from './learn.svelte';
@@ -49,9 +50,6 @@ const onAllTab = () => app.titlesTab === 'all';
 /** Capturas recientes que enseña la ficha de un juego. */
 export const DETAIL_SHOTS = 5;
 /** Lista de la clasificación: alto visible y posición/alto de cada fila (las 3 primeras, con hero, son más altas). */
-export const RANK_VIEW_H = 384;
-export const rankH = (i: number) => (i < 3 ? 56 : 44);
-export const rankY = (i: number) => (i < 3 ? i * 62 : 186 + (i - 3) * 50);
 /** Entradas del dock de Inicio (Buscar, Añadir). */
 export const DOCK_N = 2;
 
@@ -76,6 +74,11 @@ export function toast(msg: string, ms = 1600) {
   app.toastOn = true;
   clearTimeout(toastT);
   if (ms > 0) toastT = setTimeout(() => (app.toastOn = false), ms);
+}
+/** Error en llano: la acción que falló y la causa si se entiende; el error completo, a la consola. */
+export function toastErr(action: string, e: unknown, ms = 3600) {
+  console.error(action, e);
+  toast(errMessage(action, e), ms);
 }
 export function hideToast() {
   clearTimeout(toastT);
@@ -141,7 +144,6 @@ function validKey(view: View, key: string | undefined): string | undefined {
       if (!el?.querySelector(`[data-k^="${pre}"]`)) return key;
       return el.querySelector(`[data-k="${key}"]`) ? key : undefined;
     }
-    if (app.statsTab === 'rank' && /^sr\d+$/.test(key)) return n < app.rank.rows.length ? key : undefined;
     if (key === 'per' && (app.statsTab === 'week' || app.statsTab === 'days' || app.statsTab === 'fin')) return key;
     if (app.statsTab === 'days' && /^dy\d+$/.test(key)) return n < app.heat.total.length && addDays(app.heat.from, n) <= app.now.getTime() ? key : undefined;
   } else if (view === 'evo') {
@@ -171,11 +173,9 @@ function defaultKey(view: View): string {
   }
   if (view === 'shots') return app.cur.shots.length ? 'shot0' : '';
   if (view === 'stats') {
-    if (app.statsTab === 'year' || app.statsTab === 'streak') return '';
+    if (app.statsTab === 'year') return '';
     if (app.statsTab === 'week') return 'wk0';
     if (app.statsTab === 'fin') { const l = finishedYear(app.lib, app.finYear, app.statsCat).last; return l ? `fn${l.pi}_${l.ti}` : ''; }
-    if (app.statsTab === 'pano') return 'pn0';
-    if (app.statsTab === 'rank') return app.rank.rows.length ? 'sr0' : '';
     return 'dy' + daysDefault();
   }
   if (view === 'evo') return app.evo.length ? 'eb' + (app.evo.length - 1) : '';
@@ -207,11 +207,7 @@ export function setFocus(k: string, mouse = false) {
     }
   } else if (app.view === 'stats') {
     // La lista se desplaza para que la fila enfocada se vea entera.
-    if (/^(wk|fn|pn)\d+$/.test(k)) { if (!mouse) chipReveal(k); return; }
-    if (!k.startsWith('sr')) return;
-    const i = +k.slice(2), y = rankY(i), h = rankH(i);
-    if (y < app.goff) app.goff = y;
-    else if (y + h > app.goff + RANK_VIEW_H) app.goff = y + h - RANK_VIEW_H;
+    if (/^(wk|fn)\d+$/.test(k) && !mouse) chipReveal(k);
   } else if (app.view === 'gstats') {
     // La clasificación de la categoría se desplaza para que la fila enfocada se vea entera.
     if (mouse || !/^gs\d+$/.test(k)) return;
@@ -593,7 +589,7 @@ export async function playTitle(t: Title) {
     haptic.play();
     toast(backend.isTauri ? `Iniciando ${t.name}…` : `Jugar: ${t.name} (simulado en el navegador)`, 2400);
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudo iniciar el juego', e, 3600);
   }
 }
 
@@ -646,7 +642,7 @@ export async function menuAct(item: MenuItem) {
       app.t = Math.max(0, app.t - 1);
       go('titles', 'back');
       await softRefresh();
-    } catch (e) { toast(String(e), 3600); }
+    } catch (e) { toastErr('No se pudo mover el juego', e, 3600); }
     return;
   }
   if (item === 'remove') {
@@ -664,7 +660,7 @@ export async function menuAct(item: MenuItem) {
       app.t = Math.max(0, app.t - 1);
       go('titles', 'back');
       await softRefresh();
-    } catch (e) { toast(String(e), 3200); }
+    } catch (e) { toastErr('No se pudo quitar el juego', e, 3200); }
     return;
   }
   closeOverlay();
@@ -675,7 +671,7 @@ export async function menuAct(item: MenuItem) {
     toast('Imágenes recargadas');
   } else if (item === 'folder') {
     try { await backend.openFolder(t.dir); if (!backend.isTauri) toast('Abrir carpeta (simulado en el navegador)'); }
-    catch (e) { toast(String(e), 3200); }
+    catch (e) { toastErr('No se pudo abrir la carpeta', e, 3200); }
   }
   blip(1320);
 }
@@ -696,7 +692,7 @@ async function changeGamePath(t: Title, item: 'setexe' | 'setdir') {
       toast(`Carpeta de trabajo de «${t.name}» cambiada`);
     }
     await softRefresh();
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo cambiar la ruta del juego', e, 3200); }
 }
 
 export const MAGPIE_LABEL: Record<MagpieMode, string> = { off: 'Desactivado', auto: 'Automático', '2x': 'Forzar 2x', '4x': 'Forzar 4x' };
@@ -710,7 +706,7 @@ export async function setMagpie(t: Title, next: MagpieMode) {
     app.magpieTick++;
     blip(1320);
     if (next !== 'off' && !t.magpieSummary) toast('Al lanzarlo se mide la ventana y Magpie se configura solo (pedirá permiso una vez)', 3600);
-  } catch (e) { toast(String(e), 3200); }
+  } catch (e) { toastErr('No se pudo cambiar el modo de Magpie', e, 3200); }
 }
 
 function menuCmd(c: string) {
@@ -902,7 +898,7 @@ function stepReadFace(d: number) {
   const i = Math.max(0, keys.indexOf(app.homeGoal || keys[0]));
   setHomeGoal(keys[(i + (d < 0 ? -1 : 1) + keys.length) % keys.length]);
 }
-/** LB/RB en la racha (y en Estadísticas › Rachas): el otro anillo. */
+/** LB/RB en la racha: el otro anillo. */
 function streakSwitch(d: number) {
   const keys = goalKeys();
   const cur = keys.includes(app.streakKey) ? app.streakKey : keys[0];
@@ -944,7 +940,7 @@ function scheduleGoalNotice(gameId: string) {
     if (t.owe <= 0) return;
     const at = now + Math.max(t.owe, EXTRA_MIN_PLAY) * 60000 + 15000;
     if (localDay(at) !== localDay(now)) return;
-    backend.goalNotice(gameId, at, '¡Día libre recuperado!', t.streak, k, 'Tu racha sigue a salvo').catch((e) => console.error(e));
+    backend.goalNotice(gameId, at, 'Día libre recuperado', t.streak, k, 'Tu racha sigue a salvo').catch((e) => console.error(e));
     return;
   }
   // Con la partida que empieza ya contada: si la anterior de este juego terminó hace menos de 2 min, se unen y el
@@ -954,7 +950,7 @@ function scheduleGoalNotice(gameId: string) {
   const at = now + goalMinLeft(t2.today, t.goal) * 60000 + 15000;
   if (localDay(at) !== localDay(now)) return;
   const n = t.streak + 1;
-  const text = n > 1 ? '¡Meta cumplida!' : GOAL_TXT[groupOf(k)].notice1;
+  const text = n > 1 ? 'Meta cumplida' : GOAL_TXT[groupOf(k)].notice1;
   const sub = t.owe > 0 ? `Lo que leas de más paga el día libre · faltan ${t.owe} min` : '';
   backend.goalNotice(gameId, at, text, n, k, sub).catch((e) => console.error(e));
 }
@@ -1012,9 +1008,8 @@ export function openStats(from: 'home' | 'streak' = 'home') {
   app.statsFrom = from;
   if (from === 'home') { app.fk.home = 'space1'; app.homeSpace = 'stats'; }
   app.yearFrom = 'stats';
-  app.statsOff = 0; app.calOff = 0; app.yearSel = null; app.yearCard = 0;
+  app.yearSel = null; app.yearCard = 0;
   app.daysYear = app.now.getFullYear(); app.statsCat = -1;
-  for (let k = 0; k < 240 && !app.rank.rows.length && app.rank.older; k++) app.statsOff--;
   // «Tu año» se abre con Y desde Mi actividad: al volver a entrar se empieza en la pestaña de antes.
   if (app.statsTab === 'year') app.statsTab = app.statsPrev;
   delete app.fk.stats;
@@ -1195,39 +1190,6 @@ function goHome() {
   sfx.back();
 }
 
-/** LT/RT en la clasificación: categoría anterior/siguiente con partidas (la clasificación nunca mezcla categorías). */
-function cycleStatsPlat(d = 1) {
-  const ps = app.statsPlats;
-  if (ps.length < 2) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
-  app.statsPlatSel = ps[(ps.indexOf(app.statsPlat) + d + ps.length) % ps.length];
-  app.goff = 0;
-  setFocus(defaultKey('stats'));
-  blip(700);
-}
-
-/** LT/RT en Panorama: categoría anterior/siguiente con datos. */
-function cyclePanoPlat(d = 1) {
-  const ps = app.statsPlats;
-  if (ps.length < 2) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
-  const cur = ps.includes(app.panoPi) ? app.panoPi : ps[0];
-  app.panoPi = ps[(ps.indexOf(cur) + d + ps.length) % ps.length];
-  app.goff = 0;
-  setFocus(defaultKey('stats'));
-  blip(700);
-}
-
-/** X en la clasificación: Mes > Año > Siempre. */
-function cycleStatsKind() {
-  const ks = STATS_KINDS;
-  app.perDir = 1;
-  app.perKey++;
-  app.statsKind = ks[(ks.indexOf(app.statsKind) + 1) % ks.length];
-  app.statsOff = 0; app.goff = 0;
-  setFocus(defaultKey('stats'));
-  sfx.tab(1);
-  haptic.tab();
-}
-
 /* Días y rachas: años con partidas (y el actual), último día elegible y día enfocado al entrar. */
 function daysYears(): number[] {
   const ys = new Set(app.years); ys.add(app.now.getFullYear());
@@ -1266,7 +1228,7 @@ function cycleStatsCat(d: number) {
   haptic.tab();
 }
 
-/** LB/RB: en la clasificación y el calendario mueven la fecha; en la evolución, la escala. */
+/** LB/RB: en Mi actividad, la categoría; en la evolución, la escala. */
 function statsKind(d: number) {
   if (app.view === 'stats' && app.statsTab === 'year') { yearShift(d); return; }
   if (app.view === 'stats' && (app.statsTab === 'week' || app.statsTab === 'days' || app.statsTab === 'fin')) { cycleStatsCat(d); return; }
@@ -1281,10 +1243,9 @@ function statsKind(d: number) {
   sfx.page(d);
   haptic.tab();
 }
-/** LT/RT: periodo anterior/siguiente (en el calendario, 26 semanas). */
+/** Periodo anterior/siguiente de la pestaña de Mi actividad. */
 function statsShift(d: number) {
   if (app.view === 'stats' && app.statsTab === 'year') { yearShift(d); return; }
-  if (app.view === 'stats' && app.statsTab === 'streak') { streakSwitch(d); return; }
   if (app.view === 'evo') { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
   if (app.statsTab === 'week') {
     const cur = new Date(app.now); cur.setHours(0, 0, 0, 0);
@@ -1300,13 +1261,6 @@ function statsShift(d: number) {
     app.perDir = d >= 0 ? 1 : -1; app.perKey++;
     app.finYear = ys[i]; setFocus(app.focus === 'per' ? 'per' : defaultKey('stats')); sfx.page(d); haptic.tab(); return;
   }
-  if (app.statsTab === 'pano') {
-    const pers: Array<'all' | number | 'd30'> = ['all', 'd30', ...[...app.years].reverse()];
-    const i = pers.indexOf(app.panoPer) + d;
-    if (i < 0 || i >= pers.length) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
-    app.perDir = d >= 0 ? 1 : -1; app.perKey++;
-    app.panoPer = pers[i]; setFocus(defaultKey('stats')); sfx.page(d); haptic.tab(); return;
-  }
   if (app.statsTab === 'days') {
     const ys = daysYears(), i = ys.indexOf(app.daysYear) + d;
     if (i < 0 || i >= ys.length) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
@@ -1316,26 +1270,6 @@ function statsShift(d: number) {
     if (app.focus !== 'per') setFocus('dy' + (k >= 0 ? Math.min(k, daysLast()) : daysDefault()));
     sfx.page(d); haptic.tab(); return;
   }
-  if (app.statsTab === 'rank') {
-    const ok = d < 0 ? app.rank.older : app.statsOff < 0;
-    if (!ok || app.statsKind === 'all') { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
-    app.perDir = d >= 0 ? 1 : -1; app.perKey++;
-    app.statsOff += d; app.goff = 0;
-    setFocus(defaultKey('stats'));
-  } else {
-    const ok = d < 0 ? app.cal.older : app.calOff < 0;
-    if (!ok) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
-    // Se conserva la casilla (mismo día de la semana); si cae en el futuro, la semana anterior.
-    const k = app.focus.startsWith('cd') ? +app.focus.slice(2) : 0;
-    app.perDir = d >= 0 ? 1 : -1; app.perKey++;
-    app.calOff += d;
-    const days = app.cal.days;
-    let nk = Math.min(k, days.length - 1);
-    while (nk > 0 && days[nk].future) nk -= 7;
-    setFocus('cd' + Math.max(0, nk));
-  }
-  sfx.page(d);
-  haptic.tab();
 }
 
 function collectAlbumShots(): Shot[] {
@@ -1467,8 +1401,6 @@ export function back() {
       sfx.back();
       return;
     }
-    if (app.detailFrom === 'stats') { go('stats', 'back'); sfx.back(); return; }
-    if (app.detailFrom === 'gstats') { go('gstats', 'back'); sfx.back(); return; }
     if (app.detailFrom === 'achievements') { go('achievements', 'back'); sfx.back(); return; }
     if (app.titlesTab !== 'coll') app.fk.titles = 'tit' + app.t;
     morph(from, (vt) => go('titles', vt ? '' : 'back'), () => screenEl()?.querySelector<HTMLElement>('.fx.f .face, .fx.f .fc'));
@@ -2013,7 +1945,7 @@ async function createBackup() {
   const d = new Date();
   const name = `visor-copia-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.zip`;
   let dest: string | null = null;
-  try { dest = await backend.pickSaveZip(name); } catch (e) { toast(String(e), 3600); return; }
+  try { dest = await backend.pickSaveZip(name); } catch (e) { toastErr('No se pudo elegir dónde guardar la copia', e, 3600); return; }
   if (!dest) return;
   app.backupBusy = true;
   toast('Creando copia de seguridad…', 0);
@@ -2022,7 +1954,7 @@ async function createBackup() {
     toast(`Copia guardada (${fmtBytes(r.size)}${r.mediaFiles ? `, con ${r.mediaFiles} archivos de medios` : ''})`, 4200);
     blip(1320);
   } catch (e) {
-    toast(`No se pudo crear la copia: ${e}`, 5200);
+    toastErr('No se pudo crear la copia', e, 5200);
   } finally {
     app.backupBusy = false;
   }
@@ -2032,11 +1964,11 @@ async function createBackup() {
 async function restoreBackup() {
   if (app.restoreReady) {
     toast('Reiniciando para restaurar…', 0);
-    try { await backend.restoreApply(); } catch (e) { app.restoreReady = ''; toast(String(e), 4200); }
+    try { await backend.restoreApply(); } catch (e) { app.restoreReady = ''; toastErr('No se pudo restaurar la copia', e, 4200); }
     return;
   }
   let zip: string | null = null;
-  try { zip = await backend.pickZip(); } catch (e) { toast(String(e), 3600); return; }
+  try { zip = await backend.pickZip(); } catch (e) { toastErr('No se pudo elegir la copia', e, 3600); return; }
   if (!zip) return;
   toast('Comprobando la copia…', 0);
   try {
@@ -2045,7 +1977,7 @@ async function restoreBackup() {
     toast('Copia válida. Pulsa A otra vez para restaurarla y reiniciar', 4200);
     blip(520);
   } catch (e) {
-    toast(`No se puede usar esa copia: ${e}`, 5200);
+    toastErr('No se puede usar esa copia', e, 5200);
   }
 }
 
@@ -2074,7 +2006,7 @@ export async function switchAudio(dir: number, id?: string) {
     if (now) toast(`Audio: ${now.short}`, 1800);
     blip(1320);
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudo cambiar la salida de audio', e, 3600);
   }
 }
 
@@ -2577,7 +2509,6 @@ export function cmd(c: string) {
       if (app.view === 'shots') toggleShotsView();
       else if (app.view === 'viewer') toggleBare();
       else if (app.view === 'titles' && app.titlesTab === 'all') toggleTitlesView();
-      else if (app.view === 'stats' && app.statsTab === 'rank') cycleStatsKind();
       else if (app.view === 'gstats') gsView();
       break;
     case 'y':

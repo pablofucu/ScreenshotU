@@ -5,7 +5,7 @@ import { IS_TABLET } from './backend';
 import { blip } from './sound';
 import { confirmTwice } from './confirm';
 import { ICON } from './icons';
-import { canResume, closeGamePanel, closeOverlay, fmtBytes, hideToast, MAGPIE_ORDER, menuAct, pushOverlay, setMagpie, softRefresh, toast } from './controller.svelte';
+import { canResume, closeGamePanel, closeOverlay, fmtBytes, hideToast, MAGPIE_ORDER, menuAct, pushOverlay, setMagpie, softRefresh, toast, toastErr } from './controller.svelte';
 import { copyCancel, copyGame, copyInfo, installedHere, isClient, type CopyProgress } from './clientgames';
 import { listen } from './ipc';
 import type { Title } from './types';
@@ -133,7 +133,7 @@ async function copyHere(id: string, name: string) {
   try {
     size = (await copyInfo(id)).total;
   } catch (e) {
-    toast(String(e), 4000); blip(220); return;
+    toastErr('No se pudo calcular el tamaño de la copia', e, 4000); blip(220); return;
   }
   const { open } = await import('@tauri-apps/plugin-dialog');
   const dest = await open({ directory: true, multiple: false, title: `Dónde copiar «${name}» (${fmtBytes(size)})` });

@@ -70,7 +70,7 @@
   const timeNote = $derived.by(() => {
     if (!track) return '';
     if (track.paidDay === localDay(now)) {
-      return `¡Día libre recuperado! El ${freeDayName(track.paidDay, true)} cuenta · ${track.streak} ${track.streak === 1 ? 'día' : 'días'}`;
+      return `Día libre recuperado: el ${freeDayName(track.paidDay, true)} cuenta · ${track.streak} ${track.streak === 1 ? 'día' : 'días'}`;
     }
     if (track.urgent && track.urgent.left <= 1) {
       return `Último plazo: hoy · faltan ${fmtMin(track.urgent.owe, true)}`;
@@ -83,7 +83,7 @@
       const atStr = detail?.doneAt
         ? new Date(detail.doneAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
         : '';
-      return `✓ Cumplida${atStr ? ` a las ${atStr}` : ''}`;
+      return `Cumplida${atStr ? ` a las ${atStr}` : ''}`;
     }
     if (track.state === 'tope' && !Number.isNaN(track.tokenBack)) {
       return `Sin días libres hasta el ${freeDayName(track.tokenBack, false)}`;
@@ -266,7 +266,7 @@
                 {track.streak} {track.streak === 1 ? 'día seguido' : 'días seguidos'}<br>
                 <span style="opacity:.8;color:var(--on)">
                   {#if track.paidDay === localDay(now)}
-                    ¡Día libre recuperado!
+                    Día libre recuperado
                   {:else if track.state === 'tope' && !Number.isNaN(track.tokenBack)}
                     Sin días libres hasta el {freeDayName(track.tokenBack, false)}
                   {:else}
@@ -290,7 +290,7 @@
           <span class="kk">Sesión récord</span>
           <b>{longestStr}</b>
           {#if beatsRecord}
-            ¡Nueva sesión récord!
+            Nueva sesión récord
           {:else}
             Te falta {leftToBeat} para batirla
           {/if}
@@ -449,7 +449,7 @@
         {/each}
       </div>
       <div class="sub">
-        Horas por día esta semana · Sesión récord: <b>{longestStr}</b> ({beatsRecord ? '¡Superada en esta partida!' : `faltan ${leftToBeat}`})
+        Horas por día esta semana · Sesión récord: <b>{longestStr}</b> ({beatsRecord ? 'superada en esta partida' : `faltan ${leftToBeat}`})
       </div>
     {/if}
   </div>

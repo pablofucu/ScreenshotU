@@ -9,7 +9,7 @@ import { openOsk } from './osk.svelte';
 import { RAINBOW } from './icons';
 import { accentForHue, hueOf, inkDark } from './oklch';
 import {
-  back, closeOverlay, go, haptic, markRefresh, popOverlay, pushOverlay, setFocus, softRefresh, toast, hideToast,
+  back, closeOverlay, go, haptic, markRefresh, popOverlay, pushOverlay, setFocus, softRefresh, toast, toastErr, hideToast,
 } from './controller.svelte';
 import type { HiddenEntry, NewGame, Shot, Title } from './types';
 
@@ -137,7 +137,7 @@ async function saveForm() {
     toast(`«${f.name.trim()}» añadido${rep.notes.length ? ' · ' + rep.notes[0] : ''}`, rep.notes.length ? 4200 : 1800);
     await refreshAfterAdd(f.platform, f.name.trim());
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudo guardar', e, 3600);
   }
 }
 
@@ -153,7 +153,7 @@ async function saveLocal(kind: 'exe' | 'emulator', name: string) {
     toast(hit ? `«${hit.name}» instalado en este equipo` : `«${name}» añadido al PC principal e instalado aquí`, 2600);
     await refreshAfterAdd(f.platform, hit?.name ?? name);
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudo guardar', e, 3600);
   }
 }
 
@@ -222,7 +222,7 @@ export async function openGameDir() {
     };
   } catch (e) {
     popOverlay();
-    toast(String(e), 3600);
+    toastErr('No se pudo abrir la carpeta', e, 3600);
   }
 }
 
@@ -247,7 +247,7 @@ async function gdirAdd() {
     g.added++;
     await gdirNext();
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudo añadir la carpeta', e, 3600);
   }
 }
 
@@ -315,7 +315,7 @@ export async function unhideEntry(e: HiddenEntry) {
     app.hiddenRow = Math.max(0, Math.min(app.hiddenRow, app.lib.hidden.length - 1));
     markRefresh();
     toast(`«${e.name}» vuelve a mostrarse`);
-  } catch (err) { toast(String(err), 3200); }
+  } catch (err) { toastErr('No se pudo volver a mostrar', err, 3200); }
 }
 
 export function hiddenCmd(c: string) {
@@ -331,7 +331,7 @@ export async function toggleHideTitle(t: Title, hide: boolean) {
   const pi = app.p;
   try {
     await backend.setHidden({ id: t.id, name: t.name, platform: app.platform.id }, !!hide);
-  } catch (e) { toast(String(e), 3200); return; }
+  } catch (e) { toastErr('No se pudo cambiar la visibilidad del título', e, 3200); return; }
   closeOverlay();
   if (!hide) {
     patchTitle(pi, app.t, { hidden: false });
@@ -375,7 +375,7 @@ export async function importInto(t: Title, paths: string[]) {
     );
     if (n) { markRefresh(); await softRefresh(); } else hideToastLater();
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudieron importar las capturas', e, 3600);
   } finally {
     importing = false;
   }
@@ -482,7 +482,7 @@ export async function shotMenuAct(item: MenuItem) {
     closeOverlay();
     if (!focused) return;
     try { await backend.reveal(focused.path); if (!backend.isTauri) toast('Mostrar en el Explorador (simulado en el navegador)'); }
-    catch (e) { toast(String(e), 3200); }
+    catch (e) { toastErr('No se pudo mostrar en el Explorador', e, 3200); }
   } else if (item === 'addshots') {
     closeOverlay();
     await addShotsTo(curTitle());
@@ -538,7 +538,7 @@ async function trashShots(paths: string[]) {
     );
     if (n) blip(520);
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudieron borrar las capturas', e, 3600);
   }
 }
 
@@ -586,7 +586,7 @@ async function doMove() {
       await softRefresh();
     }
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudieron mover las capturas', e, 3600);
   }
 }
 
@@ -657,7 +657,7 @@ export async function applyAccent() {
   if (!t) return;
   try {
     await backend.setAccentOverride(t.id, color);
-  } catch (e) { toast(String(e), 3200); return; }
+  } catch (e) { toastErr('No se pudo cambiar el color de acento', e, 3200); return; }
   patchTitle(app.p, app.t, { accentOverride: color });
   app.accentPreview = null;
   closeOverlay();

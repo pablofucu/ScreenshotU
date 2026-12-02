@@ -1,7 +1,7 @@
 <script lang="ts">
   import { z } from '../lib/format';
   import { app, accv, LIST_COLOR, STATUS_LABEL, STATUS_ORDER } from '../lib/store.svelte';
-  import { ICON } from '../lib/icons';
+  import { ICON, GLYPH } from '../lib/icons';
   import { popOverlay } from '../lib/controller.svelte';
   import { statusBarCmd, statusBarPick } from '../lib/milista.svelte';
   import Hints from '../components/Hints.svelte';
@@ -53,7 +53,7 @@
           <div class="fbox stars" class:f={sb.field === 3} onclick={() => field(3)}>
             {#each [1, 2, 3, 4, 5] as n}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-              <span class="rstar" class:on={sb.rating >= n} onclick={(e) => { e.stopPropagation(); sb.field = 3; sb.rating = sb.rating === n ? 0 : n; }}>★</span>
+              <span class="rstar" class:on={sb.rating >= n} onclick={(e) => { e.stopPropagation(); sb.field = 3; sb.rating = sb.rating === n ? 0 : n; }}>{@html GLYPH.star}</span>
             {/each}
             <small>{sb.rating ? `${sb.rating} de 5` : 'Sin nota'}</small>
           </div>

@@ -211,7 +211,7 @@
           <h3>Aún sin logros</h3>
           <p>Todavía no has conseguido ningún logro en este juego.</p>
         {:else if achState.tab === 'locked'}
-          <h3>¡Enhorabuena!</h3>
+          <h3>Todo conseguido</h3>
           <p>Has completado el 100 % de los logros.</p>
         {:else}
           <h3>Sin logros</h3>

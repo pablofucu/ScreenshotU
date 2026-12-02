@@ -3,7 +3,7 @@
 import { IS_TAURI } from './backend';
 import { app } from './store.svelte';
 import { blip } from './sound';
-import { patchConfig, popOverlay, pushOverlay, rescan, toast } from './controller.svelte';
+import { patchConfig, popOverlay, pushOverlay, rescan, toast, toastErr } from './controller.svelte';
 import type { NxCandidate, NxChoice, NxDoubtItem, NxItem, NxLinkItem, NxNewGroup, NxPreview, NxReport } from './types';
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -89,13 +89,13 @@ export async function nintendoToggleAccount() {
   blip(1320);
   if (nt.connected) {
     try { await call('nintendo_logout'); nt.connected = false; nt.pending = null; nt.error = ''; toast('Cuenta desconectada'); }
-    catch (e) { toast(String(e), 3200); }
+    catch (e) { toastErr('No se pudo cambiar la cuenta', e, 3200); }
     return;
   }
   await listen();
   nt.busy = 'login';
   try { await call('nintendo_login_start'); }
-  catch (e) { nt.busy = ''; toast(String(e), 3200); }
+  catch (e) { nt.busy = ''; toastErr('No se pudo cambiar la cuenta', e, 3200); }
 }
 
 /** ‹ › cambian el mínimo de tiempo para importar; A pasa al siguiente. */
@@ -119,7 +119,7 @@ export async function importNow(quiet = false) {
     nt.error = r.error ?? '';
     if (r.error) toast(r.error, 4200);
     else if (!quiet || nt.pending) toast(nt.pending ? `${nt.pending} juegos de Nintendo por importar` : 'No hay juegos nuevos que importar', 3200);
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo buscar juegos de Nintendo', e, 4200); }
   finally { nt.busy = ''; }
 }
 
@@ -158,7 +158,7 @@ export async function openNintendoImport() {
     if (!ni.rows.length) { toast('No hay juegos de Nintendo que importar', 3200); return; }
     pushOverlay('ntimport');
     blip(1320);
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo abrir la importación de Nintendo', e, 4200); }
   finally { nt.busy = ''; }
 }
 
@@ -207,7 +207,7 @@ async function applyImport() {
     nt.pending = null;
     popOverlay();
     await rescan();
-  } catch (e) { toast(String(e), 4200); }
+  } catch (e) { toastErr('No se pudo importar', e, 4200); }
   finally { ni.busy = false; }
 }
 

@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { IS_TABLET } from '../lib/backend';
   import { app, coverHue, TITLE_FILTERS, TITLE_ORDER_LABEL, TITLES_TABS, type ListShelf } from '../lib/store.svelte';
-  import { ICON } from '../lib/icons';
+  import { ICON, GLYPH } from '../lib/icons';
   import { fmtAgo, fmtDur, fmtShort, nCapturas } from '../lib/format';
   import { calm, setFocus, titlesGrid, viewPos, setTitlesTab, cycleTitleOrder } from '../lib/controller.svelte';
   import { sfx } from '../lib/sound';
@@ -254,7 +254,7 @@
       {#if titles.length > 1}
         <button type="button" class="tflt tord" onclick={cycleTitleOrder}>{TITLE_ORDER_LABEL[app.titleOrder]}</button>
       {/if}
-      {#if filtered}<span class="tflt tchip" data-hact="nofilter" title="Quitar el filtro">{filterName}<small>{vis.length}</small><b aria-label="Quitar el filtro">✕</b></span>{/if}
+      {#if filtered}<span class="tflt tchip" data-hact="nofilter" title="Quitar el filtro">{filterName}<small>{vis.length}</small><b aria-label="Quitar el filtro">{@html GLYPH.close}</b></span>{/if}
       <div class="tsearch" class:has-val={Boolean(app.catalogSearch)}>
         <span class="ts-ic">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -270,7 +270,7 @@
           autocomplete="off"
         />
         {#if app.catalogSearch}
-          <button type="button" class="ts-x" onclick={() => (app.catalogSearch = '')} title="Borrar búsqueda">✕</button>
+          <button type="button" class="ts-x" onclick={() => (app.catalogSearch = '')} title="Borrar búsqueda" aria-label="Borrar búsqueda">{@html GLYPH.close}</button>
         {/if}
       </div>
       {#if grid && pages > 1}

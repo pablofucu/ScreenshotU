@@ -95,7 +95,7 @@
         {#if G && GC}
           <div class="big">
             <div class="lab"><CIcon name="target" />Racha de meta</div>
-            <div class="what">Días seguidos llegando a <b>{goalTxt(G.goal)}</b> en {GC.full}. Una luna salva un día flojo.</div>
+            <div class="what">Días seguidos llegando a <b>{goalTxt(G.goal)}</b> en {GC.full}. Un día libre salva un día flojo.</div>
             <div class="today">
               <span class="bar"><i style="width:{Math.round(G.frac * 100)}%"></i></span>
               <span class="tt">{G.done ? 'Hoy, hecho' : `Hoy ${Math.round(G.today) < 60 ? `${Math.round(G.today)} min` : goalTxt(Math.round(G.today))} de ${goalTxt(G.goal)}`}</span>

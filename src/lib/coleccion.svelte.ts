@@ -9,7 +9,7 @@ import { RAINBOW, type Accent } from './icons';
 import { hueOf, inkDark } from './oklch';
 import { variablesCSS } from './atmos';
 import { openOsk } from './osk.svelte';
-import { bump, closeOverlay, go, haptic, openTitle, openTitlesMenu, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, toast } from './controller.svelte';
+import { bump, closeOverlay, go, haptic, openTitle, openTitlesMenu, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, toast, toastErr } from './controller.svelte';
 import { closeOrConfirm, inkFor } from './ops.svelte';
 import { SHELF_CW, SHELF_PITCH } from './milista.svelte';
 import { autoHex, coverColors, gameYear, harmonize, railGradient, suggestGroups, suggestName, titleHex, topHues, yearLayout } from './collections';
@@ -42,7 +42,7 @@ async function saveColls(list: Collection[]): Promise<boolean> {
     app.collections = await backend.saveCollections(list);
     return true;
   } catch (e) {
-    toast(String(e), 3600);
+    toastErr('No se pudo guardar la colección', e, 3600);
     return false;
   }
 }

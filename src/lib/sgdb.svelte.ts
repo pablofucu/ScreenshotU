@@ -4,7 +4,7 @@ import { app } from './store.svelte';
 import { backend, IS_TAURI } from './backend';
 import { blip } from './sound';
 import { openOsk } from './osk.svelte';
-import { closeOverlay, markRefresh, patchConfig, popOverlay, pushOverlay, softRefresh, toast } from './controller.svelte';
+import { closeOverlay, markRefresh, patchConfig, popOverlay, pushOverlay, softRefresh, toast, toastErr } from './controller.svelte';
 import { patchTitle } from './ops.svelte';
 import type { ReleaseDate, Title } from './types';
 
@@ -201,7 +201,7 @@ export async function sgdbAuto(force = false) {
     if (n && force) toast(`Buscando grafismos de ${n} ${n === 1 ? 'juego' : 'juegos'} en SteamGridDB…`, 0);
   } catch (e) {
     loudRun = false;
-    if (force) toast(errText(e), 3600);
+    if (force) toastErr('No se pudo buscar en SteamGridDB', e, 3600);
   }
 }
 
@@ -373,7 +373,7 @@ export async function applyImage(i = sg.pick.i) {
     toast(own ? `Guardado, pero la carpeta del juego tiene su propio ${KIND_LABEL[p.kind].toLowerCase()} y tiene prioridad` : `${KIND_LABEL[p.kind]} cambiad${p.kind === 'cover' ? 'a' : 'o'}`, own ? 4200 : 1800);
     blip(1320);
   } catch (e) {
-    toast(errText(e), 3600);
+    toastErr('No se pudo descargar la imagen', e, 3600);
   } finally { p.busy = false; }
 }
 
@@ -393,7 +393,7 @@ async function pickLocal() {
     toast(own ? `Guardado, pero la carpeta del juego tiene su propio ${KIND_LABEL[kind].toLowerCase()} y tiene prioridad` : `${KIND_LABEL[kind]} cambiad${kind === 'cover' ? 'a' : 'o'}`, own ? 4200 : 1800);
     blip(1320);
   } catch (e) {
-    toast(errText(e), 3600);
+    toastErr('No se pudo usar la imagen', e, 3600);
   } finally { p.busy = false; }
 }
 
@@ -407,7 +407,7 @@ async function clearImage() {
     markRefresh();
     toast(`${KIND_LABEL[p.kind]} quitad${p.kind === 'cover' ? 'a' : 'o'}`);
     blip(520);
-  } catch (e) { toast(errText(e), 3200); }
+  } catch (e) { toastErr('No se pudo quitar la imagen', e, 3200); }
 }
 
 export function sgdbFocus(i: number) {

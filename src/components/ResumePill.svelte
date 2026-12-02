@@ -2,7 +2,7 @@
   // Tablet: con una partida en marcha, píldora para volver al stream desde cualquier pantalla.
   import { app } from '../lib/store.svelte';
   import { canResume, resumeGame } from '../lib/controller.svelte';
-  import { closeRunning, toast } from '../lib/controller.svelte';
+  import { closeRunning, toast, toastErr } from '../lib/controller.svelte';
 
   let tick = $state(Date.now());
   $effect(() => { const i = setInterval(() => { tick = Date.now(); }, 15000); return () => clearInterval(i); });
@@ -20,7 +20,7 @@
     try {
       force = await closeRunning(force);
       if (force) { confirming = true; setTimeout(() => { confirming = false; force = false; }, 5000); toast('El juego no se cierra: toca «Forzar» para cerrarlo a la fuerza', 3500); }
-    } catch (e) { toast(String(e), 3200); }
+    } catch (e) { toastErr('No se pudo cerrar el juego', e, 3200); }
   }
 </script>
 

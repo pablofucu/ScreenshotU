@@ -5266,28 +5266,80 @@
               "id": "CDM-6",
               "title": "Pistas, textos e iconos",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T18:10:11+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:15:09+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Iconos SVG (GLYPH en icons.ts) en lugar de ✕ ★ ♥ ✓ ♪ ✚; X del mando en azul fijo; las pistas de la pantalla de detrás se esconden con un panel abierto; Start con pista en Mi actividad y Logros y «Ajustes» en la ficha; «Ver» en capturas; sin exclamaciones; «día libre» en vez de luna; fmtHM con «min»; «Últimos 7 días» en la ficha; nombre de logro en dos líneas. Comprobado: npm run check limpio, 78 pruebas node en verde y la ficha en ?mock (pistas, X #00A0D8, opacidad 0 de las pistas de detrás con Ajustes abierto)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-02T18:15:09+01:00",
+              "result": "Iconos SVG (GLYPH en icons.ts) en lugar de ✕ ★ ♥ ✓ ♪ ✚; X del mando en azul fijo; las pistas de la pantalla de detrás se esconden con un panel abierto; Start con pista en Mi actividad y Logros y «Ajustes» en la ficha; «Ver» en capturas; sin exclamaciones; «día libre» en vez de luna; fmtHM con «min»; «Últimos 7 días» en la ficha; nombre de logro en dos líneas. Comprobado: npm run check limpio, 78 pruebas node en verde y la ficha en ?mock (pistas, X #00A0D8, opacidad 0 de las pistas de detrás con Ajustes abierto)."
             },
             {
               "id": "CDM-7",
               "title": "Errores legibles y código muerto",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T18:15:09+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:19:52+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "67 notificaciones con el error en bruto pasan a toastErr/errMessage (acción en llano + causa conocida; el detalle va a la consola). Fuera el código muerto de Estadísticas: pestañas Clasificación/Panorama/Rachas (StatsPano.svelte y stats/Rachas.svelte borrados, ramas del controlador, estado rank/cal/pano del store que se recalculaba al abrir) y valores muertos de detailFrom. Comprobado: npm run check 0/0 y node --test 82/82 (4 nuevas de errtext)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-02T18:19:52+01:00",
+              "result": "67 notificaciones con el error en bruto pasan a toastErr/errMessage (acción en llano + causa conocida; el detalle va a la consola). Fuera el código muerto de Estadísticas: pestañas Clasificación/Panorama/Rachas (StatsPano.svelte y stats/Rachas.svelte borrados, ramas del controlador, estado rank/cal/pano del store que se recalculaba al abrir) y valores muertos de detailFrom. Comprobado: npm run check 0/0 y node --test 82/82 (4 nuevas de errtext)."
             },
             {
               "id": "CDM-8",
               "title": "Comprobar en el navegador",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T18:19:58+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:20:51+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "En ?mock: Mi actividad con 3 pestañas (Semana, Días y rachas, Terminados); RB/LB las recorre y para en los extremos, RT cambia categoría, Y abre Tu año y B vuelve; pistas LB/RB Pestaña · LT/RT Categoría · Y Tu año · Start Menú · B Volver. toastErr enseña «No se pudo guardar la copia: no hay permiso para tocar ese archivo» y un error raro solo la acción; sin errores de consola tras recargar. npm run check 0/0, node --test 82/82."
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "updated": "2026-12-02T18:20:51+01:00",
+              "result": "En ?mock: Mi actividad con 3 pestañas (Semana, Días y rachas, Terminados); RB/LB las recorre y para en los extremos, RT cambia categoría, Y abre Tu año y B vuelve; pistas LB/RB Pestaña · LT/RT Categoría · Y Tu año · Start Menú · B Volver. toastErr enseña «No se pudo guardar la copia: no hay permiso para tocar ese archivo» y un error raro solo la acción; sin errores de consola tras recargar. npm run check 0/0, node --test 82/82."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-02T18:20:51+01:00",
+            "seen": true
+          }
         }
       ]
     }
@@ -6410,6 +6462,13 @@
       "by": "claude",
       "at": "2026-12-02T18:10:01+01:00",
       "ref": "CDM/Estados"
+    },
+    {
+      "text": "🎮 Coherencia de mando y estados: Pulido",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-02T18:20:51+01:00",
+      "ref": "CDM/Pulido"
     }
   ],
   "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",

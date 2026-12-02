@@ -138,7 +138,7 @@
             </div>
           {/if}
         {:else}
-          <div class="rvdone"><b>¡Repaso terminado!</b><span>No quedan frases pendientes ahora mismo.</span><button class="btn anki" onclick={() => (review = null)}>Volver al glosario</button></div>
+          <div class="rvdone"><b>Repaso terminado</b><span>No quedan frases pendientes ahora mismo.</span><button class="btn anki" onclick={() => (review = null)}>Volver al glosario</button></div>
         {/if}
       </div>
     {:else}

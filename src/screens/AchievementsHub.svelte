@@ -266,6 +266,7 @@
   <Hints list={[
     ...(visibleCount && activeFocused ? [['A', 'Ver logros', 'a'] as [string, string, string], ['X', 'Ficha del juego', 'x'] as [string, string, string]] : []),
     ['LB/RB', 'Pestaña', 'lb'],
+    ['Start', 'Menú', 'menu'],
     ['B', 'Volver', 'b'],
   ]} />
 </div>

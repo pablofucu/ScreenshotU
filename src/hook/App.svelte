@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { getApi, IN_TAURI, type HookApi } from './api';
   import { recommend } from './score';
+  import { errMessage } from '../lib/errtext';
   import type { NovelPrefs, ProcInfo, ReaderLine, SearchHit, ThStatus, ThreadInfo } from '../lib/novel-types';
 
   // `api`: backend ya preparado (la pagina de lectura lo pasa por su WebSocket); sin el, Tauri o el simulado.
@@ -66,7 +67,7 @@
   const current = $derived(threads.find(t => t.key === selected) ?? null);
   const recent = $derived(lines.slice(-6));
 
-  function setErr(e: unknown) { err = String(e); setTimeout(() => { if (err === String(e)) err = ''; }, 5000); }
+  function setErr(e: unknown) { console.error(e); const msg = errMessage('No se pudo completar la acción', e); err = msg; setTimeout(() => { if (err === msg) err = ''; }, 5000); }
   async function run<T = void>(cmd: string, args?: Record<string, unknown>): Promise<T | undefined> {
     try { return await api!.call<T>(cmd, args); } catch (e) { setErr(e); return undefined; }
   }
@@ -239,7 +240,7 @@
       <section class="panel">
         {#if current}
           <div class="ptitle"><span class="big-title">{current.name} <small class="mono">{current.code}</small></span><span class="sp"></span>
-            <button class="ub sm" onclick={() => copyCode(current.code)}>{copied ? '¡Copiado!' : 'Copiar código'}</button>
+            <button class="ub sm" onclick={() => copyCode(current.code)}>{copied ? 'Copiado' : 'Copiar código'}</button>
             <span class="ub sm acc" style="cursor:default">✓ En uso</span></div>
           <div class="scroll" bind:this={histEl}>
             <div class="hist jp">

@@ -7,7 +7,7 @@ import { gamePair, INK, pair, variablesCSS, vivo } from './atmos';
 import { collItems, collectionTitle } from './collections';
 import { GOAL_COL, GOAL_KEYS, goalMin, type GoalKey } from './readgoals';
 import { firstHomePlat, sectionRainbowIdx, sectionRainbowT, type SpaceId } from './sections';
-import { calendar, categoryStats, evoBuckets, playedPlatforms, playYears, rankPeriod, titleStats, yearHeat, yearReview, type EvoKind, type GMetric, type PeriodKind } from './stats';
+import { categoryStats, evoBuckets, playedPlatforms, playYears, titleStats, yearHeat, yearReview, type EvoKind, type GMetric } from './stats';
 
 export type View = 'home' | 'titles' | 'detail' | 'shots' | 'viewer' | 'stats' | 'evo' | 'streak' | 'gstats' | 'achievements';
 export type SortMode = SortModeT;
@@ -445,8 +445,8 @@ class Store {
 
   platform = $derived(this.lib.platforms[this.p]);
 
-  /* Estadísticas: clasificación por periodo o calendario; evolución de un juego. */
-  statsTab = $state<'week' | 'days' | 'fin' | 'pano' | 'streak' | 'rank' | 'year'>('week');
+  /* Estadísticas: Mi actividad (Semana, Días y rachas, Terminados, Tu año); evolución de un juego. */
+  statsTab = $state<'week' | 'days' | 'fin' | 'year'>('week');
   /** Pestaña a la que vuelve «Tu año jugando» (Y o B). */
   statsPrev = $state<'week' | 'days' | 'fin'>('week');
   /** Semana: 0 = la actual, -1 = la anterior… */
@@ -455,9 +455,6 @@ class Store {
   finYear = $state(new Date().getFullYear());
   /** Mi actividad (Semana, Días y rachas, Terminados): categoría elegida con LB/RB (-1 = todas, si no, índice de la plataforma). */
   statsCat = $state(-1);
-  /** Panorama: categoría (-1 = la primera con datos) y periodo. */
-  panoPi = $state(-1);
-  panoPer = $state<'all' | number | 'd30'>('all');
   /** Primera actividad registrada (partida o captura), en ms; 0 si no hay. */
   firstActivity = $derived.by(() => {
     let m = Infinity;
@@ -477,11 +474,6 @@ class Store {
   yearSel = $state<number | null>(null);
   yearCard = $state(0);
   yearDir = $state<1 | -1>(1);
-  statsKind = $state<PeriodKind>('month');
-  /** Periodo mostrado: 0 = el actual, -1 = el anterior… */
-  statsOff = $state(0);
-  /** Ventana del calendario: 0 = los últimos 6 meses, -1 = los 6 anteriores… */
-  calOff = $state(0);
   /** Días y rachas: año del mapa (la categoría es `statsCat`). */
   daysYear = $state(new Date().getFullYear());
   evoKind = $state<EvoKind>('week');
@@ -496,7 +488,7 @@ class Store {
   homeGoalOrder = $state<GoalKey[]>([]);
   inputAt = $state(0);
   /** Desde dónde se abrió la ficha (B vuelve allí). */
-  detailFrom = $state<'home' | 'titles' | 'stats' | 'gstats' | 'achievements'>('titles');
+  detailFrom = $state<'home' | 'titles' | 'achievements'>('titles');
   /** Estadísticas de juego: de un título (desde Evolución) o de la categoría abierta (desde Start en la lista), métrica elegida y pantalla de origen. */
   gsScope = $state<'title' | 'cat'>('title');
   gsMetric = $state<GMetric>('time');
@@ -514,12 +506,8 @@ class Store {
   gsDb = $state<GameStatsDb | null>(null);
   /** Página de las estadísticas de un título: resumen o periféricos (clics, rueda, teclas, mando). */
   gsPage = $state<'sum' | 'io'>('sum');
-  /** Categoría de la clasificación (índice en `lib.platforms`; si ya no tiene partidas, la primera que las tenga). */
-  statsPlatSel = $state(-1);
+  /** Categorías con partidas (las recorre el nivel Categoría). */
   statsPlats = $derived(playedPlatforms(this.lib));
-  statsPlat = $derived(this.statsPlats.includes(this.statsPlatSel) ? this.statsPlatSel : (this.statsPlats[0] ?? -1));
-  rank = $derived(rankPeriod(this.lib, this.statsKind, this.statsOff, this.now.getTime(), this.statsPlat));
-  cal = $derived(calendar(this.lib, this.calOff, this.now.getTime()));
   heat = $derived(yearHeat(this.lib, this.daysYear));
   /** Estadísticas de juego del título abierto y de la categoría abierta. */
   gsTitle = $derived.by(() => { const t = this.lib.platforms[this.p]?.titles[this.t]; return t ? titleStats(t) : null; });
@@ -728,7 +716,6 @@ class Store {
       const pid = this.lib.platforms[this.p]?.id;
       return pid ? sectionRainbowIdx(pid) : 0;
     }
-    if (this.view === 'stats' && this.statsTab === 'streak') return null;
     if (this.view === 'stats' || this.view === 'evo') return sectionRainbowIdx('stats');
     if (this.view === 'achievements') return sectionRainbowIdx('logros');
     return null;
@@ -748,7 +735,7 @@ class Store {
     }
     // Cada sección hereda su ranura fija en el arcoíris (0..6).
     if (this.secSlot !== null) return pair(this.secSlot / (RAINBOW.length - 1));
-    if (this.view === 'streak' || (this.view === 'stats' && this.statsTab === 'streak')) {
+    if (this.view === 'streak') {
       const k = this.goalKeys.includes(this.streakKey) ? this.streakKey : (this.goalKeys[0] ?? this.streakKey);
       const h1 = hueOf(GOAL_COL[k].c);
       return { h1, h2: (h1 + 35) % 360 };

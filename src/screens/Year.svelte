@@ -3,7 +3,7 @@
   // Cada tarjeta usa el acento del juego del que habla (o el arcoíris cuando habla de todo el año).
   import { app, accv } from '../lib/store.svelte';
   import { YEAR_CARDS } from '../lib/controller.svelte';
-  import { RAINBOW } from '../lib/icons';
+  import { RAINBOW, GLYPH } from '../lib/icons';
   import { backend } from '../lib/backend';
   import { MONTH_NAMES, MONTH_ABBR, WDAYS, fmtClock, fmtDate, fmtHM, fmtLongDay } from '../lib/stats';
   import HeroStrip from '../components/HeroStrip.svelte';
@@ -196,7 +196,7 @@
             </div>
             <figure class="yfav">
               <div class="yimg">{#if shotSrc}<img alt="" src={shotSrc} draggable="false" />{/if}</div>
-              <figcaption><b>{sh.fav ? '♥ Tu favorita' : 'La más reciente'}</b><span>{sh.t.name} · {shotDay(sh.date)}</span></figcaption>
+              <figcaption><b>{#if sh.fav}{@html GLYPH.heart} Tu favorita{:else}La más reciente{/if}</b><span>{sh.t.name} · {shotDay(sh.date)}</span></figcaption>
             </figure>
           </div>
         {:else}

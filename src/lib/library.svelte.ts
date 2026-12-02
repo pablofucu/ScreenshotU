@@ -3,8 +3,9 @@
 // moverla. Copia sin borrar el origen y reinicia el visor al terminar.
 import { IS_TAURI } from './backend';
 import { blip } from './sound';
-import { fmtBytes, popOverlay, pushOverlay, toast } from './controller.svelte';
+import { fmtBytes, popOverlay, pushOverlay, toast, toastErr } from './controller.svelte';
 import { app } from './store.svelte';
+import { errMessage } from './errtext';
 import { backend } from './backend';
 
 export type LibMode = 'library' | 'legacy' | 'missing';
@@ -131,7 +132,7 @@ async function go() {
       toast('Esta biblioteca es de otro PC. Si ese PC ya no la usa, pulsa otra vez para usarla aquí; si sigue usándola, conéctate a él desde Ajustes → Este equipo.', 6500);
       return;
     }
-    try { await call('library_use', { dest: p.dest, adopt: adoptArmed }); } catch (e) { toast(String(e), 4200); return; }
+    try { await call('library_use', { dest: p.dest, adopt: adoptArmed }); } catch (e) { toastErr('No se pudo usar esa biblioteca', e, 4200); return; }
     lb.step = 'done';
     restartSoon();
     return;
@@ -152,7 +153,8 @@ async function go() {
   } catch (e) {
     lb.step = 'choose';
     lb.row = 1;
-    toast(`No se pudo copiar: ${e}. Lo que ya está copiado se aprovecha si lo intentas otra vez.`, 8000);
+    console.error(e);
+    toast(`${errMessage('No se pudo copiar', e)}. Lo que ya está copiado se aprovecha si lo intentas otra vez.`, 8000);
     void check(p.dest, false);
   } finally {
     un?.();
@@ -160,13 +162,13 @@ async function go() {
 }
 
 function restartSoon() {
-  setTimeout(() => { void call('library_restart').catch((e) => toast(String(e), 4200)); }, 1600);
+  setTimeout(() => { void call('library_restart').catch((e) => toastErr('No se pudo reiniciar la copia', e, 4200)); }, 1600);
 }
 
 export function libraryAct(r: LibRow | undefined) {
   if (r === 'dest') void pickDest();
   else if (r === 'go') void go();
-  else if (r === 'retry') void call('library_restart').catch((e) => toast(String(e), 4200));
+  else if (r === 'retry') void call('library_restart').catch((e) => toastErr('No se pudo reiniciar la copia', e, 4200));
   else if (r === 'cancel') closeLibrary();
 }
 

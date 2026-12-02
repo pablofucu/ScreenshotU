@@ -95,7 +95,7 @@
           {#if nextTarget}
             <small>Cerca: {nextTarget.displayName}</small>
           {:else}
-            <small>¡Todos conseguidos!</small>
+            <small>Todos conseguidos</small>
           {/if}
         </div>
       </div>

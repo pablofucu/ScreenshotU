@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GLYPH } from '../lib/icons';
   import { app } from '../lib/store.svelte';
   import { closeOverlay } from '../lib/controller.svelte';
   import { srch, searchGroups, setSearchQ, openSearchResult, playSearchResult } from '../lib/search.svelte';
@@ -30,7 +31,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       <input type="text" placeholder="Buscar juego..." value={srch.q} oninput={onInput} onfocus={() => { srch.r = -1; }}
         spellcheck="false" autocomplete="off" autofocus />
-      {#if srch.q}<button type="button" class="ts-x" onclick={() => setSearchQ('')} title="Borrar búsqueda">✕</button>{/if}
+      {#if srch.q}<button type="button" class="ts-x" onclick={() => setSearchQ('')} title="Borrar búsqueda" aria-label="Borrar búsqueda">{@html GLYPH.close}</button>{/if}
     </div>
 
     <div class="srch-list">

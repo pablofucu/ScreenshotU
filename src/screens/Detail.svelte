@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app, LIST_COLOR, STATUS_LABEL } from '../lib/store.svelte';
   import { backend, decodeImg, thumbNow } from '../lib/backend';
-  import { ICON } from '../lib/icons';
+  import { ICON, stars } from '../lib/icons';
   import { fmtDur, nCapturas, z } from '../lib/format';
   import { DETAIL_SHOTS, canResume } from '../lib/controller.svelte';
   import { openStatusBar } from '../lib/milista.svelte';
@@ -173,7 +173,7 @@
         <small>{new Date(T.finishedMs).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
       {/if}
       {#if T.status === 'finished' && T.rating}
-        <small>{'★'.repeat(T.rating)}</small>
+        <small class="dstars" aria-label="{T.rating} de 5">{@html stars(T.rating)}</small>
       {/if}
     </div>
 
@@ -194,7 +194,8 @@
           <b>{T.release.month ? 'Salió el' : 'Salió en'}</b>
           <small>{fmtRelease(T.release)}</small>
         {:else}
-          <b>Fecha de lanzamiento…</b>
+          <b>Fecha de salida</b>
+          <small>Sin poner</small>
         {/if}
       </div>
     {/if}
@@ -230,7 +231,7 @@
     <div class="dpanel dweek pill" class:fx={hasPlays} class:f={app.focus === 'dwk'} data-k="dwk" data-act="evo">
       <div class="chart">
         {#if gx}{#key gx}<span class="gainchip wk">{gx.label}</span>{/key}{/if}
-        <div class="hsub" style="margin:0">Esta semana · <span class:wcount={wshow !== null}>{weekText}</span></div>
+        <div class="hsub" style="margin:0">Últimos 7 días · <span class:wcount={wshow !== null}>{weekText}</span></div>
         {#key gx}
           <div class="weekbars" class:gain={!!gx}>
             {#each week as v, i}
@@ -258,10 +259,10 @@
   {/if}
 
   <Hints list={[
-    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : 'Seleccionar', 'a'],
+    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
     ...(app.focus === 'dach' ? [['Y', 'Cambiar diseño (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? achState.summary?.variant ?? 1] ?? '') + ')', 'y'] as [string, string, string]] : []),
     ...(T.launchable && !playing && app.focus !== 'play' ? [['X', 'Jugar', 'x'] as [string, string, string]] : []),
-    ['Start', 'Menú', 'menu'],
+    ['Start', 'Ajustes', 'menu'],
     ['B', 'Volver', 'b'],
   ]} />
 {/if}

@@ -149,8 +149,8 @@
             {/if}
           </div>
           <div class="last-txt">
-            <b>{last ? last.displayName : 'Sin desbloqueos'}</b>
-            <small>{last ? (last.unlockedAt ? 'Desbloqueado' : '¡Nuevo!') : 'Juega para empezar'}</small>
+            <b title={last?.displayName}>{last ? last.displayName : 'Sin desbloqueos'}</b>
+            <small>{last ? (last.unlockedAt ? 'Desbloqueado' : 'Nuevo') : 'Juega para empezar'}</small>
           </div>
         </div>
       </div>
@@ -241,7 +241,7 @@
         <div class="nx">
           <small>
             <span>Siguiente: <b>{rank.next}</b></span>
-            <span>{pct >= 100 ? '¡Completado!' : `faltan ${Math.max(1, total - unlocked)}`}</span>
+            <span>{pct >= 100 ? 'Completado' : `faltan ${Math.max(1, total - unlocked)}`}</span>
           </small>
           <div class="gb"><i style="width:{pct}%"></i></div>
         </div>
@@ -466,13 +466,17 @@
   .last-txt {
     min-width: 0;
   }
+  /* Nombre del logro en dos líneas como mucho: en una sola se cortaba casi siempre */
   .last-txt b {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     font-size: var(--t-s);
     font-weight: 800;
-    white-space: nowrap;
+    line-height: 1.15;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .last-txt small {
     display: block;

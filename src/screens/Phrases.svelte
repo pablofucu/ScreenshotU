@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GLYPH } from '../lib/icons';
   import { app } from '../lib/store.svelte';
   import { FILTER_LABEL, closePhrases, mediaUrl, ph, phrasesCmd, pickRow, readSummary } from '../lib/phrases.svelte';
   import { lineHtml } from '../reader/render';
@@ -45,7 +46,7 @@
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
                   <div class="srow phrow" class:f={ph.row === i} onmousemove={(e) => hover(e, i)} onclick={() => { pickRow(i); phrasesCmd('a'); }}>
                     <span class="phtx"><b class="jp">{p.who ? p.who + ' ' : ''}{p.text}</b><small>{p.translation ?? 'Sin traducir'}</small></span>
-                    <span class="phbd">{p.starred ? '★' : ''}{p.audio || p.synth ? ' ♪' : ''}{p.ankiNoteId !== null ? ' Anki' : ''}{dueNow(p) ? ' ·' : ''}</span>
+                    <span class="phbd">{#if p.starred}{@html GLYPH.star}{/if}{#if p.audio || p.synth}{@html GLYPH.note}{/if}{p.ankiNoteId !== null ? ' Anki' : ''}{dueNow(p) ? ' ·' : ''}</span>
                   </div>
                 {/each}
               </div>
@@ -62,7 +63,7 @@
           </div>
         {/if}
       {:else if done}
-        <h2>¡Repaso terminado!</h2>
+        <h2>Repaso terminado</h2>
         <p class="msub">Has repasado {ph.queue.length} {ph.queue.length === 1 ? 'frase' : 'frases'}. Quedan {ph.due} pendientes.</p>
       {:else if card}
         <h2>Repaso · {ph.qi + 1} / {ph.queue.length}</h2>

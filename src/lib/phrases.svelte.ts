@@ -1,7 +1,7 @@
 // Pantalla de frases (glosario) de la app principal: lista por juego con filtros y repaso SRS, manejable con el mando.
 import { IS_TAURI, backend } from './backend';
 import { blip } from './sound';
-import { pushOverlay, popOverlay, toast } from './controller.svelte';
+import { pushOverlay, popOverlay, toast, toastErr } from './controller.svelte';
 import { fmtDur } from './format';
 import type { Phrase, ReadStats } from './novel-types';
 
@@ -72,7 +72,7 @@ export async function reloadPhrases() {
     ph.items = await call<Phrase[]>('phrases_list', { gameId: ph.gameId, filter: filterArg() });
     ph.due = await call<number>('phrases_due_count', { gameId: ph.gameId });
   } catch (e) {
-    toast(String(e), 3200);
+    toastErr('No se pudieron cargar las frases', e, 3200);
   }
   ph.row = Math.max(0, Math.min(ph.row, ph.items.length - 1));
 }
@@ -118,7 +118,7 @@ export function playAudio(p: Phrase | undefined) {
 async function grade(n: 0 | 1 | 2 | 3) {
   const p = ph.queue[ph.qi];
   if (!p) return;
-  try { await call('phrases_grade', { gameId: p.gameId, id: p.id, gradeN: n }); } catch (e) { toast(String(e), 3200); }
+  try { await call('phrases_grade', { gameId: p.gameId, id: p.id, gradeN: n }); } catch (e) { toastErr('No se pudo guardar la nota', e, 3200); }
   ph.qi++;
   ph.revealed = false;
   blip(n === 0 ? 520 : 1000 + n * 200);
@@ -128,7 +128,7 @@ async function grade(n: 0 | 1 | 2 | 3) {
 async function toggleStar() {
   const p = ph.items[ph.row];
   if (!p) return;
-  try { await call('phrases_update', { gameId: p.gameId, id: p.id, patch: { starred: !p.starred } }); } catch (e) { toast(String(e), 3200); return; }
+  try { await call('phrases_update', { gameId: p.gameId, id: p.id, patch: { starred: !p.starred } }); } catch (e) { toastErr('No se pudo marcar la frase', e, 3200); return; }
   await reloadPhrases();
   blip(1320);
 }

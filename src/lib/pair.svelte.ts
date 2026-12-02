@@ -2,7 +2,7 @@
 // más antigua; mientras esté abierto, `pairCmd` (enganchado al principio de `cmd`) recoge A/B y traga el resto.
 import { backend } from './backend';
 import { clientMode } from './ipc';
-import { toast } from './controller.svelte';
+import { toast, toastErr } from './controller.svelte';
 import { blip } from './sound';
 import type { PairRequestInfo } from './types';
 
@@ -27,7 +27,7 @@ export async function answerPair(ok: boolean) {
     else await backend.pairReject(r.id);
     blip(ok ? 1320 : 520);
   } catch (e) {
-    toast(`No se pudo responder: ${e}`);
+    toastErr('No se pudo responder', e);
   } finally {
     pr.list = pr.list.filter((x) => x.id !== r.id);
     pr.busy = false;

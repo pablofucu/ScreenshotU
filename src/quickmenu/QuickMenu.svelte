@@ -1,6 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+  import { GLYPH } from '../lib/icons';
   // Raíz del menú sobre el juego: cuadrícula de baldosas, hojas de detalle, navegación por halo y atajos.
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Achievement } from '../lib/types';
@@ -466,10 +467,10 @@
     const fid = focusedEl?.dataset.id || '';
     if (sheet !== null) {
       return [
-        { k: '✚', t: 'Mover' },
+        { k: 'dpad', t: 'Mover' },
         { k: 'A', t: 'Elegir', c: 'a' },
         { k: 'B', t: 'Atrás', c: 'b' },
-        ...(sheet === 'logros' ? [{ k: 'LB RB', t: 'Pestañas' }] : []),
+        ...(sheet === 'logros' ? [{ k: 'LB/RB', t: 'Pestaña' }] : []),
         ...(sheet === 'capturas' ? [{ k: 'Y', t: 'Borrar', c: 'y' }] : []),
       ];
     }
@@ -503,7 +504,7 @@
       ];
     }
     return [
-      { k: '✚', t: 'Mover' },
+      { k: 'dpad', t: 'Mover' },
       { k: 'A', t: 'Abrir', c: 'a' },
       { k: 'X', t: 'Captura', c: 'x' },
       { k: 'LT RT', t: 'Volumen' },
@@ -658,7 +659,7 @@
       <div class="hints" class:gone={TABLET}>
         {#each hintsHtml as h}
           <span>
-            <i class="k {h.c || ''}">{h.k}</i>
+            <i class="k {h.c || ''}">{#if h.k === 'dpad'}{@html GLYPH.dpad}{:else}{h.k}{/if}</i>
             {h.t}
           </span>
         {/each}

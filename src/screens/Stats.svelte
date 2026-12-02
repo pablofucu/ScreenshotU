@@ -1,33 +1,22 @@
 <script lang="ts">
-  // Estadísticas: clasificación de juegos por periodo (podio con hero y logo + lista con mini portadas)
-  // y calendario de los últimos 6 meses con el detalle del día enfocado.
+  // Mi actividad: Semana, Días y rachas y Terminados (LB/RB), y «Tu año» con Y.
   import { untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { RANK_VIEW_H, STATS_TABS, rankH, rankY, statsCats } from '../lib/controller.svelte';
-  import { CAL_WEEKS, STATS_KINDS, WDAYS, addDays, dayPlays, fmtClock, fmtHM, fmtLongDay } from '../lib/stats';
-  import { GOAL_COL } from '../lib/readgoals';
+  import { STATS_TABS, statsCats } from '../lib/controller.svelte';
   import TopBar from '../components/TopBar.svelte';
   import Hints from '../components/Hints.svelte';
-  import HeroStrip from '../components/HeroStrip.svelte';
-  import MiniCover from '../components/MiniCover.svelte';
-  import Rachas from './stats/Rachas.svelte';
   import Year from './Year.svelte';
   import StatsWeek from './StatsWeek.svelte';
   import StatsFin from './StatsFin.svelte';
-  import StatsPano from './StatsPano.svelte';
   import Dias from './stats/Dias.svelte';
 
-  const KIND_LABEL: Record<string, string> = { month: 'Mes', year: 'Año', all: 'Siempre' };
-  const VIEW_LABEL = { week: 'Semana', days: 'Días y rachas', fin: 'Terminados', pano: 'Panorama', streak: 'Rachas', rank: 'Clasificación', year: 'Tu año jugando' };
+  const VIEW_LABEL = { week: 'Semana', days: 'Días y rachas', fin: 'Terminados', year: 'Tu año jugando' };
   const TABS = STATS_TABS;
   // Pistas de Mi actividad, iguales en las tres pestañas: LB/RB pestaña, LT/RT categoría, cruceta en la tira del periodo, Y «Tu año», B volver.
-  const COMMON: Array<[string, string, string]> = [['LB/RB', 'Pestaña', 'rb'], ['LT/RT', 'Categoría', 'rt'], ['Y', 'Tu año', 'y'], ['B', 'Volver', 'b']];
+  const COMMON: Array<[string, string, string]> = [['LB/RB', 'Pestaña', 'rb'], ['LT/RT', 'Categoría', 'rt'], ['Y', 'Tu año', 'y'], ['Start', 'Menú', 'menu'], ['B', 'Volver', 'b']];
   const cats = $derived(statsCats());
   const ci = $derived(cats.indexOf(app.statsCat));
   const catName = $derived(app.statsCat >= 0 && app.lib.platforms[app.statsCat]?.name ? app.lib.platforms[app.statsCat].name : 'Todas las categorías');
-  const PER_LABEL = (p: 'all' | number | 'd30') => (p === 'all' ? 'Siempre' : p === 'd30' ? 'Últimos 30 días' : String(p));
-  const PANO_PERS = $derived(['all', 'd30', ...[...app.years].reverse()] as Array<'all' | number | 'd30'>);
-  const panoPlat = $derived(app.statsPlats.includes(app.panoPi) ? app.panoPi : (app.statsPlats[0] ?? -1));
   const weekLabel = $derived.by(() => {
     const a = new Date(app.now); a.setHours(0, 0, 0, 0);
     a.setDate(a.getDate() - ((a.getDay() + 6) % 7) + 7 * app.weekOff);
@@ -42,54 +31,6 @@
     a.setDate(a.getDate() - ((a.getDay() + 6) % 7) + 7 * app.weekOff);
     return app.firstActivity > 0 && a.getTime() > app.firstActivity;
   });
-  const R = $derived(app.rank);
-  const rows = $derived(R.rows);
-  const maxMs = $derived(Math.max(1, ...rows.map((r) => r.ms)));
-  const all = $derived(app.statsKind === 'all');
-  const now = $derived(app.now.getTime());
-  const avg = $derived(R.n ? R.ms / R.n : 0);
-  // Días transcurridos del periodo (el actual aún no ha terminado).
-  const elapsed = $derived.by(() => {
-    if (all) return 0;
-    const to = Math.min(R.range.to, addDays(new Date(now).setHours(0, 0, 0, 0), 1));
-    return Math.max(0, Math.round((to - R.range.from) / 864e5));
-  });
-  const pname = (pi: number) => app.lib.platforms[pi]?.name ?? '';
-  const canNewer = $derived(!all && app.statsOff < 0);
-  const canOlder = $derived(!all && R.older);
-
-  // Calendario
-  const C = $derived(app.cal);
-  // Tonos: nada, menos de 30 min, menos de 1 h, menos de 2 h, más.
-  const lvl = (ms: number) => (ms <= 0 ? 0 : ms < 18e5 ? 1 : ms < 36e5 ? 2 : ms < 72e5 ? 3 : 4);
-  const hours = (ms: number) => (ms <= 0 ? '' : ms < 36e5 ? `${Math.round(ms / 6e4)} min` : `${Math.round(ms / 36e5)} h`);
-  const CELL = 22, CX = 40, CY = 24;
-  const selDay = $derived(app.focus.startsWith('cd') ? C.days[+app.focus.slice(2)] : undefined);
-  const plays = $derived(selDay ? dayPlays(app.lib, selDay.start) : []);
-  const monthLabels = $derived.by(() => {
-    const out: Array<{ x: number; t: string }> = [];
-    let last = -1;
-    for (let w = 0; w < CAL_WEEKS; w++) {
-      const d = new Date(C.days[w * 7].start);
-      if (d.getMonth() !== last) {
-        last = d.getMonth();
-        if (w < CAL_WEEKS - 1) out.push({ x: CX + w * CELL, t: d.toLocaleDateString('es', { month: 'short' }).replace('.', '') });
-      }
-    }
-    return out;
-  });
-  const monthMax = $derived(Math.max(1, ...C.months.map((m) => m.ms)));
-  const calRange = $derived.by(() => {
-    const a = new Date(C.days[0].start), b = new Date(C.days.at(-1)!.start);
-    const f = (d: Date) => d.toLocaleDateString('es', { month: 'short', year: 'numeric' }).replace('.', '');
-    return app.calOff === 0 ? 'Últimos 6 meses' : `${f(a)} – ${f(b)}`;
-  });
-  const fmtRange = (a: number, b: number) => {
-    const f = (x: number) => new Date(x).toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', '');
-    return a === b ? f(a) : `del ${f(a)} al ${f(b)}`;
-  };
-  const dayTotal = $derived(plays.reduce((a, p) => a + p.ms, 0));
-  const SHOW = 4;
   // Si las pestañas no caben, la activa se desplaza hasta verse.
   let vswEl = $state<HTMLElement>();
   let vswSlide = $state({ x: 0, w: 0, ready: false });
@@ -108,45 +49,12 @@
     });
     return () => cancelAnimationFrame(raf);
   });
-
-  let kindEl = $state<HTMLElement>();
-  let kindSlide = $state({ x: 0, w: 0, ready: false });
-  $effect(() => {
-    void app.statsTab;
-    void app.statsKind;
-    let raf = 0;
-    if (app.statsTab !== 'rank') {
-      kindSlide = { x: 0, w: 0, ready: false };
-      return;
-    }
-    queueMicrotask(() => {
-      const on = kindEl?.querySelector<HTMLElement>('.o.gem');
-      if (!on) return;
-      const x = on.offsetLeft, w = on.offsetWidth;
-      const wasReady = untrack(() => kindSlide.ready);
-      kindSlide = { x, w, ready: wasReady };
-      if (!wasReady) raf = requestAnimationFrame(() => { kindSlide = { x, w, ready: true }; });
-    });
-    return () => cancelAnimationFrame(raf);
-  });
 </script>
 
 <TopBar avatar={false} crumbs={app.statsTab === 'year' ? ['Inicio', 'Estadísticas', VIEW_LABEL.year] : ['Inicio', 'Estadísticas', 'Mi actividad']} />
 
 <div class="sx">
-  {#if app.statsTab === 'rank'}
-    <span class="cat sel" data-hact="rt" title="Cambiar de categoría">{app.statsPlat != null && pname(app.statsPlat) ? `${pname(app.statsPlat)} · ${KIND_LABEL[app.statsKind]}` : 'Sin partidas'}</span>
-    <span class="dot"></span>
-    <span class="gl" class:slid={kindSlide.w > 0} bind:this={kindEl} data-hact="view">
-      {#if kindSlide.w > 0}<span class="gslide" class:ready={kindSlide.ready} style="transform:translateX({kindSlide.x}px);width:{kindSlide.w}px" aria-hidden="true"></span>{/if}
-      {#each STATS_KINDS as k}<span class="o" class:gem={app.statsKind === k}>{KIND_LABEL[k]}</span>{/each}
-    </span>
-    <span class="gl" class:off={all}>
-      <span class="chev" class:dis={!canOlder} data-hact="lb">{@render chev(true)}</span>
-      {#key app.perKey}<span class="lbl {app.perDir >= 0 ? 'per-r' : 'per-l'}">{R.range.label}</span>{/key}
-      <span class="chev" class:dis={!canNewer} data-hact="rb">{@render chev(false)}</span>
-    </span>
-  {:else if app.statsTab === 'year'}
+  {#if app.statsTab === 'year'}
     {@const yi = app.years.indexOf(app.yearNow)}
     <span class="cat">Todas las categorías</span>
     <span class="gl">
@@ -160,26 +68,6 @@
     {@const fi = app.finYears.indexOf(app.finYear)}
     {@render catCtl()}
     {@render perCtl(String(app.finYear), fi > 0, fi >= 0 && fi < app.finYears.length - 1)}
-  {:else if app.statsTab === 'pano'}
-    {@const pi = PANO_PERS.indexOf(app.panoPer)}
-    <span class="cat sel" data-hact="rt" title="Cambiar de categoría">{panoPlat >= 0 && pname(panoPlat) ? pname(panoPlat) : 'Sin partidas'}</span>
-    <span class="gl">
-      <span class="chev" class:dis={pi <= 0} data-hact="lb">{@render chev(true)}</span>
-      {#key app.perKey}<span class="lbl {app.perDir >= 0 ? 'per-r' : 'per-l'}">{PER_LABEL(app.panoPer)}</span>{/key}
-      <span class="chev" class:dis={pi < 0 || pi >= PANO_PERS.length - 1} data-hact="rb">{@render chev(false)}</span>
-    </span>
-  {:else if app.statsTab === 'streak'}
-    {@const keys = app.goalKeys}
-    {@const sk = keys.includes(app.streakKey) ? app.streakKey : keys[0]}
-    {@const si = sk ? keys.indexOf(sk) : -1}
-    <span class="cat">{keys.length ? 'Metas diarias' : 'Sin metas'}</span>
-    {#if keys.length > 1 && sk}
-      <span class="gl">
-        <span class="chev" class:dis={si <= 0} data-hact="lb">{@render chev(true)}</span>
-        {#key app.perKey}<span class="lbl {app.perDir >= 0 ? 'per-r' : 'per-l'}">{GOAL_COL[sk].full}</span>{/key}
-        <span class="chev" class:dis={si >= keys.length - 1} data-hact="rb">{@render chev(false)}</span>
-      </span>
-    {/if}
   {:else}
     {@const ys = app.years.includes(app.now.getFullYear()) ? app.years : [...app.years, app.now.getFullYear()].sort()}
     {@const yi = ys.indexOf(app.daysYear)}
@@ -221,68 +109,8 @@
   <StatsWeek />
 {:else if app.statsTab === 'fin'}
   <StatsFin />
-{:else if app.statsTab === 'pano'}
-  <StatsPano pi={panoPlat} />
-{:else if app.statsTab === 'streak'}
-  <Rachas />
 {:else if app.statsTab === 'year'}
   <Year />
-{:else if app.statsTab === 'rank'}
-  <div class="stsum">
-    <div class="rbox">
-      <div class="k">Tiempo jugado</div>
-      <div class="v acc">{fmtHM(R.ms)}</div>
-    </div>
-    <div class="rbox">
-      <div class="k">Partidas</div>
-      <div class="v">{R.n}</div>
-    </div>
-    <div class="rbox">
-      <div class="k">Media por partida</div>
-      <div class="v">{R.n ? fmtHM(avg) : '—'}</div>
-    </div>
-    <div class="rbox">
-      {#if all}
-        <div class="k">Juegos jugados</div><div class="v">{rows.length}</div>
-      {:else}
-        <div class="k">Días con partida</div><div class="v">{R.days} <small>de {elapsed}</small></div>
-      {/if}
-    </div>
-  </div>
-
-  {#if !rows.length}
-    <div class="stnone">{all ? 'Aún no hay partidas registradas' : `Sin partidas · ${R.range.label}`}. El tiempo se cuenta al jugar desde el visor.</div>
-  {/if}
-
-  {#if rows.length}
-    <div class="strows">
-      <div class="inner" style="transform:translateY({-app.goff}px)">
-        {#each rows as r, i (r.t.id)}
-          {@const a = app.titleAcc(r.pi, r.ti).c}
-          {#if i < 3}
-            <!-- Top 3: el hero se funde hacia el blanco y el logo va encima. -->
-            <div class="rrow hrow fx" class:f={app.focus === 'sr' + i} data-k="sr{i}" data-act="sr:{r.pi}:{r.ti}" style="--g:{a}">
-              <span class="medal m{i}">{i + 1}º</span>
-              <HeroStrip t={r.t} />
-              <span class="bar"><i style="width:{(r.ms / maxMs) * 100}%"></i></span>
-              <span class="tm">{fmtHM(r.ms)}<small>&nbsp;·&nbsp;{r.n} {r.n === 1 ? 'partida' : 'partidas'}</small></span>
-            </div>
-          {:else}
-            <div class="rrow fx" class:f={app.focus === 'sr' + i} data-k="sr{i}" data-act="sr:{r.pi}:{r.ti}" style="--g:{a}">
-              <span class="pos">{i + 1}º</span>
-              <MiniCover t={r.t} acc={a} />
-              <span class="nm">{r.t.name}<small>{pname(r.pi)}</small></span>
-              <span class="bar"><i style="width:{(r.ms / maxMs) * 100}%"></i></span>
-              <span class="tm">{fmtHM(r.ms)}<small>&nbsp;·&nbsp;{r.n} {r.n === 1 ? 'partida' : 'partidas'}</small></span>
-            </div>
-          {/if}
-        {/each}
-      </div>
-    </div>
-    {#if rankY(rows.length - 1) + rankH(rows.length - 1) > RANK_VIEW_H && app.focus.startsWith('sr')}
-      <div class="stmore">Puesto {+app.focus.slice(2) + 1} de {rows.length}</div>
-    {/if}
-  {/if}
 {:else if app.statsTab === 'days'}
   <Dias />
 {/if}

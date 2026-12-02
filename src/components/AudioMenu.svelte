@@ -2,7 +2,7 @@
   // Desplegable «Salida de audio» (botón de la barra superior o Start › Salida de audio). Va fuera de #screen para
   // verse en cualquier pantalla, también en el visor. Con el mando: arriba/abajo eligen, A cambia, B cierra.
   import { app } from '../lib/store.svelte';
-  import { audioKind, audioSvg } from '../lib/icons';
+  import { audioKind, audioSvg, GLYPH } from '../lib/icons';
   import { switchAudio } from '../lib/controller.svelte';
   import { makeMoved } from '../lib/pointer';
 
@@ -29,7 +29,7 @@
       onmousemove={(e) => hover(e, i)} onclick={() => pick(o.id, o.default)}>
       <i>{@html audioSvg(audioKind(o.name))}</i>
       <span>{o.short}</span>
-      {#if o.default}<b>✓</b>{/if}
+      {#if o.default}<b aria-label="Predeterminada">{@html GLYPH.check}</b>{/if}
     </button>
   {/each}
 </div>

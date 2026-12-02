@@ -121,7 +121,9 @@ body.nocursor,body.nocursor *{cursor:none !important}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) 55%,white),0 1px 2px rgba(0,0,0,.2);text-shadow:0 1px 1px rgba(0,0,0,.25);
   transition:transform var(--d-1) var(--e-bounce),filter var(--d-1) var(--e-soft)}
 .btn.hit{transform:scale(.88);filter:brightness(1.18)}
-.btn.a{--b:var(--ok)}.btn.b{--b:var(--bad)}.btn.x{--b:var(--acc)}.btn.y{--b:var(--warn);color:var(--ink);text-shadow:none}
+.gi{display:inline-block;vertical-align:-.125em;flex:none}
+.btn .gi{width:16px;height:16px}
+.btn.a{--b:var(--ok)}.btn.b{--b:var(--bad)}.btn.x{--b:var(--arc-azul)}.btn.y{--b:var(--warn);color:var(--ink);text-shadow:none}
 .btn.sh{border-radius:var(--r-xs);margin:0;display:grid;place-items:center;gap:0;padding:0 var(--s-2);font:800 var(--t-s)/1 var(--round);letter-spacing:0;color:var(--btn-n-fg);text-shadow:none;
   background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%);
   box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px var(--btn-n-edge),0 1px 2px rgba(0,0,0,.25)}
@@ -335,6 +337,8 @@ button.srow,button.scat{width:100%}
 .sw i.rb{background:conic-gradient(#E8384F,#F27A1A,#F2B807,#3BB54A,#00A0D8,#3F63E0,#9A4BD8,#E8384F)}
 .sw i.sel{outline:3px solid var(--ink);outline-offset:1px}
 .srow.f .sw i.sel{outline-color:var(--on)}
+/* Con un panel abierto, las pistas de la pantalla de detrás no asoman bajo las suyas */
+#stage:has(.ov-host:not(.closing)) #screen .hints{opacity:0}
 .scrim .hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px) / 2)}
 /* Visor: la barra de datos termina como mucho en x≈744 y las pistas (arriba a la derecha) empiezan hacia x≈830;
    el nombre del juego se acorta con puntos suspensivos antes que invadirlas. */
