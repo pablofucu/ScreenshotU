@@ -9,7 +9,7 @@ import { RAINBOW, type Accent } from './icons';
 import { hueOf, inkDark } from './oklch';
 import { variablesCSS } from './atmos';
 import { openOsk } from './osk.svelte';
-import { bump, closeOverlay, go, haptic, openTitle, openTitlesMenu, playTitle, popOverlay, pushOverlay, setFocus, toast } from './controller.svelte';
+import { bump, closeOverlay, go, haptic, openTitle, openTitlesMenu, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, toast } from './controller.svelte';
 import { closeOrConfirm, inkFor } from './ops.svelte';
 import { SHELF_CW, SHELF_PITCH } from './milista.svelte';
 import { autoHex, coverColors, gameYear, harmonize, railGradient, suggestGroups, suggestName, titleHex, topHues, yearLayout } from './collections';
@@ -202,8 +202,9 @@ export function collCmd(c: string): boolean {
     case 'right': collMove(1, 0); return true;
     case 'up': collMove(0, -1); return true;
     case 'down': collMove(0, 1); return true;
-    case 'lb': collShift(-1); return true;
-    case 'rb': collShift(1); return true;
+    // LB/RB cambian de pestaña (los atiende el controlador); LT/RT pasan de colección.
+    case 'lt': collShift(-1); return true;
+    case 'rt': collShift(1); return true;
     case 'a':
       if (!sh) openCollForm();
       else if (!sh.items.length) openCollForm(sh.coll.id);
@@ -220,7 +221,7 @@ export function collCmd(c: string): boolean {
       openTitlesMenu();
       return true;
     case 'y':
-      if (sh) openCollForm(sh.coll.id); else bump(flash(), 0, 0);
+      void searchTitles();
       return true;
     case 'view': {
       const ti = sh?.items[at.i];

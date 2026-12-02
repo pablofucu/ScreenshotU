@@ -4,7 +4,7 @@ import { app, lastUse, STATUS_LABEL, STATUS_ORDER, type ListShelf } from './stor
 import { backend } from './backend';
 import { blip, sfx } from './sound';
 import { openAddColl } from './coleccion.svelte';
-import { bump, closeOverlay, haptic, openTitle, patchConfig, playTitle, popOverlay, pushOverlay, setFocus, setTitlesTab, toast } from './controller.svelte';
+import { bump, closeOverlay, haptic, openTitle, patchConfig, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, setTitlesTab, toast } from './controller.svelte';
 import { RAINBOW } from './icons';
 import { fmtShort, nGames } from './format';
 import type { GameStatus, Title } from './types';
@@ -371,8 +371,9 @@ export function listCmd(c: string): boolean {
     case 'right': listMove(1, 0); return true;
     case 'up': listMove(0, -1); return true;
     case 'down': listMove(0, 1); return true;
-    case 'lb': listShift(-1); return true;
-    case 'rb': listShift(1); return true;
+    // LB/RB cambian de pestaña (los atiende el controlador); LT/RT saltan dentro de la franja.
+    case 'lt': listShift(-1); return true;
+    case 'rt': listShift(1); return true;
     case 'a':
       if (listHas(app.t)) openTitle(app.t);
       else if (!buildBoard().length) setTitlesTab('all');
@@ -384,7 +385,7 @@ export function listCmd(c: string): boolean {
       return true;
     }
     case 'y':
-      if (listHas(app.t)) openStatusBar(app.t); else bump(document.querySelector('#screen .fx.f'), 0, 0);
+      void searchTitles();
       return true;
   }
   return false;

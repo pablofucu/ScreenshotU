@@ -5106,6 +5106,153 @@
           }
         }
       ]
+    },
+    {
+      "key": "CDM",
+      "name": "Coherencia de mando y estados",
+      "goal": "Que los botones y los estados signifiquen lo mismo en toda la app",
+      "icon": "🎮",
+      "color": 1,
+      "created": "2026-12-02T17:58:18+01:00",
+      "by": "claude",
+      "next_id": 9,
+      "phases": [
+        {
+          "name": "Mando",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CDM-1",
+              "title": "LB/RB cambia de pestaña en todas las pantallas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T17:58:21+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:02:16+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "LB/RB cambia de pestaña en Catálogo, Mi actividad y Evo; LT/RT pasa a la acción secundaria (página, colección, saltar en la franja, categoría). Pistas al día. Comprobado en ?mock: RB/LB recorren Mi lista/Colecciones/Catálogo y Semana/Días; npm run check limpio."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-02T18:02:16+01:00",
+              "result": "LB/RB cambia de pestaña en Catálogo, Mi actividad y Evo; LT/RT pasa a la acción secundaria (página, colección, saltar en la franja, categoría). Pistas al día. Comprobado en ?mock: RB/LB recorren Mi lista/Colecciones/Catálogo y Semana/Días; npm run check limpio."
+            },
+            {
+              "id": "CDM-2",
+              "title": "Y con un solo significado",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T18:02:17+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:03:54+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Y = Buscar en Mi lista, Colecciones y Catálogo (pasa al Catálogo y enfoca el buscador). Estado sube al principio del menú Start en Mi lista; «Editar colección» es un elemento nuevo del Start en Colecciones. Comprobado en ?mock: Y desde Mi lista y Colecciones enfoca el buscador; Start > Editar colección abre el formulario."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-02T18:03:54+01:00",
+              "result": "Y = Buscar en Mi lista, Colecciones y Catálogo (pasa al Catálogo y enfoca el buscador). Estado sube al principio del menú Start en Mi lista; «Editar colección» es un elemento nuevo del Start en Colecciones. Comprobado en ?mock: Y desde Mi lista y Colecciones enfoca el buscador; Start > Editar colección abre el formulario."
+            },
+            {
+              "id": "CDM-3",
+              "title": "Atrás, menús y clic derecho",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T18:03:54+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T18:06:33+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "B en un submenú vuelve al menú anterior (pila en app.menu.back); clic derecho en un juego del Catálogo abre su menú; X en la ficha lanza el juego; al volver a Mi actividad no se queda en «Tu año»; la tarjeta de semana nueva no roba botones con un menú abierto; al volver de la racha se enfoca la tarjeta de origen (lectura o avatar). Comprobado en ?mock: Start>Opciones>B vuelve al menú, clic derecho abre el menú del juego, X en la ficha arranca el juego. npm run check limpio."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-02T18:06:33+01:00",
+              "result": "B en un submenú vuelve al menú anterior (pila en app.menu.back); clic derecho en un juego del Catálogo abre su menú; X en la ficha lanza el juego; al volver a Mi actividad no se queda en «Tu año»; la tarjeta de semana nueva no roba botones con un menú abierto; al volver de la racha se enfoca la tarjeta de origen (lectura o avatar). Comprobado en ?mock: Start>Opciones>B vuelve al menú, clic derecho abre el menú del juego, X en la ficha arranca el juego. npm run check limpio."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-02T18:06:33+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Estados",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CDM-4",
+              "title": "Mi lista con las franjas de los estados",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "CDM-5",
+              "title": "Textos de estado iguales en todas partes",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            }
+          ]
+        },
+        {
+          "name": "Pulido",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CDM-6",
+              "title": "Pistas, textos e iconos",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "CDM-7",
+              "title": "Errores legibles y código muerto",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "CDM-8",
+              "title": "Comprobar en el navegador",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -6069,7 +6216,7 @@
     }
   ],
   "next_ask": 27,
-  "next_tweak": 14,
+  "next_tweak": 15,
   "tweaks": [
     {
       "id": "R-1",
@@ -6187,6 +6334,15 @@
       "commits": [
         "cce5af1e227c5a9ffa1b5f729bac0d1e7aa88972"
       ]
+    },
+    {
+      "id": "R-14",
+      "title": "Se deshace el modo pantalla grande en 4K: Inicio vuelve a verse igual",
+      "by": "ia",
+      "at": "2026-12-02T17:52:06+01:00",
+      "commits": [
+        "02892316509c1b8bea17b9e852ee09992ed47cd9"
+      ]
     }
   ],
   "news": [
@@ -6203,6 +6359,13 @@
       "by": "claude",
       "at": "2026-12-02T17:51:26+01:00",
       "ref": "RDF/Informe"
+    },
+    {
+      "text": "🎮 Coherencia de mando y estados: Mando",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-02T18:06:33+01:00",
+      "ref": "CDM/Mando"
     }
   ],
   "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",

@@ -336,7 +336,7 @@
   {#if !hasListTitles}
     <Hints list={[
       ['A', 'Ir al Catálogo', 'a'],
-      ['LT/RT', 'Pestaña', 'rt'],
+      ['LB/RB', 'Pestaña', 'rb'],
       ['Start', 'Menú', 'menu'],
       ['B', 'Volver', 'b'],
     ]} />
@@ -344,8 +344,9 @@
     <Hints list={[
       ['A', 'Abrir', 'a'],
       ...(app.platform?.titles[app.t]?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
-      ['Y', 'Estado', 'y'],
-      ['LT/RT', 'Pestaña', 'rt'],
+      ['Y', 'Buscar', 'y'],
+      ['LB/RB', 'Pestaña', 'rb'],
+      ['LT/RT', 'Saltar', 'rt'],
       ['Start', 'Menú', 'menu'],
       ['B', 'Volver', 'b'],
     ]} />
@@ -355,23 +356,24 @@
     ['A', app.collAt.c >= app.collShelves.length ? 'Nueva colección' : 'Abrir', 'a'],
     ...(app.collAt.c < app.collShelves.length ? [
       ...(app.platform?.titles[app.collShelves[app.collAt.c]?.items[app.collAt.i]]?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
-      ['Y', 'Editar', 'y'] as H,
-      ['LB/RB', 'Colección', 'rb'] as H,
       ...(collHasMoreShots ? [['View', 'Otras capturas', 'view'] as H] : []),
     ] : []),
-    ['LT/RT', 'Pestaña', 'rt'],
+    ['Y', 'Buscar', 'y'],
+    ['LB/RB', 'Pestaña', 'rb'],
+    ...(app.collShelves.length > 0 ? [['LT/RT', 'Colección', 'rt'] as H] : []),
     ['Start', 'Menú', 'menu'],
     ['B', 'Volver', 'b'],
   ]} />
 {:else if titles.length === 0}
-  <Hints list={[['A', 'Añadir juego', 'a'], ['LT/RT', 'Pestaña', 'rt'], ['B', 'Volver', 'b']]} />
+  <Hints list={[['A', 'Añadir juego', 'a'], ['LB/RB', 'Pestaña', 'rb'], ['B', 'Volver', 'b']]} />
 {:else}
   <Hints list={[
     ['A', 'Abrir', 'a'],
     ...(cur?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
-    ...(tab === 'all' ? [['Y', 'Buscar', 'y'] as H, ['View', 'Vista', 'view'] as H] : [['Y', 'Menú', 'y'] as H]),
-    ['LB/RB', 'Página', 'rb'],
-    ['LT/RT', 'Pestaña', 'rt'],
+    ['Y', 'Buscar', 'y'],
+    ['View', 'Vista', 'view'],
+    ['LB/RB', 'Pestaña', 'rb'],
+    ...(!grid || pages > 1 ? [['LT/RT', 'Página', 'rt'] as H] : []),
     ['Start', 'Menú', 'menu'],
     ['B', 'Volver', 'b'],
   ]} />

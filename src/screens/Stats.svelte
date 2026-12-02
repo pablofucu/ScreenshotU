@@ -20,8 +20,8 @@
   const KIND_LABEL: Record<string, string> = { month: 'Mes', year: 'Año', all: 'Siempre' };
   const VIEW_LABEL = { week: 'Semana', days: 'Días y rachas', fin: 'Terminados', pano: 'Panorama', streak: 'Rachas', rank: 'Clasificación', year: 'Tu año jugando' };
   const TABS = STATS_TABS;
-  // Pistas de Mi actividad, iguales en las tres pestañas: LT/RT pestaña, LB/RB categoría, cruceta en la tira del periodo, Y «Tu año», B volver.
-  const COMMON: Array<[string, string, string]> = [['LT/RT', 'Pestaña', 'rt'], ['LB/RB', 'Categoría', 'rb'], ['Y', 'Tu año', 'y'], ['B', 'Volver', 'b']];
+  // Pistas de Mi actividad, iguales en las tres pestañas: LB/RB pestaña, LT/RT categoría, cruceta en la tira del periodo, Y «Tu año», B volver.
+  const COMMON: Array<[string, string, string]> = [['LB/RB', 'Pestaña', 'rb'], ['LT/RT', 'Categoría', 'rt'], ['Y', 'Tu año', 'y'], ['B', 'Volver', 'b']];
   const cats = $derived(statsCats());
   const ci = $derived(cats.indexOf(app.statsCat));
   const catName = $derived(app.statsCat >= 0 && app.lib.platforms[app.statsCat]?.name ? app.lib.platforms[app.statsCat].name : 'Todas las categorías');
@@ -194,7 +194,7 @@
   </span>
 </div>
 
-<!-- Categoría (LB/RB), la misma en las tres pestañas de Mi actividad. -->
+<!-- Categoría (LT/RT), la misma en las tres pestañas de Mi actividad. -->
 {#snippet catCtl()}
   <span class="gl catc">
     <span class="chev" class:dis={ci <= 0} data-hact="lb">{@render chev(true)}</span>
@@ -291,14 +291,8 @@
 
 {#if app.statsTab === 'week' || app.statsTab === 'fin' || app.statsTab === 'days'}
   <Hints list={COMMON} />
-{:else if app.statsTab === 'pano'}
-  <Hints list={[['LB/RB', 'Periodo', 'rb'], ['LT/RT', 'Categoría', 'rt'], ['B', 'Volver', 'b']]} />
-{:else if app.statsTab === 'streak'}
-  <Hints list={[...(app.goalKeys.length > 1 ? [['LB/RB', 'Categoría', 'rb'] as [string, string, string]] : []), ['Y', 'Clasificación', 'y'], ['B', 'Volver', 'b']]} />
 {:else if app.statsTab === 'year'}
-  <Hints list={[['A', 'Siguiente', 'a'], ['LB/RB', 'Año', 'rb'], ['Y', 'Cerrar', 'y'], ['B', 'Volver', 'b']]} />
-{:else if app.statsTab === 'rank'}
-  <Hints list={[...(rows.length ? [['A', 'Ver juego', 'a'] as [string, string, string]] : []),['LB/RB', 'Fecha', 'rb'], ['View', 'Periodo', 'view'], ['LT/RT', 'Categoría', 'rt'], ['Y', 'Calendario', 'y'], ['B', 'Volver', 'b']]} />
+  <Hints list={[['A', 'Siguiente', 'a'], ['LB/RB', 'Año', 'rb'], ['B', 'Cerrar', 'b']]} />
 {/if}
 
 <style>

@@ -614,6 +614,7 @@ export async function menuAct(item: MenuItem) {
     return;
   }
   if (item === 'collshots') { closeOverlay(); openCollShots(app.collAt.c); return; }
+  if (item === 'colledit') { const sh = app.collShelves[app.collAt.c]; closeOverlay(); if (sh) openCollForm(sh.coll.id); return; }
   if (item === 'pin') { closeOverlay(); togglePin(); return; }
   if (app.menu.kind === 'shots') { await shotMenuAct(item); return; }
   const t = app.platform?.titles[app.menu.title];
@@ -630,8 +631,7 @@ export async function menuAct(item: MenuItem) {
   if (item === 'addshots') { closeOverlay(); await addShotsTo(t); return; }
   if (item === 'category') {
     // El menú pasa a listar las demás categorías: pulsar A en una mueve el juego (y su carpeta de capturas).
-    app.menu.items = app.config.platforms.filter((p) => p.id !== app.platform?.id).map((p): MenuItem => `cat:${p.id}`);
-    app.menu.row = 0; app.menu.confirm = false;
+    enterSubmenu(app.config.platforms.filter((p) => p.id !== app.platform?.id).map((p): MenuItem => `cat:${p.id}`), 0);
     blip(1320);
     return;
   }
@@ -727,7 +727,23 @@ function menuCmd(c: string) {
   if (c === 'up') { app.menu.row = Math.max(0, app.menu.row - 1); app.menu.confirm = false; sfx.move(0, -1, 0.5); }
   else if (c === 'down') { app.menu.row = Math.min(n - 1, app.menu.row + 1); app.menu.confirm = false; sfx.move(0, 1, 0.5); }
   else if (c === 'a') void menuAct(app.menu.items[app.menu.row]);
+  else if (c === 'b' && app.menu.back?.length) {
+    const prev = app.menu.back.pop()!;
+    app.menu.items = prev.items; app.menu.row = prev.row; app.menu.confirm = false;
+    sfx.back();
+    blip(880);
+  }
   else if (c === 'b' || c === 'menu') closeOverlay();
+}
+
+/** Cambia el menú abierto por un submenú; B vuelve al anterior en la misma fila. */
+function enterSubmenu(items: MenuItem[], row: number) {
+  // Asignar y luego leer: el array asignado se convierte en proxy y el original se perdería.
+  if (!app.menu.back) app.menu.back = [];
+  app.menu.back.push({ items: app.menu.items, row: app.menu.row });
+  app.menu.items = items;
+  app.menu.row = row;
+  app.menu.confirm = false;
 }
 
 /** Confirma la tarjeta: se «hunde» y la accion se lanza cuando la pulsacion ya se ha visto. */
@@ -856,11 +872,14 @@ function goalKeyOf(gameId: string): GoalKey | undefined {
 }
 
 /** Pantalla «Racha de lectura» (B vuelve a la pantalla desde la que se abrió). */
+/** Tarjeta de Inicio desde la que se abrió la racha (la ficha de lectura o el avatar): al volver se enfoca otra vez. */
+let streakHomeFocus = 'read';
 export function openStreak(k?: GoalKey) {
   const keys = goalKeys();
   if (!keys.length) return;
   app.streakKey = k && keys.includes(k) ? k : keys.includes(app.streakKey) ? app.streakKey : keys[0];
   app.streakFrom = app.view === 'streak' || app.view === 'viewer' ? 'home' : app.view;
+  if (app.view === 'home' && (app.focus === 'read' || app.focus === 'avatar')) streakHomeFocus = app.focus;
   go('streak', 'fwd');
 }
 /** Salta a la pestaña de una meta (clic). */
@@ -996,6 +1015,8 @@ export function openStats(from: 'home' | 'streak' = 'home') {
   app.statsOff = 0; app.calOff = 0; app.yearSel = null; app.yearCard = 0;
   app.daysYear = app.now.getFullYear(); app.statsCat = -1;
   for (let k = 0; k < 240 && !app.rank.rows.length && app.rank.older; k++) app.statsOff--;
+  // «Tu año» se abre con Y desde Mi actividad: al volver a entrar se empieza en la pestaña de antes.
+  if (app.statsTab === 'year') app.statsTab = app.statsPrev;
   delete app.fk.stats;
   go('stats', 'fwd');
 }
@@ -1473,7 +1494,7 @@ export function back() {
     app.homeSpace = 'logros';
     go('home', 'back');
   } else if (app.view === 'streak') {
-    if (app.streakFrom === 'home') app.fk.home = 'read';
+    if (app.streakFrom === 'home') app.fk.home = streakHomeFocus;
     go(app.streakFrom, 'back');
   } else if (app.view === 'titles') {
     app.fk.home = 'plat' + app.p;
@@ -1496,23 +1517,12 @@ export function page(d: number) {
     setAchHubTab(ACH_HUB_TABS[i]);
     return;
   }
-  if (app.view === 'streak' || (app.view === 'stats' && app.statsTab === 'streak')) { streakSwitch(d); return; }
+  if (app.view === 'streak') { streakSwitch(d); return; }
+  // LB/RB cambia de pestaña en todas las pantallas que tienen pestañas.
+  if (app.view === 'stats' && app.statsTab !== 'year') { cycleStatsTab(d); return; }
   if (app.view === 'stats' || app.view === 'evo') { statsKind(d); return; }
   if (app.view === 'gstats') { gsShift(d); return; }
-  if (app.view === 'titles') {
-    const n = app.tview.length;
-    if (!n || !onAllTab()) return;
-    const grid = app.config.titlesView === 'grid';
-    const size = titlesGrid().size;
-    const cur = viewPos(app.t);
-    const np = Math.max(0, Math.min(n - 1, cur + d * (grid ? size : 5)));
-    if (np === cur || (grid && Math.floor(np / size) === Math.floor(cur / size))) {
-      bump(screenEl()?.querySelector('.fx.f'), d, 0);
-      return;
-    }
-    setFocus('tit' + atPos(np)); sfx.page(d); haptic.tab();
-    return;
-  }
+  if (app.view === 'titles') { cycleTitlesTab(d); return; }
   if (app.view === 'shots' && app.isAlbum) {
     const flts = albumFilters();
     const i = Math.max(0, flts.indexOf(app.albumMode));
@@ -1540,14 +1550,27 @@ export function page(d: number) {
   move(d, 0);
 }
 
-/** LT/RT: en la lista de juegos, pestaña anterior/siguiente; en la vista de capturas por días, día anterior/siguiente. */
+/** Página del Catálogo (LT/RT): una fila de la cuadrícula o cinco de la lista. */
+function titlesPage(d: number) {
+  const n = app.tview.length;
+  if (!n || !onAllTab()) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
+  const grid = app.config.titlesView === 'grid';
+  const size = titlesGrid().size;
+  const cur = viewPos(app.t);
+  const np = Math.max(0, Math.min(n - 1, cur + d * (grid ? size : 5)));
+  if (np === cur || (grid && Math.floor(np / size) === Math.floor(cur / size))) {
+    bump(screenEl()?.querySelector('.fx.f'), d, 0);
+    return;
+  }
+  setFocus('tit' + atPos(np)); sfx.page(d); haptic.tab();
+}
+
+/** LT/RT: lo secundario de cada pantalla (categoría en Mi actividad y en el nivel Categoría, página en el Catálogo,
+ *  día en las capturas por días). Las pestañas van siempre con LB/RB. */
 export function trigger(d: number) {
   if (app.view === 'gstats') { gsCat(d); return; }
-  if (app.view === 'stats' && app.statsTab === 'rank') { cycleStatsPlat(d); return; }
-  if (app.view === 'stats' && app.statsTab === 'pano') { cyclePanoPlat(d); return; }
-  if (app.view === 'stats') { cycleStatsTab(d); return; }
-  if (app.view === 'evo') { statsShift(d); return; }
-  if (app.view === 'titles') { cycleTitlesTab(d); return; }
+  if (app.view === 'stats' && app.statsTab !== 'year') { cycleStatsCat(d); return; }
+  if (app.view === 'titles') { titlesPage(d); return; }
   if (app.view === 'shots' && daysOn()) {
     const heads = curLayout().heads;
     const k = heads.findIndex((h) => h.first <= app.s && app.s < h.first + h.n);
@@ -1607,12 +1630,14 @@ export function openTitlesMenu() {
   const items: MenuItem[] = [];
   const t = app.platform?.titles[app.t];
   items.push('listopts');
-  if (app.titlesTab === 'coll' && app.collShelves[app.collAt.c]) items.push('collshots');
+  if (app.titlesTab === 'coll' && app.collShelves[app.collAt.c]) items.push('collshots', 'colledit');
   if (t) {
+    // En Mi lista el estado va arriba: es lo que decide en qué franja está el juego.
+    if (app.titlesTab === 'list' && !t.members && t.id) items.push('status');
     if (app.titlesTab === 'list' && t.id && t.status === 'playing') items.push('pin');
     if (t.launchable && (!app.playing || canResume(t.gameId))) items.push('play');
     if (canResume(t.gameId)) items.push('closegame');
-    if (!t.members && t.id) items.push('status');
+    if (app.titlesTab !== 'list' && !t.members && t.id) items.push('status');
     items.push('sgdb', 'addcoll', 'accent');
     if (t.gameId && !t.members) items.push('saves');
     items.push(t.hidden ? 'unhide' : 'hide');
@@ -1634,15 +1659,13 @@ function titlesMenuAct(item: MenuItem) {
     if (app.platform?.titles.some((x) => x.plays?.length || x.playSeconds > 0)) opts.push('gstats');
     if (app.audioOutputs.length) opts.push('audio');
     opts.push('settings');
-    app.menu.items = opts;
-    app.menu.row = 0;
+    enterSubmenu(opts, 0);
     blip(1320);
     return;
   }
   if (item === 'filter') {
     // El menú pasa a listar los filtros, con el activo enfocado.
-    app.menu.items = TITLE_FILTERS.map(([f]): MenuItem => `flt:${f}`);
-    app.menu.row = Math.max(0, TITLE_FILTERS.findIndex(([f]) => f === app.titleFilter));
+    enterSubmenu(TITLE_FILTERS.map(([f]): MenuItem => `flt:${f}`), Math.max(0, TITLE_FILTERS.findIndex(([f]) => f === app.titleFilter)));
     blip(1320);
   } else if (item.startsWith('flt:')) {
     closeOverlay();
@@ -1686,7 +1709,14 @@ export function setTitlesTab(tab: TitlesTab, dir?: number) {
   haptic.tab();
 }
 
-/** View / LT / RT en la lista de juegos: pasa de pestaña (Todos · Mi lista · Colecciones). */
+/** Y en la lista de juegos: siempre busca en el Catálogo (desde Mi lista o Colecciones pasa antes a esa pestaña). */
+export async function searchTitles() {
+  if (app.titlesTab !== 'all') { setTitlesTab('all', 1); await tick(); }
+  const inp = screenEl()?.querySelector<HTMLInputElement>('.tsearch input');
+  if (inp) { inp.focus(); inp.select(); } else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
+}
+
+/** LB / RB en la lista de juegos: pasa de pestaña (Mi lista · Colecciones · Catálogo). */
 export function cycleTitlesTab(d = 1) {
   const n = TITLES_TABS.length;
   const i = TITLES_TABS.findIndex(([t]) => t === app.titlesTab);
@@ -2455,7 +2485,7 @@ export function openWeekNew() {
 
 /** Gancho del mando: con el aviso abierto en Inicio, A/B lo atienden y el resto no llega a la pantalla de debajo. */
 function weekNewCmd(c: string): boolean {
-  if (!wn.open || app.view !== 'home') return false;
+  if (!wn.open || app.view !== 'home' || app.overlay || app.osk.open || app.audioMenu) return false;
   if (c === 'a') openWeekNew();
   else if (c === 'b') { closeWeek(); blip(520); }
   return true;
@@ -2521,6 +2551,9 @@ export function cmd(c: string) {
       } else if (app.view === 'gstats') {
         const t = app.gsScope === 'title' ? app.platform?.titles[app.t] : undefined;
         if (t?.launchable) void playTitle(t); else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
+      } else if (app.view === 'detail') {
+        const t = app.platform?.titles[app.t];
+        if (t?.launchable) void playTitle(t); else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
       } else if (app.view === 'titles') {
         const t = app.platform?.titles[app.t];
         if (app.focus.startsWith('tit') && t?.launchable) void playTitle(t); else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
@@ -2548,10 +2581,7 @@ export function cmd(c: string) {
       else if (app.view === 'gstats') gsView();
       break;
     case 'y':
-      if (app.view === 'titles') {
-        const inp = app.titlesTab === 'all' ? screenEl()?.querySelector<HTMLInputElement>('.tsearch input') : null;
-        if (inp) { inp.focus(); inp.select(); } else openTitlesMenu();
-      }
+      if (app.view === 'titles') void searchTitles();
       else if (app.view === 'detail') {
         if (app.focus === 'dach') {
           const t = app.platform?.titles[app.t];
@@ -2659,6 +2689,7 @@ function onContextMenu(e: MouseEvent) {
   if (app.osk.open || app.overlay || app.audioMenu) { cmd('b'); return; }
   const f = (e.target as HTMLElement).closest<HTMLElement>('.fx');
   if (f && app.view === 'shots') { setFocus(f.dataset.k!, true); cmd('menu'); return; }
+  if (f && app.view === 'titles' && /^(tit|cl)\d/.test(f.dataset.k ?? '')) { setFocus(f.dataset.k!, true); cmd('menu'); return; }
   if (f && app.view === 'detail' && f.dataset.k !== 'play') { setFocus(f.dataset.k!); openGameSettings(); return; }
   cmd('b');
 }
@@ -2729,7 +2760,7 @@ function onWheel(e: WheelEvent) {
       const lc = wheelH ? (d > 0 ? 'right' : 'left') : (d > 0 ? 'down' : 'up');
       if (listTab()) { listCmd(lc); break; }
       if (collTab()) { collCmd(lc); break; }
-      if (app.config.titlesView === 'grid') { page(d); break; }
+      if (app.config.titlesView === 'grid') { titlesPage(d); break; }
       const np = viewPos(app.t) + d;
       if (np >= 0 && np <= app.tview.length - (IS_TABLET ? 1 : 0)) { setFocus('tit' + atPos(np)); blip(880); }
       break;
