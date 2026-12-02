@@ -4998,6 +4998,114 @@
           }
         }
       ]
+    },
+    {
+      "key": "RDF",
+      "name": "Revisión del flujo",
+      "goal": "Encontrar fallos de navegación, incoherencias y mejoras en toda la app",
+      "icon": "🧭",
+      "color": 0,
+      "created": "2026-12-02T17:43:53+01:00",
+      "by": "claude",
+      "next_id": 4,
+      "phases": [
+        {
+          "name": "Recorrido",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDF-1",
+              "title": "Recorrer la app en el navegador",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T17:44:02+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T17:51:20+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Recorrido con ?mock a 1280x720: Inicio, Catálogo, ficha, capturas, visor, Mi lista, Colecciones, Estadísticas (Semana, Días, Terminados, Tu año, Nivel categoría), Álbum, Logros, Ajustes. Teclas por evento para no mover el ratón."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-02T17:51:20+01:00",
+              "result": "Recorrido con ?mock a 1280x720: Inicio, Catálogo, ficha, capturas, visor, Mi lista, Colecciones, Estadísticas (Semana, Días, Terminados, Tu año, Nivel categoría), Álbum, Logros, Ajustes. Teclas por evento para no mover el ratón."
+            },
+            {
+              "id": "RDF-2",
+              "title": "Revisar el código de navegación por pantalla",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T17:51:20+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T17:51:21+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Revisión de controller.svelte.ts: back(), cmd(), menús y pistas; X Jugar en la ficha comprobado en el navegador (no hace nada)."
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-02T17:51:21+01:00",
+              "result": "Revisión de controller.svelte.ts: back(), cmd(), menús y pistas; X Jugar en la ficha comprobado en el navegador (no hace nada)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-02T17:51:21+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Informe",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDF-3",
+              "title": "Informe con hallazgos y prioridades",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-02T17:51:26+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-02T17:51:26+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Informe en el chat: 1 grave (X Jugar en la ficha), 10 de prioridad media (botones de hombro, Y, submenú que no vuelve, clic derecho, vocabulario de estados, dos «Esta semana», pistas superpuestas), y menores de textos, glifos y errores en crudo. Descartado el desfase 123/136 días (no se reproduce)."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-02T17:51:26+01:00",
+              "result": "Informe en el chat: 1 grave (X Jugar en la ficha), 10 de prioridad media (botones de hombro, Y, submenú que no vuelve, clic derecho, vocabulario de estados, dos «Esta semana», pistas superpuestas), y menores de textos, glifos y errores en crudo. Descartado el desfase 123/136 días (no se reproduce)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-02T17:51:26+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -5961,7 +6069,7 @@
     }
   ],
   "next_ask": 27,
-  "next_tweak": 13,
+  "next_tweak": 14,
   "tweaks": [
     {
       "id": "R-1",
@@ -6070,9 +6178,33 @@
       "commits": [
         "f0e7855f9c23caac09f692e97cf9cdd94a3755a8"
       ]
+    },
+    {
+      "id": "R-13",
+      "title": "En la tele 4K, Inicio ya no anima el fondo ni la ficha de racha por su cuenta (parpadeaban textos y fondo)",
+      "by": "ia",
+      "at": "2026-12-02T17:49:48+01:00",
+      "commits": [
+        "cce5af1e227c5a9ffa1b5f729bac0d1e7aa88972"
+      ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🧭 Revisión del flujo: Recorrido",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-02T17:51:21+01:00",
+      "ref": "RDF/Recorrido"
+    },
+    {
+      "text": "🧭 Revisión del flujo: Informe",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-02T17:51:26+01:00",
+      "ref": "RDF/Informe"
+    }
+  ],
   "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",
   "versions": [
     {
