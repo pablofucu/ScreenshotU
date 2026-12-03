@@ -6,13 +6,15 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use sha2::{Digest, Sha256};
 
-use super::{AUTHORIZE_URL, HISTORY_CLIENT_ID, HISTORY_REDIRECT_URI, HISTORY_SCOPE};
+use super::{LoginProfile, AUTHORIZE_URL, HISTORY_LOGIN};
 
 /// Datos de un intento de login. `state` y `verifier` se guardan hasta que vuelve la redireccion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pkce {
     pub state: String,
     pub verifier: String,
+    /// Identidad de app con la que se inicia sesion (historial o album).
+    pub profile: LoginProfile,
 }
 
 fn random_b64(bytes: usize) -> String {
@@ -22,9 +24,14 @@ fn random_b64(bytes: usize) -> String {
 }
 
 impl Pkce {
+    /// Login del historial de juego.
     pub fn new() -> Self {
+        Self::for_profile(HISTORY_LOGIN)
+    }
+
+    pub fn for_profile(profile: LoginProfile) -> Self {
         // 36 bytes -> 48 caracteres para el state; 32 bytes -> 43 caracteres para el verifier (RFC 7636).
-        Pkce { state: random_b64(36), verifier: random_b64(32) }
+        Pkce { state: random_b64(36), verifier: random_b64(32), profile }
     }
 
     pub fn challenge(&self) -> String {
@@ -36,9 +43,9 @@ impl Pkce {
         let challenge = self.challenge();
         let params = [
             ("state", self.state.as_str()),
-            ("redirect_uri", HISTORY_REDIRECT_URI),
-            ("client_id", HISTORY_CLIENT_ID),
-            ("scope", HISTORY_SCOPE),
+            ("redirect_uri", self.profile.redirect_uri),
+            ("client_id", self.profile.client_id),
+            ("scope", self.profile.scope),
             ("response_type", "session_token_code"),
             ("session_token_code_challenge", challenge.as_str()),
             ("session_token_code_challenge_method", "S256"),
@@ -52,7 +59,7 @@ impl Pkce {
     /// devuelve el `session_token_code`.
     pub fn parse_redirect(&self, url: &str) -> Result<String> {
         let url = url.trim();
-        let Some(rest) = url.strip_prefix(HISTORY_REDIRECT_URI) else {
+        let Some(rest) = url.strip_prefix(self.profile.redirect_uri) else {
             bail!("la URL no es la redireccion de Nintendo");
         };
         // Los datos van en el fragmento (#) o, segun el navegador, en la consulta (?).
@@ -144,7 +151,7 @@ mod tests {
 
     #[test]
     fn login_url_has_everything() {
-        let p = Pkce { state: "st".into(), verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into() };
+        let p = Pkce { state: "st".into(), verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into(), profile: HISTORY_LOGIN };
         let u = p.login_url();
         assert!(u.starts_with("https://accounts.nintendo.com/connect/1.0.0/authorize?"));
         assert!(u.contains("client_id=5c38e31cd085304b"));
@@ -157,8 +164,22 @@ mod tests {
     }
 
     #[test]
+    fn album_profile_uses_its_own_identity() {
+        let p = Pkce::for_profile(crate::nintendo::ALBUM_LOGIN);
+        let u = p.login_url();
+        assert!(u.contains("client_id=71b963c1b7b6d119"));
+        assert!(u.contains("redirect_uri=npf71b963c1b7b6d119%3A%2F%2Fauth"));
+        assert!(u.contains("scope=openid%20user%20user.birthday%20user.screenName"));
+        let back = format!("npf71b963c1b7b6d119://auth#session_token_code=abc&state={}", p.state);
+        assert_eq!(p.parse_redirect(&back).unwrap(), "abc");
+        // La vuelta del historial no vale para el album.
+        let other = format!("npf5c38e31cd085304b://auth#session_token_code=abc&state={}", p.state);
+        assert!(p.parse_redirect(&other).is_err());
+    }
+
+    #[test]
     fn redirect_is_parsed_and_state_checked() {
-        let p = Pkce { state: "abc".into(), verifier: "v".into() };
+        let p = Pkce { state: "abc".into(), verifier: "v".into(), profile: HISTORY_LOGIN };
         let ok = "npf5c38e31cd085304b://auth#session_state=zz&session_token_code=eyJ.a%2Bb&state=abc";
         assert_eq!(p.parse_redirect(ok).unwrap(), "eyJ.a+b");
         assert!(p.parse_redirect("npf5c38e31cd085304b://auth#session_token_code=x&state=otro").is_err());

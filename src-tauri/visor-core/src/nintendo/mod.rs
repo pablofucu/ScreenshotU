@@ -3,6 +3,7 @@
 //! Aqui viven las constantes de las APIs de Nintendo (un solo sitio), la normalizacion de ids y
 //! nombres de titulo, y el login PKCE ([`pkce`]). Ver `docs/archivo/plan-switch*.md` y `docs/referencia/nintendo-api.md`.
 
+pub mod album;
 pub mod import;
 pub mod link;
 pub mod merge;
@@ -27,6 +28,25 @@ pub const HISTORY_CLIENT_ID: &str = "5c38e31cd085304b";
 /// Redireccion registrada para ese `client_id` (esquema propio: la webview la intercepta).
 pub const HISTORY_REDIRECT_URI: &str = "npf5c38e31cd085304b://auth";
 pub const HISTORY_SCOPE: &str = "openid user user.mii user.email user.links[].id";
+
+/// Identidad de app de un inicio de sesion de Nintendo (PKCE con `session_token_code`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoginProfile {
+    pub client_id: &'static str,
+    pub redirect_uri: &'static str,
+    pub scope: &'static str,
+}
+
+/// Login del historial de juego (app Nintendo Store / znej).
+pub const HISTORY_LOGIN: LoginProfile =
+    LoginProfile { client_id: HISTORY_CLIENT_ID, redirect_uri: HISTORY_REDIRECT_URI, scope: HISTORY_SCOPE };
+
+/// Login del album: identidad de la app Nintendo Switch Online (Coral). Es otro `session_token`.
+pub const ALBUM_LOGIN: LoginProfile = LoginProfile {
+    client_id: "71b963c1b7b6d119",
+    redirect_uri: "npf71b963c1b7b6d119://auth",
+    scope: "openid user user.birthday user.screenName",
+};
 pub const AUTHORIZE_URL: &str = "https://accounts.nintendo.com/connect/1.0.0/authorize";
 pub const SESSION_TOKEN_URL: &str = "https://accounts.nintendo.com/connect/1.0.0/api/session_token";
 pub const TOKEN_URL: &str = "https://accounts.nintendo.com/connect/1.0.0/api/token";

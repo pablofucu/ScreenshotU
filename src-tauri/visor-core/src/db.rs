@@ -285,6 +285,8 @@ pub const MIGRATIONS: &[&str] = &[
     crate::readsync::SCHEMA,
     // 19: id del cliente en Apollo de cada dispositivo (para quitarlo al revocar).
     "ALTER TABLE devices ADD COLUMN apollo_id TEXT;",
+    // 20: capturas del album de Nintendo Switch Online ya traidas (rama ÁDN).
+    crate::nintendo::album::SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -591,10 +593,28 @@ mod tests {
         let db = Db::open_path(&p).unwrap();
         db.with(|c| {
             assert_eq!(c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0)).unwrap(), latest_version());
-            assert_eq!(latest_version(), 19);
+            assert!(latest_version() >= 19);
             let a: Option<String> = c.query_row("SELECT apollo_id FROM devices WHERE id = 'd1'", [], |r| r.get(0)).unwrap();
             assert_eq!(a, None, "los dispositivos que ya estaban quedan sin id de Apollo");
             c.execute("UPDATE devices SET apollo_id = 'uuid-1' WHERE id = 'd1'", []).unwrap();
+        });
+    }
+
+    #[test]
+    fn migration_20_adds_switch_album_keeping_titles() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..19]).unwrap();
+            c.execute("INSERT INTO switch_titles (nx_id, name) VALUES ('0100000000010000', 'Juego')", []).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        db.with(|c| {
+            assert_eq!(c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0)).unwrap(), latest_version());
+            assert_eq!(latest_version(), 20);
+            assert_eq!(c.query_row::<i64, _, _>("SELECT count(*) FROM switch_titles", [], |r| r.get(0)).unwrap(), 1);
+            assert!(crate::nintendo::album::seen_ids(c).unwrap().is_empty());
         });
     }
 
