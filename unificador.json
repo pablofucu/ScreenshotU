@@ -6657,7 +6657,7 @@
     }
   ],
   "next_ask": 28,
-  "next_tweak": 15,
+  "next_tweak": 16,
   "tweaks": [
     {
       "id": "R-1",
@@ -6783,6 +6783,15 @@
       "at": "2026-12-02T17:52:06+01:00",
       "commits": [
         "02892316509c1b8bea17b9e852ee09992ed47cd9"
+      ]
+    },
+    {
+      "id": "R-15",
+      "title": "Documentado el parpadeo de Inicio en la tele: qué se ha probado y qué falta",
+      "by": "claude",
+      "at": "2026-12-03T15:40:08+01:00",
+      "commits": [
+        "8d9ef069db32f120a744ab8205b69cd963b473de"
       ]
     }
   ],
