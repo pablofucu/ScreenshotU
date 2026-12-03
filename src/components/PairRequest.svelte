@@ -31,7 +31,8 @@
       </div>
       <div class="exp">Si no lo has pedido tú, rechaza. Caduca en {clock}.{pr.list.length > 1 ? ` Hay ${pr.list.length - 1} más en espera.` : ''}</div>
       <div class="mb">
-        <button type="button" class="b-main f" disabled={pr.busy} onclick={() => answerPair(true)}><span class="btn a big">A</span>Aprobar</button>
+        <!-- A se activa tras un segundo a la vista (la barra lo cuenta): una A pensada para otra cosa no aprueba. -->
+        <button type="button" class="b-main f" class:wait={!pr.ready} disabled={pr.busy || !pr.ready} onclick={() => answerPair(true)}><span class="btn a big">A</span>Aprobar</button>
         <button type="button" class="b-soft pill" disabled={pr.busy} onclick={() => answerPair(false)}><span class="btn b big">B</span>Rechazar</button>
       </div>
     </div>
@@ -60,4 +61,9 @@
   .mb :global(.b-main .btn) { background: #fff; color: var(--ok-f, var(--ok)); text-shadow: none; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
   .mb :global(.btn.big) { min-width: 36px; height: 36px; font-size: var(--t-l); border-radius: 14px; }
   button:disabled { opacity: .6; }
+  .mb :global(.b-main) { position: relative; overflow: hidden; }
+  .mb :global(.b-main.wait)::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--on); opacity: .8;
+    transform-origin: left; animation: prgrace 1s linear forwards; }
+  @keyframes prgrace { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @media (prefers-reduced-motion: reduce) { .mb :global(.b-main.wait)::after { animation: none; transform: scaleX(.5); } }
 </style>

@@ -4,7 +4,7 @@
 // Los días de la consola (Switch con cuenta de Nintendo, `Title.console.days`) suman tiempo y días en todas las cifras
 // por fechas como tramos sin hora (`consoleSpans`); no cuentan como partidas, ni para la partida más larga ni para la hora.
 import type { Library, Title } from './types';
-import { DAY_START_HOUR, consoleSpans, goalTrack, localDay, type GoalKey } from './readgoals.ts';
+import { DAY_START_HOUR, consoleSpans, goalTrack, localDay, type GoalHist, type GoalKey } from './readgoals.ts';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const MONTHS_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -507,10 +507,12 @@ export interface WeekReview { range: Range; prev: Range; ms: number; prevMs: num
 
 const GOAL_EXTRA_WEEKS = 12;
 
-/** Resumen de una semana (off 0 = esta, -1 = pasada) con un bloque por categoría; nunca mezcla `pi`. `goals`: meta diaria en minutos por categoría (sin entrada = sin meta). */
+/** Resumen de una semana (off 0 = esta, -1 = pasada) con un bloque por categoría; nunca mezcla `pi`. `goals`: meta diaria en minutos por categoría (sin entrada = sin meta).
+ *  `hists`: historial de metas por categoría, para juzgar cada día con la meta que tenía entonces. */
 export function weekReview(
   lib: Library, off: number, favs: { has(p: string): boolean },
   live: { id: string; since: number } | null, goals: Partial<Record<GoalKey, number>>, now = Date.now(),
+  hists: Partial<Record<GoalKey, GoalHist>> = {},
 ): WeekReview {
   const range = periodRange('week', off, now), prev = periodRange('week', off - 1, now);
   const { from, to } = range;
@@ -583,7 +585,7 @@ export function weekReview(
       const mon = localDay(from + DAY_START_HOUR * 3600000);
       const back = Math.round(((today - ((today + 3) % 7)) - mon) / 7);
       if (back >= 0) {
-        const tr = goalTrack(key, goalMin, lib.platforms, live, now, back + 1 + GOAL_EXTRA_WEEKS);
+        const tr = goalTrack(key, goalMin, lib.platforms, live, now, back + 1 + GOAL_EXTRA_WEEKS, hists[key] ?? []);
         const col = tr.weeks[GOAL_EXTRA_WEEKS];
         const cells = tr.weeks.flat();
         let streak = tr.streak;

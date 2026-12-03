@@ -3,7 +3,7 @@
   // A abre Estadísticas › Semana en esa semana; B lo descarta. El mando lo recoge `weekNewCmd` (controlador).
   import { app } from '../lib/store.svelte';
   import { openWeekNew } from '../lib/controller.svelte';
-  import { GOAL_KEYS, goalMin, type GoalKey } from '../lib/readgoals';
+  import { GOAL_KEYS, goalHistOf, goalMin, type GoalHist, type GoalKey } from '../lib/readgoals';
   import { fmtHM, weekReview } from '../lib/stats';
   import { catIcon, catTone, toneStyle } from '../lib/chiptone';
   import { closeWeek, lastWeekFrom, offerWeek, weekSeen, wn } from '../lib/weeknew.svelte';
@@ -11,8 +11,9 @@
 
   const from = $derived(lastWeekFrom(app.now.getTime()));
   const goals = $derived(Object.fromEntries(GOAL_KEYS.filter((k) => goalMin(app.config, k) > 0).map((k) => [k, goalMin(app.config, k)])) as Partial<Record<GoalKey, number>>);
+  const hists = $derived(Object.fromEntries(GOAL_KEYS.map((k) => [k, goalHistOf(app.config, k)])) as Partial<Record<GoalKey, GoalHist>>);
   // Solo se calcula si la semana pasada está sin ver (o el aviso abierto).
-  const W = $derived(wn.open || !weekSeen(from) ? weekReview(app.lib, -1, app.favs, app.playing, goals, app.now.getTime()) : null);
+  const W = $derived(wn.open || !weekSeen(from) ? weekReview(app.lib, -1, app.favs, app.playing, goals, app.now.getTime(), hists) : null);
 
   $effect(() => {
     if (W && !app.scanning && app.lib.platforms.length) offerWeek(W.range.from, W.ms);

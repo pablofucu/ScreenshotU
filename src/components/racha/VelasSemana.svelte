@@ -80,6 +80,9 @@
     }
     return { flows, incoming };
   });
+  // Firma estable de los flujos: el efecto de la lluvia dorada solo se repite si cambian de verdad
+  // (track se recalcula con app.now cada 20 s aunque no cambie nada).
+  const flowSig = $derived(flowInfo.flows.map((f) => `${f.from}>${f.to}:${Math.round(f.amt)}`).join('|'));
 
   const candles = $derived.by(() => {
     return track.week.map((d, i) => {
@@ -211,7 +214,8 @@
 
   // Propuesta 4: Llama -> estrella ✦ -> luna que brilla -> lluvia dorada que llena el tubo + arcos en hover.
   $effect(() => {
-    const flows = flowInfo.flows;
+    void flowSig;
+    const flows = untrack(() => flowInfo.flows);
     const isCalm = calm;
     const key = track.key;
     void key;

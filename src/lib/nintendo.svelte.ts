@@ -3,6 +3,7 @@
 import { IS_TAURI } from './backend';
 import { app } from './store.svelte';
 import { blip } from './sound';
+import { confirmTwice } from './confirm';
 import { patchConfig, popOverlay, pushOverlay, rescan, toast, toastErr } from './controller.svelte';
 import type { NxCandidate, NxChoice, NxDoubtItem, NxItem, NxLinkItem, NxNewGroup, NxPreview, NxReport } from './types';
 
@@ -46,6 +47,8 @@ export const nt = $state({
   pending: null as number | null,
   /** Aviso de la última sincronización fallida. */
   error: '' as string,
+  /** Desconectar armado («Pulsa A otra vez»; ver confirm.ts). */
+  confirm: false,
 });
 
 /** Mínimos de tiempo ofrecidos (minutos). Con 0 se ofrece todo lo que tenga tiempo. */
@@ -77,21 +80,26 @@ export async function nintendoInit() {
 }
 
 export function nintendoStateLabel(): string {
-  if (nt.busy === 'login') return 'Conectando…';
+  if (nt.busy === 'login') return 'Conectando… (A abre otra vez la ventana)';
+  if (nt.connected && nt.confirm) return 'Pulsa A otra vez para desconectar';
   if (!nt.connected) return 'Sin conectar';
   if (nt.error) return 'Conectada · con avisos';
   return nt.pending ? `Conectada · ${nt.pending} nuevos` : 'Conectada';
 }
 
-/** A sobre «Cuenta»: conecta (abre la ventana de inicio de sesión) o desconecta. */
+/** A sobre «Cuenta»: conecta (abre la ventana de inicio de sesión) o desconecta (pulsando A otra vez).
+ *  Con un inicio de sesión a medias, A lo reinicia (enfoca la ventana o la abre de nuevo si se cerró). */
 export async function nintendoToggleAccount() {
-  if (nt.busy) return;
-  blip(1320);
-  if (nt.connected) {
+  if (nt.busy === 'import') return;
+  if (nt.connected && nt.busy !== 'login') {
+    if (!confirmTwice(nt)) return;
+    nt.confirm = false;
+    blip(1320);
     try { await call('nintendo_logout'); nt.connected = false; nt.pending = null; nt.error = ''; toast('Cuenta desconectada'); }
     catch (e) { toastErr('No se pudo cambiar la cuenta', e, 3200); }
     return;
   }
+  blip(1320);
   await listen();
   nt.busy = 'login';
   try { await call('nintendo_login_start'); }
@@ -191,7 +199,7 @@ export function importLabels(): Array<{ l: string; v: string }> {
     const v = r.pick < 0 ? 'Decidir luego' : r.pick < n ? `→ ${optLabel(r.it.options[r.pick])}` : r.pick === n ? 'Crear ficha' : 'Ignorar';
     return { l: `Dudoso · ${r.it.item.name}`, v: `‹ ${v} ›` };
   });
-  return [{ l: `Importar ${importChoices().length} cambios`, v: '' }, ...out];
+  return [{ l: ni.busy ? 'Importando…' : `Importar ${importChoices().length} cambios`, v: '' }, ...out];
 }
 
 async function applyImport() {
@@ -205,13 +213,16 @@ async function applyImport() {
     toast(parts.length ? `Importado: ${parts.join(', ')}` : 'No se importó nada', 3600);
     if (r.skipped.length) console.warn('[nintendo] saltados', r.skipped);
     nt.pending = null;
-    popOverlay();
+    // Solo si la importación sigue arriba: si no, se cerraría también el panel de debajo (Ajustes).
+    if (app.overlay === 'ntimport') popOverlay();
     await rescan();
   } catch (e) { toastErr('No se pudo importar', e, 4200); }
   finally { ni.busy = false; }
 }
 
 export function nintendoImportCmd(c: string) {
+  // Mientras importa no se cierra ni se cambian filas: el resultado cierra la pantalla.
+  if (ni.busy) return;
   const n = ni.rows.length + 1;
   if (c === 'up') { ni.row = Math.max(0, ni.row - 1); blip(880); return; }
   if (c === 'down') { ni.row = Math.min(n - 1, ni.row + 1); blip(880); return; }

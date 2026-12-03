@@ -4,7 +4,7 @@
   // de la semana, y debajo lo más jugado y las metas. Nunca mezcla categorías: «Todas» solo apila cada una con su color.
   import { onMount } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { GOAL_KEYS, goalMin, type GoalKey } from '../lib/readgoals';
+  import { GOAL_KEYS, goalHistOf, goalMin, type GoalHist, type GoalKey } from '../lib/readgoals';
   import { fmtHM, weekReview, type WeekBlock } from '../lib/stats';
   import { statsCats } from '../lib/controller.svelte';
   import { catColor, catIcon, catTone } from '../lib/chiptone';
@@ -17,7 +17,8 @@
 
   const DIAS = 'LMXJVSD';
   const goals = $derived(Object.fromEntries(GOAL_KEYS.filter((k) => goalMin(app.config, k) > 0).map((k) => [k, goalMin(app.config, k)])) as Partial<Record<GoalKey, number>>);
-  const W = $derived(weekReview(app.lib, app.weekOff, app.favs, app.playing, goals, app.now.getTime()));
+  const hists = $derived(Object.fromEntries(GOAL_KEYS.map((k) => [k, goalHistOf(app.config, k)])) as Partial<Record<GoalKey, GoalHist>>);
+  const W = $derived(weekReview(app.lib, app.weekOff, app.favs, app.playing, goals, app.now.getTime(), hists));
   const plat = (pi: number) => app.lib.platforms[pi];
   const parts = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? { v: m, u: 'min' } : { v: Math.floor(m / 60), u: `h ${String(m % 60).padStart(2, '0')}` }; };
   const byPi = $derived(new Map(W.blocks.map((b) => [b.pi, b])));

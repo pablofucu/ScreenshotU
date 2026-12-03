@@ -2,6 +2,7 @@
 //! permisos de Tauri), intercepta la redireccion `npf…://auth` y canjea el codigo. Si la ventana no
 //! sirve (captcha, bloqueo del webview), `nintendo_login_paste` acepta la URL copiada a mano.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -16,6 +17,8 @@ const LABEL: &str = "nintendo-login";
 pub const EVENT: &str = "nintendo-login-result";
 
 static PENDING: Mutex<Option<Pkce>> = Mutex::new(None);
+/// `finish` ya ha cerrado la ventana y emite el resultado: al destruirse no hay que avisar de cancelacion.
+static FINISHING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct LoginResult {
@@ -47,6 +50,7 @@ fn finish(app: &AppHandle, redirect: String) {
             },
         };
         log(&format!("resultado: ok={} {}", result.ok, result.message));
+        FINISHING.store(true, Ordering::SeqCst);
         if let Some(w) = app.get_webview_window(LABEL) {
             let _ = w.close();
         }
@@ -64,6 +68,7 @@ pub fn nintendo_login_start(app: AppHandle) -> Result<(), String> {
     let pkce = Pkce::new();
     let url = pkce.login_url();
     *pending() = Some(pkce);
+    FINISHING.store(false, Ordering::SeqCst);
     let parsed: tauri::Url = url.parse().map_err(|e| format!("URL de login invalida: {e}"))?;
     // `build` debe llamarse desde un hilo secundario (ver quickmenu::prewarm).
     let a = app.clone();
@@ -87,7 +92,17 @@ pub fn nintendo_login_start(app: AppHandle) -> Result<(), String> {
                 })
                 .build();
             match built {
-                Ok(_) => log("ventana abierta"),
+                Ok(w) => {
+                    log("ventana abierta");
+                    // Cerrada sin terminar: la interfaz recibe ok=false y deja de esperar.
+                    let ev = a.clone();
+                    w.on_window_event(move |e| {
+                        if matches!(e, tauri::WindowEvent::Destroyed) && !FINISHING.swap(false, Ordering::SeqCst) {
+                            log("ventana cerrada sin terminar");
+                            let _ = ev.emit(EVENT, LoginResult { ok: false, message: "Inicio de sesión cancelado".into() });
+                        }
+                    });
+                }
                 Err(e) => {
                     log(&format!("no se pudo abrir la ventana: {e}"));
                     let _ = a.emit(EVENT, LoginResult { ok: false, message: format!("No se pudo abrir la ventana: {e}") });

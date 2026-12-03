@@ -3,6 +3,7 @@ import { app } from './store.svelte';
 import { backend, IS_TAURI } from './backend';
 import { blip } from './sound';
 import { closeOverlay, patchConfig, pushOverlay, toast } from './controller.svelte';
+import { errMessage } from './errtext';
 import type { Achievement, AchievementSummary } from './types';
 
 export const VALID_VARIANTS = [1, 2, 3, 4, 7, 8] as const;
@@ -36,6 +37,8 @@ class AchievementsState {
   summary = $state<AchievementSummary | null>(null);
   list = $state<Achievement[]>([]);
   loading = $state(false);
+  /** Texto del último fallo al cargar los logros del juego abierto ('' = sin error). */
+  error = $state('');
   gameId = $state<string | null>(null);
   gameTitle = $state<string>('');
   coverPath = $state<string | null>(null);
@@ -63,6 +66,7 @@ export async function loadGameAchievements(gameId: string, appId?: string) {
   achState.gameId = gameId;
   achState.summary = null;
   achState.list = [];
+  achState.error = '';
   achState.loading = true;
   try {
     const [summary, list] = await Promise.all([
@@ -80,6 +84,7 @@ export async function loadGameAchievements(gameId: string, appId?: string) {
     }
   } catch (err) {
     console.error('Error al cargar logros:', err);
+    if (achState.gameId === gameId) achState.error = errMessage('No se pudieron cargar los logros', err);
   } finally {
     if (achState.gameId === gameId) {
       achState.loading = false;
@@ -136,7 +141,11 @@ async function listenRarity() {
   });
 }
 
+/** Juego al que pertenecen los secretos revelados: al abrir otro se vuelven a ocultar. */
+let secretsGame: string | null = null;
+
 export function openAchievementsModal(gameId: string, titleName: string, cover?: string | null) {
+  if (secretsGame !== gameId) { achState.revealedSecrets = new Set(); secretsGame = gameId; }
   achState.gameId = gameId;
   achState.gameTitle = titleName;
   achState.coverPath = cover ?? null;

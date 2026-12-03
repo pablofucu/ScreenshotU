@@ -6,21 +6,37 @@ import { toast, toastErr } from './controller.svelte';
 import { blip } from './sound';
 import type { PairRequestInfo } from './types';
 
-export const pr = $state<{ list: PairRequestInfo[]; busy: boolean; now: number }>({ list: [], busy: false, now: Date.now() });
+/** `ready`: la solicitud de arriba lleva ya `GRACE_MS` a la vista y A puede aprobarla. */
+export const pr = $state<{ list: PairRequestInfo[]; busy: boolean; now: number; ready: boolean }>({ list: [], busy: false, now: Date.now(), ready: false });
 
 /** La más antigua (las que ya han caducado no se enseñan). */
 export const current = () => pr.list[0] ?? null;
+
+/** Tiempo tras aparecer una solicitud en el que A no aprueba: una A pensada para otra cosa no da acceso. */
+export const GRACE_MS = 1000;
+let shownId: string | null = null;
+let graceTimer: ReturnType<typeof setTimeout> | undefined;
+/** Llamar tras cada cambio de `pr.list`: si cambia la solicitud de arriba, vuelve a contar el segundo de gracia. */
+function syncShown() {
+  const id = current()?.id ?? null;
+  if (id === shownId) return;
+  shownId = id;
+  pr.ready = false;
+  clearTimeout(graceTimer);
+  if (id) graceTimer = setTimeout(() => { pr.ready = true; }, GRACE_MS);
+}
 
 export async function refreshPairs() {
   try {
     const l = await backend.pairPending();
     pr.list = l.filter((r) => r.expiresMs > Date.now()).sort((a, b) => a.expiresMs - b.expiresMs);
   } catch { pr.list = []; }
+  syncShown();
 }
 
 export async function answerPair(ok: boolean) {
   const r = current();
-  if (!r || pr.busy) return;
+  if (!r || pr.busy || (ok && !pr.ready)) return;
   pr.busy = true;
   try {
     if (ok) { await backend.pairApprove(r.id); toast(`${r.name} conectado`); }
@@ -30,6 +46,7 @@ export async function answerPair(ok: boolean) {
     toastErr('No se pudo responder', e);
   } finally {
     pr.list = pr.list.filter((x) => x.id !== r.id);
+    syncShown();
     pr.busy = false;
     void refreshPairs();
   }
@@ -56,11 +73,12 @@ export async function startPairs() {
     await listen<PairRequestInfo>('pair-request', (e) => {
       const r = e.payload;
       if (r && !pr.list.some((x) => x.id === r.id)) pr.list = [...pr.list, r].sort((a, b) => a.expiresMs - b.expiresMs);
+      syncShown();
     });
     await listen('pair-requests-changed', () => { void refreshPairs(); });
   } catch { /* sin Tauri (navegador): no hay eventos */ }
   setInterval(() => {
     pr.now = Date.now();
-    if (pr.list.length && pr.list[0].expiresMs <= pr.now) pr.list = pr.list.filter((r) => r.expiresMs > pr.now);
+    if (pr.list.length && pr.list[0].expiresMs <= pr.now) { pr.list = pr.list.filter((r) => r.expiresMs > pr.now); syncShown(); }
   }, 1000);
 }

@@ -4,7 +4,7 @@
 
   const rows = $derived(importLabels());
   const sub = $derived(
-    `Mínimo ${fmtMin(ni.minMinutes)} · ${ni.demos} demos y ${ni.ignored} ignorados no salen. A cambia la fila; en «Dudoso», ‹ › elige la ficha.`,
+    ni.busy ? 'Importando los juegos elegidos… espera a que termine.' : `Mínimo ${fmtMin(ni.minMinutes)} · ${ni.demos} demos y ${ni.ignored} ignorados no salen. A cambia la fila; en «Dudoso», ‹ › elige la ficha.`,
   );
 </script>
 

@@ -26,14 +26,19 @@
   } = $props();
 
   let thumbCache = $state<Record<string, string>>({});
+  // Miniaturas ya pedidas (no reactivo): cada respuesta no vuelve a lanzar las que aún faltan.
+  const requested = new Set<string>();
 
   $effect(() => {
     // En la baldosa sólo se ven las primeras: el resto no se pide al disco hasta abrir la hoja.
     for (const s of view === 'sheet' ? shots : shots.slice(0, 4)) {
-      if (!s.thumb && !thumbCache[s.path]) {
-        getThumbUrl(s.path).then((url) => {
-          thumbCache[s.path] = url;
-        });
+      if (!s.thumb && !thumbCache[s.path] && !requested.has(s.path)) {
+        requested.add(s.path);
+        getThumbUrl(s.path)
+          .then((url) => {
+            thumbCache[s.path] = url;
+          })
+          .catch(() => { requested.delete(s.path); });
       }
     }
   });
@@ -109,7 +114,7 @@
 
       <div class="side">
         <div class="sgrid">
-          {#each shots.slice(0, 6) as s, i}
+          {#each shots as s, i}
             {@const src = getImgSrc(s)}
             <div
               class="th"

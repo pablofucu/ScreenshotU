@@ -326,7 +326,7 @@
   .ahub :global(.cpane) {
     padding-top: 8px;
   }
-  .ahub :global(.sh) {
+  .ahub :global(h3.sh) {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -335,16 +335,16 @@
     font-weight: 800;
     color: var(--ink);
   }
-  .ahub :global(.sh:first-child) {
+  .ahub :global(h3.sh:first-child) {
     margin-top: 0;
   }
-  .ahub :global(.sh > svg) {
+  .ahub :global(h3.sh > svg) {
     width: 18px;
     height: 18px;
     color: var(--accv);
     flex: none;
   }
-  .ahub :global(.sh span) {
+  .ahub :global(h3.sh span) {
     margin-left: auto;
     font-size: var(--t-s);
     font-weight: 700;

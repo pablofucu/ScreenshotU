@@ -2302,11 +2302,14 @@ export function softRefresh(): Promise<void> {
 }
 
 async function refreshOnce() {
-  const pid = app.platform?.id;
-  const tkey = titleKey(app.platform?.titles[app.t]);
-  const spath = app.cur.shots[app.s]?.path;
   let lib;
   try { lib = await scanLib(); } catch (e) { console.error(e); return; }
+  // Lo que está abierto AHORA (el usuario pudo cambiar de categoría o de juego durante el escaneo),
+  // resuelto por ids contra la biblioteca que aún está en memoria (a la que apuntan los índices).
+  const old = app.lib;
+  const pid = old.platforms[app.p]?.id;
+  const tkey = titleKey(old.platforms[app.p]?.titles[app.t]);
+  const spath = app.cur.shots[app.s]?.path;
   app.lib = lib;
   if (app.isAlbum) app.albumSnap = collectAlbumShots();
   const pi = lib.platforms.findIndex((p) => p.id === pid);
@@ -2569,6 +2572,8 @@ export function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'Escape') m = app.view === 'home' && !app.overlay ? 'menu' : 'b';
   if (!m) return;
   e.preventDefault();
+  // Tecla mantenida: solo repiten las direcciones y los gatillos (como en el mando); A/B no se saltan confirmaciones.
+  if (e.repeat && !REPEAT.includes(m)) return;
   cmd(m);
 }
 

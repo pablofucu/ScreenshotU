@@ -535,6 +535,11 @@ svg.ch {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
+  /* Todas las capturas: se desplaza y el foco del mando la lleva a la vista. */
+  max-height: 290px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
 }
 
 .acts {

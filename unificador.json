@@ -5456,18 +5456,25 @@
               "id": "RAF-5",
               "title": "Repaso visual pantalla a pantalla",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-03T03:50:06+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T15:26:07+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Probado en la tele (Hisense 4K): 12 fallos de la lista siguen, 18 problemas nuevos (cortes de texto, solapes, textos de semanas pasadas) y uno arreglado en el acto (pistas de Logros). Todo en docs/planes/revision-interfaz.md"
                 }
               ],
               "cat": "investigar",
               "together": true,
-              "updated": "2026-12-03T03:50:06+01:00"
+              "updated": "2026-12-03T15:26:07+01:00",
+              "result": "Probado en la tele (Hisense 4K): 12 fallos de la lista siguen, 18 problemas nuevos (cortes de texto, solapes, textos de semanas pasadas) y uno arreglado en el acto (pistas de Logros). Todo en docs/planes/revision-interfaz.md"
             },
             {
               "id": "RAF-6",
@@ -5493,7 +5500,14 @@
               "updated": "2026-12-03T04:00:05+01:00",
               "result": "46 propuestas en docs/propuestas-revision.md"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-03T15:26:07+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Arreglos",
@@ -6807,6 +6821,13 @@
       "by": "claude",
       "at": "2026-12-02T18:20:51+01:00",
       "ref": "CDM/Pulido"
+    },
+    {
+      "text": "🔎 Revisión a fondo de la interfaz: Revisión",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-03T15:26:07+01:00",
+      "ref": "RAF/Revisión"
     }
   ],
   "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",

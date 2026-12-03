@@ -207,7 +207,13 @@
     {#if filtered.length === 0}
       <div class="empty">
         <svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4"/></svg>
-        {#if achState.tab === 'unlocked'}
+        {#if achState.loading}
+          <h3>Cargando logros…</h3>
+          <p>Leyendo los logros de este juego.</p>
+        {:else if achState.error}
+          <h3>No se pudieron cargar</h3>
+          <p>{achState.error}.</p>
+        {:else if achState.tab === 'unlocked'}
           <h3>Aún sin logros</h3>
           <p>Todavía no has conseguido ningún logro en este juego.</p>
         {:else if achState.tab === 'locked'}

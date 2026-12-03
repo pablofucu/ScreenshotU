@@ -64,6 +64,16 @@
   }
   let pendingDeletes = $state<PendingDelete[]>([]);
   let toastMsg = $state<string | null>(null);
+  let toastWarn = $state<boolean>(false);
+  let warnTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Aviso corto de error en el mismo hueco que el de borrado. */
+  function notify(msg: string) {
+    toastMsg = msg;
+    toastWarn = true;
+    clearTimeout(warnTimer);
+    warnTimer = setTimeout(() => { if (toastWarn && toastMsg === msg) toastMsg = null; }, 4000);
+  }
 
   // Reloj
   let clockTime = $state<string>('');
@@ -87,12 +97,15 @@
     if (el) {
       el.classList.add('fo');
       el.focus();
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }
 
   function pickSpatial(dx: number, dy: number): HTMLElement | null {
     if (!stageEl) return null;
-    const rawItems = Array.from(stageEl.querySelectorAll('[data-f]:not([disabled])')) as HTMLElement[];
+    // Con una hoja abierta, las baldosas de detrás no cuentan (no se ven).
+    const root = sheet !== null ? (stageEl.querySelector('.sheetA') as HTMLElement | null) ?? stageEl : stageEl;
+    const rawItems = Array.from(root.querySelectorAll('[data-f]:not([disabled])')) as HTMLElement[];
     const items = rawItems.filter((el) => el.offsetParent !== null);
     if (!items.length) return null;
     if (!focusedEl || !items.includes(focusedEl)) return items[0];
@@ -153,17 +166,22 @@
   function flushPendingTrash() {
     for (const pd of pendingDeletes) {
       clearTimeout(pd.timer);
-      quickmenuTrash([pd.shot.path]);
+      void quickmenuTrash([pd.shot.path]).catch(() => {});
     }
     pendingDeletes = [];
-    toastMsg = null;
+    if (!toastWarn) toastMsg = null;
   }
 
   async function triggerClose() {
     if (closing) return;
     if (TABLET) { flushPendingTrash(); nat()?.close(); return; }
-    await quickmenuClose();
-    if (!isTauri()) onCloseEvent();
+    try {
+      await quickmenuClose();
+    } catch {
+      notify('No se pudo cerrar el menú');
+    } finally {
+      if (!isTauri()) onCloseEvent();
+    }
   }
 
   function triggerShutterFlash() {
@@ -191,8 +209,13 @@
   }
 
   async function exitGame() {
-    await quickmenuCloseGame();
-    nat()?.close();
+    try {
+      await quickmenuCloseGame();
+    } catch {
+      notify('No se pudo cerrar el juego');
+    } finally {
+      nat()?.close();
+    }
   }
 
   function deleteShotDeferred(index: number) {
@@ -203,11 +226,12 @@
       selShotIdx = Math.max(0, qmState.shots.length - 1);
     }
     toastMsg = 'Captura borrada · LB para deshacer';
+    toastWarn = false;
 
     const timer = setTimeout(() => {
-      quickmenuTrash([shot.path]);
+      void quickmenuTrash([shot.path]).catch(() => {});
       pendingDeletes = pendingDeletes.filter((p) => p.shot.path !== shot.path);
-      if (pendingDeletes.length === 0) toastMsg = null;
+      if (pendingDeletes.length === 0 && !toastWarn) toastMsg = null;
     }, 4000);
 
     pendingDeletes.push({ shot, timer });
@@ -217,24 +241,32 @@
     const last = pendingDeletes.pop();
     if (!last || !qmState) return;
     clearTimeout(last.timer);
-    qmState.shots.unshift(last.shot);
-    selShotIdx = 0;
-    if (pendingDeletes.length === 0) toastMsg = null;
+    // Vuelve a su sitio: la lista va de la más nueva a la más vieja.
+    let at = qmState.shots.findIndex((x) => x.at < last.shot.at);
+    if (at < 0) at = qmState.shots.length;
+    qmState.shots.splice(at, 0, last.shot);
+    selShotIdx = at;
+    if (pendingDeletes.length === 0 && !toastWarn) toastMsg = null;
   }
 
   function loadAchievementsOnce() {
     if (TABLET) return;
     if (achievements !== null || !qmState?.game?.id) return;
+    const id = qmState.game.id;
     achievementsLoading = true;
-    getGameAchievements(qmState.game.id).then((res) => {
-      achievements = res;
-      achievementsLoading = false;
-    });
+    getGameAchievements(id)
+      .catch(() => [] as Achievement[])
+      .then((res) => {
+        // Una respuesta tardía de otro juego no pisa la del actual.
+        if (qmState?.game?.id !== id) return;
+        achievements = res;
+        achievementsLoading = false;
+      });
   }
 
   // Eventos recibidos
-  function onOpenState(newState: QuickMenuState) {
-    flushPendingTrash();
+  function onOpenState(newState: QuickMenuState, flush = true) {
+    if (flush) flushPendingTrash();
     qmState = withContextShots(newState);
     selShotIdx = 0;
     sheet = null;
@@ -413,9 +445,12 @@
   let clockTimer: ReturnType<typeof setInterval> | null = null;
 
   function syncIfOpen() {
-    fetchQuickmenuState().then((init) => {
-      if (init.open) onOpenState(init);
-    });
+    // Solo si es otra apertura (otro gen): al recuperar el foco no se cierra la hoja ni se pierde el deshacer.
+    fetchQuickmenuState()
+      .then((init) => {
+        if (init.open && (qmState === null || closing || init.gen !== qmState.gen)) onOpenState(init, false);
+      })
+      .catch(() => { /* sin respuesta: se queda como está */ });
   }
 
   onMount(() => {
@@ -649,7 +684,11 @@
 
       {#if toastMsg}
         <div class="glass toast toptoast">
-          <svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>
+          {#if toastWarn}
+            <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+          {:else}
+            <svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>
+          {/if}
           <div>
             {toastMsg}
           </div>
