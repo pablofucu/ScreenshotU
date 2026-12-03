@@ -5805,10 +5805,16 @@
                   "by": "claude",
                   "kind": "done",
                   "text": "LogoAnimado.svelte sustituye al avatar de racha en Inicio (TopBar con pad); se quita el foco 'avatar' del controlador. npm run check limpio."
+                },
+                {
+                  "at": "2026-12-03T19:25:51+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "Comprobado con npm run check (0 errores) y en la vista previa con vite (ver LN-3)."
                 }
               ],
               "cat": "interfaz",
-              "updated": "2026-12-03T19:24:20+01:00",
+              "updated": "2026-12-03T19:25:51+01:00",
               "result": "LogoAnimado.svelte sustituye al avatar de racha en Inicio (TopBar con pad); se quita el foco 'avatar' del controlador. npm run check limpio."
             },
             {
