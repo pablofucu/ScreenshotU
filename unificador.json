@@ -3049,27 +3049,62 @@
               "id": "ÁDN-1",
               "title": "Repasar el flujo de NSO-Album-Sync y nxapi (login de la app Switch Online, código f, cifrado, lista del álbum)",
               "desc": "",
-              "state": "pending",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-11-22T01:05:58+01:00",
                   "by": "claude",
                   "kind": "note",
                   "text": "Decidido con la persona: solo Switch 2 (subida automática, 30 días, 100 ficheros). Segundo login con la identidad de la app Switch Online (client_id 71b963c1b7b6d119), aparte del del tiempo de juego. Referencias: github.com/Dycool/NSO-Album-Sync (src/coral.cpp, nxapi.cpp, sync.cpp) y nxapi (src/api/coral.ts). Las categorías no se tocan: las capturas van a la carpeta de Switch que ya existe."
+                },
+                {
+                  "at": "2026-12-03T19:18:38+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T19:21:51+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Estudiados NSO-Album-Sync (login, nxapi, Coral, Media/List, descarga) y las condiciones de nxapi-znca-api; resumen en docs/referencia/nintendo-api.md"
                 }
               ],
               "cat": "investigar",
-              "updated": "2026-11-22T01:05:58+01:00"
+              "updated": "2026-12-03T19:21:51+01:00",
+              "result": "Estudiados NSO-Album-Sync (login, nxapi, Coral, Media/List, descarga) y las condiciones de nxapi-znca-api; resumen en docs/referencia/nintendo-api.md"
             },
             {
               "id": "ÁDN-2",
               "title": "Plan en docs/planes/album-nintendo.md",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "decidir"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T19:21:52+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T19:21:52+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Plan en docs/planes/album-nintendo.md con decisiones D1-D5 por confirmar y el client_id de nxapi pendiente"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-03T19:21:52+01:00",
+              "result": "Plan en docs/planes/album-nintendo.md con decisiones D1-D5 por confirmar y el client_id de nxapi pendiente"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-03T19:21:52+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Inicio de sesión",
@@ -5702,6 +5737,63 @@
           ]
         }
       ]
+    },
+    {
+      "key": "LN",
+      "name": "Logo nuevo",
+      "goal": "Estrenar el logo como icono de la app y animado en el inicio",
+      "icon": "",
+      "color": 4,
+      "created": "2026-12-03T19:21:10+01:00",
+      "by": "claude",
+      "next_id": 4,
+      "phases": [
+        {
+          "name": "Iconos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "LN-1",
+              "title": "Iconos de escritorio y tablet desde el SVG",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-03T19:21:23+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-03T19:21:23+01:00"
+            }
+          ]
+        },
+        {
+          "name": "Logo animado",
+          "icon": "",
+          "steps": [
+            {
+              "id": "LN-2",
+              "title": "Logo animado arriba a la izquierda en lugar de la racha",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "LN-3",
+              "title": "Comprobar en la vista previa",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -6856,7 +6948,15 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🖼️ Álbum de Nintendo: Estudio y plan",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-03T19:21:52+01:00",
+      "ref": "ÁDN/Estudio y plan"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

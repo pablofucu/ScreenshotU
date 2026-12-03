@@ -50,3 +50,42 @@
 - Desconocido sin prueba real: soporte de Switch 2, ventana de días del resumen diario (la integración de Home Assistant
   muestra ~5 días) y forma de los usuarios. Requiere cuenta con Control Parental vinculado.
 - Conclusión: no aporta nada que el historial (play_histories) no tenga, salvo meses y usuarios. Se deja para más adelante.
+
+## Álbum de la app Nintendo Switch Online (Coral): estudiado en código (ÁDN-1, 2026-12-03), NO probado en vivo
+- Fuente: `Dycool/NSO-Album-Sync` (MIT; `src/nintendo_auth.cpp`, `nxapi.cpp`, `coral.cpp`, `sync.cpp`) y las condiciones de
+  `samuelthomas2774/nxapi-znca-api` (`docs/public-api-terms.md`).
+- Solo Switch 2: la consola sube sola las capturas al álbum de la app; Nintendo las guarda 30 días y como mucho 100.
+- **Tercer login**, aparte del historial: `client_id` `71b963c1b7b6d119`, `redirect_uri` `npf71b963c1b7b6d119://auth`,
+  scope `openid user user.birthday user.screenName`. Mismo PKCE y mismos `session_token` y `token` de `accounts.nintendo.com`
+  (cabeceras `User-Agent: NASDKAPI; Android` para session_token y `Dalvik/2.1.0 (Linux; U; Android 12)` para token).
+  Perfil: `GET https://api.accounts.nintendo.com/2.0.0/users/me` (Bearer access_token) → `id` (na_id), `language`,
+  `country`, `birthday`.
+- **nxapi-auth** (token para usar nxapi-znca-api): `POST https://nxapi-auth.fancy.org.uk/api/oauth/token`, form
+  `grant_type=client_credentials`, `client_id=<el nuestro>`, `scope=ca:gf ca:er ca:dr`; renovar con
+  `grant_type=refresh_token`. Respuesta `access_token`, `refresh_token`, `expires_in`. Solo en memoria (condiciones).
+- **nxapi-znca-api**, base `https://nxapi-znca-api.fancy.org.uk/api/znca`, siempre con `Authorization: Bearer <nxapi>`,
+  `User-Agent: <proyecto>/<versión> (+contacto)` (obligatorio), `X-znca-Platform: Android`,
+  `X-znca-Version: <nso_version>` y `X-znca-Client-Version: <fijo del cliente>`:
+  - `GET /config` → `nso_version` (guardarla ~horas; si falla, reintentar a los 15 min).
+  - `POST /f` `{token: id_token, hash_method: "1", na_id}` → `f`, `request_id`, `timestamp`. Límite propio de NSO-Album-Sync:
+    10 por hora (método 1) y 20 cada 30 min (método 2).
+  - `POST /encrypt-request` `{url, token: coral_token|null, data: "<json>"}` → `data` (base64 del cuerpo cifrado).
+  - `POST /decrypt-response` `{data: base64}` → JSON en claro (Accept `text/plain`).
+  - 429 con `Retry-After`: esperar lo que diga (o 15 min) y guardarlo para no saltárselo al reiniciar. Nunca reintentar solo.
+- **Coral**, base `https://api-lp1.znc.srv.nintendo.net`, cuerpos cifrados (`application/octet-stream`):
+  - `POST /v4/Account/Login`: cifrar `{"parameter":{naIdToken, language, f, requestId, timestamp}}` sin token; cabeceras
+    `X-Platform: Android`, `X-ProductVersion: <nso_version>`, `User-Agent: com.nintendo.znca/<nso_version>(Android/12)`.
+    Respuesta descifrada: `result.webApiServerCredential.accessToken` + `expiresIn` (~7200 s), `result.user.id`.
+    El token de Coral se guarda y se reutiliza hasta que caduque (las condiciones obligan a no pedir otro antes).
+  - `POST /v4/Media/List`: cifrar `{"parameter":{}}` con el token de Coral; `Authorization: Bearer <coral>`.
+    Respuesta: `result.media[]` con `id`, `titleId` (o `applicationId`), `appName`, `type` (`image`|`video`),
+    `capturedAt`, `uploadedAt`, `expiresAt` (epoch, s o ms), `contentUri`, `thumbnailUri`, `contentLength`.
+  - 401/403: borrar el token de Coral y volver a entrar en la siguiente vuelta.
+- Descarga: `GET contentUri` sin cabeceras (URL firmada, https). NSO-Album-Sync comprueba que sea https pública y que el
+  tamaño coincida con `contentLength` (tope 256 MiB), escribe en `.part` y renombra; pone la fecha de captura como fecha de
+  modificación. Nombra `AAAAMMDDhhmmss00_c.jpg|mp4` en hora local y salta lo ya bajado por ese prefijo.
+- **Condiciones de nxapi que nos obligan**: avisar **antes** del login de que el id_token, el token de Coral y todo lo
+  que se habla con Coral pasa por un servicio de terceros, con enlace a nxapi-znca-api, y pedir confirmación explícita;
+  no guardar el token de nxapi; guardar los de Nintendo y Coral toda su vida; nada de reintentos automáticos salvo
+  `Retry-After` o un corte de red sin respuesta; peticiones automáticas solo si la persona lo permite, de una en una;
+  si llega `invalid_grant`, borrar el session token. Gratis y sin anuncios.
