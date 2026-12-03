@@ -22,7 +22,7 @@
         <span class="oskl">{app.osk.label}</span>
         <p class="oskhint">{app.osk.hint}</p>
       </div>
-      <div class="oskin" data-testid="osk-value"><span>{app.osk.value}</span><i class="caret"></i></div>
+      <div class="oskin" data-testid="osk-value"><span>{app.osk.secret ? '•'.repeat([...app.osk.value].length) : app.osk.value}</span><i class="caret"></i></div>
       <div class="oskgrid">
         {#each OSK_ROWS as row, r}
           <div class="oskrow">
@@ -39,5 +39,5 @@
       </div>
     </div>
   </div>
-  <Hints list={[['A', 'Escribir', 'a'], ['B', 'Borrar', 'b'], ['X', 'Espacio', 'x'], ['Y', 'Mayús.', 'y'], ['Start', 'Aceptar', 'menu']]} />
+  <Hints list={[['A', 'Escribir', 'a'], ['B', app.osk.value ? 'Borrar' : 'Cancelar', 'b'], ['X', 'Espacio', 'x'], ['Y', 'Mayús.', 'y'], ['Start', 'Aceptar', 'menu']]} />
 </div>

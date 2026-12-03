@@ -75,6 +75,10 @@ class Store {
   /** Primera carga en marcha (pantalla de espera) o sincronización en segundo plano. */
   loading = $state(false);
   syncing = $state(false);
+  /** Pantalla que quiere atender «atrás» antes que la navegación (p. ej. Conexión); true si lo atendió. */
+  backHook: (() => boolean) | null = null;
+  /** Fuente a la que pertenece la sincronización en curso (si cambia de PC, la vieja se descarta). */
+  private syncSrc: unknown = null;
   error = $state('');
   /** La última sincronización falló: se enseñan los datos guardados. */
   offline = $state(false);
@@ -198,7 +202,8 @@ class Store {
     }
     const src = new RemoteSource(s);
     this.source = src;
-    const cached = await readSnap(serverKey(s));
+    const cached = (await readSnap(serverKey(s))) ?? (s.id ? await readSnap(`${s.host}:${s.port}`) : null);
+    if (this.source !== src) return;
     if (cached) {
       this.apply(cached.snap);
       src.setEtag(cached.etag);
@@ -215,10 +220,12 @@ class Store {
   /** Pide la instantánea al PC (si no ha cambiado, el PC contesta 304 y no se baja nada). */
   async sync(fresh = false, retried = false): Promise<void> {
     const src = this.source;
-    if (!src || this.syncing) return;
+    if (!src || (this.syncing && this.syncSrc === src)) return;
+    this.syncSrc = src;
     this.syncing = true;
     try {
       const snap = await src.snapshot(fresh);
+      if (this.source !== src) return; // se conectó a otro PC mientras tanto: respuesta vieja
       if (snap) {
         this.apply(snap);
         if (src instanceof RemoteSource && this.server && this.server !== 'demo') {
@@ -233,6 +240,7 @@ class Store {
       this.offline = false;
       this.error = '';
     } catch (e) {
+      if (this.source !== src) return;
       this.offline = true;
       this.error = e instanceof Error ? e.message : String(e);
       if (e instanceof AuthError) { this.disconnect(this.error); return; }
@@ -248,7 +256,7 @@ class Store {
         return;
       }
     } finally {
-      this.syncing = false;
+      if (this.syncSrc === src) this.syncing = false;
     }
   }
 
@@ -285,6 +293,7 @@ class Store {
   }
   /** Vuelve atrás; false si ya se está en la raíz de la pestaña de inicio (la app puede cerrarse). */
   back(): boolean {
+    if (this.backHook?.()) return true;
     if (this.sheet) { this.sheet = ''; return true; }
     if (this.stack.length > 1) {
       this.dir = 'back';

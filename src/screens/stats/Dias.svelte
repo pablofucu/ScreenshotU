@@ -2,7 +2,8 @@
   // Estadísticas › Días y rachas: racha de jugar (llama) y racha de meta (anillo y lunas de días libres) arriba;
   // debajo, el mapa del año con una sola escala (acento vivo o el color de la categoría filtrada) y el día enfocado.
   import { app } from '../../lib/store.svelte';
-  import { FREE_MAX, GOAL_COL, goalHistOf, goalMin, goalTrack, localDay, type GoalKey } from '../../lib/readgoals';
+  import { FREE_MAX, GOAL_COL, goalHistOf, goalMin, goalTrack, type GoalKey } from '../../lib/readgoals';
+  import { fmtGoal } from '../../lib/readfmt';
   import { addDays, dayPlays, fmtHM, fmtLongDay, playStreak } from '../../lib/stats';
   import { catTone, toneStyle } from '../../lib/chiptone';
   import { countUp } from '../../lib/countup';
@@ -35,13 +36,11 @@
   });
   const G = $derived(gkey ? goalTrack(gkey, goalMin(app.config, gkey), app.lib.platforms, app.playing, now, 2, goalHistOf(app.config, gkey)) : null);
   const GC = $derived(gkey ? GOAL_COL[gkey] : null);
-  const today = $derived(localDay(now));
   const moons = $derived.by(() => {
     if (!G) return [];
-    const used = G.free.filter((f) => !f.bonus && f.day >= today - 6).length;
-    return Array.from({ length: FREE_MAX }, (_, i) => i < FREE_MAX - Math.min(FREE_MAX, used));
+    return Array.from({ length: FREE_MAX }, (_, i) => i < G.tokens);
   });
-  const goalTxt = (m: number) => (m % 60 === 0 ? `${m / 60} h` : m > 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m} min`);
+  const goalTxt = fmtGoal;
 
   /* Mapa del año */
   const arr = $derived(cat >= 0 ? (H.by.get(cat) ?? new Array<number>(H.total.length).fill(0)) : H.total);
@@ -98,7 +97,7 @@
             <div class="what">Días seguidos llegando a <b>{goalTxt(G.goal)}</b> en {GC.full}. Un día libre salva un día flojo.</div>
             <div class="today">
               <span class="bar"><i style="width:{Math.round(G.frac * 100)}%"></i></span>
-              <span class="tt">{G.done ? 'Hoy, hecho' : `Hoy ${Math.round(G.today) < 60 ? `${Math.round(G.today)} min` : goalTxt(Math.round(G.today))} de ${goalTxt(G.goal)}`}</span>
+              <span class="tt">{G.done ? 'Hoy, hecho' : `Hoy (desde las 7:00) ${Math.round(G.today) < 60 ? `${Math.round(G.today)} min` : goalTxt(Math.round(G.today))} de ${goalTxt(G.goal)}`}</span>
             </div>
           </div>
           <div class="num"><span use:countUp={{ to: G.streak, key: `dg:${gkey}` }}>{G.streak}</span><small>{days(G.streak)}</small></div>

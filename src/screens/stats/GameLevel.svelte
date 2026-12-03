@@ -73,7 +73,7 @@
           <StatChip k="gt2" icon="trophy" label={finMs ? 'Terminado' : 'Estado'} {tone}>
             {#if finMs}
               <div class="x-v sm">{fmtDate(finMs)}</div>
-              <div class="x-s">{first ? `tras ${fmtSpan(first, finMs)}, desde el ${fmtDate(first)}` : 'sin fecha de inicio'}</div>
+              <div class="x-s">{first ? (first <= finMs ? `tras ${fmtSpan(first, finMs)}, desde el ${fmtDate(first)}` : `primera partida el ${fmtDate(first)}`) : 'sin fecha de inicio'}</div>
             {:else}
               <div class="x-v sm">{T.status ? STATUS_LABEL[T.status] : 'Sin estado'}</div>
               <div class="x-s">{first ? `jugado por primera vez el ${fmtDate(first)}` : 'sin partidas'}</div>

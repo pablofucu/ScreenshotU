@@ -25,7 +25,11 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') onclose();
+    if (e.key !== 'Escape') return;
+    // escribiendo en un campo del panel (Shadow DOM: el objetivo real va en composedPath): solo quita el foco
+    const t = e.composedPath()[0] as HTMLElement | undefined;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { t.blur(); return; }
+    onclose();
   }
 </script>
 

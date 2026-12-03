@@ -5,6 +5,9 @@
   import Hints from '../components/Hints.svelte';
   import { makeMoved } from '../lib/pointer';
 
+  /** Ruta larga: se recorta por el principio (lo útil es el final) sin tocar la dirección del texto. */
+  const tailPath = (p: string, n = 52) => { const a = [...p]; return a.length > n ? '…' + a.slice(-n).join('') : p; };
+
   const mode = $derived(lb.info?.mode ?? 'library');
   const title = $derived(
     lb.step === 'done' ? 'Biblioteca lista'
@@ -41,7 +44,7 @@
         {#each rows as r, i (r)}
           <button type="button" class="srow" class:f={lb.row === i} class:save={r === 'go'} onmousemove={(e) => hover(e, i)} onclick={() => { lb.row = i; libraryAct(r); }}>
             {#if r === 'dest'}
-              <span class="sl fl">{ROWL.dest}</span><span class="sv lpath">{lb.dest || 'Pulsa A para elegir'}</span>
+              <span class="sl fl">{ROWL.dest}</span><span class="sv lpath">{lb.dest ? tailPath(lb.dest) : 'Pulsa A para elegir'}</span>
             {:else}
               <span class="sl">{r === 'go' ? goLabel() : ROWL[r]}</span>
             {/if}
@@ -79,7 +82,7 @@
 <style>
   .libpanel .face { gap: 8px; }
   .lintro { margin: 0 0 6px; font-size: var(--t-m); line-height: 1.4; font-weight: 600; color: var(--ink-2); }
-  .lpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: right; }
+  .lpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
   .lerr { margin: 4px 0 0; font-size: var(--t-m); font-weight: 700; color: var(--bad); }
   .lnote { margin: 4px 0 0; font-size: var(--t-s); line-height: 1.35; color: var(--ink-2); }
   .litems { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }

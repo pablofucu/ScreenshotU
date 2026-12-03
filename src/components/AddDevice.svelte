@@ -71,7 +71,7 @@
               <div class="qrcard" class:dim={expired}>{@html svg}</div>
               <p class="cap">Escanéalo con el Visor de la tablet. Escanearlo ya cuenta como aprobación.</p>
             {:else}
-              <div class="empty"><p>{connView.ticketError || 'Preparando el billete…'}</p></div>
+              <div class="empty"><p>{connView.ticketError || (t ? 'No se pudo dibujar el QR. Escribe el billete y la dirección a mano en el otro dispositivo.' : 'Preparando el billete…')}</p></div>
             {/if}
           </div>
           <div class="col">

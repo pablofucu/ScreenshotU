@@ -406,6 +406,7 @@ export function createDemoLink(onMsg: (m: ReaderMsg) => void, onState: (o: boole
   return {
     send(msg) {
       handle(msg as Record<string, any>);
+      return true;
     },
     close() {
       clearInterval(iv);

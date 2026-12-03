@@ -10,6 +10,12 @@
     app.audioMenu = false;
     if (!on) void switchAudio(0, id);
   }
+  // Con muchas salidas la lista se desplaza dentro del lienzo; la fila enfocada siempre se ve.
+  let menu: HTMLElement | undefined = $state();
+  $effect(() => {
+    const i = app.audioRow;
+    menu?.querySelectorAll('.audit')[i]?.scrollIntoView({ block: 'nearest' });
+  });
   const moved = makeMoved();
   function hover(e: MouseEvent, i: number) {
     if (moved(e)) { app.audioRow = i; }
@@ -22,7 +28,7 @@
 
 <svelte:window onclick={outside} />
 
-<div class="audmenu aud glass" role="menu" aria-label="Salida de audio">
+<div bind:this={menu} class="audmenu aud glass" role="menu" aria-label="Salida de audio">
   <div class="audhead">Salida de audio</div>
   {#each app.audioOutputs as o, i (o.id)}
     <button type="button" role="menuitemradio" aria-checked={o.default} class="audit" class:on={o.default} class:f={app.audioRow === i}
@@ -36,7 +42,7 @@
 
 <style>
   .audmenu {
-    position: absolute; top: 66px; right: 24px; z-index: 40; min-width: 280px; max-width: 420px; padding: 8px; cursor: default;
+    position: absolute; top: 66px; right: 24px; z-index: 40; min-width: 280px; max-width: 420px; max-height: 600px; overflow-y: auto; padding: 8px; cursor: default;
     display: flex; flex-direction: column; gap: 2px; font-size: var(--t-l); animation: audIn 0.16s ease-out both;
     /* Sobre el visor oscuro el cristal translúcido deja el texto oscuro sin contraste: fondo casi opaco. */
     background: var(--face-hi);

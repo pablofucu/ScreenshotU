@@ -58,7 +58,7 @@ export const fmtAgo = (ms: number) => {
   if (days === 0) return `Hace ${Math.floor(min / 60)} h`;
   if (days === 1) return 'Ayer';
   if (days < 7) return `El ${WDAYS[d.getDay()]}`;
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`}`;
 };
 /** Versión corta para días que comparten fila: «Hoy», «Ayer», «dom 6 sep», «dom 6 sep 25». */
 export const fmtDayShort = (t: number) => {

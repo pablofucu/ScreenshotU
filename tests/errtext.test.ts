@@ -7,6 +7,8 @@ test('causas conocidas del sistema en llano', () => {
   assert.equal(errText(new Error('The process cannot access the file because it is being used by another process. (os error 32)')), 'el archivo está abierto en otro programa');
   assert.equal(errText('El sistema no puede encontrar el archivo especificado. (os error 2)'), 'no se encuentra el archivo o la carpeta');
   assert.equal(errText(new TypeError('Failed to fetch')), 'no hay conexión');
+  assert.equal(errText('tcp connect error: Se agotó el tiempo (os error 10060)'), 'no respondió a tiempo');
+  assert.equal(errText('tcp connect error: el equipo no se encuentra (os error 10051)'), 'no hay conexión');
 });
 
 test('mensaje propio legible: sin prefijo y en minúscula', () => {

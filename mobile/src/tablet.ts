@@ -60,7 +60,7 @@ if (!server) {
     close: async (force) => {
       const ep = endpoint();
       if (!ep) throw 'Sin servidor configurado';
-      const r = await fetch(`${ep.base}/api/v1/close`, { method: 'POST', headers: { Authorization: `Bearer ${ep.code}`, 'Content-Type': 'application/json' }, body: force ? '{"force":true}' : '{}' });
+      const r = await fetch(`${ep.base}/api/v1/close`, { method: 'POST', headers: { Authorization: `Bearer ${ep.code}`, 'Content-Type': 'application/json' }, body: force ? '{"force":true}' : '{}', signal: AbortSignal.timeout(10000) });
       if (!r.ok) throw 'No se pudo cerrar el juego';
       const data = await r.json().catch(() => ({}));
       return parseCloseStatus(data);
@@ -95,7 +95,7 @@ if (!server) {
     if (!ep) return;
     syncing = true;
     try {
-      const r = await fetch(`${ep.base}/api/v1/session`, { headers: { Authorization: `Bearer ${ep.code}`, 'X-Visor-Api': '3' }, cache: 'no-store' });
+      const r = await fetch(`${ep.base}/api/v1/session`, { headers: { Authorization: `Bearer ${ep.code}`, 'X-Visor-Api': '3' }, cache: 'no-store', signal: AbortSignal.timeout(8000) });
       if (r.status === 401) {
         // El PC quitó este dispositivo: se olvida el servidor y se vuelve al asistente con el aviso.
         setLostNotice(unpairedMsg(server.name));

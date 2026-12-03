@@ -166,7 +166,7 @@ export const dayStart = (d: number) => d * 864e5 + DAY_SHIFT + new Date(d * 864e
 function addSpan(mins: Map<number, number>, a: number, b: number) {
   while (a < b) {
     const d = localDay(a);
-    const end = Math.min(b, (d + 1) * 864e5 + DAY_SHIFT + new Date(a).getTimezoneOffset() * 60000);
+    const end = Math.min(b, dayStart(d + 1));
     if (end <= a) break;
     mins.set(d, (mins.get(d) ?? 0) + (end - a) / 60000);
     a = end;
@@ -211,14 +211,16 @@ export function consoleSpans(t: Pick<Title, 'console'>): Array<[number, number]>
 }
 
 /** Recorre las partidas `[inicio, fin)` de los juegos de la categoría (la partida en curso, hasta `now`), ya unidas. Los días de la consola cuentan. */
-function eachSpan(key: GoalKey, platforms: Platform[], live: Live, now: number, f: (t: Title, a: number, b: number) => void) {
+function eachSpan(key: GoalKey, platforms: Platform[], live: Live, now: number, f: (t: Title, a: number, b: number, consoleOnly: boolean) => void) {
   for (const p of platforms) {
     if (p.id !== key) continue;
     for (const t of p.titles) {
-      const spans: Array<[number, number]> = (t.plays ?? []).map(([a, b]) => [a, b]);
-      spans.push(...consoleSpans(t));
-      if (live && t.gameId === live.id) spans.push([live.since, Math.max(now, live.since)]);
-      for (const [a, b] of mergeSpans(spans)) f(t, a, b);
+      const real: Array<[number, number]> = (t.plays ?? []).map(([a, b]) => [a, b]);
+      if (live && t.gameId === live.id) real.push([live.since, Math.max(now, live.since)]);
+      const realMerged = mergeSpans(real);
+      const spans: Array<[number, number]> = [...real, ...consoleSpans(t)];
+      // Un tramo que no toca ninguna partida real es solo de consola (hora inventada): no es partida ni dice a qué hora se jugó.
+      for (const [a, b] of mergeSpans(spans)) f(t, a, b, !realMerged.some(([x, y]) => x <= b && y >= a));
     }
   }
 }
@@ -492,7 +494,7 @@ export interface ReadDetail {
 }
 
 /** Cifras de la pantalla de racha para una categoría. */
-export function readDetail(key: GoalKey, goal: number, platforms: Platform[], live: Live, now: number): ReadDetail {
+export function readDetail(key: GoalKey, goal: number, platforms: Platform[], live: Live, now: number, hist: GoalHist = []): ReadDetail {
   const today = localDay(now);
   const td = dayDate(today);
   const y = td.getUTCFullYear();
@@ -506,7 +508,7 @@ export function readDetail(key: GoalKey, goal: number, platforms: Platform[], li
   const hours: number[] = Array(24).fill(0);
   const todaySpans: Array<[number, number]> = [];
   let sessions = 0;
-  eachSpan(key, platforms, live, now, (t, a, b) => {
+  eachSpan(key, platforms, live, now, (t, a, b, consoleOnly) => {
     if (b <= a) return;
     const per = new Map<number, number>();
     addSpan(per, a, b);
@@ -515,6 +517,7 @@ export function readDetail(key: GoalKey, goal: number, platforms: Platform[], li
       if (d >= monthFirst) games.set(t, (games.get(t) ?? 0) + v);
       if (d >= yearFirst) yearTitles.add(t);
     }
+    if (consoleOnly) return;
     if (localDay(b - 1) >= yearFirst) sessions++;
     if (localDay(b - 1) === today || localDay(a) === today) todaySpans.push([a, b]);
     // Horas del día: se reparte la partida por horas de reloj.
@@ -548,8 +551,8 @@ export function readDetail(key: GoalKey, goal: number, platforms: Platform[], li
 
   let met = 0, yMin = 0, yMet = 0, sum30 = 0;
   for (const [d, v] of mins) {
-    if (d >= monthFirst && d <= today && metGoal(v, goal)) met++;
-    if (d >= yearFirst && d <= today) { yMin += v; if (metGoal(v, goal)) yMet++; }
+    if (d >= monthFirst && d <= today && metGoal(v, goalAt(hist, d, goal))) met++;
+    if (d >= yearFirst && d <= today) { yMin += v; if (metGoal(v, goalAt(hist, d, goal))) yMet++; }
     if (d >= from30 && d <= today) sum30 += v;
   }
   return {

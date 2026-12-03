@@ -265,7 +265,7 @@
               </div>
             {/each}
           </div>
-          <span class="rest">{g.ok === g.count ? 'Completo' : g.count - g.ok + ' por conseguir'}</span>
+          <span class="rest">{achState.tab === 'unlocked' ? g.ok + (g.ok === 1 ? ' conseguido' : ' conseguidos') : g.ok === g.count ? 'Completo' : g.count - g.ok + ' por conseguir'}</span>
         </div>
       {/each}
     {/if}
@@ -318,7 +318,7 @@
   <div class="hintband"></div>
   <Hints
     list={[
-      ['A', 'Seleccionar', 'a'],
+      ...(selected ? [] : ([['A', 'Seleccionar', 'a']] as [string, string, string][])),
       ['LB/RB', 'Cambiar pestaña', 'lb'],
       ...(selected?.hidden && !selected.earned ? ([['X', 'Revelar secreto', 'x']] as [string, string, string][]) : []),
       ['Y', 'Cambiar tarjeta (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? summary?.variant ?? 1] ?? '') + ')', 'y'],

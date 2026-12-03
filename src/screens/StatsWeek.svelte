@@ -5,7 +5,7 @@
   import { onMount } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { GOAL_KEYS, goalHistOf, goalMin, type GoalHist, type GoalKey } from '../lib/readgoals';
-  import { fmtHM, weekReview, type WeekBlock } from '../lib/stats';
+  import { addDays, fmtHM, weekReview, type WeekBlock } from '../lib/stats';
   import { statsCats } from '../lib/controller.svelte';
   import { catColor, catIcon, catTone } from '../lib/chiptone';
   import { IS_TAURI, backend } from '../lib/backend';
@@ -53,10 +53,11 @@
     met: perDay[i] > 0 && gBlocks.length > 0 && gBlocks.every((b) => b.goal!.perDay[i] >= 1),
     segs: blocks.filter((b) => b.perDay[i] > 0).map((b) => ({ col: catColor(plat(b.pi).id), h: (b.perDay[i] / barMax) * 100 })),
   })));
+  const thisWk = $derived(app.weekOff === 0 ? 'esta semana' : 'esa semana');
   const todayI = $derived(app.weekOff === 0 ? (app.now.getDay() + 6) % 7 : -1);
 
   /* Lo más jugado o leído de la selección */
-  const tops = $derived(blocks.flatMap((b) => b.top.map((x) => ({ pi: b.pi, ti: x.ti, ms: x.ms }))).sort((a, b) => b.ms - a.ms).slice(0, 4));
+  const tops = $derived(blocks.flatMap((b) => b.top.map((x) => ({ pi: b.pi, ti: x.ti, ms: x.ms }))).filter((x) => Math.round(x.ms / 60000) >= 1).sort((a, b) => b.ms - a.ms).slice(0, 4));
   const kind = $derived(blocks.length && blocks.every((b) => b.kind === 'read') ? 'read' : 'play');
 
   /* Metas: una fila por categoría con meta, siete círculos (lleno = cumplida, medio = jugado sin llegar) */
@@ -67,8 +68,9 @@
 
   /* Logros de la semana, repartidos a su categoría por el juego (los de juegos sin categoría se ignoran) */
   let achs = $state<WeekAch[]>([]);
+  const wFrom = $derived(W.range.from), wTo = $derived(W.range.to);
   $effect(() => {
-    const from = W.range.from, to = W.range.to;
+    const from = wFrom, to = wTo;
     let live = true;
     backend.weekAchievements(from, to).then((l) => { if (live) achs = l; }).catch(() => { if (live) achs = []; });
     return () => { live = false; };
@@ -83,7 +85,7 @@
 
   /* Terminados y lo demás destacado de la semana, al pie de las metas */
   const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const sunday = $derived(W.range.to - 864e5);
+  const sunday = $derived(addDays(W.range.to, -1));
   const dm = (t: number) => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}`; };
   const fin = $derived(blocks.flatMap((b) => b.finished.map((ti) => plat(b.pi).titles[ti].name)));
   const tags = $derived.by(() => {
@@ -123,7 +125,7 @@
     {#each rail as r, i (r.pi)}
       <div class="ri" class:on={r.pi === sel} class:zero={r.ms === 0} style="--c:{r.col};--i:{i}" data-hact="cat:{r.pi}">
         <span class="ic"><CIcon name={r.icon} class="" /></span>
-        <span class="tx"><span class="nm">{r.name}</span><span class="tm">{r.ms > 0 ? `${fmtHM(r.ms)} esta semana` : 'Nada esta semana'}</span></span>
+        <span class="tx"><span class="nm">{r.name}</span><span class="tm">{r.ms > 0 ? `${fmtHM(r.ms)} ${thisWk}` : `Nada ${thisWk}`}</span></span>
         <i class="bar"></i>
       </div>
     {/each}
@@ -135,8 +137,8 @@
       <div class="sum">
         <div class="k">{selName}</div>
         <div class="tot">{tot.v}<small>{tot.u}</small></div>
-        {#if ms > 0 || prevMs > 0}<div class="ln"><b class:up={diff >= 0} class:dn={diff < 0}>{diff >= 0 ? '+' : '−'}{fmtHM(Math.abs(diff))}</b> que la semana pasada</div>{/if}
-        <div class="ln mute">{activeN} de 7 días{#if activeN} · media de {fmtHM(ms / activeN)}{/if}</div>
+        {#if ms > 0 || prevMs > 0}<div class="ln"><b class:up={diff >= 0} class:dn={diff < 0}>{diff >= 0 ? '+' : '−'}{fmtHM(Math.abs(diff))}</b> que la semana {app.weekOff === 0 ? 'pasada' : 'anterior'}</div>{/if}
+        <div class="ln mute">{activeN} de 7 días{activeN ? ` · media de ${fmtHM(ms / activeN)}` : ''}</div>
         {#if goalMs}<div class="ln mute">La raya blanca es tu meta de {goalMin1} min</div>{/if}
       </div>
       <div class="chart">
@@ -162,7 +164,7 @@
           {/each}
         </div>
       {:else}
-        <div class="none">Nada esta semana.</div>
+        <div class="none">Nada {thisWk}.</div>
       {/if}
     </StatChip>
 
@@ -183,7 +185,7 @@
       {/if}
       {#if fin.length || tags.length}
         <div class="foot">
-          {#if fin.length}<div class="fin">Terminado esta semana: <b>{fin.join(', ')}</b></div>{/if}
+          {#if fin.length}<div class="fin">Terminado {thisWk}: <b>{fin.join(', ')}</b></div>{/if}
           {#if tags.length}<div class="tags">{#each tags as g}<span>{g}</span>{/each}</div>{/if}
         </div>
       {/if}

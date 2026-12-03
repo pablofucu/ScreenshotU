@@ -204,11 +204,11 @@ rt { user-select: none; -webkit-user-select: none; }
 .btn.anki .kbd, .btn.lost .kbd, .btn.rec.on .kbd { background: rgba(255, 255, 255, 0.25); color: var(--on); }
 /* traduccion tapada */
 .trans {
-  flex: 1; min-width: 260px; height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: var(--r-pill);
+  flex: 1; min-width: 260px; min-height: 34px; max-height: 96px; overflow-y: auto; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: var(--r-pill);
   font-size: var(--t-m); cursor: pointer; text-align: left; background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(95, 110, 135, 0.18);
-  overflow: hidden; white-space: nowrap;
+  overflow-x: hidden; white-space: normal;
 }
-.trans span { filter: blur(6px); transition: filter 0.2s; user-select: none; overflow: hidden; text-overflow: ellipsis; }
+.trans span { filter: blur(6px); transition: filter 0.2s; user-select: none; padding: 6px 0; line-height: 1.35; }
 .trans em { font-style: normal; font-size: var(--t-s); font-weight: 800; color: var(--ink-2); flex: none; }
 .trans.show span { filter: none; user-select: text; }
 .trans.show em { display: none; }

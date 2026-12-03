@@ -126,7 +126,7 @@
       Has usado tus <b class="a">2 días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b> la racha se corta. {#if track.owe > 0}Debes <b class="a">{fmtMin(track.owe, true)}</b> en total.{/if}
     {:else if effState === 'debt' && track.open.length}
       {@const f = track.open[0]}
-      El <b class="a">{freeDayName(f.day, true)}</b> usaste un día libre. Recupera <b class="a">{fmtMin(f.owe, true)}</b> antes del <b>{freeDayName(f.deadline, false)}</b> {isPlay ? 'jugando' : 'leyendo'} por encima de tu meta.
+      El <b class="a">{freeDayName(f.day, true)}</b> usaste un día libre. Recupera <b class="a">{fmtMin(f.owe, true)}</b> hasta el <b>{freeDayName(f.deadline, false)}</b> {isPlay ? 'jugando' : 'leyendo'} por encima de tu meta.
     {:else if effState === 'lit'}
       Hoy ya has cumplido tu meta de <b>{fmtGoal(track.goal)}</b>. Lo que {isPlay ? 'juegues' : 'leas'} de más no se acumula para otros días.
     {:else if pending}

@@ -199,7 +199,10 @@ export function getRankTier(percentage: number): { name: string; color: string; 
 /** Controlador para navegar el modal de logros con mando o teclado */
 export function achievementsCmd(c: string) {
   const filtered = getFilteredAchievements();
-  if (c === 'up') {
+  if (c === 'a') {
+    // Sin logro enfocado, A lo enfoca (el foco se ve en el medallón y se abre su tarjeta).
+    if (achState.selectedIdx < 0 && filtered.length > 0) { achState.selectedIdx = 0; blip(880); }
+  } else if (c === 'up') {
     // Con la tarjeta cerrada, el primer movimiento lleva al primer logro y la abre.
     if (achState.selectedIdx > 0) {
       achState.selectedIdx--;
@@ -213,6 +216,10 @@ export function achievementsCmd(c: string) {
       achState.selectedIdx++;
       blip(880);
     }
+  } else if ((c === 'left' || c === 'right') && filtered.length > 0) {
+    // Con el mosaico, ‹ › recorren los medallones (las pestañas se cambian con LB/RB).
+    const n = achState.selectedIdx < 0 ? 0 : Math.max(0, Math.min(filtered.length - 1, achState.selectedIdx + (c === 'right' ? 1 : -1)));
+    if (n !== achState.selectedIdx) { achState.selectedIdx = n; blip(880); }
   } else if (c === 'lb' || c === 'lt' || c === 'left') {
     if (achState.tab === 'locked') achState.tab = 'unlocked';
     else if (achState.tab === 'unlocked') achState.tab = 'all';

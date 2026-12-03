@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { pair, variablesCSS } from '../lib/atmos';
   import {
@@ -11,9 +12,9 @@
   import { lb } from '../lib/library.svelte';
   import { isReadingId, readingRow } from '../lib/reading.svelte';
   import { updateRow } from '../lib/updater.svelte';
-  import { closeWizard, connRow, connView, isConnId } from '../lib/connections.svelte';
+  import { closeWizard, connRow, disarmConnections, connView, isConnId } from '../lib/connections.svelte';
   import AddDevice from '../components/AddDevice.svelte';
-  import { devicesRow, isDevicesId } from '../lib/devices.svelte';
+  import { devicesRow, disarmDevices, isDevicesId } from '../lib/devices.svelte';
   import Learn from '../components/Learn.svelte';
   import Hints from '../components/Hints.svelte';
   import { makeMoved } from '../lib/pointer';
@@ -111,6 +112,8 @@
   const focused = $derived(rows[app.setRow]);
   // Al cerrar Ajustes con el asistente abierto, se cierra también (y se anula el billete).
   $effect(() => () => { if (connView.wizard) closeWizard(); });
+  // Un «pulsa otra vez» armado se desarma al cambiar de fila o de sección.
+  $effect(() => { void app.setRow; void app.setSec; untrack(() => { disarmConnections(); disarmDevices(); }); });
 
   // Lista con desplazamiento: la fila enfocada siempre queda dentro de las VIS visibles.
   const VIS = 6, RH = 56;

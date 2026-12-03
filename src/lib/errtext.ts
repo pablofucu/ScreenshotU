@@ -7,8 +7,8 @@ const KNOWN: Array<[RegExp, string]> = [
   [/os error 32\b|being used by another process|está siendo utilizado/i, 'el archivo está abierto en otro programa'],
   [/os error (2|3)\b|cannot find the (file|path)|no such file|no se puede encontrar|not found/i, 'no se encuentra el archivo o la carpeta'],
   [/os error 112\b|not enough space|no space left|espacio suficiente/i, 'no queda espacio en el disco'],
-  [/timed? ?out|tiempo de espera/i, 'no respondió a tiempo'],
-  [/failed to fetch|network|connection (refused|reset)|dns|unreachable|os error 10061\b/i, 'no hay conexión'],
+  [/timed? ?out|tiempo de espera|os error 10060\b/i, 'no respondió a tiempo'],
+  [/failed to fetch|network|connection (refused|reset)|dns|unreachable|tcp connect error|os error (10061|10051|10065|10054)\b/i, 'no hay conexión'],
   [/invalid zip|zip archive|invalid archive/i, 'el .zip no es válido'],
 ];
 

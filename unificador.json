@@ -5517,28 +5517,80 @@
               "id": "RAF-7",
               "title": "Arreglar los fallos encontrados",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T15:44:32+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T15:58:27+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Arreglados casi todos los fallos de la lista (navegación, estadísticas, ajustes y conexiones, menú del juego, lector y tablet) con 4 agentes y retoques míos. npm run check limpio, node --test 92/92 con pruebas nuevas (textnorm, revisionstats, errtext, outbox). Quedan: índice en vez de id en paneles, reintentar en Logros, 44 px en la tablet."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-03T15:58:27+01:00",
+              "result": "Arreglados casi todos los fallos de la lista (navegación, estadísticas, ajustes y conexiones, menú del juego, lector y tablet) con 4 agentes y retoques míos. npm run check limpio, node --test 92/92 con pruebas nuevas (textnorm, revisionstats, errtext, outbox). Quedan: índice en vez de id en paneles, reintentar en Logros, 44 px en la tablet."
             },
             {
               "id": "RAF-8",
               "title": "Arreglar los problemas visuales",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T15:58:27+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T15:58:28+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Lo visto en la tele: búsqueda del Catálogo con Y (teclado, chip, foco, sin resultados), textos en pasado de Semana, Hoy desde las 7:00, resumen anual con A Cerrar, Ajustes sin fila duplicada, pistas de Logros. Repasado en la app real."
+                }
+              ],
               "cat": "interfaz",
-              "together": true
+              "together": true,
+              "updated": "2026-12-03T15:58:28+01:00",
+              "result": "Lo visto en la tele: búsqueda del Catálogo con Y (teclado, chip, foco, sin resultados), textos en pasado de Semana, Hoy desde las 7:00, resumen anual con A Cerrar, Ajustes sin fila duplicada, pistas de Logros. Repasado en la app real."
             },
             {
               "id": "RAF-9",
               "title": "Comprobar con check y tests",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T15:58:28+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T15:58:28+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check 0 errores, node --test 92/92, finales de línea revisados fichero a fichero."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-03T15:58:28+01:00",
+              "result": "npm run check 0 errores, node --test 92/92, finales de línea revisados fichero a fichero."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-03T15:58:28+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Propuestas",
@@ -6837,6 +6889,13 @@
       "by": "claude",
       "at": "2026-12-03T15:26:07+01:00",
       "ref": "RAF/Revisión"
+    },
+    {
+      "text": "🔎 Revisión a fondo de la interfaz: Arreglos",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-03T15:58:28+01:00",
+      "ref": "RAF/Arreglos"
     }
   ],
   "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",

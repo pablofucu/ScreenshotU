@@ -4,6 +4,7 @@
 import { endpoint, type Endpoint } from './config';
 import { isLive, markOffline, markOnline, remoteStatus } from './status.svelte';
 import { onServerUp, startEventLoop } from './event';
+import { outboxDrops } from './outbox';
 
 export const OFFLINE_MSG = 'Sin conexión con el PC';
 
@@ -55,9 +56,11 @@ function tx<T>(store: string, mode: IDBTransactionMode, f: (s: IDBObjectStore) =
   }), () => undefined);
 }
 
-const readKey = (ep: Endpoint, cmd: string, args: unknown) => `${ep.base}|${cmd}|${JSON.stringify(args ?? {})}`;
-async function cacheGet<T>(key: string): Promise<{ v: T } | null> {
-  const r = (await tx<{ key: string; v: T }>('reads', 'readonly', (s) => s.get(key))) ?? null;
+const readKey = (ep: Endpoint, cmd: string, args: unknown) => `${ep.id ?? ep.base}|${cmd}|${JSON.stringify(args ?? {})}`;
+/** Clave de antes (IP:puerto): se sigue leyendo si no hay copia con el id del PC. */
+const legacyKey = (ep: Endpoint, cmd: string, args: unknown) => `${ep.base}|${cmd}|${JSON.stringify(args ?? {})}`;
+async function cacheGet<T>(key: string, legacy?: string): Promise<{ v: T } | null> {
+  const r = (await tx<{ key: string; v: T }>('reads', 'readonly', (s) => s.get(key))) ?? (legacy && legacy !== key ? await tx<{ key: string; v: T }>('reads', 'readonly', (s) => s.get(legacy)) : undefined) ?? null;
   return r ? { v: r.v } : null;
 }
 const cachePut = (key: string, v: unknown) => tx('reads', 'readwrite', (s) => s.put({ key, v, at: Date.now() }));
@@ -96,13 +99,14 @@ function probe(ep: Endpoint): Promise<boolean> {
   return probing;
 }
 
-async function callServer(ep: Endpoint, cmd: string, args: unknown, ms: number): Promise<unknown> {
+async function callServer(ep: Endpoint, cmd: string, args: unknown, ms: number, onStatus?: (n: number) => void): Promise<unknown> {
   const r = await http(ep, '/api/v1/call', {
     method: 'POST',
     headers: { Authorization: `Bearer ${ep.code}`, 'Content-Type': 'application/json', 'X-Visor-Api': API_REV },
     body: JSON.stringify({ cmd, args: args ?? {} }),
   }, ms);
   markOnline();
+  onStatus?.(r.status);
   // 429: el PC bloquea un minuto esta dirección tras 10 intentos con un token que no vale (aunque el de ahora sea bueno).
   if (r.status === 429) throw 'El PC ha bloqueado esta conexión un minuto por demasiados intentos fallidos. Espera y vuelve a probar';
   if (r.status === 401) {
@@ -114,6 +118,7 @@ async function callServer(ep: Endpoint, cmd: string, args: unknown, ms: number):
   if (r.status === 426) throw 'Actualiza el visor del PC principal';
   const j = await r.json().catch(() => null);
   if (!r.ok || (j && typeof j === 'object' && 'error' in j && (j as { error: unknown }).error)) {
+    if (r.ok) onStatus?.(422); // error de aplicación con 200: el PC rechazó el cambio
     throw String((j as { error?: unknown } | null)?.error ?? `Error del PC (${r.status})`);
   }
   return j;
@@ -132,7 +137,7 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
   if (isLive() || (await probe(ep))) {
     try {
       // «Jugar» en la tablet: el PC espera a la pantalla virtual, que no existe hasta que Artemis conecta.
-      const res = await callServer(ep, cmd === 'launch_game' ? 'launch_stream' : cmd, args, read ? 60000 : 180000);
+      const res = await callServer(ep, cmd === 'launch_game' ? 'launch_stream' : cmd, args, read ? 10000 : 180000);
       if (read) void cachePut(readKey(ep, cmd, args), res);
       if (cmd === 'launch_game' && afterLaunch) {
         if (clientPc) await afterLaunch(args, res); // el error (p. ej. sin Moonlight) llega a quien pulsó «Jugar»
@@ -149,7 +154,7 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
 
 async function offline<T>(ep: Endpoint, cmd: string, args: unknown): Promise<T> {
   if (READS.has(cmd)) {
-    const hit = (await cacheGet<T>(readKey(ep, cmd, args))) ?? (FALLBACK[cmd] ? await cacheGet<T>(readKey(ep, FALLBACK[cmd], args)) : null);
+    const hit = (await cacheGet<T>(readKey(ep, cmd, args), legacyKey(ep, cmd, args))) ?? (FALLBACK[cmd] ? await cacheGet<T>(readKey(ep, FALLBACK[cmd], args), legacyKey(ep, FALLBACK[cmd], args)) : null);
     if (hit) return hit.v;
     throw clientPc ? `Sin conexión con ${clientPc}` : OFFLINE_MSG;
   }
@@ -164,7 +169,7 @@ async function offline<T>(ep: Endpoint, cmd: string, args: unknown): Promise<T> 
 async function patchLocal(ep: Endpoint, cmd: string, a: Record<string, unknown>): Promise<unknown> {
   if (cmd === 'set_favorite') {
     const key = readKey(ep, 'get_favorites', {});
-    const cur = (await cacheGet<string[]>(key))?.v ?? [];
+    const cur = (await cacheGet<string[]>(key, legacyKey(ep, 'get_favorites', {})))?.v ?? [];
     const set = new Set(cur);
     if (a.on) set.add(String(a.path)); else set.delete(String(a.path));
     await cachePut(key, [...set]);
@@ -187,11 +192,13 @@ async function flush() {
   try {
     for (const { k, v } of await outAll()) {
       if (v.base !== ep.base) continue;
+      let status = 0;
       try {
-        await callServer(ep, v.cmd, v.args, 60000);
+        await callServer(ep, v.cmd, v.args, 60000, (n) => { status = n; });
       } catch (e) {
         if (e instanceof NetFail) { markOffline(); break; }
-        console.warn('Cambio descartado por el PC:', v.cmd, e); // lo rechazó el servidor: no se reintenta
+        if (!outboxDrops(status)) { console.warn('Cambio pendiente, se reintentará:', v.cmd, e); break; } // 401/429/5xx…: no es un rechazo del cambio
+        console.warn('Cambio descartado por el PC:', v.cmd, e); // validación: no se reintenta
       }
       await tx('outbox', 'readwrite', (s) => s.delete(k));
       await refreshPending();

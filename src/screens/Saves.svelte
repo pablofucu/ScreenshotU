@@ -311,12 +311,12 @@
   .spage :global(.hints) { z-index: 40; }
   .spage { background: var(--face); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ink); }
   .panel { position: absolute; border-radius: var(--r-l); background: linear-gradient(180deg, var(--face-hi), var(--face)); box-shadow: inset 0 1.5px 0 var(--glass-top), 0 0 0 1px var(--line), 0 18px 30px -18px rgba(40, 50, 70, 0.45); }
-  .lst { left: 40px; top: 92px; width: 392px; height: 560px; padding: 16px 14px; display: flex; flex-direction: column; }
+  .lst { left: 40px; top: 92px; width: 392px; height: 560px; padding: 16px 14px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; }
   .rp { left: 448px; top: 92px; width: 792px; height: 560px; padding: 18px 22px; display: flex; flex-direction: column; }
   .k-auto { --k: var(--acc); } .k-manual { --k: var(--ok); } .k-antes { --k: var(--warn); }
 
   /* espacio ocupado */
-  .stor { flex: none; padding: 0 8px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+  .stor { flex: none; padding: 0 12px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
   .stor .top { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-m); font-weight: 800; }
   .stor .top small { font-size: var(--t-s); font-weight: 700; color: var(--ink-3); }
   .ubar { display: flex; height: 10px; border-radius: var(--r-xs); overflow: hidden; margin: 8px 0 6px; background: var(--line); }
@@ -422,7 +422,7 @@
   .smenu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 
   /* cajón «Dónde guarda» */
-  .sdrawer { position: absolute; z-index: 30; right: 0; top: 0; bottom: 0; width: 520px; padding: 80px 26px 70px; background: var(--face-hi); box-shadow: -20px 0 40px -20px rgba(30, 40, 60, 0.45), inset 1px 0 0 rgba(95, 110, 135, 0.2); display: flex; flex-direction: column; gap: 8px; }
+  .sdrawer { position: absolute; z-index: 30; right: 0; top: 0; bottom: 0; width: 520px; padding: 80px 26px 70px; background: var(--face); box-shadow: -20px 0 40px -20px rgba(30, 40, 60, 0.45), inset 1px 0 0 rgba(95, 110, 135, 0.2); display: flex; flex-direction: column; gap: 8px; }
   .sdrawer h2 { margin: 0; font-size: var(--t-2xl); font-weight: 800; }
   .dsum { margin: 0 0 6px; font-size: var(--t-s); font-weight: 600; color: var(--ink-2); line-height: 1.4; }
   .dsum b { font-weight: 800; color: var(--ink); }

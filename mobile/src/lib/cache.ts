@@ -55,8 +55,8 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-/** Clave por servidor: no mezclar la biblioteca de un PC con la de otro. */
-export const serverKey = (s: ServerCfg) => `${s.host}:${s.port}`;
+/** Clave por servidor (id fijo del PC; sin id, IP:puerto): no mezclar la biblioteca de un PC con la de otro. */
+export const serverKey = (s: ServerCfg) => (s.id ? `id:${s.id}` : `${s.host}:${s.port}`);
 
 export async function readSnap(key: string): Promise<Cached | null> {
   try {

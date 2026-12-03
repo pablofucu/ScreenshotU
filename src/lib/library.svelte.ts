@@ -162,7 +162,13 @@ async function go() {
 }
 
 function restartSoon() {
-  setTimeout(() => { void call('library_restart').catch((e) => toastErr('No se pudo reiniciar la copia', e, 4200)); }, 1600);
+  setTimeout(() => {
+    void call('library_restart').catch((e) => {
+      // Sin salida el panel se quedaría en «done»: se vuelve a elegir (B también cierra).
+      lb.step = 'choose'; lb.row = 1;
+      toastErr('No se pudo reiniciar la copia', e, 4200);
+    });
+  }, 1600);
 }
 
 export function libraryAct(r: LibRow | undefined) {

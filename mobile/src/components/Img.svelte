@@ -20,6 +20,13 @@
     void key;
     i = 0;
   });
+  // Sin conexión se agotan las rutas; al volver, se reintenta desde la primera.
+  let wasOffline = false;
+  $effect(() => {
+    const off = app.offline;
+    if (wasOffline && !off && list.length && i >= list.length) i = 0;
+    wasOffline = off;
+  });
   $effect(() => {
     const p = list[i];
     void app.source;

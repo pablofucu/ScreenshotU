@@ -90,6 +90,14 @@
   let hookSeq = 0;
   const hookCalls = new Map<number, { ok: (v: unknown) => void; fail: (e: unknown) => void }>();
   const hookSubs = new Map<string, Set<(p: unknown) => void>>();
+  // Al caer la conexión, las llamadas del hook en vuelo no van a recibir respuesta: se rechazan.
+  function onLinkState(o: boolean) {
+    online = o;
+    if (!o) {
+      for (const c of hookCalls.values()) c.fail('Sin conexión con la app');
+      hookCalls.clear();
+    }
+  }
   const hookApi: HookApi | null = demo
     ? null // modo demo: la ventana usa su propio backend simulado
     : {
@@ -98,7 +106,14 @@
           const id = ++hookSeq;
           return new Promise<T>((ok, fail) => {
             hookCalls.set(id, { ok: ok as (v: unknown) => void, fail });
-            send({ type: 'hook', id, cmd, args: args ?? {} });
+            if (!send({ type: 'hook', id, cmd, args: args ?? {} })) {
+              hookCalls.delete(id);
+              fail('Sin conexión con la app');
+              return;
+            }
+            window.setTimeout(() => {
+              if (hookCalls.delete(id)) fail('La app no ha contestado a tiempo');
+            }, 30000);
           });
         },
         on<T>(event: string, cb: (p: T) => void) {
@@ -163,6 +178,14 @@
 
   function onMsg(m: ReaderMsg) {
     if (m.type === 'hello') {
+      if (m.game !== game) {
+        // cambio de juego: lo que dependía del anterior se descarta
+        ankiFor = null;
+        sending = false;
+        ankiErr = '';
+        rec = { state: 'idle', secs: 0 };
+        hOpen = false;
+      }
       game = m.game;
       closed = false;
       setPrefs(m.prefs);
@@ -234,17 +257,17 @@
         if (m.lineId) lineSt(m.lineId).audioVer = Date.now();
       }
     } else if (m.type === 'ankiResult') {
-      if (ankiFor && ankiFor.lineId === m.lineId) {
-        sending = false;
-        if (m.ok) {
-          ankiFor = null;
-          sentCount++;
-          ankiDone.add(m.word ?? '');
-          ankiDone = new Set(ankiDone);
-          lineSt(m.lineId).inAnki = true;
-          toast(m.word ? `«${m.word}» enviada a Anki` : 'Frase enviada a Anki');
-        } else ankiErr = m.error ?? 'No se pudo enviar a Anki.';
-      }
+      const mine = !!ankiFor && ankiFor.lineId === m.lineId;
+      if (mine) sending = false;
+      if (m.ok) {
+        if (mine) ankiFor = null;
+        sentCount++;
+        ankiDone.add(m.word ?? '');
+        ankiDone = new Set(ankiDone);
+        lineSt(m.lineId).inAnki = true;
+        toast(m.word ? `«${m.word}» enviada a Anki` : 'Frase enviada a Anki');
+      } else if (mine) ankiErr = m.error ?? 'No se pudo enviar a Anki.';
+      else toast(m.error ?? 'No se pudo enviar a Anki.', true);
     } else if (m.type === 'glossary') {
       glossary = { phrases: m.phrases, dueCount: m.dueCount };
     } else if (m.type === 'toast') {
@@ -370,24 +393,25 @@
   }
 
   // ---- acciones
-  const send = (m: Record<string, unknown>) => link?.send(m);
+  const send = (m: Record<string, unknown>): boolean => link?.send(m) ?? false;
+  const NOLINK = 'Sin conexión con la app';
 
   function toggleKnown(base: string) {
+    if (!send({ type: 'known', base })) { toast(NOLINK, true); return; }
     const n = new Set(known);
     n.has(base) ? n.delete(base) : n.add(base);
     known = n; // optimista; la app contesta con la lista buena
     if (openKey && current?.words?.find((w) => `w:${w.tok}` === openKey)?.base === base && n.has(base)) openKey = null;
     toast(n.has(base) ? `${base} marcada como conocida` : `${base} vuelve a la lista`);
-    send({ type: 'known', base });
   }
 
   function requestTranslate() {
     if (!current || cur.translation || cur.tLoading) return;
     const s = lineSt(current.id);
+    if (!send({ type: 'translate', lineId: current.id })) { s.tError = NOLINK; return; }
     s.tLoading = true;
     s.tError = '';
     s.tText = '';
-    send({ type: 'translate', lineId: current.id });
   }
   function toggleTrans() {
     trShown = !trShown;
@@ -397,20 +421,22 @@
     lost = !lost;
     if (lost && current && !cur.explanation && !cur.eLoading) {
       const s = lineSt(current.id);
+      if (!send({ type: 'explain', lineId: current.id })) { s.eError = NOLINK; return; }
       s.eLoading = true;
       s.eError = '';
-      send({ type: 'explain', lineId: current.id });
     }
   }
   function toggleStar() {
     if (!current) return;
+    if (!send({ type: 'star', lineId: current.id })) { toast(NOLINK, true); return; }
     const s = lineSt(current.id);
     s.starred = !s.starred;
-    send({ type: 'star', lineId: current.id });
     toast(s.starred ? 'Frase guardada en el glosario' : 'Frase quitada de las destacadas');
   }
-  function toggleRec() {
-    if (current) send({ type: 'record', lineId: rec.state === 'recording' ? undefined : current.id });
+  function toggleRec(lineId?: number) {
+    const id = lineId ?? current?.id;
+    if (id === undefined) return;
+    if (!send({ type: 'record', lineId: rec.state === 'recording' ? undefined : id })) toast(NOLINK, true);
   }
   function openAnki(word: WordInfo | null) {
     if (!current) return;
@@ -421,17 +447,17 @@
   }
   function sendAnki(o: SendOpts) {
     if (!ankiFor) return;
-    sending = true;
     ankiErr = '';
     const w = ankiFor.word;
-    send({ type: 'anki', lineId: ankiFor.lineId, word: w?.base ?? null, tok: w?.tok ?? null, ...o });
+    if (!send({ type: 'anki', lineId: ankiFor.lineId, word: w?.base ?? null, tok: w?.tok ?? null, ...o })) { ankiErr = NOLINK; return; }
+    sending = true;
   }
   const testAnki = () => send({ type: 'ankiTest' });
 
   function onKeyDown(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-    if (e.ctrlKey || e.altKey || e.metaKey || ankiFor || hOpen) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || ankiFor || hOpen || gOpen || sOpen) return;
     const k = e.key.toLowerCase();
     if (k === 't') {
       if (!e.repeat && !trShown) {
@@ -459,7 +485,7 @@
     if (demo) {
       setPrefs(structuredClone(demoPrefs) as NovelPrefs);
       link = createDemoLink(onMsg, (o) => (online = o));
-    } else link = connect(onMsg, (o) => (online = o));
+    } else link = connect(onMsg, onLinkState);
     return () => {
       clearInterval(tick);
       link?.close();
@@ -559,7 +585,7 @@
       </button>
       <button class="btn lost" class:on={lost} onclick={toggleLost}>{@html ICON.help}Estoy perdido <span class="kbd">E</span></button>
       <button class="btn star" class:on={cur.starred} onclick={toggleStar} title="Guardar la frase en el glosario">{@html cur.starred ? ICON.star : ICON.starO}{cur.starred ? 'Guardada' : 'Guardar'}</button>
-      <button class="btn rec" class:on={rec.state === 'recording'} onclick={toggleRec} title="Grabar el audio del juego (también con el atajo global)">
+      <button class="btn rec" class:on={rec.state === 'recording'} onclick={() => toggleRec()} title="Grabar el audio del juego (también con el atajo global)">
         {@html ICON.mic}{rec.state === 'recording' ? `Parar ${mmss(rec.secs)}` : cur.hasAudio ? 'Regrabar' : 'Grabar'}
       </button>
       <button class="btn anki" onclick={() => openAnki(null)}>{@html ICON.camera}{cur.inAnki ? 'Frase en Anki' : 'Frase a Anki'} <span class="kbd">A</span></button>
@@ -626,7 +652,7 @@
   {@const fl = lines.find((l) => l.id === ankiFor!.lineId) ?? current}
   {@const fs = st[fl.id] ?? BLANK}
   <AnkiModal line={fl} word={ankiFor.word} translation={fs.translation} {anki} {shots} hasAudio={fs.hasAudio} hasSynth={fs.hasSynth} audioVer={fs.audioVer}
-    rec={rec.state} recSecs={rec.secs} {sending} error={ankiErr} onsend={sendAnki} onclose={() => (ankiFor = null)} onrecord={toggleRec}
+    rec={rec.state} recSecs={rec.secs} {sending} error={ankiErr} onsend={sendAnki} onclose={() => (ankiFor = null)} onrecord={() => toggleRec(ankiFor?.lineId)}
     onsynth={() => send({ type: 'synth', lineId: fl.id })} />
 {/if}
 
@@ -639,7 +665,7 @@
 {/if}
 
 {#if hOpen}
-  <HookPanel api={hookApi} onclose={() => (hOpen = false)} />
+  {#key game}<HookPanel api={hookApi} onclose={() => (hOpen = false)} />{/key}
 {/if}
 
 {#if toastMsg}<div class="toast" class:bad={toastMsg.bad}><i>{toastMsg.bad ? '!' : '✓'}</i><span>{toastMsg.msg}</span></div>{/if}

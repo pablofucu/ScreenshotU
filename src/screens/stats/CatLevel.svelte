@@ -81,7 +81,7 @@
         </StatChip>
         <StatChip k="gc3" icon="watch" label="Partida más larga" {tone}>
           {#if lg && S.longest}
-            <div class="x-v">{lg.v}<small>{lg.u}</small>{#if lg.u === 'h' && S.longest.ms % 3.6e6 >= 60000}<span class="mn"> {String(Math.round((S.longest.ms % 3.6e6) / 60000)).padStart(2, '0')}</span>{/if}</div>
+            <div class="x-v">{lg.v}<small>{lg.u}</small>{#if lg.u === 'h' && Math.round(S.longest.ms / 60000) % 60 > 0}<span class="mn"> {String(Math.round(S.longest.ms / 60000) % 60).padStart(2, '0')}</span>{/if}</div>
             <div class="x-s"><b>{S.longest.t.name}</b>, {short(S.longest.start)}</div>
           {:else}
             <div class="x-v">—</div>
@@ -113,7 +113,7 @@
 
     <div class="glass rkp">
       <div class="rkh">
-        <h3>Clasificación</h3>
+        <h3>Clasificación <small style="font:600 var(--t-s)/1 var(--round);color:var(--ink-3);margin-left:var(--s-3)">Desde siempre</small></h3>
         <span class="sc" data-hact="view"><span class="btn sh">View</span><b>{mlabel}</b></span>
       </div>
       {#if !C.rows.length}

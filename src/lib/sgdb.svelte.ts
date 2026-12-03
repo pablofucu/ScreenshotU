@@ -4,6 +4,8 @@ import { app } from './store.svelte';
 import { backend, IS_TAURI } from './backend';
 import { blip } from './sound';
 import { openOsk } from './osk.svelte';
+import { errMessage } from './errtext';
+import { CONFIRM_MS, confirmTwice } from './confirm';
 import { closeOverlay, markRefresh, patchConfig, popOverlay, pushOverlay, softRefresh, toast, toastErr } from './controller.svelte';
 import { patchTitle } from './ops.svelte';
 import type { ReleaseDate, Title } from './types';
@@ -95,7 +97,7 @@ class SgdbState {
 export const sg = new SgdbState();
 
 const hasKey = () => !!app.config.sgdbKey?.trim();
-const errText = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e));
+const errText = (e: unknown) => errMessage('No se pudo hablar con SteamGridDB', e);
 
 /** Un grafismo está guardado en la caché de SteamGridDB (y no en la carpeta del juego): `Grafismos/<título>/cover-<id>.ext`
  *  en la biblioteca (`sgdb/` en la caché antigua). */
@@ -261,9 +263,11 @@ export function sgdbTitlesCmd(c: string) {
 /* ---------- selector de grafismos ---------- */
 export const pickTitle = (): Title | undefined => app.lib.platforms[sg.pick.pi]?.titles[sg.pick.ti];
 
+let pickSession = 0;
 export async function openSgdbPicker(pi: number, ti: number, kind?: ArtKind) {
   const t = app.lib.platforms[pi]?.titles[ti];
   if (!t) return;
+  const session = ++pickSession;
   sg.pick = {
     pi, ti, kind: kind ?? missingKinds(t)[0] ?? 'cover', game: null, items: [], i: 0, page: 0, more: false,
     loading: true, error: '', mode: 'images', games: [], gi: 0, busy: false,
@@ -278,12 +282,15 @@ export async function openSgdbPicker(pi: number, ti: number, kind?: ArtKind) {
   }
   try {
     const e = await call<SgdbEntry | null>('sgdb_info', { titleId: t.id });
+    if (session !== pickSession) return;
     if (e?.gameId) { sg.pick.game = { id: e.gameId, name: e.gameName }; await loadImages(true); return; }
     const hits = await call<SgdbGame[]>('sgdb_search', { term: t.name });
+    if (session !== pickSession) return;
     if (hits.length) { await chooseGame(hits[0], false); return; }
     sg.pick.loading = false;
     sg.pick.error = `No se encontró «${t.name}» en SteamGridDB. Pulsa Y para buscarlo con otro nombre.`;
   } catch (e) {
+    if (session !== pickSession) return;
     sg.pick.loading = false;
     sg.pick.error = errText(e);
   }
@@ -320,6 +327,7 @@ async function loadImages(reset: boolean) {
 async function chooseGame(g: SgdbGame, user: boolean) {
   const t = pickTitle();
   if (!t) return;
+  const session = pickSession;
   sg.pick.game = { id: g.id, name: g.name };
   sg.pick.mode = 'images';
   try {
@@ -327,6 +335,7 @@ async function chooseGame(g: SgdbGame, user: boolean) {
     const release = await call<ReleaseDate | null>('sgdb_link', { titleId: t.id, gameId: g.id, gameName: g.name, year: g.year ?? null });
     if (release && (release.year !== t.release?.year || release.auto !== t.release?.auto)) patchTitle(sg.pick.pi, sg.pick.ti, { release });
   } catch (e) { console.error(e); }
+  if (session !== pickSession) return;
   if (user) blip(1320);
   await loadImages(true);
 }
@@ -397,10 +406,13 @@ async function pickLocal() {
   } finally { p.busy = false; }
 }
 
+const clearConf = { confirm: false };
 async function clearImage() {
   const p = sg.pick, t = pickTitle();
   if (!t) return;
   if (!isSgdbPath(t[p.kind])) { toast(t[p.kind] ? 'Ese grafismo es de la carpeta del juego: no se quita desde aquí' : 'No hay nada que quitar', 2600); blip(220); return; }
+  if (!confirmTwice(clearConf)) { toast(`Pulsa X otra vez para quitar ${KIND_LABEL[p.kind].toLowerCase()}`, CONFIRM_MS); return; }
+  clearConf.confirm = false;
   try {
     await call('sgdb_clear', { titleId: t.id, kind: p.kind });
     patchTitle(p.pi, p.ti, { [p.kind]: null });

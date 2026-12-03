@@ -106,6 +106,8 @@ export async function startReview() {
 
 export const mediaUrl = (file: string | null) => (file && ph.media ? backend.fullUrl(`${ph.media}/${file}`) : '');
 let player: HTMLAudioElement | null = null;
+/** Para el audio al salir de la revisión o de Frases. */
+function stopAudio() { player?.pause(); }
 export function playAudio(p: Phrase | undefined) {
   const f = p?.audio ?? p?.synth ?? null;
   const u = mediaUrl(f);
@@ -115,10 +117,13 @@ export function playAudio(p: Phrase | undefined) {
   void player.play().catch(() => toast('No se pudo reproducir el audio', 2200));
 }
 
+let grading = false;
 async function grade(n: 0 | 1 | 2 | 3) {
   const p = ph.queue[ph.qi];
-  if (!p) return;
+  if (!p || grading) return;
+  grading = true;
   try { await call('phrases_grade', { gameId: p.gameId, id: p.id, gradeN: n }); } catch (e) { toastErr('No se pudo guardar la nota', e, 3200); }
+  grading = false;
   ph.qi++;
   ph.revealed = false;
   blip(n === 0 ? 520 : 1000 + n * 200);
@@ -136,7 +141,7 @@ async function toggleStar() {
 export function phrasesCmd(c: string) {
   if (ph.mode === 'review') {
     const done = ph.qi >= ph.queue.length;
-    if (c === 'b' || (done && c === 'a')) { ph.mode = 'list'; void reloadPhrases(); blip(520); return; }
+    if (c === 'b' || (done && c === 'a')) { stopAudio(); ph.mode = 'list'; void reloadPhrases(); blip(520); return; }
     if (done) return;
     if (!ph.revealed) {
       if (c === 'a') { ph.revealed = true; blip(1320); }
@@ -159,7 +164,7 @@ export function phrasesCmd(c: string) {
   else if (c === 'x') void toggleStar();
   else if (c === 'y') { ph.filter = FILTERS[(FILTERS.indexOf(ph.filter) + 1) % FILTERS.length]; ph.row = 0; void reloadPhrases(); blip(1000); }
   else if (c === 'lt' || c === 'rt') playAudio(ph.items[ph.row]);
-  else if (c === 'b' || c === 'menu') { popOverlay(); blip(520); }
+  else if (c === 'b' || c === 'menu') { stopAudio(); popOverlay(); blip(520); }
 }
 
 export const closePhrases = () => phrasesCmd('b');

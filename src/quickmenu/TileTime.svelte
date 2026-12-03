@@ -57,7 +57,7 @@
   const detail = $derived.by(() => {
     if (!hasGoal || !context) return null;
     const live = { id: gameId, since };
-    return readDetail(goalKey, track?.goal ?? goalMinutes, [{ id: goalKey, titles: context.titles as unknown as Title[] }] as Platform[], live, now);
+    return readDetail(goalKey, track?.goal ?? goalMinutes, [{ id: goalKey, titles: context.titles as unknown as Title[] }] as Platform[], live, now, hist);
   });
 
   const firstOpen = $derived(track?.open[0] ?? null);

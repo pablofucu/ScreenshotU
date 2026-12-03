@@ -62,11 +62,11 @@
   /** Frase de estado: texto llano con la cifra en negrita («Te faltan **12 min** para hoy.»). */
   function statusOf(t: GoalTrack): { cls: string; a: string; b: string; c: string } {
     if (t.state === 'urgent' && t.urgent) {
-      return { cls: 'r', a: 'Debes ', b: fmtMin(t.urgent.owe, true), c: t.urgent.left <= 1 ? ' hoy.' : ' antes de mañana.' };
+      return { cls: 'r', a: 'Debes ', b: fmtMin(t.urgent.owe, true), c: t.urgent.left <= 1 ? ' hoy.' : ' como tarde mañana.' };
     }
     if (t.open.length > 0) {
-      const lastDl = t.open[t.open.length - 1].deadline;
-      return { cls: 'w', a: 'Debes ', b: fmtMin(t.owe, true), c: ` antes del ${freeDayName(lastDl, true)}.` };
+      const lastDl = t.open[0].deadline;
+      return { cls: 'w', a: 'Debes ', b: fmtMin(t.owe, true), c: ` hasta el ${freeDayName(lastDl, true)}.` };
     }
     if (t.done) return { cls: 'g', a: '', b: 'Hoy ya cuenta.', c: '' };
     const leftM = fmtMin(Math.max(1, Math.ceil(t.goal - t.today)), true);
@@ -80,7 +80,7 @@
     {@const c = GOAL_COL[t.key]}
     {@const n = pending(t) ? t.streak - 1 : t.streak}
     {@const st = statusOf(t)}
-    {@const usedFree = t.free.filter((f) => f.deadline > rr.today)}
+    {@const usedFree = t.free.filter((f) => !f.bonus && f.day >= rr.today - 6 && f.day <= rr.today - 1)}
     <div
       class="cv1"
       data-g={t.key}

@@ -57,7 +57,7 @@
   });
   const ratio = $derived(Math.min(1, GRID_VIEW_H / L.total));
   const cur = $derived(shots[app.s]);
-  const albumPlats = $derived(orderedPlatforms(app.lib.platforms).filter(({ p }) => p.titles.some((t) => t.shots.length > 0)));
+  const albumPlats = $derived(orderedPlatforms(app.lib.platforms).filter(({ p }) => p.titles.some((t) => !t.hidden && t.shots.length > 0)));
   const albumPlat = $derived(app.isAlbum && app.albumMode !== 'all' && app.albumMode !== 'favs' ? app.lib.platforms.find((p) => p.id === app.albumMode) : undefined);
   const crumbs = $derived(
     app.isAlbum
@@ -132,7 +132,7 @@
   {/if}
   {#if wantDays && !days}<span class="soft">Por días: solo con orden por fecha</span>{/if}
   {#if app.selMode}<span class="tag selchip">Selección · {app.sel.size}</span>{/if}
-  <span class="date">{cur ? [fmt(cur.date), resText(cur.width, cur.height)].filter(Boolean).join(' · ') : ''}</span>
+  <span class="date" class:up={app.isAlbum || !!members}>{cur ? [fmt(cur.date), resText(cur.width, cur.height)].filter(Boolean).join(' · ') : ''}</span>
 </div>
 <div class="gview" class:days>
   <div class="gtrack" style="height:{L.total}px;transform:translateY({-app.goff}px)">

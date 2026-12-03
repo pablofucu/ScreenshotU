@@ -1,7 +1,7 @@
 <script lang="ts">
   // Glosario de frases del juego en la pagina de lectura: buscar, filtrar (★, con audio, en Anki, pendientes), ver una
   // frase con su traduccion, explicacion, captura y audio, editar la nota, enviarla a Anki y repasarla con SRS.
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import type { Phrase, PhraseFilter, ReaderLine } from '../lib/novel-types';
   import { lineHtml } from './render';
   import { demo, ICON } from './util';
@@ -17,6 +17,8 @@
   let confirmDel = $state(false);
   let review = $state<{ queue: string[]; i: number; revealed: boolean } | null>(null);
   let timer: number | undefined;
+  // Nota a medio escribir: se guarda al cerrar aunque no llegue el blur.
+  let draft: { p: Phrase; note: string } | null = null;
 
   const sel = $derived(phrases.find((p) => p.id === selId) ?? null);
   const rv = $derived(review ? (phrases.find((p) => p.id === review!.queue[review!.i]) ?? null) : null);
@@ -25,6 +27,11 @@
     send({ type: 'glossaryList', filter });
   }
   onMount(ask);
+  onDestroy(() => {
+    clearTimeout(timer);
+    if (draft && draft.note !== draft.p.note) send({ type: 'phraseUpdate', id: draft.p.id, note: draft.note, filter });
+    draft = null;
+  });
   // Las busquedas se piden con un pequeno retardo mientras se escribe.
   function onFilter() {
     clearTimeout(timer);
@@ -51,6 +58,7 @@
   }
   function saveNote(p: Phrase, e: Event) {
     const note = (e.target as HTMLTextAreaElement).value;
+    draft = null;
     if (note !== p.note) send({ type: 'phraseUpdate', id: p.id, note, filter });
   }
   function star(p: Phrase) {
@@ -83,6 +91,7 @@
   function onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;
     if (e.key === 'Escape') {
+      if (t?.tagName === 'TEXTAREA' || t?.tagName === 'INPUT') { t.blur(); e.stopPropagation(); return; } // escribiendo: solo quita el foco
       if (review) review = null;
       else onclose();
       e.stopPropagation();
@@ -186,7 +195,7 @@
             {:else if sel.translation}<div class="nat gdnat">{sel.translation}</div>
             {:else}<div class="mut" style="margin:8px 0">Sin traducción guardada: pídela desde la frase en la lectura.</div>{/if}
             <label class="field">Nota
-              <textarea class="gnote" rows="2" placeholder="Tu nota sobre la frase…" value={sel.note} onblur={(e) => saveNote(sel, e)}></textarea>
+              <textarea class="gnote" rows="2" placeholder="Tu nota sobre la frase…" value={sel.note} oninput={(e) => (draft = { p: sel, note: (e.target as HTMLTextAreaElement).value })} onblur={(e) => saveNote(sel, e)}></textarea>
             </label>
             <div class="bacts">
               <button class="btn anki" onclick={() => toAnki(sel)}>{@html ICON.anki}{sel.ankiNoteId !== null ? 'Enviar otra vez a Anki' : 'Enviar a Anki'}</button>

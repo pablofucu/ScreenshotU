@@ -149,8 +149,10 @@
   onMount(() => {
     const offs: (() => void)[] = [];
     let flush = () => { void flushSave(); };
+    let dead = false;
     (async () => {
       api = given ?? (await getApi());
+      if (dead) return;
       const a = api;
       offs.push(
         await a.on<ProcInfo>('th-proc', p => (proc = p)),
@@ -170,7 +172,9 @@
         await a.on<{ count: number }>('th-search-done', ({ count }) => { searching = false; searchDone = count; }),
         await a.on<string>('th-log', m => { logs.push(m); if (logs.length > 200) logs.splice(0, logs.length - 200); }),
       );
+      if (dead) { offs.forEach(f => f()); return; } // se cerró antes de registrar los oyentes
       const st = await run<ThStatus>('th_status');
+      if (dead) return;
       if (st) {
         proc = st.proc; selected = st.selected; nameThread = st.nameThread; gameId = st.gameId; gameName = st.gameName;
         for (const t of st.threads) upsertThread(t);
@@ -181,7 +185,7 @@
       }
     })();
     window.addEventListener('beforeunload', flush);
-    return () => { offs.forEach(f => f()); window.removeEventListener('beforeunload', flush); };
+    return () => { dead = true; offs.forEach(f => f()); window.removeEventListener('beforeunload', flush); };
   });
 </script>
 

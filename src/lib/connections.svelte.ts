@@ -4,24 +4,25 @@
 import { app } from './store.svelte';
 import { backend } from './backend';
 import { blip } from './sound';
-import { patchConfig, toast } from './controller.svelte';
+import { patchConfig, toast, toastErr } from './controller.svelte';
+import { errMessage } from './errtext';
 import { openOsk } from './osk.svelte';
 import { clientMode, listen, ready } from './ipc';
 import type { ApolloWebInfo, PairedDevice, PairRequestInfo, PairTicketInfo, RemoteInfo, StreamAppStatus } from './types';
 
 export type ConnId =
-  | 'connname' | 'connon' | 'connwin'
+  | 'connname' | 'connon'
   | 'conndev' | 'connrename' | 'connrevoke' | 'connadd'
   | 'connport' | 'connaddrs' | 'connapp' | 'conncreds' | 'conncredsclear' | 'conncursor';
 /** Filas de la sección en el PC principal, en el orden de la maqueta (Este PC, Dispositivos, Avanzado). */
 export const CONN_ROWS: ConnId[] = [
-  'connname', 'connon', 'connwin',
+  'connname', 'connon',
   'conndev', 'connrename', 'connrevoke', 'connadd',
   'connport', 'connaddrs', 'connapp', 'conncreds', 'conncredsclear', 'conncursor',
 ];
 export const isConnId = (id: string): id is ConnId => (CONN_ROWS as string[]).includes(id);
 /** Filas con ‹ ›: los interruptores y la elección de dispositivo. */
-export const CONN_CYCLE = new Set<ConnId>(['connon', 'connwin', 'conndev', 'conncursor']);
+export const CONN_CYCLE = new Set<ConnId>(['connon', 'conndev', 'conncursor']);
 
 /** Pasos del asistente «Añadir dispositivo»: esperando solicitudes o QR con billete. */
 export type WizardStep = '' | 'wait' | 'qr';
@@ -45,10 +46,11 @@ const cn = $state({
 /** Para la pantalla de Ajustes y el asistente. */
 export const connView = cn;
 
-const errText = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : 'Error desconocido');
 const live = () => cn.list.filter((d) => !d.revoked);
 const cur = () => live()[cn.sel] as PairedDevice | undefined;
 let confirmT: ReturnType<typeof setTimeout> | undefined;
+/** Desarma el «pulsa otra vez»: Ajustes lo llama al cambiar de fila o de sección. */
+export function disarmConnections() { if (cn.confirm) { clearTimeout(confirmT); cn.confirm = ''; } }
 function armed(what: 'revoke' | 'creds', msg: string): boolean {
   if (cn.confirm === what) { clearTimeout(confirmT); cn.confirm = ''; return true; }
   cn.confirm = what;
@@ -103,8 +105,6 @@ export function connRow(id: ConnId): { l: string; v: string; d: string } {
       return { l: 'Nombre de este PC', v: i?.name || '…', d: 'Cómo lo ven la tablet y los otros PCs al buscarlo en la red. Pulsa A para cambiarlo con el teclado en pantalla.' };
     case 'connon':
       return { l: 'Permitir conexiones', v: yn(app.config.remoteEnabled), d: 'Deja que las tablets y los otros PCs de casa vean la biblioteca, las estadísticas y las capturas (solo lectura: nadie puede cambiar ni borrar nada desde fuera). La primera vez Windows puede pedir permiso en el cortafuegos: permite redes privadas.' };
-    case 'connwin':
-      return { l: 'Arrancar con Windows', v: yn(app.config.startWithWindows), d: 'Abre el visor en segundo plano al iniciar sesión en Windows (solo el icono junto al reloj, sin ventana) para que la tablet conecte sin abrir nada. Con esto activado, cerrar el visor lo deja en la bandeja; «Salir» del icono lo cierra del todo.' };
     case 'conndev': {
       const l = live();
       const d = cur();
@@ -153,7 +153,7 @@ export function connAct(id: ConnId, dir: number) {
         onDone: (v) => {
           backend.setDeviceName(v)
             .then((r) => { cn.info = r; blip(1320); })
-            .catch((e) => toast(errText(e), 4200));
+            .catch((e) => toastErr('No se pudo cambiar el nombre', e, 4200));
         },
       });
       return;
@@ -162,10 +162,6 @@ export function connAct(id: ConnId, dir: number) {
         await refreshConnections();
         if (cn.info?.enabled && !cn.info.running && cn.info.error) toast(cn.info.error, 4200);
       });
-      blip(1320);
-      return;
-    case 'connwin':
-      void patchConfig({ startWithWindows: !app.config.startWithWindows });
       blip(1320);
       return;
     case 'conndev': {
@@ -180,7 +176,7 @@ export function connAct(id: ConnId, dir: number) {
         label: 'Nombre del dispositivo', value: d.name, maxLen: 60, capitalize: true,
         onDone: (v) => {
           if (!v.trim()) return;
-          backend.deviceRename(d.id, v.trim()).then(() => refreshConnections()).catch((e) => toast(errText(e), 4200));
+          backend.deviceRename(d.id, v.trim()).then(() => refreshConnections()).catch((e) => toastErr('No se pudo renombrar el dispositivo', e, 4200));
         },
       });
       return;
@@ -191,7 +187,7 @@ export function connAct(id: ConnId, dir: number) {
       if (!armed('revoke', `Pulsa otra vez para quitar ${d.name}`)) return;
       backend.deviceRevoke(d.id)
         .then(() => { toast(`${d.name} ya no tiene acceso`, 3000); return refreshConnections(); })
-        .catch((e) => toast(errText(e), 4200));
+        .catch((e) => toastErr('No se pudo quitar el dispositivo', e, 4200));
       return;
     }
     case 'connadd':
@@ -219,7 +215,7 @@ export function connAct(id: ConnId, dir: number) {
       cn.apolloBusy = true;
       backend.streamAppInstall()
         .then((s) => { cn.apollo = s; toast('«Juego actual» creada en Apollo', 3200); })
-        .catch((e) => toast(errText(e), 4200))
+        .catch((e) => toastErr('No se pudo crear la app «Juego actual»', e, 4200))
         .finally(() => { cn.apolloBusy = false; });
       blip(1320);
       return;
@@ -236,7 +232,7 @@ export function connAct(id: ConnId, dir: number) {
               if (!pass) return;
               backend.apolloCredsSet(user.trim(), pass)
                 .then((w) => { cn.web = w; toast(w.state === 'ok' ? 'Credenciales de Apollo guardadas' : WEB[w.state] ?? 'Guardadas', 3600); })
-                .catch((e) => toast(errText(e), 4200));
+                .catch((e) => toastErr('No se pudieron guardar las credenciales', e, 4200));
             },
           });
         },
@@ -247,7 +243,7 @@ export function connAct(id: ConnId, dir: number) {
       if (!armed('creds', 'Pulsa otra vez para olvidar las credenciales de Apollo')) return;
       backend.apolloCredsClear()
         .then((w) => { cn.web = w; toast('Credenciales de Apollo borradas', 3000); })
-        .catch((e) => toast(errText(e), 4200));
+        .catch((e) => toastErr('No se pudieron borrar las credenciales', e, 4200));
       return;
     case 'conncursor':
       void patchConfig({ streamHideCursor: !app.config.streamHideCursor });
@@ -279,6 +275,7 @@ export function openWizard() {
 }
 
 export function closeWizard() {
+  ticketSeq++;
   clearInterval(pollT); clearInterval(tickT);
   pollT = tickT = undefined;
   if (cn.ticket) void backend.pairTicketCancel().catch(() => {});
@@ -289,21 +286,27 @@ export function closeWizard() {
 }
 
 /** Billete nuevo (sustituye al anterior); se pide al entrar en «Mostrar QR» y con «Billete nuevo». */
+let ticketSeq = 0;
 export async function newTicket() {
+  const seq = ++ticketSeq;
   cn.wizard = 'qr';
   cn.ticketError = '';
   try {
-    cn.ticket = await backend.pairTicketNew();
+    const t = await backend.pairTicketNew();
+    if (seq !== ticketSeq) return;
+    cn.ticket = t;
     cn.now = Date.now();
     blip(1320);
   } catch (e) {
+    if (seq !== ticketSeq) return;
     cn.ticket = null;
-    cn.ticketError = errText(e);
+    cn.ticketError = errMessage('No se pudo crear el billete', e);
   }
 }
 
 /** Vuelve a «esperando solicitudes» anulando el billete. */
 export function backToWait() {
+  ticketSeq++;
   if (cn.ticket) void backend.pairTicketCancel().catch(() => {});
   cn.ticket = null;
   cn.ticketError = '';

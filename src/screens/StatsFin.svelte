@@ -83,7 +83,11 @@
             {@const sz = fit(cells.length)}
             <div class="cell" class:fut={fut(j)} class:has={cells.length > 0} style="{tone};height:{laneH}px">
               {#each cells as r, n (keyOf(r))}
-                <CoverBg t={r.t} cls="cvf fx" k={keyOf(r)} act={act(r)} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px" title={r.t.name} />
+                {#if r.t.cover || r.t.hero || r.t.shots[0]}
+                  <CoverBg t={r.t} cls="cvf fx" k={keyOf(r)} act={act(r)} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px" title={r.t.name} />
+                {:else}
+                  <div class="cvf fx nocov" class:f={app.focus === keyOf(r)} data-k={keyOf(r)} data-act={act(r)} title={r.t.name} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px"><span>{r.t.name}</span></div>
+                {/if}
               {/each}
             </div>
           {/each}
@@ -127,6 +131,8 @@
   .cell.has{background:color-mix(in srgb,var(--v1) 16%,transparent)}
   .cell.fut{background:transparent;opacity:.5}
   .yg :global(.cvf){border-radius:6px;background-color:color-mix(in srgb,var(--v1) 45%,var(--panel));background-size:cover;background-position:center;cursor:pointer;box-shadow:0 4px 10px -5px rgba(20,30,50,.55);transition:transform .25s var(--e-bounce),box-shadow .2s;animation:drop .5s var(--e-bounce) both;animation-delay:calc(var(--i) * 30ms)}
+  .nocov{display:flex;align-items:center;justify-content:center;padding:3px;text-align:center;font:800 var(--t-xs)/1.1 var(--round);color:var(--ink);overflow:hidden}
+  .nocov span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
   .yg :global(.cvf:hover),.yg :global(.cvf.f){transform:scale(1.18);box-shadow:0 0 0 3px var(--v1),0 8px 18px -6px var(--v1);position:relative;z-index:2}
 
   .cap{display:flex;align-items:center;gap:10px;margin-top:var(--s-3);padding:0 6px;font:600 var(--t-m)/1.2 var(--round);color:var(--ink-2);white-space:nowrap;overflow:hidden}

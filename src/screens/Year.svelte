@@ -19,8 +19,9 @@
   const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
   const rainbow = `linear-gradient(90deg,${RAINBOW.map((r) => r.c).join(',')})`;
 
-  const hours = $derived(Math.floor(Y.ms / 36e5));
-  const mins = $derived(Math.round((Y.ms % 36e5) / 6e4));
+  const totMin = $derived(Math.round(Y.ms / 6e4));
+  const hours = $derived(Math.floor(totMin / 60));
+  const mins = $derived(totMin % 60);
   const top = $derived(Y.games[0]);
   // Juegos marcados como terminados este año.
   const finished = $derived(app.lib.platforms.reduce((n, p) => n + (p.titles.filter((t) => !t.hidden && t.status === 'finished' && t.finishedMs && new Date(t.finishedMs).getFullYear() === Y.year).length), 0));
@@ -82,7 +83,7 @@
             <div class="ysub">jugados en {Y.year}</div>
           </div>
           <div class="ystack">
-            <div class="rbox"><div class="k">Partidas</div><div class="v">{Y.n}</div><div class="s eq">{Y.n ? `media de ${fmtHM(Y.ms / Y.n)}` : ''}</div></div>
+            <div class="rbox"><div class="k">Partidas</div><div class="v">{Y.n}</div><div class="s eq">{Y.n ? `media de ${fmtHM(Y.realMs / Y.n)}` : ''}</div></div>
             <div class="rbox"><div class="k">Días jugados</div><div class="v">{Y.days} <small>de {Y.elapsed}</small></div><div class="s eq">{Math.round((Y.days / Y.elapsed) * 100)} % de los días</div></div>
             <div class="rbox"><div class="k">Juegos distintos</div><div class="v">{Y.games.length}</div><div class="s eq">{finished ? `${finished} ${finished === 1 ? 'terminado' : 'terminados'} este año` : ''}</div></div>
           </div>
@@ -96,7 +97,7 @@
             <div class="ybanner"><HeroStrip t={top.t} /></div>
             <div class="ystats">
               <div class="rbox"><div class="k">Tiempo</div><div class="v acc">{fmtHM(top.ms)}</div></div>
-              <div class="rbox"><div class="k">Partidas</div><div class="v">{top.n}</div></div>
+              <div class="rbox"><div class="k">Partidas</div><div class="v">{top.n || '—'}</div></div>
               <div class="rbox"><div class="k">Del total del año</div><div class="v">{Math.round((top.ms / Math.max(1, Y.ms)) * 100)} <small>%</small></div></div>
             </div>
           </div>
@@ -111,7 +112,7 @@
             <div class="yrow" style="--g:{a}">
               <span class="medal" class:m1={i === 1} class:m2={i === 2} class:mn={i > 2}>{i + 1}º</span>
               <MiniCover t={g.t} acc={a} />
-              <span class="nm">{g.t.name}<small>{pname(g.pi)} · {plural(g.n, 'partida', 'partidas')}</small></span>
+              <span class="nm">{g.t.name}<small>{pname(g.pi)}{g.n ? ` · ${plural(g.n, 'partida', 'partidas')}` : ''}</small></span>
               <span class="bar"><i style="width:{(g.ms / max5) * 100}%"></i></span>
               <span class="tm">{fmtHM(g.ms)}</span>
             </div>
@@ -191,7 +192,7 @@
               <div class="ysub b">Más capturas en</div>
               {#each Y.shotGames.slice(0, 3) as g (g.t.id)}
                 {@const ga = accOf(g.pi, g.ti)}
-                <div class="yrow s" style="--g:{ga}"><MiniCover t={g.t} acc={ga} small /><span class="nm">{g.t.name}</span><span class="tm">{g.n}</span></div>
+                <div class="yrow s" style="--g:{ga}"><MiniCover t={g.t} acc={ga} small /><span class="nm" style="white-space:normal;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:var(--t-m)">{g.t.name}</span><span class="tm">{g.n}</span></div>
               {/each}
             </div>
             <figure class="yfav">

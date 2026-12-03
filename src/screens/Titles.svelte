@@ -4,7 +4,7 @@
   import { app, coverHue, TITLE_FILTERS, TITLE_ORDER_LABEL, TITLES_TABS, type ListShelf } from '../lib/store.svelte';
   import { ICON, GLYPH } from '../lib/icons';
   import { fmtAgo, fmtDur, fmtShort, nCapturas } from '../lib/format';
-  import { calm, setFocus, titlesGrid, viewPos, setTitlesTab, cycleTitleOrder } from '../lib/controller.svelte';
+  import { calm, setFocus, titlesGrid, viewPos, setTitlesTab, cycleTitleOrder, searchTitles, setCatalogSearch } from '../lib/controller.svelte';
   import { sfx } from '../lib/sound';
   import { titleHex } from '../lib/collections';
   import { hexToRgb, rgbToLch } from '../lib/oklch';
@@ -245,7 +245,7 @@
           {#if favCount}<span class="tfav">{@html ICON.starY}<b>{favCount}</b></span>{/if}
         </div>
       {:else if !vis.length}
-        <div class="thead"><h3>Ningún juego</h3><span>con el filtro «{filterName}» (Start › Filtrar para cambiarlo)</span></div>
+        <div class="thead"><h3>Ningún juego</h3><span>{#if app.catalogSearch}con la búsqueda «{app.catalogSearch}» (X para borrarla, Y para cambiarla){:else}con el filtro «{filterName}» (Start › Filtrar para cambiarlo){/if}</span></div>
       {:else}
         <div class="thead"><h3>Añadir juego</h3><span>Un ejecutable, un emulador o una carpeta de capturas</span></div>
       {/if}
@@ -262,15 +262,9 @@
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
         </span>
-        <input
-          type="text"
-          placeholder="Buscar juego..."
-          bind:value={app.catalogSearch}
-          spellcheck="false"
-          autocomplete="off"
-        />
+        <button type="button" class="ts-txt" onclick={() => void searchTitles()} title="Buscar juego (Y)">{app.catalogSearch ? `Búsqueda: ${app.catalogSearch}` : 'Buscar juego...'}</button>
         {#if app.catalogSearch}
-          <button type="button" class="ts-x" onclick={() => (app.catalogSearch = '')} title="Borrar búsqueda" aria-label="Borrar búsqueda">{@html GLYPH.close}</button>
+          <button type="button" class="ts-x" onclick={() => setCatalogSearch('')} title="Borrar búsqueda (X)" aria-label="Borrar búsqueda">{@html GLYPH.close}</button>
         {/if}
       </div>
       {#if grid && pages > 1}
@@ -322,7 +316,7 @@
         <p>{cur.shots.length ? `${nCapturas(cur.shots.length)} · última el ${fmtShort(cur.shots[0].date)}` : 'Sin capturas'}{cur.playSeconds >= 60 ? ` · jugado ${fmtDur(cur.playSeconds)}` : ''} · {q + 1} de {vis.length}</p>
       </div>
     {:else if !vis.length}
-      <div class="cinfo"><h3>Ningún juego</h3><p>con el filtro «{filterName}» (Start › Filtrar para cambiarlo)</p></div>
+      <div class="cinfo"><h3>Ningún juego</h3><p>{#if app.catalogSearch}con la búsqueda «{app.catalogSearch}» (X para borrarla, Y para cambiarla){:else}con el filtro «{filterName}» (Start › Filtrar para cambiarlo){/if}</p></div>
     {:else}
       <div class="cinfo"><h3>Añadir juego</h3><p>Un ejecutable, un emulador o una carpeta de capturas</p></div>
     {/if}
@@ -369,7 +363,7 @@
 {:else}
   <Hints list={[
     ['A', 'Abrir', 'a'],
-    ...(cur?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
+    ...(cur?.launchable && vis.includes(app.t) ? [['X', 'Jugar', 'x'] as H] : app.catalogSearch ? [['X', 'Borrar búsqueda', 'x'] as H] : []),
     ['Y', 'Buscar', 'y'],
     ['View', 'Vista', 'view'],
     ['LB/RB', 'Pestaña', 'rb'],
@@ -414,26 +408,25 @@
     width: 15px;
     height: 15px;
   }
-  .tsearch input {
+  .tsearch { min-width: 0; flex: 0 1 auto; }
+  .tsearch .ts-txt {
     border: none;
     background: transparent;
     font-family: inherit;
     font-size: var(--t-s);
     font-weight: 700;
-    color: var(--ink);
-    width: 145px;
+    color: var(--ink-3);
+    max-width: 190px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    cursor: pointer;
     outline: none;
     padding: 0;
-    transition: width 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
   }
-  .tsearch:focus-within input {
-    width: 175px;
-  }
-  .tsearch input::placeholder {
-    color: var(--ink-3);
-    font-weight: 600;
-    opacity: 0.9;
-  }
+  .tsearch.has-val .ts-txt { color: var(--ink); }
   .tsearch .ts-x {
     border: none;
     background: var(--line);

@@ -97,16 +97,16 @@
       </div>
     {:else}
       <div class="stats">
-        <button class="glass panel tap st big" disabled={!hasPlays} onclick={() => app.go({ v: 'evo', id })}>
+        <div class="glass panel st big">
           <span class="face">
             <span class="lab"><i>{@html MI.clock}</i>Tiempo jugado</span>
             <span class="counter">
               {#each digits as d, i}{#if i === 3}<em>:</em>{/if}<b>{d}</b>{/each}
             </span>
-            <span class="foot">{T.lastPlayed ? `Última partida: ${fmtAgo(T.lastPlayed)}` : 'Sin partidas registradas'}{#if hasPlays}<span class="go">Evolución ›</span>{/if}</span>
+            <span class="foot">{T.lastPlayed ? `Última partida: ${fmtAgo(T.lastPlayed)}` : 'Sin partidas registradas'}</span>
           </span>
-        </button>
-        <button class="glass panel tap st" disabled={!hasPlays} onclick={() => app.go({ v: 'evo', id })}>
+        </div>
+        <div class="glass panel st">
           <span class="face">
             <span class="lab">Esta semana</span>
             <span class="val">{wtot > 0 ? fmtHM(wtot) : '—'}</span>
@@ -114,7 +114,7 @@
               {#each week as b}<span class="b"><i style="height:{b.ms ? Math.max(10, (b.ms / wmax) * 100) : 6}%" class:z={!b.ms}></i><small>{WDAYS[new Date(b.from).getDay()][0].toUpperCase()}</small></span>{/each}
             </span>
           </span>
-        </button>
+        </div>
         <div class="glass panel st">
           <span class="face">
             <span class="lab">Partidas</span>
@@ -172,7 +172,6 @@
     background:linear-gradient(180deg,#5b6474,#3a414e 50%,#2e343f 51%,#434b59);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 1px #262b34,0 3px 6px -2px rgba(0,0,0,.4)}
   .counter em{font-style:normal;font-size:26px;font-weight:800;color:var(--ink2);margin:0 1px}
   .foot{font-size:12.5px;font-weight:700;color:var(--dim);display:flex;gap:8px;align-items:center}
-  .go{margin-left:auto;color:var(--acc);font-weight:800}
   .val{font-size:26px;font-weight:800;color:var(--ink)}
   .bars{display:flex;gap:4px;align-items:flex-end;height:40px;margin-top:auto}
   .b{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}

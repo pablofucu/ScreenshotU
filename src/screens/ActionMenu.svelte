@@ -185,4 +185,5 @@
   .f .mcount { color: inherit; opacity: 0.85; }
   /* Textos largos (p. ej. el nombre de una salida de audio) se cortan con puntos suspensivos. */
   .mrow .sl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .menupanel h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

@@ -10,7 +10,7 @@ import { blip, sfx } from './sound';
 import { confirmTwice } from './confirm';
 import type { BackendEvent, Config, Library, MagpieMode, Shot, Title, TitlesTab } from './types';
 import { fmtDur } from './format';
-import { oskCmd, oskKeydown } from './osk.svelte';
+import { openOsk, oskCmd, oskKeydown } from './osk.svelte';
 import { pairCmd } from './pair.svelte';
 import { closeWeek, wn } from './weeknew.svelte';
 import { useCmd } from './usepc.svelte';
@@ -26,7 +26,7 @@ import { editSgdbKey, openSgdbPicker, openSgdbTitles, sgdbAuto, sgdbCmd, sgdbTit
 import { AUDIO_COMBO_PRESETS, AUDIO_HOTKEY_PRESETS, COMBO_PRESETS, HOTKEY_PRESETS, MOUSE_PRESETS, OVERLAY_COMBO_PRESETS, OVERLAY_HOTKEY_PRESETS, learnKeydown, learnMouse, onLearnKey, onLearnPad, startLearn } from './learn.svelte';
 import { READING_CYCLE, READING_ROWS, isReadingId, readingAct, type ReadingId } from './reading.svelte';
 import { checkUpdate, updateAct } from './updater.svelte';
-import { CONN_CYCLE, CONN_ROWS, connAct, isConnId, refreshConnections, wizardCmd, type ConnId } from './connections.svelte';
+import { CONN_CYCLE, CONN_ROWS, connAct, disarmConnections, isConnId, refreshConnections, wizardCmd, type ConnId } from './connections.svelte';
 import { DEVICES_CYCLE, devicesAct, devicesRows, isDevicesId, refreshDevices, type DevicesId } from './devices.svelte';
 import { clientMode } from './ipc';
 import { catRank } from './chiptone';
@@ -88,17 +88,23 @@ export function hideToast() {
 /* ---------- configuracion ---------- */
 /** Cambia y guarda la configuración. Si el núcleo la rechaza (p. ej. un atajo ocupado), avisa, recupera la
  *  que de verdad quedó guardada y devuelve `false`. */
-export async function patchConfig(p: Partial<Config>): Promise<boolean> {
+let cfgQueue: Promise<unknown> = Promise.resolve();
+export function patchConfig(p: Partial<Config>): Promise<boolean> {
+  // El cambio se ve al instante; los guardados van en cola para que uno viejo nunca pise a uno nuevo.
   Object.assign(app.config, p);
-  try {
-    await backend.saveConfig($state.snapshot(app.config) as Config);
-    return true;
-  } catch (e) {
-    toast(typeof e === 'string' ? e : 'No se pudo guardar la configuración', 3600);
-    console.error(e);
-    try { Object.assign(app.config, await backend.loadConfig()); } catch { /* */ }
-    return false;
-  }
+  const run = cfgQueue.then(async (): Promise<boolean> => {
+    try {
+      await backend.saveConfig($state.snapshot(app.config) as Config);
+      return true;
+    } catch (e) {
+      toast(errMessage('No se pudo guardar la configuración', e), 3600);
+      console.error(e);
+      try { Object.assign(app.config, await backend.loadConfig()); } catch { /* */ }
+      return false;
+    }
+  });
+  cfgQueue = run;
+  return run;
 }
 
 /* ---------- foco ---------- */
@@ -638,9 +644,7 @@ export async function menuAct(item: MenuItem) {
     try {
       await backend.moveGamePlatform(t.gameId!, to);
       toast(`«${t.name}» movido a ${name}`);
-      app.fk.titles = 'tit' + Math.max(0, app.t - 1);
-      app.t = Math.max(0, app.t - 1);
-      go('titles', 'back');
+      leaveGoneGame();
       await softRefresh();
     } catch (e) { toastErr('No se pudo mover el juego', e, 3600); }
     return;
@@ -656,9 +660,7 @@ export async function menuAct(item: MenuItem) {
         await backend.removeGame(t.gameId!);
         toast(`«${t.name}» quitado de la lista`);
       }
-      app.fk.titles = 'tit' + Math.max(0, app.t - 1);
-      app.t = Math.max(0, app.t - 1);
-      go('titles', 'back');
+      leaveGoneGame();
       await softRefresh();
     } catch (e) { toastErr('No se pudo quitar el juego', e, 3200); }
     return;
@@ -750,14 +752,15 @@ export function activate(act: string | undefined) {
   press(el);
   if (app.selMode || calm()) { runAct(act, el); return; }
   pressing = true;
-  setTimeout(() => { pressing = false; runAct(act, el); }, 60);
+  const key = app.animKey;
+  setTimeout(() => { pressing = false; if (app.animKey === key) runAct(act, el); }, 60);
 }
 
 function runAct(act: string, el: HTMLElement | null | undefined) {
   const [a, b, c] = act.split(':');
   if (a === 'plat') {
     lastPlatOrigin = elOrigin(el);
-    app.p = +b; app.hp = +b; app.homeSpace = null; app.t = 0; app.fk.titles = 'tit0'; app.titleFilter = 'all'; app.titlesTab = 'list'; resetList(); resetColl();
+    app.p = +b; app.hp = +b; app.homeSpace = null; app.t = 0; app.fk.titles = 'tit0'; app.titleFilter = 'all'; app.catalogSearch = ''; app.titlesTab = 'list'; resetList(); resetColl();
     go('titles', 'fwd', lastPlatOrigin);
   } else if (a === 'space') {
     if (b === 'album') openAlbum('all');
@@ -1008,6 +1011,7 @@ export function openStats(from: 'home' | 'streak' = 'home') {
   app.statsFrom = from;
   if (from === 'home') { app.fk.home = 'space1'; app.homeSpace = 'stats'; }
   app.yearFrom = 'stats';
+  app.weekOff = 0;
   app.yearSel = null; app.yearCard = 0;
   app.daysYear = app.now.getFullYear(); app.statsCat = -1;
   // «Tu año» se abre con Y desde Mi actividad: al volver a entrar se empieza en la pestaña de antes.
@@ -1165,7 +1169,7 @@ function setEvoKind(k: string) {
 function setSaga(f: number) {
   const m = app.collTitle?.members?.length ?? 0;
   if (!app.collTitle || app.isAlbum || app.sagaFilter === f || f < -1 || f >= m) return;
-  app.sagaFilter = f; app.s = 0; app.goff = 0;
+  app.sagaFilter = f; app.sel.clear(); app.s = 0; app.goff = 0;
   setFocus(app.cur.shots.length ? 'shot0' : '');
   blip(700);
 }
@@ -1256,7 +1260,7 @@ function statsShift(d: number) {
     app.weekOff += d; setFocus(app.focus === 'per' ? 'per' : defaultKey('stats')); sfx.page(d); haptic.tab(); return;
   }
   if (app.statsTab === 'fin') {
-    const ys = app.finYears, i = ys.indexOf(app.finYear) + d;
+    const ys = app.finYearsNav, i = ys.indexOf(app.finYear) + d;
     if (i < 0 || i >= ys.length) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
     app.perDir = d >= 0 ? 1 : -1; app.perKey++;
     app.finYear = ys[i]; setFocus(app.focus === 'per' ? 'per' : defaultKey('stats')); sfx.page(d); haptic.tab(); return;
@@ -1313,6 +1317,7 @@ export function openAlbum(mode: 'all' | 'favs' | string = 'all') {
 function setAlbumFilter(mode: string) {
   if (!app.isAlbum || app.albumMode === mode) return;
   app.albumMode = mode;
+  app.sel.clear();
   app.s = 0;
   app.goff = 0;
   setFocus(app.cur.shots.length ? 'shot0' : '');
@@ -1467,7 +1472,7 @@ export function page(d: number) {
     const members = app.collTitle.members ?? [];
     const m = members.length;
     const f = ((app.sagaFilter + 1 + d + (m + 1)) % (m + 1)) - 1;
-    app.sagaFilter = f; app.s = 0; app.goff = 0;
+    app.sagaFilter = f; app.sel.clear(); app.s = 0; app.goff = 0;
     setFocus(app.cur.shots.length ? 'shot0' : '');
     toast(f < 0 ? 'Todos los juegos' : members[f].name);
     sfx.page(d);
@@ -1557,10 +1562,19 @@ export function setTitleFilter(f: TitleFilter) {
   haptic.tab();
 }
 
+/** Un juego se ha quitado, ocultado o cambiado de categoría: vuelve a donde se abrió la ficha (Inicio, Logros o su lista). */
+export function leaveGoneGame() {
+  if (app.view === 'detail' && (app.detailFrom === 'home' || app.detailFrom === 'achievements')) { go(app.detailFrom, 'back'); return; }
+  app.fk.titles = 'tit' + Math.max(0, app.t - 1);
+  app.t = Math.max(0, app.t - 1);
+  go('titles', 'back');
+}
+
 /** Start en la lista de juegos: menú contextual del juego enfocado + «Opciones de la lista…». */
-export function openTitlesMenu() {
+export function openTitlesMenu(onGame = app.focus.startsWith('tit')) {
   const items: MenuItem[] = [];
-  const t = app.platform?.titles[app.t];
+  // Solo hay juego si el foco está en uno (no en «Nueva colección», una colección vacía o Mi lista vacía).
+  const t = onGame ? app.platform?.titles[app.t] : undefined;
   items.push('listopts');
   if (app.titlesTab === 'coll' && app.collShelves[app.collAt.c]) items.push('collshots', 'colledit');
   if (t) {
@@ -1643,9 +1657,19 @@ export function setTitlesTab(tab: TitlesTab, dir?: number) {
 
 /** Y en la lista de juegos: siempre busca en el Catálogo (desde Mi lista o Colecciones pasa antes a esa pestaña). */
 export async function searchTitles() {
+  if (app.osk.open) return;
   if (app.titlesTab !== 'all') { setTitlesTab('all', 1); await tick(); }
-  const inp = screenEl()?.querySelector<HTMLInputElement>('.tsearch input');
-  if (inp) { inp.focus(); inp.select(); } else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
+  const before = app.catalogSearch;
+  openOsk({ label: 'Buscar juego', value: before, onChange: setCatalogSearch, onDone: setCatalogSearch, onCancel: () => setCatalogSearch(before) });
+}
+
+/** Cambia la búsqueda del Catálogo y recoloca el foco en un juego que siga visible. */
+export function setCatalogSearch(v: string) {
+  if (v === app.catalogSearch) return;
+  const keep = app.t;
+  app.catalogSearch = v;
+  app.orderKey++;
+  if (app.view === 'titles' && onAllTab()) setFocus('tit' + (app.tview.includes(keep) ? keep : atPos(0)));
 }
 
 /** LB / RB en la lista de juegos: pasa de pestaña (Mi lista · Colecciones · Catálogo). */
@@ -1945,9 +1969,9 @@ async function createBackup() {
   const d = new Date();
   const name = `visor-copia-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.zip`;
   let dest: string | null = null;
-  try { dest = await backend.pickSaveZip(name); } catch (e) { toastErr('No se pudo elegir dónde guardar la copia', e, 3600); return; }
-  if (!dest) return;
-  app.backupBusy = true;
+  app.backupBusy = true; // desde la primera pulsación: un segundo A no abre otro selector
+  try { dest = await backend.pickSaveZip(name); } catch (e) { app.backupBusy = false; toastErr('No se pudo elegir dónde guardar la copia', e, 3600); return; }
+  if (!dest) { app.backupBusy = false; return; }
   toast('Creando copia de seguridad…', 0);
   try {
     const r = await backend.backupCreate(dest, app.backupMedia);
@@ -1961,7 +1985,13 @@ async function createBackup() {
 }
 
 /** Restaurar: A elige el .zip y lo valida; A otra vez (confirmación) reinicia y lo aplica al arrancar. */
+let restoreBusy = false;
 async function restoreBackup() {
+  if (restoreBusy) return;
+  restoreBusy = true;
+  try { await restoreBackupRun(); } finally { restoreBusy = false; }
+}
+async function restoreBackupRun() {
   if (app.restoreReady) {
     toast('Reiniciando para restaurar…', 0);
     try { await backend.restoreApply(); } catch (e) { app.restoreReady = ''; toastErr('No se pudo restaurar la copia', e, 4200); }
@@ -2073,6 +2103,15 @@ export async function toggleFullscreen() {
     console.error(e);
   }
 }
+/** Acciones de Ajustes que cierran o desconectan: la primera A arma, la segunda actúa (caduca sola). */
+const rowArm = { confirm: false, id: '' };
+function armRow(id: string, msg: string): boolean {
+  if (rowArm.id !== id) { rowArm.id = id; rowArm.confirm = false; }
+  if (confirmTwice(rowArm)) { rowArm.confirm = false; return true; }
+  toast(msg, 3000);
+  return false;
+}
+
 async function quit() {
   if (backend.isTauri) await backend.exit();
   else toast('Salir solo funciona en la aplicación de escritorio');
@@ -2138,8 +2177,14 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'caponly') { void patchConfig({ captureOnlyGames: !app.config.captureOnlyGames }); blip(1320); }
   else if (id === 'caprumble') { void patchConfig({ captureRumble: !app.config.captureRumble }); blip(1320); }
   else if (id === 'update') void updateAct(dir);
-  else if (id === 'tabdisc' && dir === 0) { clearServer(); location.reload(); } // vuelve a la pantalla de conexión
-  else if (id === 'quit' && dir === 0) void quit();
+  else if (id === 'tabdisc' && dir === 0) { // vuelve a la pantalla de conexión
+    if (!armRow('tabdisc', 'Pulsa A otra vez para desconectar')) return;
+    clearServer(); location.reload();
+  }
+  else if (id === 'quit' && dir === 0) {
+    if (!armRow('quit', 'Pulsa A otra vez para salir de la aplicación')) return;
+    void quit();
+  }
   else if (id === 'backup' && dir === 0) void createBackup();
   else if (id === 'backupmedia') { app.backupMedia = !app.backupMedia; blip(1320); }
   else if (id === 'restore' && dir === 0) void restoreBackup();
@@ -2210,6 +2255,7 @@ function overlayCmd(c: string) {
     if (c === 'up' || c === 'down') blip(880);
     return;
   }
+  if (c === 'up' || c === 'down') disarmConnections();
   if (c === 'up') {
     if (app.setRow > 0) app.setRow--;
     else if (app.setSec > 0) { setSection(app.setSec - 1); app.setRow = secRows().length - 1; }
@@ -2414,8 +2460,8 @@ export async function boot() {
 export function openWeekNew() {
   closeWeek();
   app.statsTab = 'week';
-  app.weekOff = -1;
   openStats();
+  app.weekOff = -1;
 }
 
 /** Gancho del mando: con el aviso abierto en Inicio, A/B lo atienden y el resto no llega a la pantalla de debajo. */
@@ -2472,7 +2518,8 @@ export function cmd(c: string) {
     case 'up': move(0, -1); break;
     case 'down': move(0, 1); break;
     case 'a':
-      if (app.view === 'stats' && app.statsTab === 'year') yearStep(1);
+      // En la última tarjeta del resumen anual, A cierra (como B).
+      if (app.view === 'stats' && app.statsTab === 'year') { if (app.yearCard >= YEAR_CARDS - 1) back(); else yearStep(1); }
       else if (app.view !== 'viewer') activate(screenEl()?.querySelector<HTMLElement>('.fx.f')?.dataset.act); break;
     case 'b': back(); break;
     case 'home': goHome(); break;
@@ -2491,7 +2538,9 @@ export function cmd(c: string) {
         if (t?.launchable) void playTitle(t); else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
       } else if (app.view === 'titles') {
         const t = app.platform?.titles[app.t];
-        if (app.focus.startsWith('tit') && t?.launchable) void playTitle(t); else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
+        if (app.focus.startsWith('tit') && t?.launchable && app.tview.includes(app.t)) void playTitle(t);
+        else if (app.catalogSearch && app.titlesTab === 'all') { setCatalogSearch(''); blip(520); }
+        else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
       } else if (app.view === 'achievements') {
         const act = screenEl()?.querySelector<HTMLElement>('.fx.f')?.dataset.act;
         if (act?.startsWith('ahgame:')) {
@@ -2980,7 +3029,13 @@ export function startGamepad() {
     triggerState.rt = false;
   });
   // Al volver a la ventana se reescanea: así una portada nueva o cambiada a mano actualiza su acento automático.
-  window.addEventListener('focus', () => { if (!app.scanning) { pendingRefresh = true; flushRefresh(); } });
+  // Al volver a la ventana se reescanea, pero como mucho una vez por minuto (la biblioteca puede tener miles de capturas en disco duro).
+  let lastFocusScan = 0;
+  window.addEventListener('focus', () => {
+    if (app.scanning || Date.now() - lastFocusScan < 60_000) return;
+    lastFocusScan = Date.now();
+    pendingRefresh = true; flushRefresh();
+  });
 }
 
 

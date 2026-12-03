@@ -146,7 +146,17 @@
         </div>
       </div>
     </div>
-  {:else if !ov || (gamesCount === 0 && !recentItems.length)}
+  {:else if !ov}
+    <div class="glass note-card ah-empty">
+      <div class="face">
+        <div class="empty">
+          {@html ICON.trophy}
+          <h3>No se pudieron cargar los logros</h3>
+          <p>Vuelve a abrir esta pantalla para intentarlo otra vez.</p>
+        </div>
+      </div>
+    </div>
+  {:else if (gamesCount === 0 && !recentItems.length)}
     <div class="glass note-card ah-empty">
       <div class="face">
         <div class="empty">

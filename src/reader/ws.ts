@@ -2,7 +2,8 @@
 import type { ReaderMsg } from '../lib/novel-types';
 
 export interface Link {
-  send(msg: unknown): void;
+  /** false si no se pudo enviar (sin conexión). */
+  send(msg: unknown): boolean;
   close(): void;
 }
 
@@ -48,7 +49,8 @@ export function connect(onMsg: (m: ReaderMsg) => void, onState: (online: boolean
 
   return {
     send(msg) {
-      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+      if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(msg)); return true; }
+      return false;
     },
     close() {
       closed = true;

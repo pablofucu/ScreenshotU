@@ -165,11 +165,12 @@ export function titleStats(t: Title): TitleStats {
     if (!longest || ms > longest.ms) longest = { ms, at: p[0] };
     eachDay(p, -Infinity, Infinity, (d) => days.add(d));
   }
-  for (const p of consoleSpans(t)) eachDay(p, -Infinity, Infinity, (d) => days.add(d));
+  const cs = consoleSpans(t), hasConsole = cs.length > 0;
+  for (const p of cs) eachDay(p, -Infinity, Infinity, (d) => days.add(d));
   const ms = Math.max(sum, t.playSeconds * 1000), sessions = Math.max(plays.length, t.sessions);
   const l = plays.at(-1);
   return {
-    ms, sessions, avg: sessions ? ms / sessions : 0, days: days.size, longest,
+    ms, sessions, avg: (hasConsole ? (plays.length ? sum / plays.length : 0) : sessions ? ms / sessions : 0), days: days.size, longest,
     last: l ? { ms: l[1] - l[0], at: l[0] } : null,
     first: plays[0]?.[0] ?? t.firstPlayed ?? null,
   };
@@ -293,10 +294,12 @@ export interface Bucket {
   /** Etiqueta bajo la barra y nombre largo del periodo. */
   label: string; long: string;
   ms: number; n: number; days: number;
+  /** Tiempo de partidas reales (sin los días de consola): para medias por partida. */
+  realMs: number;
   longest: number; longestAt: number;
 }
 
-function bucketRanges(kind: EvoKind, t: Title, now: number): Array<Omit<Bucket, 'ms' | 'n' | 'days' | 'longest' | 'longestAt'>> {
+function bucketRanges(kind: EvoKind, t: Title, now: number): Array<Omit<Bucket, 'ms' | 'realMs' | 'n' | 'days' | 'longest' | 'longestAt'>> {
   const out = [];
   if (kind === 'day') {
     for (let i = 13; i >= 0; i--) {
@@ -325,18 +328,19 @@ function bucketRanges(kind: EvoKind, t: Title, now: number): Array<Omit<Bucket, 
 
 export function evoBuckets(t: Title, kind: EvoKind, now = Date.now()): Bucket[] {
   return bucketRanges(kind, t, now).map((r) => {
-    let ms = 0, n = 0, longest = 0, longestAt = 0;
+    let ms = 0, realMs = 0, n = 0, longest = 0, longestAt = 0;
     const days = new Set<number>();
     const { all, real } = timed(t);
     for (const [i, p] of all.entries()) {
       ms += overlap(p, r.from, r.to);
+      if (i < real) realMs += overlap(p, r.from, r.to);
       eachDay(p, Math.max(r.from, p[0]), Math.min(r.to, p[1]), (d) => days.add(d));
       if (i < real && p[0] >= r.from && p[0] < r.to) {
         n++;
         if (p[1] - p[0] > longest) { longest = p[1] - p[0]; longestAt = p[0]; }
       }
     }
-    return { ...r, ms, n, days: days.size, longest, longestAt };
+    return { ...r, ms, realMs, n, days: days.size, longest, longestAt };
   });
 }
 
@@ -345,7 +349,7 @@ export const MONTH_ABBR = MONTHS;
 export const MONTH_NAMES = MONTHS_L;
 export interface YearGame extends GameRef { ms: number; n: number }
 export interface YearShot { pi: number; ti: number; t: Title; path: string; date: number; fav: boolean }
-export interface YearTotals { year: number; ms: number; n: number; days: number; shots: number }
+export interface YearTotals { year: number; ms: number; n: number; days: number; shots: number; realMs: number }
 export interface YearReview extends YearTotals {
   games: YearGame[];
   /** Milisegundos por mes (0 = enero). */
@@ -373,7 +377,7 @@ export function playYears(lib: Library): number[] {
   const ys = new Set<number>();
   for (const g of games(lib)) {
     for (const p of timed(g.t).all) {
-      const a = new Date(p[0]).getFullYear(), b = new Date(p[1]).getFullYear();
+      const a = new Date(p[0]).getFullYear(), b = new Date(Math.max(p[0], p[1] - 1)).getFullYear();
       for (let y = a; y <= b; y++) ys.add(y);
     }
   }
@@ -383,20 +387,21 @@ export function playYears(lib: Library): number[] {
 function yearTotals(lib: Library, year: number): YearTotals {
   const from = new Date(year, 0, 1).getTime(), to = new Date(year + 1, 0, 1).getTime();
   const days = new Set<number>();
-  let ms = 0, n = 0, shots = 0;
+  let ms = 0, realMs = 0, n = 0, shots = 0;
   lib.platforms.forEach((pl) => {
     for (const t of pl.titles) {
       if (t.hidden) continue;
       const { all, real } = timed(t);
       for (const [i, p] of all.entries()) {
         ms += overlap(p, from, to);
+        if (i < real) realMs += overlap(p, from, to);
         if (i < real && p[0] >= from && p[0] < to) n++;
         eachDay(p, from, to, (d) => days.add(d));
       }
       for (const s of t.shots) if (shotYear(s.date) === year) shots++;
     }
   });
-  return { year, ms, n, days: days.size, shots };
+  return { year, ms, realMs, n, days: days.size, shots };
 }
 
 export function yearReview(lib: Library, year: number, favs: { has(p: string): boolean }, now = Date.now()): YearReview {

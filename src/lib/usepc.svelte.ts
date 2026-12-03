@@ -2,9 +2,10 @@
 // Flujo: elegir PC (o dirección y billete) → aprobación con 4 cifras en el otro PC → emparejar Moonlight → recargar.
 // Se muestra encima de todo (components/UseOtherPc.svelte); el mando lo lleva `useCmd`, enganchado en `cmd`.
 import { blip } from './sound';
-import { toast } from './controller.svelte';
+import { toast, toastErr } from './controller.svelte';
 import { invoke, listen, ready } from './ipc';
 import { openOsk } from './osk.svelte';
+import { errMessage } from './errtext';
 import type { ClientInfoOut, ClientUnpairedEvent, PairRequestOut, PairWaitOut } from './types';
 
 export interface FoundPc { id: string; name: string; addr: string }
@@ -32,7 +33,6 @@ export const up = $state({
   reload: false,
 });
 
-const errText = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : 'Error desconocido');
 let session = 0;
 let tickT: ReturnType<typeof setInterval> | undefined;
 
@@ -67,7 +67,7 @@ async function discover() {
   try {
     up.found = await invoke<FoundPc[]>('client_discover');
     up.sel = 0;
-  } catch (e) { toast(errText(e), 4200); }
+  } catch (e) { toastErr('No se pudo buscar PCs en la red', e, 4200); }
   up.finding = false;
 }
 
@@ -82,7 +82,8 @@ async function request(addr: string, name: string) {
     up.host = r.hostName || name;
     up.reqId = r.requestId;
     up.digits = r.digits;
-    up.expiresMs = r.expiresMs || Date.now() + 120000;
+    // Plazo relativo al reloj de este equipo: el `expiresMs` del otro PC viene de su reloj y puede ir desfasado.
+    up.expiresMs = Date.now() + 120000;
     up.phase = 'wait';
     startTick();
     blip(1320);
@@ -90,7 +91,7 @@ async function request(addr: string, name: string) {
     void poll(my, addr, r.requestId);
   } catch (e) {
     up.busy = false;
-    toast(errText(e), 5000);
+    toastErr('No se pudo enviar la solicitud', e, 5000);
   }
 }
 
@@ -100,18 +101,20 @@ async function poll(my: number, addr: string, requestId: string) {
     try { r = await invoke<PairWaitOut>('client_pair_wait', { addr, requestId }); }
     catch (e) {
       if (my !== session) return;
-      toast(errText(e), 5000);
+      clearInterval(tickT);
+      toastErr('Se perdió la conexión con ese PC', e, 5000);
       up.phase = 'pick';
       up.reqId = '';
       return;
     }
     if (my !== session) return;
     if (r.status === 'pending') {
-      if (Date.now() > up.expiresMs + 5000) { up.phase = 'expired'; up.reqId = ''; return; }
+      if (Date.now() > up.expiresMs + 5000) { clearInterval(tickT); up.phase = 'expired'; up.reqId = ''; return; }
       await new Promise((ok) => setTimeout(ok, 1500));
       continue;
     }
     up.reqId = '';
+    clearInterval(tickT);
     if (r.status === 'approved') { up.host = r.info?.hostName || up.host; void streamPair(); return; }
     up.phase = r.status;
     blip(520);
@@ -131,7 +134,7 @@ async function connectManual() {
     void streamPair();
   } catch (e) {
     up.busy = false;
-    toast(errText(e), 5000);
+    toastErr('No se pudo conectar con ese PC', e, 5000);
   }
 }
 
@@ -145,7 +148,7 @@ async function streamPair() {
     finish();
   } catch (e) {
     up.busy = false;
-    up.err = errText(e);
+    up.err = errMessage('No se pudo emparejar el streaming', e);
     up.phase = 'streamerr';
     blip(520);
   }

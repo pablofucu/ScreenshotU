@@ -72,7 +72,14 @@
     } catch { /* fuera de Android o sin red */ } finally { searching = false; }
   }
   onMount(() => { void search(); });
-  onDestroy(() => { ctl?.abort(); });
+  onDestroy(() => { ctl?.abort(); if (app.backHook === onBack) app.backHook = null; });
+  /** «Atrás» de Android: cancela la solicitud en curso o cierra la escritura manual; si no hay nada, sigue su curso. */
+  function onBack(): boolean {
+    if (step === 'wait') { void cancel(); return true; }
+    if (manual) { manual = false; return true; }
+    return false;
+  }
+  app.backHook = onBack;
 
   const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
   function fail(e: unknown) {

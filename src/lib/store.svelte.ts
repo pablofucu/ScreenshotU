@@ -2,6 +2,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { untrack } from 'svelte';
 import { RAINBOW, type Accent } from './icons';
 import type { AchievementsOverview, AudioOutput, Config, GameStatsDb, GameStatus, Library, MagpieStatus, Collection, Shot, SortMode as SortModeT, Swatch, Title, TitleOrder, TitlesTab } from './types';
+import { nameMatches } from './textnorm';
 import { hexToLch, hexToRgb, hueOf } from './oklch';
 import { gamePair, INK, pair, variablesCSS, vivo } from './atmos';
 import { collItems, collectionTitle } from './collections';
@@ -91,7 +92,7 @@ export type MenuItem =
   /* Menú de Start de la lista de juegos (y «Salida de audio», también en el de capturas). */
   | 'filter' | `flt:${string}` | 'order' | 'tsize' | 'audio' | 'settings' | 'gstats' | 'play' | 'closegame' | 'listopts' | 'copy' | 'pin' | 'collshots' | 'colledit';
 export type Overlay = '' | 'settings' | 'menu' | 'form' | 'add' | 'gdir' | 'hidden' | 'moveto' | 'accent' | 'collform' | 'picker' | 'addcoll' | 'sgdb' | 'sgdbtitles' | 'phrases' | 'saves' | 'library' | 'status' | 'release' | 'stalled' | 'achievements' | 'gameset' | 'ntimport' | 'search';
-export const titleMatches = (name: string, q: string): boolean => name.toLowerCase().includes(q.toLowerCase().trim());
+export const titleMatches = nameMatches;
 /** «Nueva colección» / «Editar colección». */
 export interface CollFormState {
   /** null = colección nueva. */
@@ -199,6 +200,8 @@ export interface OskState {
   r: number;
   c: number;
   hint: string;
+  /** Enseña el texto tapado (puntos): contraseñas y claves. */
+  secret?: boolean;
 }
 export interface MoveTarget { id: string; name: string; platform: string; platformName: string; dir: string }
 export interface MoveState { paths: string[]; targets: MoveTarget[]; row: number; confirm: boolean }
@@ -461,15 +464,18 @@ class Store {
     for (const p of this.lib.platforms) for (const t of p.titles) {
       for (const pl of (t.plays ?? []) as Array<[number, number]>) if (pl[0] < m) m = pl[0];
       for (const s of t.shots) if (s.date && s.date < m) m = s.date;
+      for (const [d] of (t.console?.days ?? []) as Array<[number, number]>) if (d > 0 && d < m) m = d;
     }
     return Number.isFinite(m) ? m : 0;
   });
   /** Años con juegos terminados, ascendentes. */
   finYears = $derived.by(() => {
     const ys = new Set<number>();
-    for (const p of this.lib.platforms) for (const t of p.titles) if (t.status === 'finished' && t.finishedMs) ys.add(new Date(t.finishedMs).getFullYear());
+    for (const p of this.lib.platforms) for (const t of p.titles) if (!t.hidden && t.status === 'finished' && t.finishedMs) ys.add(new Date(t.finishedMs).getFullYear());
     return [...ys].sort((a, b) => a - b);
   });
+  /** Años por los que se mueve «Terminados»: los de finYears más el actual (el mismo conjunto que ve StatsFin). */
+  finYearsNav = $derived([...new Set([...this.finYears, new Date().getFullYear()])].sort((a, b) => a - b));
   /** Resumen anual: año elegido (null = el último con partidas), tarjeta actual y sentido de la última animación. */
   yearSel = $state<number | null>(null);
   yearCard = $state(0);

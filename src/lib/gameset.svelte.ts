@@ -128,7 +128,14 @@ export const copying = $state({ id: '', name: '', done: 0, total: 0 });
 
 const pct = () => (copying.total ? Math.floor((copying.done / copying.total) * 100) : 0);
 
+let copyPrep = false;
 async function copyHere(id: string, name: string) {
+  if (copyPrep || copying.id) return;
+  copyPrep = true;
+  try { await copyHereInner(id, name); } finally { copyPrep = false; }
+}
+
+async function copyHereInner(id: string, name: string) {
   let size = 0;
   try {
     size = (await copyInfo(id)).total;
@@ -154,8 +161,8 @@ async function copyHere(id: string, name: string) {
     blip(1320);
     await softRefresh();
   } catch (e) {
-    const msg = String(e);
-    toast(msg.includes('cancelada') ? 'Copia cancelada: lo descargado se reanuda la próxima vez' : msg, 4000);
+    if (String(e).includes('cancelada')) toast('Copia cancelada: lo descargado se reanuda la próxima vez', 4000);
+    else toastErr(`No se pudo copiar «${name}»`, e, 4000);
     blip(220);
   } finally {
     off();

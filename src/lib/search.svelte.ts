@@ -68,7 +68,8 @@ export function searchCmd(c: string) {
     srch.c = k; blip(880);
   } else if (c === 'a') {
     if (srch.r < 0) {
-      openOsk({ label: 'Buscar', value: srch.q, onChange: setSearchQ, onDone: setSearchQ });
+      const before = srch.q;
+      openOsk({ label: 'Buscar', value: before, onChange: setSearchQ, onDone: setSearchQ, onCancel: () => setSearchQ(before) });
       return;
     }
     const g = groups[srch.r];

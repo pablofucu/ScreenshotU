@@ -150,11 +150,12 @@
   }
   function resetZoom() { s = 1; px = 0; py = 0; }
   function slide(d: number) {
+    if (anim) return; // ya hay una animación en curso
     anim = true;
     dx = -d * W;
     setTimeout(() => {
       anim = false;
-      i += d;
+      i = Math.max(0, Math.min(shots.length - 1, i + d));
       dx = 0;
       resetZoom();
     }, 240);
@@ -173,7 +174,7 @@
     tick().then(() => strip?.querySelector<HTMLElement>('.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }));
   });
 
-  const onResize = () => { W = window.innerWidth; H = window.innerHeight; };
+  const onResize = () => { W = window.innerWidth; H = window.innerHeight; clampPan(); };
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowRight' && i < shots.length - 1) slide(1);
     else if (e.key === 'ArrowLeft' && i > 0) slide(-1);

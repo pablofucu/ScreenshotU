@@ -4,7 +4,7 @@
   import { app } from '../lib/store.svelte';
   import { openWeekNew } from '../lib/controller.svelte';
   import { GOAL_KEYS, goalHistOf, goalMin, type GoalHist, type GoalKey } from '../lib/readgoals';
-  import { fmtHM, weekReview } from '../lib/stats';
+  import { addDays, fmtHM, weekReview } from '../lib/stats';
   import { catIcon, catTone, toneStyle } from '../lib/chiptone';
   import { closeWeek, lastWeekFrom, offerWeek, weekSeen, wn } from '../lib/weeknew.svelte';
   import CIcon from './CIcon.svelte';
@@ -21,7 +21,7 @@
 
   const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const dm = (ms: number) => { const d = new Date(ms); return `${d.getDate()} ${MON[d.getMonth()]}`; };
-  const span = $derived(W ? `Del ${dm(W.range.from)} al ${dm(W.range.to - 864e5)}` : '');
+  const span = $derived(W ? `Del ${dm(W.range.from)} al ${dm(addDays(W.range.to, -1))}` : '');
   const rows = $derived((W?.blocks ?? []).filter((b) => b.ms > 0 || (b.goal && b.goal.met > 0)).slice(0, 4).map((b) => {
     const id = app.lib.platforms[b.pi]?.id ?? '';
     return { b, id, tone: toneStyle(catTone(id)), icon: catIcon(id) };
@@ -47,7 +47,7 @@
       </div>
       <div class="mb">
         <button type="button" class="b-main f" onclick={() => openWeekNew()}><span class="btn a big">A</span>Ver la semana</button>
-        <button type="button" class="b-soft pill" onclick={() => closeWeek()}><span class="btn b big">B</span>Más tarde</button>
+        <button type="button" class="b-soft pill" onclick={() => closeWeek()}><span class="btn b big">B</span>Cerrar</button>
       </div>
     </div>
   </div>

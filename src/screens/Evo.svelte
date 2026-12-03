@@ -2,7 +2,7 @@
   // Evolución de un juego: horas (barras) y partidas (puntos) por días, semanas, meses o años.
   // La cabecera es el hero con el logo; la barra enfocada se detalla en las tarjetas de la derecha.
   import { app } from '../lib/store.svelte';
-  import { EVO_KINDS, addDays, fmtClock, fmtDate, fmtHM, fmtLongDay } from '../lib/stats';
+  import { EVO_KINDS, addDays, titleStats, fmtClock, fmtDate, fmtHM, fmtLongDay } from '../lib/stats';
   import { fmtAgo } from '../lib/format';
   import TopBar from '../components/TopBar.svelte';
   import Hints from '../components/Hints.svelte';
@@ -10,6 +10,7 @@
 
   const P = $derived(app.platform);
   const T = $derived(P?.titles[app.t]);
+  const TS = $derived(T ? titleStats(T) : null);
   const B = $derived(app.evo);
   const sel = $derived(app.focus.startsWith('eb') ? +app.focus.slice(2) : B.length - 1);
   const b = $derived(B[sel]);
@@ -58,7 +59,7 @@
     <div class="evtot">
       <div><small>Tiempo total</small><b>{fmtHM(T.playSeconds * 1000)}</b></div>
       <div><small>Partidas</small><b>{T.sessions}</b></div>
-      <div><small>Media</small><b>{T.sessions ? fmtHM((T.playSeconds * 1000) / T.sessions) : '—'}</b></div>
+      <div><small>Media</small><b>{TS?.sessions && TS.avg ? fmtHM(TS.avg) : '—'}</b></div>
       {#if first}<div><small>Primera vez</small><b>{fmtDate(first)}</b></div>{/if}
       {#if T.lastPlayed}<div><small>Última vez</small><b>{fmtAgo(T.lastPlayed)}</b></div>{/if}
     </div>
@@ -96,7 +97,7 @@
   {#if b}
     <div class="evside">
       <div class="rbox"><div class="k">{b.long}</div><div class="v acc">{b.ms ? fmtHM(b.ms) : 'Sin jugar'}</div>{#if diff}<div class="s {diff.c}">{diff.t}</div>{/if}</div>
-      <div class="rbox"><div class="k">Partidas</div><div class="v">{b.n}</div>{#if b.n}<div class="s eq">media de {fmtHM(b.ms / b.n)}</div>{/if}</div>
+      <div class="rbox"><div class="k">Partidas</div><div class="v">{b.n}</div>{#if b.n}<div class="s eq">media de {fmtHM(b.realMs / b.n)}</div>{/if}</div>
       <div class="rbox"><div class="k">Partida más larga</div><div class="v">{b.longest ? fmtHM(b.longest) : '—'}</div>{#if b.longest}<div class="s eq">{fmtLongDay(b.longestAt, now)}, {fmtClock(b.longestAt)}</div>{/if}</div>
       <div class="rbox"><div class="k">Días con partida</div><div class="v">{b.days} <small>de {span(b)}</small></div></div>
     </div>

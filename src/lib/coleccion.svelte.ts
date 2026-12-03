@@ -218,7 +218,7 @@ export function collCmd(c: string): boolean {
     }
     case 'menu':
       if (sh?.items.length) app.t = sh.items[at.i];
-      openTitlesMenu();
+      openTitlesMenu(!!sh?.items.length);
       return true;
     case 'y':
       void searchTitles();

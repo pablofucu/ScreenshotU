@@ -17,6 +17,15 @@
 
   function onInput(e: Event) { setSearchQ((e.currentTarget as HTMLInputElement).value); }
   function focusRow(r: number, c: number) { srch.r = r; srch.c = c; }
+  // El resultado enfocado siempre a la vista (la fila de 12 portadas no cabe entera).
+  $effect(() => {
+    void srch.r; void srch.c; void groups.length;
+    queueMicrotask(() => {
+      const el = document.querySelector<HTMLElement>('.srch .srch-it.f');
+      if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      else document.querySelector('.srch .srch-list')?.scrollTo({ top: 0 });
+    });
+  });
 </script>
 
 <div class="scrim srch" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeOverlay(); }}>
@@ -74,9 +83,10 @@
   .srch-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
   .srow-g { flex: none; padding: 12px 16px 14px; border-radius: var(--r-m); background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
   .srow-g h4 { margin: 0 0 10px; font-size: var(--t-lg, 18px); font-weight: 800; color: var(--ink); }
-  .srch-covs { display: flex; gap: 12px; overflow: hidden; }
-  .srch-it { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border: 0; border-radius: var(--r-s, 12px); background: transparent; font: inherit; color: var(--ink-2); cursor: pointer; }
-  .srch-it span:last-child { width: 100%; font-size: var(--t-s); font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srch-covs { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 8px; margin: -8px; scrollbar-width: none; }
+  .srch-covs::-webkit-scrollbar { display: none; }
+  .srch-it { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border: 0; border-radius: var(--r-s, 12px); background: transparent; font: inherit; color: var(--ink-2); cursor: pointer; }
+  .srch-it span:last-child { width: 100%; font-size: var(--t-s); font-weight: 700; line-height: 1.2; text-align: center; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
   .srch-it.f { background: var(--glass-chip); box-shadow: var(--ring); color: var(--ink); }
-  .srch-none { margin: 24px 8px; font-size: var(--t-l); font-weight: 700; color: var(--ink-2); }
+  .srch-none { align-self: flex-start; margin: 16px 8px; padding: 10px 20px; border-radius: var(--r-pill); background: var(--panel); box-shadow: 0 0 0 1px var(--line); font-size: var(--t-l); font-weight: 700; color: var(--ink); }
 </style>

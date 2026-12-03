@@ -35,6 +35,8 @@ export interface OskOpts {
   label: string;
   value: string;
   hint?: string;
+  /** Enseña el texto tapado con puntos (contraseñas y claves). */
+  secret?: boolean;
   maxLen?: number;
   /** Empezar en mayúsculas si el campo está vacío (nombres). */
   capitalize?: boolean;
@@ -57,7 +59,7 @@ function onPaste(e: ClipboardEvent) {
 export function openOsk(o: OskOpts) {
   if (!pasteOn) { pasteOn = true; window.addEventListener('paste', onPaste); }
   onDone = o.onDone; onCancel = o.onCancel; onChange = o.onChange; maxLen = o.maxLen ?? 80;
-  app.osk = { open: true, label: o.label, value: o.value, shift: !!o.capitalize && !o.value, r: 1, c: 0, hint: o.hint ?? '' };
+  app.osk = { open: true, label: o.label, value: o.value, shift: !!o.capitalize && !o.value, r: 1, c: 0, hint: o.hint ?? '', secret: !!o.secret };
   blip(1320);
 }
 
@@ -124,7 +126,7 @@ export function oskCmd(c: string) {
   else if (c === 'left') moveH(-1);
   else if (c === 'right') moveH(1);
   else if (c === 'a') oskPress(app.osk.r, app.osk.c);
-  else if (c === 'b') oskBackspace();
+  else if (c === 'b') { if (app.osk.value) oskBackspace(); else oskCancel(); }
   else if (c === 'x') oskSpace();
   else if (c === 'y') oskShift();
   else if (c === 'menu') oskDone();

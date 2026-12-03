@@ -4,6 +4,7 @@
 import { IS_TAURI, IS_TABLET, backend } from './backend';
 import { blip } from './sound';
 import { CONFIRM_MS } from './confirm';
+import { app } from './store.svelte';
 import { fmtBytes, popOverlay, pushOverlay, toast, toastErr } from './controller.svelte';
 import { fmtAgo } from './format';
 import { openOsk } from './osk.svelte';
@@ -211,7 +212,7 @@ export function rowHelp(r: SaveRow | undefined): string {
       const p = sv.confirm === 'import' ? sv.pendingImport?.plan : null;
       if (!p) return 'Un .zip exportado en otro PC: cada carpeta suya va a la de este equipo. Antes se guarda lo que hay aquí.';
       const to = p.locs.filter((l) => l.to).map((l) => l.to).join(' · ');
-      return `${p.files} archivos de ${fmtAgo(p.createdMs).toLowerCase()} → ${to || 'el registro'}${p.localNewer ? ' · OJO: lo de aquí es más reciente' : ''}`;
+      return `${p.files} archivos de ${fmtAgo(p.createdMs).toLowerCase()} → ${to || 'el registro'}${p.gameId !== i.gameId ? ` · OJO: es de «${p.gameName}», otro juego` : ''}${p.localNewer ? ' · OJO: lo de aquí es más reciente' : ''}`;
     }
     case 'addfile': return 'Para juegos que guardan en un único archivo.';
   }
@@ -262,12 +263,12 @@ function loadCmp() {
 }
 
 let confirmTimer: ReturnType<typeof setTimeout> | undefined;
-/** Primera pulsación de una acción de dos: se arma y caduca a los 3,5 s. */
-function arm(key: string) {
+/** Primera pulsación de una acción de dos: se arma y caduca a los 3,5 s (o se queda armada hasta mover o B si es `sticky`). */
+function arm(key: string, sticky = false) {
   sv.confirm = key;
   blip(520);
   clearTimeout(confirmTimer);
-  confirmTimer = setTimeout(() => { if (sv.confirm === key) sv.confirm = ''; }, CONFIRM_MS);
+  if (!sticky) confirmTimer = setTimeout(() => { if (sv.confirm === key) sv.confirm = ''; }, CONFIRM_MS);
 }
 function disarm() { sv.confirm = ''; clearTimeout(confirmTimer); }
 
@@ -303,7 +304,7 @@ export async function openSaves(gameId: string, name: string) {
     // La primera vez, la base de Ludusavi se descarga sola.
     if (!sv.info.manifestGames && sv.info.hasExe) void downloadManifest();
     loadCmp();
-  } catch (e) { toastErr('No se pudieron abrir las partidas', e, 3200); popOverlay(); }
+  } catch (e) { toastErr('No se pudieron abrir las partidas', e, 3200); if (app.overlay === 'saves') popOverlay(); }
   sv.loading = false;
 }
 
@@ -347,7 +348,10 @@ async function act(r: SaveRow) {
       await reloadSaves();
       toast('Ubicación añadida');
     }
-  } catch (e) { toastErr('No se pudo restaurar la partida', e, 4200); }
+  } catch (e) {
+    const what = r.k === 'loc' ? 'No se pudo cambiar la ubicación' : r.k === 'import' ? 'No se pudo importar la copia' : r.k === 'download' ? 'No se pudo descargar la lista de juegos' : 'No se pudo añadir la ubicación';
+    toastErr(what, e, 4200);
+  }
 }
 
 async function pickZip(): Promise<string | null> {
@@ -369,9 +373,9 @@ async function importCopy() {
     const plan = await call<ImportPlan>('saves_import_preview', { id: i.gameId, file });
     if (!plan.files) { toast('Ninguna carpeta de esa copia casa con las de este juego aquí. Añade la carpeta y vuelve a probar', 4800); return; }
     sv.pendingImport = { file, plan };
-    arm('import');
+    arm('import', true);
     const other = plan.gameId !== i.gameId ? ` Es de «${plan.gameName}».` : '';
-    toast(`${plan.localNewer ? 'Lo de aquí es más reciente que la copia. ' : ''}${other}Pulsa otra vez para importar`, 4200);
+    toast(`${plan.localNewer ? 'Lo de aquí es más reciente que la copia. ' : ''}${other}Pulsa otra vez para importar (B o moverte cancela)`, 7000);
     return;
   }
   disarm();
@@ -517,11 +521,14 @@ export function closeMenu() {
 async function removeManual(r: SaveRow) {
   const i = sv.info;
   if (!i || r.k !== 'loc' || i.locs[r.i].origin !== 'manual') return;
+  const key = `rm:${i.locs[r.i].path}`;
+  if (sv.confirm !== key) { arm(key); toast('Pulsa X otra vez para quitar esta ubicación', CONFIRM_MS); return; }
+  disarm();
   try {
     await call('saves_remove', { id: i.gameId, path: i.locs[r.i].path });
     toast('Ubicación quitada');
     await reloadSaves();
-  } catch (e) { toastErr('No se pudo quitar la partida', e, 3200); }
+  } catch (e) { toastErr('No se pudo quitar la ubicación', e, 3200); }
 }
 
 /** Y en el cajón: abre la ubicación enfocada (o la carpeta de copias). */
@@ -564,7 +571,7 @@ export function openLocs() {
   sv.focus = 'locs'; sv.row = 0;
   blip(880);
 }
-export function closeLocs() { if (sv.focus === 'locs') sv.focus = 'list'; }
+export function closeLocs() { if (sv.focus === 'locs') sv.focus = 'list'; disarm(); }
 
 export function focusTable() {
   if (!visibleFiles().length) { blip(220); return; }
@@ -581,8 +588,8 @@ export function savesCmd(c: string) {
   if (sv.focus === 'locs') {
     const rows = savesRows();
     const r = rows[sv.row];
-    if (c === 'up') { sv.row = Math.max(0, sv.row - 1); blip(880); }
-    else if (c === 'down') { sv.row = Math.min(rows.length - 1, sv.row + 1); blip(880); }
+    if (c === 'up') { sv.row = Math.max(0, sv.row - 1); disarm(); blip(880); }
+    else if (c === 'down') { sv.row = Math.min(rows.length - 1, sv.row + 1); disarm(); blip(880); }
     else if (c === 'a' && r) void act(r);
     else if (c === 'x' && r) void removeManual(r);
     else if (c === 'y' && !IS_TABLET) void reveal(r);

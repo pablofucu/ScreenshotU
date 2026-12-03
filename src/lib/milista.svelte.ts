@@ -377,7 +377,7 @@ const fmtHours = (sec: number) => {
   const h = sec / 3600;
   return `${h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)} h`;
 };
-const shortDate = (ms: number) => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const shortDate = (ms: number) => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`}`; };
 
 /** Línea «N juegos» y dato útil de la pestaña de una estantería. */
 export function shelfSub(sh: ListShelf, titles: Title[]): string {

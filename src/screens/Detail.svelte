@@ -89,7 +89,8 @@
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   });
-  const weekText = $derived(fmtWeek(wshow ?? wtot));
+  // Los días se redondean uno a uno: la suma puede pasar del total (que se trunca), así que se acota.
+  const weekText = $derived(fmtWeek(secs > 0 ? Math.min(wshow ?? wtot, Math.floor(secs / 60)) : (wshow ?? wtot)));
   const wmax0 = $derived(gx?.week0 ? Math.max(...gx.week0, 1) : wmax);
   const barH = (v: number, max: number) => (v ? Math.max(6, (v / max) * 40) : 4);
 
@@ -119,11 +120,11 @@
   });
   const longName = $derived((T?.name.length ?? 0) > 22);
   const isJvn = $derived(!!T?.gameId && (P?.id === 'jvn' || P?.id === 'vn' || P?.icon === 'vn'));
+  // Misma clave que usan el modal de logros y Y (gameId ?? dir); el efecto depende solo de ese texto, no del objeto del juego.
+  const achKey = $derived(T ? (T.gameId ?? T.dir) : '');
   $effect(() => {
-    if (T) {
-      const gid = T.id ?? T.gameId ?? T.dir;
-      void loadGameAchievements(gid);
-    }
+    const gid = achKey;
+    if (gid) void loadGameAchievements(gid);
   });
 </script>
 
@@ -147,7 +148,7 @@
   {/if}
 
   <AchievementCard
-    gameId={T.id ?? T.gameId ?? T.dir}
+    gameId={achKey}
     title={T.name}
     coverPath={coverPath}
     summary={achState.summary}

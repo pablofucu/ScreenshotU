@@ -2,7 +2,7 @@
   // Mi actividad: Semana, Días y rachas y Terminados (LB/RB), y «Tu año» con Y.
   import { untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { STATS_TABS, statsCats } from '../lib/controller.svelte';
+  import { STATS_TABS, YEAR_CARDS, statsCats } from '../lib/controller.svelte';
   import TopBar from '../components/TopBar.svelte';
   import Hints from '../components/Hints.svelte';
   import Year from './Year.svelte';
@@ -65,9 +65,9 @@
   {:else if app.statsTab === 'week'}
     {@render perCtl(weekLabel, weekCanOlder, app.weekOff < 0)}
   {:else if app.statsTab === 'fin'}
-    {@const fi = app.finYears.indexOf(app.finYear)}
+    {@const fi = app.finYearsNav.indexOf(app.finYear)}
     {@render catCtl()}
-    {@render perCtl(String(app.finYear), fi > 0, fi >= 0 && fi < app.finYears.length - 1)}
+    {@render perCtl(String(app.finYear), fi > 0, fi >= 0 && fi < app.finYearsNav.length - 1)}
   {:else}
     {@const ys = app.years.includes(app.now.getFullYear()) ? app.years : [...app.years, app.now.getFullYear()].sort()}
     {@const yi = ys.indexOf(app.daysYear)}
@@ -120,7 +120,7 @@
 {#if app.statsTab === 'week' || app.statsTab === 'fin' || app.statsTab === 'days'}
   <Hints list={COMMON} />
 {:else if app.statsTab === 'year'}
-  <Hints list={[['A', 'Siguiente', 'a'], ['LB/RB', 'Año', 'rb'], ['B', 'Cerrar', 'b']]} />
+  <Hints list={[['A', app.yearCard >= YEAR_CARDS - 1 ? 'Cerrar' : 'Siguiente', 'a'], ['LB/RB', 'Año', 'rb'], ['B', 'Cerrar', 'b']]} />
 {/if}
 
 <style>

@@ -9,7 +9,7 @@ import { openOsk } from './osk.svelte';
 import { RAINBOW } from './icons';
 import { accentForHue, hueOf, inkDark } from './oklch';
 import {
-  back, closeOverlay, go, haptic, markRefresh, popOverlay, pushOverlay, setFocus, softRefresh, toast, toastErr, hideToast,
+  back, closeOverlay, go, haptic, leaveGoneGame, markRefresh, popOverlay, pushOverlay, setFocus, softRefresh, toast, toastErr, hideToast,
 } from './controller.svelte';
 import type { HiddenEntry, NewGame, Shot, Title } from './types';
 
@@ -120,7 +120,16 @@ function clearRow(row: number) {
   blip(520);
 }
 
-async function saveForm() {
+/** Evita que una segunda pulsación de A repita una operación que aún está esperando al núcleo. */
+const busyOps = new Set<string>();
+async function once(id: string, fn: () => Promise<void>) {
+  if (busyOps.has(id)) return;
+  busyOps.add(id);
+  try { await fn(); } finally { busyOps.delete(id); }
+}
+
+const saveForm = () => once('saveForm', saveFormRun);
+async function saveFormRun() {
   const f = app.form;
   if ((f.kind === 'exe' || f.kind === 'emu') && !f.exe) { toast(f.kind === 'emu' ? 'Elige primero el emulador' : 'Elige primero el ejecutable'); return; }
   if (f.kind === 'emu' && !f.rom) { toast('Elige la ROM o el juego'); return; }
@@ -211,7 +220,7 @@ export async function openGameDir() {
   try {
     const r = await backend.scanGamesDir(dir);
     if (!r.candidates.length) {
-      popOverlay();
+      if (app.overlay === 'gdir') popOverlay();
       toast(r.known ? 'Todos los juegos de esa carpeta ya estaban añadidos' : 'No he encontrado ejecutables en las subcarpetas', 3600);
       return;
     }
@@ -221,7 +230,7 @@ export async function openGameDir() {
       items: r.candidates.map((c) => ({ folder: c.folder, exes: c.exes, sel: 0, custom: '', name: c.name, platform: plat })),
     };
   } catch (e) {
-    popOverlay();
+    if (app.overlay === 'gdir') popOverlay();
     toastErr('No se pudo abrir la carpeta', e, 3600);
   }
 }
@@ -236,7 +245,8 @@ async function finishGameDir() {
   await softRefresh();
 }
 
-async function gdirAdd() {
+const gdirAdd = () => once('gdirAdd', gdirAddRun);
+async function gdirAddRun() {
   const g = app.gdir;
   const it = g.items[g.i];
   const exe = gdirExe(it);
@@ -346,9 +356,7 @@ export async function toggleHideTitle(t: Title, hide: boolean) {
     return;
   }
   toast(`«${t.name}» oculto · Ajustes › Juegos ocultos para mostrarlo`, 3800);
-  app.fk.titles = 'tit' + Math.max(0, app.t - 1);
-  app.t = Math.max(0, app.t - 1);
-  go('titles', 'back');
+  leaveGoneGame();
   markRefresh();
   await softRefresh();
 }
@@ -549,9 +557,15 @@ export function openMoveTo(paths: string[]) {
   const cur = curTitle();
   const exclude = !app.isAlbum && cur ? cur.dir : '';
   const targets: MoveTarget[] = [];
-  const order = [...app.lib.platforms.keys()].sort((a, b) => (a === app.p ? -1 : b === app.p ? 1 : a - b));
-  for (const pi of order) {
+  // Solo la categoría de la captura: nunca se mezclan categorías.
+  let from = app.p;
+  if (app.isAlbum) {
+    const f = app.lib.platforms.findIndex((p) => p.titles.some((t) => t.shots.some((s) => s.path === paths[0])));
+    if (f >= 0) from = f;
+  }
+  for (const pi of [from]) {
     const p = app.lib.platforms[pi];
+    if (!p) continue;
     for (const t of p.titles) {
       if (!t.dir || t.dir === exclude || t.hidden) continue;
       targets.push({ id: t.id, name: t.name, platform: p.id, platformName: p.name, dir: t.dir });
@@ -563,7 +577,8 @@ export function openMoveTo(paths: string[]) {
   blip(1320);
 }
 
-async function doMove() {
+const doMove = () => once('doMove', doMoveRun);
+async function doMoveRun() {
   const m = app.moveTo;
   const tg = m.targets[m.row];
   if (!tg) return;

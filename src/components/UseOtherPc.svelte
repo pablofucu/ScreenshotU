@@ -61,7 +61,7 @@
               <button type="button" class="pcrow" class:f={i === up.sel} class:glass-in={i !== up.sel} onclick={() => { up.sel = i; useCmd('a'); }}>
                 <span class="tile"><svg class="ic l" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg></span>
                 <span class="nm"><b>{f.name}</b><small>{f.addr}</small></span>
-                <span class="st">En tu red</span>
+                <span class="st">{up.busy && i === up.sel ? 'Pidiendo…' : 'En tu red'}</span>
                 <svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
               </button>
             {/each}

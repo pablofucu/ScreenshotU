@@ -1,14 +1,13 @@
 // Actualizaciones automáticas (plugin updater de Tauri): busca al arrancar y, a petición, descarga e instala.
 import { blip } from './sound';
 import { toast } from './controller.svelte';
+import { errMessage } from './errtext';
 
 type Found = { version: string; body?: string; downloadAndInstall: (cb?: (e: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void) => Promise<void> };
 
 /** idle: sin comprobar · checking · none: al día · available: hay versión nueva · installing · error. */
 export const up = $state({ phase: 'idle' as 'idle' | 'checking' | 'none' | 'available' | 'installing' | 'error', version: '', percent: 0, error: '' });
 let found: Found | null = null;
-
-const errText = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : 'Error desconocido');
 
 /** `silent`: en la comprobación del arranque no se avisa de que está al día ni de los fallos (sin red, etc.). */
 export async function checkUpdate(silent = false) {
@@ -30,9 +29,9 @@ export async function checkUpdate(silent = false) {
     }
   } catch (e) {
     found = null;
-    up.error = errText(e);
+    up.error = errMessage('No se pudo buscar actualizaciones', e);
     up.phase = silent ? 'idle' : 'error';
-    if (!silent) toast(`No se pudo buscar actualizaciones: ${up.error}`, 4200);
+    if (!silent) toast(up.error, 4200);
   }
 }
 
@@ -48,9 +47,9 @@ export async function installUpdate() {
     });
     // En Windows el instalador cierra y reabre el visor por su cuenta.
   } catch (e) {
-    up.error = errText(e);
+    up.error = errMessage('No se pudo instalar la actualización', e);
     up.phase = 'error';
-    toast(`No se pudo instalar la actualización: ${up.error}`, 4200);
+    toast(up.error, 4200);
   }
 }
 

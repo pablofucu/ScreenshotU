@@ -4,15 +4,20 @@ Revisión del 3-dic-2026: cuatro revisores leyeron el código (110 fallos, abajo
 
 ## Estado
 
-Los agentes que arreglaban se quedaron sin cuota a mitad. Lo que sí dejaron (comprobado con `npm run check` y `node --test`):
+Arreglado casi todo el 3-dic (RAF-7 y RAF-8), comprobado con `npm run check` limpio, `node --test` (92/92, con pruebas nuevas de búsqueda sin tildes, estadísticas, errores de red y cola de la tablet) y un repaso en la app real:
 
-- **Navegación:** 1 (tecla mantenida ya no salta confirmaciones), 2 (la recarga no te cambia de pantalla).
-- **Estadísticas:** 1 (lluvia dorada cada 20 s), 2 (weekReview con historial de metas).
-- **Ajustes y conexiones:** 1 (segundo de gracia al emparejar), 2 (login de Nintendo cerrado sin terminar), 3 (importación de Nintendo), 4 (desconectar Nintendo pide confirmación), 5 y 6 (logros: carga, error y secretos).
-- **Menú sobre el juego:** 1, 2, 16, 17, 18, 19, 20 y 21 (Cerrar juego pide confirmación).
-- **Extra (tele):** en Logros, los botones LB/RB y Start de las pistas salían como manchas sin texto: el estilo `.sh` de los títulos de sección se aplicaba a los botones. Arreglado en `AchievementsHub.svelte`.
+- **Navegación y biblioteca:** teclas mantenidas, recarga, Y en el Catálogo abre el teclado y busca (sin tildes, con chip «Búsqueda» y mensaje si no hay nada), el foco va a un juego visible, confirmaciones de cerrar juego y pestañas, ancho del menú del juego, cabecera y chips del Álbum.
+- **Estadísticas:** textos en pasado para semanas anteriores («esa semana»), «Hoy (desde las 7:00)», el año en fechas de otros años, resumen anual con «A Cerrar» en la última tarjeta, metas con su historial, horas reales frente a horas de días sin hora (Switch).
+- **Ajustes, logros y conexiones:** emparejamiento, Nintendo, logros (carga, error, secretos, foco en el mosaico), partidas con panel opaco, sin la fila duplicada de arranque con Windows, errores de red legibles, «Desconectar» se desarma al moverse.
+- **Menú sobre el juego, lector y tablet:** los de la lista y la cola de la tablet que no tira órdenes al reconectar.
 
-Todo lo demás sigue pendiente.
+**Queda pendiente:**
+
+- Navegación 8: algunos paneles guardan el índice del título en vez de su id (si la lista cambia mientras están abiertos, apuntan a otro).
+- Logros 7: botón «Reintentar» en el centro de logros cuando falla la carga.
+- Tablet 28: objetivos de 44 px dentro de barras que los recortan.
+- Terminados: si la portada existe pero no carga, la tarjeta queda vacía (usar `CoverBg`).
+- Ver en la tele la alineación de Partidas.
 
 ## Probado en la tele
 

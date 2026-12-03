@@ -2,7 +2,7 @@
 // (`usepc.svelte.ts`). En un PC cliente: con qué PC está conectado, Moonlight, encenderlo y desconectarse. Los dispositivos
 // emparejados y el servidor del PC principal están en `connections.svelte.ts`.
 import { blip } from './sound';
-import { toast } from './controller.svelte';
+import { toast, toastErr } from './controller.svelte';
 import { openUsePc } from './usepc.svelte';
 import { clientMode, invoke, ready } from './ipc';
 import type { ClientInfoOut } from './types';
@@ -30,8 +30,9 @@ const dv = $state({
 export const pcView = $state({ client: false });
 void ready.then(() => { pcView.client = !!clientMode; });
 
-const errText = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : 'Error desconocido');
 let confirmT: ReturnType<typeof setTimeout> | undefined;
+/** Desarma «Desconectar» al moverse por Ajustes (como `disarmConnections`). */
+export function disarmDevices() { if (dv.confirm) { clearTimeout(confirmT); dv.confirm = ''; } }
 function armed(what: 'unpair', msg: string): boolean {
   if (dv.confirm === what) { clearTimeout(confirmT); dv.confirm = ''; return true; }
   dv.confirm = what;
@@ -76,14 +77,14 @@ export function devicesAct(id: DevicesId, dir: number) {
       return;
     case 'pcwake':
       if (dir !== 0) return;
-      invoke('client_wake').then(() => toast('Encendiendo el PC principal…', 3000)).catch((e) => toast(errText(e), 4200));
+      invoke('client_wake').then(() => toast('Encendiendo el PC principal…', 3000)).catch((e) => toastErr('No se pudo encender el PC principal', e, 4200));
       return;
     case 'pcunpair':
       if (dir !== 0) return;
       if (!armed('unpair', 'Pulsa otra vez para desconectar este equipo')) return;
       invoke('client_unpair')
         .then(() => { toast('Desconectado: recargando…', 2000); setTimeout(() => location.reload(), 600); })
-        .catch((e) => toast(errText(e), 4200));
+        .catch((e) => toastErr('No se pudo desconectar este equipo', e, 4200));
       return;
   }
 }
@@ -96,5 +97,5 @@ async function pickMoonlight(dir: number) {
     if (typeof p !== 'string') return;
     path = p;
   } else if (dir > 0) return;
-  try { dv.info = await invoke<ClientInfo>('client_set_moonlight', { path }); blip(1320); } catch (e) { toast(errText(e), 4200); }
+  try { dv.info = await invoke<ClientInfo>('client_set_moonlight', { path }); blip(1320); } catch (e) { toastErr('No se pudo elegir Moonlight', e, 4200); }
 }

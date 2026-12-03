@@ -3,6 +3,7 @@
 import { app } from './store.svelte';
 import { backend } from './backend';
 import { blip } from './sound';
+import { CONFIRM_MS, confirmTwice } from './confirm';
 import { closeOverlay, popOverlay, pushOverlay, toast, toastErr } from './controller.svelte';
 import { patchTitle } from './ops.svelte';
 import type { ReleaseDate, Title } from './types';
@@ -66,17 +67,22 @@ function stepField(dir: number) {
 
 const current = (): Title | undefined => app.platform?.titles[rel.title];
 
+let saving = false;
 async function save(date: ReleaseDate | null) {
+  if (saving) return;
   const t = current();
   if (!t) { closeOverlay(); return; }
+  saving = true;
   try {
     await backend.setReleaseDate(t.id, date ? { year: date.year, month: date.month ?? null, day: date.day ?? null } : null);
   } catch (e) {
     toastErr('No se pudo guardar la fecha', e, 3200);
+    saving = false;
     return;
   }
+  saving = false;
   patchTitle(app.p, rel.title, { release: date ? { ...date, auto: false } : null });
-  popOverlay();
+  if (app.overlay === 'release') popOverlay();
   toast(date ? `«${t.name}»: salió en ${fmtRelease(date)}` : `«${t.name}»: fecha de lanzamiento quitada`);
   blip(date ? 1320 : 520);
 }
@@ -85,8 +91,11 @@ export function releaseSave() {
   void save({ year: rel.y, month: rel.m || null, day: rel.m && rel.d ? rel.d : null });
 }
 
+const clearConf = { confirm: false };
 export function releaseClear() {
   if (!current()?.release) { toast('Este juego no tiene fecha guardada', 1800); blip(220); return; }
+  if (!confirmTwice(clearConf)) { toast('Pulsa X otra vez para quitar la fecha', CONFIRM_MS); return; }
+  clearConf.confirm = false;
   void save(null);
 }
 
