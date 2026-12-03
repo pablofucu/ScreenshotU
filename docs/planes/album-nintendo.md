@@ -69,7 +69,17 @@ Propuestas en este plan (se confirman con la persona en el chat del 3-dic):
 | ÁDN-11 | Prueba con la Switch 2 real | capturas nuevas aparecen en su juego |
 | ÁDN-12 | Estado en Ajustes | repaso en la app |
 
+## Cliente de nxapi-auth
+
+- Cliente «screenshotU», tipo *Personal*, `client_id` `uETrUVduAuvkfDpwYj1X5g` (cuenta de la persona, creado el 3-dic).
+- Scope concedido el 3-dic: `ca:gf ca:er ca:dr`. Grant types: client credentials y refresh token.
+- Exige autenticación del cliente: la web aún no deja crear client secrets, así que se usa un **shared secret** para
+  firmar una client assertion. Lo crea la persona; la app lo pide una vez y lo guarda en el Administrador de
+  credenciales, nunca en el repositorio.
+- `X-znca-Client-Version`: desde 3.1.0 lo da nxapi-auth; vale un valor fijo de 3.0.1 a 3.0.3.
+
 ## Pendiente de la persona
 
-- El `client_id` de nxapi-auth que nos dio el autor (y el `X-znca-Client-Version`, si nos dio uno; si no, ponemos uno fijo).
+- Crear el shared secret del cliente (antes de ÁDN-4).
+- Completar la ficha del cliente (descripción, web, contacto): la ven los usuarios de nxapi-auth.
 - Confirmar D1–D5.

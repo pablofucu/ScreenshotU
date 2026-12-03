@@ -3129,10 +3129,16 @@
                   "by": "claude",
                   "kind": "note",
                   "text": "Acceso a nxapi-znca-api ya concedido por su autor (lo pidió la persona). No hay que pedirlo. Falta saber dónde guardar el client_id de nxapi que nos dio."
+                },
+                {
+                  "at": "2026-12-03T20:33:51+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "client_id uETrUVduAuvkfDpwYj1X5g (screenshotU, Personal), scope ca:gf ca:er ca:dr concedido el 3-dic. Falta el shared secret para la client assertion (lo crea la persona)."
                 }
               ],
               "cat": "codigo",
-              "updated": "2026-11-22T01:05:58+01:00"
+              "updated": "2026-12-03T20:33:51+01:00"
             },
             {
               "id": "ÁDN-5",
