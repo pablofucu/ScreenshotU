@@ -5342,6 +5342,300 @@
           }
         }
       ]
+    },
+    {
+      "key": "RAF",
+      "name": "Revisión a fondo de la interfaz",
+      "goal": "Encontrar y arreglar fallos y problemas visuales, y proponer mejoras y funciones nuevas",
+      "icon": "🔎",
+      "color": 2,
+      "created": "2026-12-03T03:50:01+01:00",
+      "by": "claude",
+      "next_id": 11,
+      "phases": [
+        {
+          "name": "Revisión",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RAF-1",
+              "title": "Fallos en navegación, biblioteca y visor",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T03:50:05+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T04:00:04+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "22 fallos (2 graves: recarga que te cambia de pantalla y buscador del Catálogo sin teclado en pantalla); arreglos encargados"
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-03T04:00:04+01:00",
+              "result": "22 fallos (2 graves: recarga que te cambia de pantalla y buscador del Catálogo sin teclado en pantalla); arreglos encargados"
+            },
+            {
+              "id": "RAF-2",
+              "title": "Fallos en estadísticas, rachas, Mi lista y colecciones",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T03:50:05+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T04:00:04+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "24 fallos (Terminados sin años anteriores con el mando, días de Switch contados como partidas, medias con consola, cambio de hora); arreglos encargados"
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-03T04:00:04+01:00",
+              "result": "24 fallos (Terminados sin años anteriores con el mando, días de Switch contados como partidas, medias con consola, cambio de hora); arreglos encargados"
+            },
+            {
+              "id": "RAF-3",
+              "title": "Fallos en ajustes, logros, partidas y conexiones",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T03:50:06+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T04:00:05+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "31 fallos (repetición de tecla salta confirmaciones, emparejamiento con una A, login de Nintendo colgado); arreglos encargados"
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-03T04:00:05+01:00",
+              "result": "31 fallos (repetición de tecla salta confirmaciones, emparejamiento con una A, login de Nintendo colgado); arreglos encargados"
+            },
+            {
+              "id": "RAF-4",
+              "title": "Fallos en menú sobre el juego, lector y tablet",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T03:50:06+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T04:00:05+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "32 fallos (foco a baldosas ocultas en el menú del juego, buzón de la tablet que pierde cambios, lector sin conexión); arreglos encargados"
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-03T04:00:05+01:00",
+              "result": "32 fallos (foco a baldosas ocultas en el menú del juego, buzón de la tablet que pierde cambios, lector sin conexión); arreglos encargados"
+            },
+            {
+              "id": "RAF-5",
+              "title": "Repaso visual pantalla a pantalla",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-03T03:50:06+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-03T03:50:06+01:00"
+            },
+            {
+              "id": "RAF-6",
+              "title": "Mejoras y funciones nuevas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T03:50:07+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T04:00:05+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "46 propuestas en docs/propuestas-revision.md"
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-03T04:00:05+01:00",
+              "result": "46 propuestas en docs/propuestas-revision.md"
+            }
+          ]
+        },
+        {
+          "name": "Arreglos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RAF-7",
+              "title": "Arreglar los fallos encontrados",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "RAF-8",
+              "title": "Arreglar los problemas visuales",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz",
+              "together": true
+            },
+            {
+              "id": "RAF-9",
+              "title": "Comprobar con check y tests",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            }
+          ]
+        },
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RAF-10",
+              "title": "Elegir qué mejoras y funciones se hacen",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "decidir"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "LDL",
+      "name": "Logotipo de la app",
+      "goal": "Un logotipo propio para el Visor de capturas en vez del icono genérico de imagen",
+      "icon": "🖼️",
+      "color": 3,
+      "created": "2026-12-03T15:11:04+01:00",
+      "by": "claude",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "LDL-1",
+              "title": "Propuestas de logotipo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T15:11:52+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T15:14:07+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Seis propuestas en docs/maquetas/logotipo (índice + una página por logo con tamaños 128-16 px, claro/oscuro, barra de tareas, tablet y pantalla de carga); revisadas en el navegador"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-03T15:14:07+01:00",
+              "result": "Seis propuestas en docs/maquetas/logotipo (índice + una página por logo con tamaños 128-16 px, claro/oscuro, barra de tareas, tablet y pantalla de carga); revisadas en el navegador"
+            },
+            {
+              "id": "LDL-2",
+              "title": "Prompt para generar el logotipo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T15:14:08+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T15:14:08+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Prompt y brief en docs/maquetas/logotipo/prompt.md, con variante por propuesta"
+                }
+              ],
+              "cat": "decidir",
+              "together": true,
+              "updated": "2026-12-03T15:14:08+01:00",
+              "result": "Prompt y brief en docs/maquetas/logotipo/prompt.md, con variante por propuesta"
+            },
+            {
+              "id": "LDL-3",
+              "title": "Elegir logotipo",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-03T15:14:08+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-03T15:14:08+01:00"
+            }
+          ]
+        },
+        {
+          "name": "Iconos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "LDL-4",
+              "title": "Generar los iconos de escritorio y tablet",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -6302,9 +6596,53 @@
       },
       "by": "claude",
       "created": "2026-12-01T22:02:47+01:00"
+    },
+    {
+      "id": "P-27",
+      "kind": "proposal",
+      "title": "Logotipo de la app",
+      "text": "",
+      "step": "LDL-3",
+      "branch": "LDL",
+      "options": [
+        {
+          "label": "Obturador arcoíris",
+          "desc": "diafragma de siete láminas de colores con lente; el más reconocible en pequeño",
+          "file": ".unificador/propuestas/P-27/1.html"
+        },
+        {
+          "label": "Visor de captura",
+          "desc": "fondo arcoíris con esquinas de recorte y destello; el que más destaca",
+          "file": ".unificador/propuestas/P-27/2.html"
+        },
+        {
+          "label": "Pila de capturas",
+          "desc": "tres fotos en abanico; heredero del icono actual",
+          "file": ".unificador/propuestas/P-27/3.html"
+        },
+        {
+          "label": "Mando con lente",
+          "desc": "mando con lente arcoíris en el stick; juegos y capturas juntos",
+          "file": ".unificador/propuestas/P-27/4.html"
+        },
+        {
+          "label": "Monograma V",
+          "desc": "V de franjas arcoíris; el más abstracto",
+          "file": ".unificador/propuestas/P-27/5.html"
+        },
+        {
+          "label": "Arcoíris en el marco",
+          "desc": "marco de foto con arcoíris entre nubes; el más amable",
+          "file": ".unificador/propuestas/P-27/6.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "claude",
+      "created": "2026-12-03T15:14:02+01:00"
     }
   ],
-  "next_ask": 27,
+  "next_ask": 28,
   "next_tweak": 15,
   "tweaks": [
     {
