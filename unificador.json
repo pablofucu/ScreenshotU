@@ -6856,58 +6856,8 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "🧭 Revisión del flujo: Recorrido",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-02T17:51:21+01:00",
-      "ref": "RDF/Recorrido"
-    },
-    {
-      "text": "🧭 Revisión del flujo: Informe",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-02T17:51:26+01:00",
-      "ref": "RDF/Informe"
-    },
-    {
-      "text": "🎮 Coherencia de mando y estados: Mando",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-02T18:06:33+01:00",
-      "ref": "CDM/Mando"
-    },
-    {
-      "text": "🎮 Coherencia de mando y estados: Estados",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-02T18:10:01+01:00",
-      "ref": "CDM/Estados"
-    },
-    {
-      "text": "🎮 Coherencia de mando y estados: Pulido",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-02T18:20:51+01:00",
-      "ref": "CDM/Pulido"
-    },
-    {
-      "text": "🔎 Revisión a fondo de la interfaz: Revisión",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-03T15:26:07+01:00",
-      "ref": "RAF/Revisión"
-    },
-    {
-      "text": "🔎 Revisión a fondo de la interfaz: Arreglos",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-03T15:58:28+01:00",
-      "ref": "RAF/Arreglos"
-    }
-  ],
-  "git_since": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",
+  "news": [],
+  "git_since": "626425d304b5923d3f97482a0a77dd23d9c8c313",
   "versions": [
     {
       "version": "2.4.0",
@@ -7284,6 +7234,64 @@
       ],
       "sha": "250dc1af0c9fbcd96f5737655a18a69e8b503ee5",
       "tag": "v2.12.0"
+    },
+    {
+      "version": "2.13.0",
+      "at": "2026-12-03T18:53:16+01:00",
+      "by": "claude",
+      "news": [
+        {
+          "text": "🧭 Revisión del flujo: Recorrido",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-02T17:51:21+01:00",
+          "ref": "RDF/Recorrido"
+        },
+        {
+          "text": "🧭 Revisión del flujo: Informe",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-02T17:51:26+01:00",
+          "ref": "RDF/Informe"
+        },
+        {
+          "text": "🎮 Coherencia de mando y estados: Mando",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-02T18:06:33+01:00",
+          "ref": "CDM/Mando"
+        },
+        {
+          "text": "🎮 Coherencia de mando y estados: Estados",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-02T18:10:01+01:00",
+          "ref": "CDM/Estados"
+        },
+        {
+          "text": "🎮 Coherencia de mando y estados: Pulido",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-02T18:20:51+01:00",
+          "ref": "CDM/Pulido"
+        },
+        {
+          "text": "🔎 Revisión a fondo de la interfaz: Revisión",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-03T15:26:07+01:00",
+          "ref": "RAF/Revisión"
+        },
+        {
+          "text": "🔎 Revisión a fondo de la interfaz: Arreglos",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-03T15:58:28+01:00",
+          "ref": "RAF/Arreglos"
+        }
+      ],
+      "sha": "626425d304b5923d3f97482a0a77dd23d9c8c313",
+      "tag": "v2.13.0"
     }
   ]
 }
