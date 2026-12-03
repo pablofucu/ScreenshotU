@@ -6709,7 +6709,7 @@
     }
   ],
   "next_ask": 28,
-  "next_tweak": 16,
+  "next_tweak": 17,
   "tweaks": [
     {
       "id": "R-1",
@@ -6844,6 +6844,15 @@
       "at": "2026-12-03T15:40:08+01:00",
       "commits": [
         "8d9ef069db32f120a744ab8205b69cd963b473de"
+      ]
+    },
+    {
+      "id": "R-16",
+      "title": "Arreglados los cuatro fallos sueltos de la revisión: paneles que apuntaban a otro juego tras el escaneo, reintentar en Logros, 44 px en la tablet y portada que no carga en Terminados",
+      "by": "claude",
+      "at": "2026-12-03T16:04:12+01:00",
+      "commits": [
+        "9f426bf21bdb6278fa7f8c99f745d14db19377c6"
       ]
     }
   ],
