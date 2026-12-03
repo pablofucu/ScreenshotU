@@ -119,7 +119,6 @@ function validKey(view: View, key: string | undefined): string | undefined {
     if (/^dock\d+$/.test(key)) return n >= 0 && n < DOCK_N && !(IS_TABLET && n === 1) ? key : undefined;
     if (/^rec\d+$/.test(key)) return app.config.root && n < app.recent.length ? key : undefined;
     if (key === 'read') return app.readCard ? key : undefined;
-    if (key === 'avatar') return app.readCard ? key : undefined;
     if (key === 'audio') return app.audioOutputs.length ? key : undefined;
   } else if (view === 'titles') {
     if (key === 'list-empty') return listTab() && !buildBoard().length ? key : undefined;
@@ -815,8 +814,6 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
     openRecent(+b);
   } else if (a === 'read') {
     openStreak(app.homeGoal || undefined);
-  } else if (a === 'avatar') {
-    openStreak();
   } else if (a === 'sr') {
     // Juego de Mi actividad: su nivel Juego (B vuelve a Mi actividad).
     openGameLevel(+b, +c, 'stats');
@@ -871,14 +868,14 @@ function goalKeyOf(gameId: string): GoalKey | undefined {
 }
 
 /** Pantalla «Racha de lectura» (B vuelve a la pantalla desde la que se abrió). */
-/** Tarjeta de Inicio desde la que se abrió la racha (la ficha de lectura o el avatar): al volver se enfoca otra vez. */
+/** Tarjeta de Inicio desde la que se abrió la racha: al volver se enfoca otra vez. */
 let streakHomeFocus = 'read';
 export function openStreak(k?: GoalKey) {
   const keys = goalKeys();
   if (!keys.length) return;
   app.streakKey = k && keys.includes(k) ? k : keys.includes(app.streakKey) ? app.streakKey : keys[0];
   app.streakFrom = app.view === 'streak' || app.view === 'viewer' ? 'home' : app.view;
-  if (app.view === 'home' && (app.focus === 'read' || app.focus === 'avatar')) streakHomeFocus = app.focus;
+  if (app.view === 'home' && app.focus === 'read') streakHomeFocus = app.focus;
   go('streak', 'fwd');
 }
 /** Salta a la pestaña de una meta (clic). */

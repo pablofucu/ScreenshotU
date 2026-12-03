@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="p1-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#F2F6FB"/>
+      <stop offset="100%" stop-color="#E3E8F0"/>
+    </linearGradient>
+    <linearGradient id="p1-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+    </linearGradient>
+    <clipPath id="p1-squircleClip">
+      <path d="M 332 72 L 692 72 C 860 72 952 164 952 332 L 952 692 C 952 860 860 952 692 952 L 332 952 C 164 952 72 860 72 692 L 72 332 C 72 164 164 72 332 72 Z"/>
+    </clipPath>
+    <filter id="p1-tileShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#4A6B9C" flood-opacity="0.24"/>
+    </filter>
+    <filter id="p1-symShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#3E5C8A" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <!-- Base Wii U Glass Squircle -->
+  <g filter="url(#p1-tileShadow)">
+    <path d="M 332 72 L 692 72 C 860 72 952 164 952 332 L 952 692 C 952 860 860 952 692 952 L 332 952 C 164 952 72 860 72 692 L 72 332 C 72 164 164 72 332 72 Z"
+          fill="url(#p1-bg)" stroke="#C6D4E7" stroke-width="2.5" stroke-opacity="0.7"/>
+  </g>
+  <g clip-path="url(#p1-squircleClip)">
+    <path d="M 72 72 L 952 72 L 952 390 Q 512 490 72 390 Z" fill="url(#p1-gloss)"/>
+    <path d="M 332 72 L 692 72 C 860 72 952 164 952 332 L 952 692 C 952 860 860 952 692 952 L 332 952 C 164 952 72 860 72 692 L 72 332 C 72 164 164 72 332 72 Z"
+          fill="none" stroke="#FFFFFF" stroke-width="10" stroke-opacity="0.85"/>
+  </g>
+
+  <!-- Símbolo central: 4 esquinas de captura + D-Pad + 2 botones -->
+  <g filter="url(#p1-symShadow)">
+    <!-- Esquinas de recorte -->
+    <path d="M 235 392 L 235 315 Q 235 279 271 279 L 358 279" fill="none" stroke="#E8384F" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 666 279 L 753 279 Q 789 279 789 315 L 789 392" fill="none" stroke="#F27A1A" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 789 632 L 789 709 Q 789 745 753 745 L 666 745" fill="none" stroke="#00A0D8" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 358 745 L 271 745 Q 235 745 235 709 L 235 632" fill="none" stroke="#3F63E0" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Cruceta D-Pad (Violeta) -->
+    <rect x="306" y="478" width="176" height="68" rx="26" fill="#9A4BD8"/>
+    <rect x="360" y="424" width="68" height="176" rx="26" fill="#9A4BD8"/>
+    <circle cx="394" cy="512" r="13" fill="#FFFFFF" fill-opacity="0.28"/>
+
+    <!-- Botones de acción (Amarillo y Verde) -->
+    <circle cx="670" cy="466" r="48" fill="#F2B807"/>
+    <circle cx="580" cy="558" r="48" fill="#3BB54A"/>
+  </g>
+</svg>

@@ -7,7 +7,7 @@
   import { backend, IS_TABLET } from '../lib/backend';
   import { pcView } from '../lib/devices.svelte';
   import { invoke } from '../lib/ipc';
-  import { createReadRings } from '../lib/readrings.svelte';
+  import LogoAnimado from './LogoAnimado.svelte';
 
   // `pad`: el botón de audio entra en la navegación del mando (arriba desde el contenido de la pantalla).
   let { crumbs, dots = 0, dot = 0, pad = false, avatar = true }: { crumbs: string[]; dots?: number; dot?: number; pad?: boolean; avatar?: boolean } = $props();
@@ -53,11 +53,6 @@
     try { await w?.(mac); toast('Despertando el PC…', 3000); } catch (e) { toastErr('No se pudo despertar el PC', e, 3000); }
   }
 
-  // Racha más larga de las metas; solo cuenta en Inicio con mando (`pad`). Se llama siempre porque usa la inicialización.
-  const rr = createReadRings({ keys: () => (pad ? app.goalKeys : []), size: 22, stroke: 3, gap: 1.3, empty: '' });
-  const best = $derived(Math.max(0, ...rr.tracks.map((t) => t.streak)));
-  const streakAvatar = $derived(pad && app.readCard);
-
   const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const clock = $derived({
     d: `${z(app.now.getDate())}/${z(app.now.getMonth() + 1)}`,
@@ -81,17 +76,13 @@
 </script>
 
 <div class="top">
-  {#if streakAvatar}
-    <div class="glass avatar fx" class:f={app.focus === 'avatar'} data-k="avatar" data-act="avatar" aria-label="Racha">
-      <div class="face streak">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.6 3.2-1.2 4.8-2.7 6.6C7.8 10.400 7 11.800 7 13.600A5 5 0 0 0 12 19a5 5 0 0 0 5-5.400c0-1.800-.9-3.200-1.700-4.200-.3 1.100-.9 1.800-1.600 2.100.5-3.300-.3-6.700-1.700-9.500z"/></svg>
-        <b>{best}</b>
-      </div>
-    </div>
+  {#if pad}
+    <!-- Inicio: el logo, con su entrada animada (la racha está en su ficha de Inicio). -->
+    <LogoAnimado />
   {:else if avatar}
     <div class="avatar mini" aria-hidden="true"><div class="face">{@html ICON.person}</div></div>
   {/if}
-  <div class="crumb pill" class:withp={dots > 1} class:solo={!avatar && !streakAvatar}>
+  <div class="crumb pill" class:withp={dots > 1} class:solo={!avatar && !pad}>
     {#if crumbs.length > 1}
       <button type="button" class="cback" data-hact="b" title="Volver (B / clic derecho)" aria-label="Volver">‹</button>
     {/if}
@@ -136,9 +127,6 @@
   .avatar.mini { width: 44px; height: 44px; top: 20px; left: 30px; opacity: 0.6; box-shadow: none; }
   .avatar.mini :global(.face) { box-shadow: none; }
   .crumb.solo { left: 30px; }
-  .avatar .streak { flex-direction: column; gap: 0; color: var(--on); }
-  .avatar .streak svg { width: 22px; height: 22px; }
-  .avatar .streak b { font-size: var(--t-m); font-weight: 800; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
   .aud { position: relative; display: flex; }
   .audbtn {
     width: 34px; height: 30px; padding: 0; display: grid; place-items: center; cursor: pointer;

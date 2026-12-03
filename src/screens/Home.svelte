@@ -86,7 +86,7 @@
     } else if (f.startsWith('dock')) {
       const d = DOCK[+f.slice(4)];
       if (d) return `--p1:${RAINBOW[d.c].c};--p2:${RAINBOW[(d.c + 1) % RAINBOW.length].c}`;
-    } else if (f === 'read' || f === 'avatar') {
+    } else if (f === 'read') {
       const k = (app.homeGoal && app.goalKeys.includes(app.homeGoal) ? app.homeGoal : app.goalKeys[0]) as GoalKey | undefined;
       const g = k ? GOAL_COL[k] : undefined;
       if (g) return `--p1:${g.c};--p2:${g.edge}`;
