@@ -5756,19 +5756,33 @@
               "id": "LN-1",
               "title": "Iconos de escritorio y tablet desde el SVG",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-03T19:21:23+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T19:22:13+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Iconos de escritorio (src-tauri/icons, con tauri icon desde logo.svg) y de la tablet (mipmaps de Android; el adaptable usa el símbolo como primer plano y el degradado de la baldosa como fondo). Revisados a ojo los PNG generados."
                 }
               ],
               "cat": "codigo",
-              "updated": "2026-12-03T19:21:23+01:00"
+              "updated": "2026-12-03T19:22:13+01:00",
+              "result": "Iconos de escritorio (src-tauri/icons, con tauri icon desde logo.svg) y de la tablet (mipmaps de Android; el adaptable usa el símbolo como primer plano y el degradado de la baldosa como fondo). Revisados a ojo los PNG generados."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-03T19:22:13+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Logo animado",
@@ -5778,20 +5792,57 @@
               "id": "LN-2",
               "title": "Logo animado arriba a la izquierda en lugar de la racha",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T19:22:13+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T19:24:20+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "LogoAnimado.svelte sustituye al avatar de racha en Inicio (TopBar con pad); se quita el foco 'avatar' del controlador. npm run check limpio."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-03T19:24:20+01:00",
+              "result": "LogoAnimado.svelte sustituye al avatar de racha en Inicio (TopBar con pad); se quita el foco 'avatar' del controlador. npm run check limpio."
             },
             {
               "id": "LN-3",
               "title": "Comprobar en la vista previa",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-03T19:24:21+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-03T19:25:41+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Vista previa (vite): el logo sale arriba a la izquierda en Inicio; animación revisada fotograma a fotograma (baldosa, esquinas, cruceta, botones, cierre de enfoque con destello). Sin errores en consola."
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "updated": "2026-12-03T19:25:41+01:00",
+              "result": "Vista previa (vite): el logo sale arriba a la izquierda en Inicio; animación revisada fotograma a fotograma (baldosa, esquinas, cruceta, botones, cierre de enfoque con destello). Sin errores en consola."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-03T19:25:41+01:00",
+            "seen": true
+          }
         }
       ]
     }
@@ -6955,6 +7006,20 @@
       "by": "claude",
       "at": "2026-12-03T19:21:52+01:00",
       "ref": "ÁDN/Estudio y plan"
+    },
+    {
+      "text": "Logo nuevo: Iconos",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-03T19:22:13+01:00",
+      "ref": "LN/Iconos"
+    },
+    {
+      "text": "Logo nuevo: Logo animado",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-03T19:25:41+01:00",
+      "ref": "LN/Logo animado"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
