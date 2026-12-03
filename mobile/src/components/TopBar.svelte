@@ -20,7 +20,7 @@
       <button class="back" aria-label="Volver" onclick={() => app.back()}>{@html MI.back}</button>
     {:else}<span class="home"></span>{/if}
     <span class="cur">{title}</span>
-    {#if sub}<span class="muted" style="font-size:13px;white-space:nowrap">{sub}</span>{/if}
+    {#if sub}<span class="muted" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{sub}</span>{/if}
   </div>
   <button class="clock" onclick={() => app.sync(true)} aria-label="Sincronizar">
     {hh}

@@ -52,6 +52,8 @@
   .ghead>div:nth-child(2){flex:1;min-width:0}
   h2{margin:0;font-size:19px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ghead span{font-size:12.5px;font-weight:700;color:var(--dim)}
+  /* Dos botones: sin desplazamiento, así no se recorta su zona táctil de 44 px. */
+  .mini{overflow:visible;padding:4px}
   .mini button{height:28px;padding:0 10px;font-size:12.5px;position:relative}
   .mini button::after{content:'';position:absolute;inset:-8px -2px}
 </style>

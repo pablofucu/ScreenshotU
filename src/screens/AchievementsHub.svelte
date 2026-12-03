@@ -152,7 +152,7 @@
         <div class="empty">
           {@html ICON.trophy}
           <h3>No se pudieron cargar los logros</h3>
-          <p>Vuelve a abrir esta pantalla para intentarlo otra vez.</p>
+          <p>Pulsa Y para intentarlo otra vez.</p>
         </div>
       </div>
     </div>
@@ -275,6 +275,7 @@
 
   <Hints list={[
     ...(visibleCount && activeFocused ? [['A', 'Ver logros', 'a'] as [string, string, string], ['X', 'Ficha del juego', 'x'] as [string, string, string]] : []),
+    ...(!ov && !app.achOverviewLoading ? [['Y', 'Reintentar', 'y'] as [string, string, string]] : []),
     ['LB/RB', 'Pestaña', 'lb'],
     ['Start', 'Menú', 'menu'],
     ['B', 'Volver', 'b'],

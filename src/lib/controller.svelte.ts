@@ -1,7 +1,7 @@
 import { bubbleBump, bubblePress, bubbly, captureOrigin, enter, motionOn } from './motion';
 import { errMessage } from './errtext';
 import { tick } from 'svelte';
-import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_LABEL, TITLES_TABS, validFilter, type MenuItem, type SortMode, type TitleFilter, type View } from './store.svelte';
+import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_LABEL, TITLES_TABS, validFilter, type MenuItem, type Overlay, type SortMode, type TitleFilter, type View } from './store.svelte';
 import { backend, initBackend, IS_TABLET } from './backend';
 import { SPACE_IDS, orderedPlatforms, firstHomePlat } from './sections';
 import { installedHere, launchLocal, removeLocal } from './clientgames';
@@ -38,7 +38,7 @@ import { listenSaves, openSaves, refreshSavesStatus, savesCmd, updateManifestFro
 import { libraryCmd, loadLibraryInfo, openLibrary } from './library.svelte';
 import { addCollCmd, collCmd, collFirst, openCollShots, collFormCmd, collKey, collTab, collValid, loadCollections, openAddColl, openCollForm, pickerCmd, resetColl, setCollFocus } from './coleccion.svelte';
 import { makeMoved } from './pointer';
-import { openRelease, releaseCmd } from './release.svelte';
+import { openRelease, rel, releaseCmd } from './release.svelte';
 import { achievementsCmd, cycleCardVariant, openAchievementsModal } from './achievements.svelte';
 import { buildBoard, checkStalled, listCmd, listFirst, listHas, listReveal, listTab, onLaunched, togglePin, openStatusBar, resetList, stalledCmd, statusBarCmd } from './milista.svelte';
 
@@ -2356,6 +2356,17 @@ async function refreshOnce() {
   const pid = old.platforms[app.p]?.id;
   const tkey = titleKey(old.platforms[app.p]?.titles[app.t]);
   const spath = app.cur.shots[app.s]?.path;
+  // Los paneles abiertos sobre un juego guardan su índice en la lista: se reubican por id como `app.t`.
+  // (Un escaneo lento, el del arranque, puede acabar con uno de ellos abierto.)
+  const oldTitles = old.platforms[app.p]?.titles ?? [];
+  const panels: [Overlay, () => number, (i: number) => void][] = [
+    ['menu', () => app.menu.title, (i) => { app.menu.title = i; }],
+    ['status', () => app.statusBar.title, (i) => { app.statusBar.title = i; }],
+    ['release', () => rel.title, (i) => { rel.title = i; }],
+    ['addcoll', () => app.addColl.ti, (i) => { app.addColl.ti = i; }],
+    ['gameset', () => app.gameSet.title, (i) => { app.gameSet.title = i; }],
+  ];
+  const panelKeys = panels.map(([, get]) => titleKey(oldTitles[get()]));
   app.lib = lib;
   if (app.isAlbum) app.albumSnap = collectAlbumShots();
   const pi = lib.platforms.findIndex((p) => p.id === pid);
@@ -2367,6 +2378,14 @@ async function refreshOnce() {
     const si = app.cur.shots.findIndex((s) => s.path === spath);
     app.s = si < 0 ? Math.min(app.s, Math.max(0, app.cur.shots.length - 1)) : si;
   }
+  let lost = false;
+  panels.forEach(([ov, , set], k) => {
+    const key = panelKeys[k];
+    const j = key ? titles.findIndex((t) => titleKey(t) === key) : -1;
+    if (j >= 0) set(j);
+    else if (app.overlay === ov || app.overlayStack.includes(ov)) lost = true;
+  });
+  if (lost) closeOverlay();
   if (app.view === 'titles') setFocus(validKey('titles', app.titlesTab === 'coll' ? app.focus : 'tit' + app.t) ?? defaultKey('titles'));
   else if (app.view === 'shots') setFocus(validKey('shots', 'shot' + app.s) ?? defaultKey('shots'));
   else if (app.view === 'detail') setFocus(validKey('detail', app.focus) ?? defaultKey('detail'));
@@ -2576,6 +2595,8 @@ export function cmd(c: string) {
       else if (app.view === 'viewer') { app.vinfoMore = !app.vinfoMore; wake(); blip(700); }
       else if (app.view === 'shots') cycleSort();
       else if (app.view === 'stats') toggleStatsTab();
+      // Centro de logros sin resumen (falló la carga): Y lo vuelve a pedir.
+      else if (app.view === 'achievements' && !app.achOverview && !app.achOverviewLoading) { void refreshAchievementsOverview(); blip(880); }
       else if (app.view === 'streak') openStreakStats();
       else if (app.view === 'evo') openGameStats('title');
       else if (app.view === 'gstats') openGsYear();

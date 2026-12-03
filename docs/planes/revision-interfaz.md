@@ -11,13 +11,9 @@ Arreglado casi todo el 3-dic (RAF-7 y RAF-8), comprobado con `npm run check` lim
 - **Ajustes, logros y conexiones:** emparejamiento, Nintendo, logros (carga, error, secretos, foco en el mosaico), partidas con panel opaco, sin la fila duplicada de arranque con Windows, errores de red legibles, «Desconectar» se desarma al moverse.
 - **Menú sobre el juego, lector y tablet:** los de la lista y la cola de la tablet que no tira órdenes al reconectar.
 
-**Queda pendiente:**
+Los cuatro sueltos, también el 3-dic: los paneles abiertos sobre un juego se reubican por id si el escaneo del arranque cambia la lista (y se cierran si el juego ya no está); «Y Reintentar» en Logros cuando falla la carga; zonas táctiles de 44 px sin recortar en la tablet (segmentos, chips, «Volver» de la barra); en Terminados, si ninguna imagen carga, la tarjeta enseña el nombre del juego.
 
-- Navegación 8: algunos paneles guardan el índice del título en vez de su id (si la lista cambia mientras están abiertos, apuntan a otro).
-- Logros 7: botón «Reintentar» en el centro de logros cuando falla la carga.
-- Tablet 28: objetivos de 44 px dentro de barras que los recortan.
-- Terminados: si la portada existe pero no carga, la tarjeta queda vacía (usar `CoverBg`).
-- Ver en la tele la alineación de Partidas.
+**Queda pendiente:** ver en la tele la alineación de Partidas y elegir las propuestas (RAF-10).
 
 ## Probado en la tele
 
