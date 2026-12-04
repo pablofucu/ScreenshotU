@@ -78,8 +78,15 @@ Propuestas en este plan (se confirman con la persona en el chat del 3-dic):
   credenciales, nunca en el repositorio.
 - `X-znca-Client-Version`: desde 3.1.0 lo da nxapi-auth; vale un valor fijo de 3.0.1 a 3.0.3.
 
+## Estado (4-dic)
+
+Hecho y con pruebas: ÁDN-3 a ÁDN-10 y ÁDN-12 (núcleo en `visor-core/src/nintendo/album.rs`; app en
+`src-tauri/src/nintendo/{nxapi,coral,album}.rs`; interfaz en `src/lib/album.svelte.ts`, Ajustes › Nintendo).
+Probado en real: el token de nxapi-auth con la client assertion y `/config`. Probado en el navegador simulado: el recorrido
+de Ajustes. Sin probar en real: el login del álbum, la entrada en Coral, la lista y la descarga (ÁDN-11).
+
 ## Pendiente de la persona
 
-- Crear el shared secret del cliente (antes de ÁDN-4).
-- Completar la ficha del cliente (descripción, web, contacto): la ven los usuarios de nxapi-auth.
-- Confirmar D1–D5.
+- En la app: Ajustes › Nintendo › aceptar el aviso, pegar la clave de nxapi (shared secret), conectar el álbum con la
+  cuenta de la Switch 2 y «Traer ahora» (ÁDN-11).
+- Completar la ficha del cliente en nxapi-auth (descripción, web, contacto): la ven los usuarios de nxapi-auth.

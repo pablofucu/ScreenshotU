@@ -113,6 +113,10 @@ export interface Config {
   listStalledDays: number;
   /** Nintendo: minutos mínimos de juego para ofrecer importar un juego de la consola (0 = todos). */
   nintendoMinMinutes: number;
+  /** Álbum de la Switch 2: traerlo solo al abrir y cada hora. */
+  nintendoAlbumAuto: boolean;
+  /** Aviso del servicio externo (nxapi) del álbum aceptado. */
+  nintendoAlbumAck: boolean;
   /** Qué hacer con ellos: preguntar, pasarlos a Pendiente o a Abandonado. */
   listStalledAction: 'ask' | 'pending' | 'dropped';
   /** Al lanzar un pendiente desde el visor, pasa a «Jugando». */

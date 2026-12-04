@@ -80,6 +80,8 @@ export const DEFAULT_CONFIG: Config = {
   listStalled: true,
   listStalledDays: 30,
   nintendoMinMinutes: 60,
+  nintendoAlbumAuto: false,
+  nintendoAlbumAck: false,
   listStalledAction: 'ask',
   listAutoPlay: true,
   inputMouse: true,

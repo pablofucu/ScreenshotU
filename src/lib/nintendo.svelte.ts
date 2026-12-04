@@ -60,7 +60,8 @@ async function listen() {
   if (listening || !IS_TAURI) return;
   listening = true;
   const { listen } = await import('./ipc');
-  void listen<{ ok: boolean; message: string }>('nintendo-login-result', (e) => {
+  void listen<{ ok: boolean; message: string; album?: boolean }>('nintendo-login-result', (e) => {
+    if (e.payload.album) return; // el del álbum lo atiende album.svelte.ts
     nt.busy = '';
     nt.connected = e.payload.ok;
     toast(e.payload.message, 3200);

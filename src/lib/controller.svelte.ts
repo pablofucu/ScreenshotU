@@ -22,6 +22,7 @@ import { shotLayout, type ShotLayout } from './shotlayout';
 import { tgrid, TZOOM_MAX } from './tgrid';
 import { EVO_KINDS, GMETRICS, SERIES_KINDS, addDays, catPerList, finishedYear } from './stats';
 import { nintendoCycleMin, nintendoImportCmd, nintendoToggleAccount, openNintendoImport } from './nintendo.svelte';
+import { albumAccountAct, albumEditKey, albumSyncNow, albumToggleAuto } from './album.svelte';
 import { editSgdbKey, openSgdbPicker, openSgdbTitles, sgdbAuto, sgdbCmd, sgdbTitlesCmd, toggleSgdbAuto } from './sgdb.svelte';
 import { AUDIO_COMBO_PRESETS, AUDIO_HOTKEY_PRESETS, COMBO_PRESETS, HOTKEY_PRESETS, MOUSE_PRESETS, OVERLAY_COMBO_PRESETS, OVERLAY_HOTKEY_PRESETS, learnKeydown, learnMouse, onLearnKey, onLearnPad, startLearn } from './learn.svelte';
 import { READING_CYCLE, READING_ROWS, isReadingId, readingAct, type ReadingId } from './reading.svelte';
@@ -1851,6 +1852,7 @@ export type SettingId =
   | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'quit'
   | 'sgdbkey' | 'sgdbauto' | 'sgdbnow' | 'sgdbgame'
   | 'ntaccount' | 'ntmin' | 'ntimport'
+  | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
   | 'backup' | 'backupmedia' | 'restore' | 'autobackup'
   | 'savesauto' | 'ludusavi' | 'inputmouse' | 'inputkeys' | 'update'
   | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme' | 'motion'
@@ -1916,7 +1918,7 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
     rows: ['liststalled', 'liststalleddays', 'liststalledact', 'listautoplay'],
   },
   // Solo en el PC: la cuenta y la sincronización viven allí.
-  ...(IS_TABLET ? [] : [{ name: 'Nintendo', t: 0.9, rows: ['ntaccount', 'ntmin', 'ntimport'] as SettingId[] }]),
+  ...(IS_TABLET ? [] : [{ name: 'Nintendo', t: 0.9, rows: ['ntaccount', 'ntmin', 'ntimport', 'ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow'] as SettingId[] }]),
   {
     name: 'Acerca de',
     t: 1,
@@ -1925,7 +1927,7 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
   },
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'motion', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'achcardvariant', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin']);
+export const CYCLE = new Set<SettingId>(['theme', 'motion', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'achcardvariant', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never));
 /** Zona de foco en Ajustes: el menú de secciones o la lista de opciones. */
 export const setNav = $state({ zone: 'menu' as 'menu' | 'body' });
@@ -2206,6 +2208,10 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'ntaccount' && dir === 0) void nintendoToggleAccount();
   else if (id === 'ntmin') nintendoCycleMin(dir);
   else if (id === 'ntimport' && dir === 0) void openNintendoImport();
+  else if (id === 'ntalbum' && dir === 0) void albumAccountAct();
+  else if (id === 'ntalbumkey' && dir === 0) albumEditKey();
+  else if (id === 'ntalbumauto') albumToggleAuto();
+  else if (id === 'ntalbumnow' && dir === 0) void albumSyncNow();
   else if (id && isReadingId(id)) readingAct(id, dir);
   else if (id && isConnId(id)) connAct(id, dir);
   else if (id && isDevicesId(id)) devicesAct(id, dir);
