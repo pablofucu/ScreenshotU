@@ -6807,28 +6807,57 @@
               "id": "SDS-1",
               "title": "Cada día de consola cuenta como sesión",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-04T23:02:07+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T23:04:34+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "El núcleo suma a sessions un día por cada día de consola con minutos; stats.ts cuenta los días de consola como sesión en Clasificación, Categoría, Evolución, Tu año y la Semana. La sesión récord y la hora favorita siguen siendo solo de partidas con hora."
                 }
               ],
               "cat": "codigo",
-              "updated": "2026-12-04T23:02:07+01:00"
+              "updated": "2026-12-04T23:04:34+01:00",
+              "result": "El núcleo suma a sessions un día por cada día de consola con minutos; stats.ts cuenta los días de consola como sesión en Clasificación, Categoría, Evolución, Tu año y la Semana. La sesión récord y la hora favorita siguen siendo solo de partidas con hora."
             },
             {
               "id": "SDS-2",
               "title": "Pruebas de las estadísticas",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T23:04:34+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T23:04:35+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Pruebas actualizadas (consolestats, revisionstats, weekreview) y nueva en scan.rs; node --test tests/ y cargo test console en verde."
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "updated": "2026-12-04T23:04:35+01:00",
+              "result": "Pruebas actualizadas (consolestats, revisionstats, weekreview) y nueva en scan.rs; node --test tests/ y cargo test console en verde."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T23:04:35+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Ficha y lista",
@@ -6838,19 +6867,56 @@
               "id": "SDS-3",
               "title": "Horas y sesiones de la semana en la ficha",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T23:04:35+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T23:05:18+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Ficha: el panel «Últimos 7 días» sale también en juegos con tiempo de consola y dice las sesiones de la semana; los paneles de horas se enfocan y abren la evolución con días de consola."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T23:05:18+01:00",
+              "result": "Ficha: el panel «Últimos 7 días» sale también en juegos con tiempo de consola y dice las sesiones de la semana; los paneles de horas se enfocan y abren la evolución con días de consola."
             },
             {
               "id": "SDS-4",
               "title": "Switch jugado pasa solo a Jugando",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T23:05:18+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T23:09:48+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Tras cada escaneo, autoListConsole pasa a Jugando los juegos de Switch con un día de consola nuevo y reciente (dentro de los días de «parado») que estén sin estado o en Pendiente; con el ajuste «Pasar solo a Jugando». Un registro de días atendidos evita que vuelva uno quitado a mano hasta otro día de juego. Pruebas en tests/consolelist.test.ts; ficha comprobada en el navegador con un Splatoon 3 de ejemplo con tiempo de consola."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T23:09:48+01:00",
+              "result": "Tras cada escaneo, autoListConsole pasa a Jugando los juegos de Switch con un día de consola nuevo y reciente (dentro de los días de «parado») que estén sin estado o en Pendiente; con el ajuste «Pasar solo a Jugando». Un registro de días atendidos evita que vuelva uno quitado a mano hasta otro día de juego. Pruebas en tests/consolelist.test.ts; ficha comprobada en el navegador con un Splatoon 3 de ejemplo con tiempo de consola."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T23:09:48+01:00",
+            "seen": true
+          }
         }
       ]
     }
@@ -8130,6 +8196,20 @@
       "by": "claude",
       "at": "2026-12-04T23:02:10+01:00",
       "ref": "ÁDN/Sincronización"
+    },
+    {
+      "text": "Sesiones de Switch y Mi lista: Sesiones",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T23:04:35+01:00",
+      "ref": "SDS/Sesiones"
+    },
+    {
+      "text": "Sesiones de Switch y Mi lista: Ficha y lista",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T23:09:48+01:00",
+      "ref": "SDS/Ficha y lista"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

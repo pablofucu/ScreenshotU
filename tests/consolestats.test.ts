@@ -20,13 +20,15 @@ test('consoleSpans: un tramo dentro del día, del largo de los minutos', () => {
   assert.ok(a >= at(2026, 11, 5) && b <= at(2026, 11, 6));
 });
 
-test('el mes suma el tiempo de la consola pero no lo cuenta como partida', () => {
+test('el mes suma el tiempo de la consola y cada día de consola cuenta como sesión', () => {
   const R = rankPeriod(lib, 'month', 0, now, 0);
   assert.equal(R.ms, 1 * H + 150 * 60000);
-  assert.equal(R.n, 1);
+  assert.equal(R.n, 2);
   assert.equal(R.days, 2);
   const C = catPeriod(lib, 0, periodRange('month', 0, now));
   assert.equal(C.ms, R.ms);
+  assert.equal(C.n, 2);
+  // La sesión récord sigue siendo de las partidas con hora: el día de consola (150 min) no cuenta.
   assert.equal(C.longest?.ms, 1 * H);
 });
 

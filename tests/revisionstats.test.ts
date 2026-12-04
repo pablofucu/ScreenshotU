@@ -49,18 +49,25 @@ test('readDetail: los días cumplidos usan la meta de cada día (historial)', ()
   assert.ok(localDay(now) > 0);
 });
 
-test('titleStats: la media por partida no incluye los días de consola', () => {
-  assert.equal(titleStats(sw() as any).avg, 3600000);
+test('titleStats: cada día de consola es una sesión y entra en la media', () => {
+  // Del núcleo llega `sessions` con el día de consola ya sumado (1 partida del PC + 1 día).
+  const s = titleStats(sw({ sessions: 2 }) as any);
+  assert.equal(s.sessions, 2);
+  assert.equal(s.avg, (3600000 + 150 * MIN) / 2);
+  assert.equal(s.longest?.ms, 3600000);
   assert.equal(titleStats(title({ plays: [[0, 600000]], playSeconds: 600, sessions: 1 }) as any).avg, 600000);
 });
 
-test('evoBuckets y yearReview: realMs deja fuera la consola', () => {
+test('evoBuckets y yearReview: la consola cuenta como sesión pero no como récord', () => {
   const t = sw();
   const B = evoBuckets(t as any, 'year', now);
   const b = B[B.length - 1];
   assert.equal(b.ms, 3600000 + 150 * MIN);
-  assert.equal(b.realMs, 3600000);
+  assert.equal(b.realMs, 3600000 + 150 * MIN);
+  assert.equal(b.n, 2);
+  assert.equal(b.longest, 3600000);
   const Y = yearReview(lib('switch', t), 2026, noFavs, now);
-  assert.equal(Y.realMs, 3600000);
+  assert.equal(Y.realMs, 3600000 + 150 * MIN);
+  assert.equal(Y.n, 2);
   assert.equal(Y.ms, 3600000 + 150 * MIN);
 });

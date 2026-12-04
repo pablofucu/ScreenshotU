@@ -7,6 +7,7 @@ import { openAddColl } from './coleccion.svelte';
 import { bump, closeOverlay, haptic, openTitle, patchConfig, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, setTitlesTab, toast, toastErr } from './controller.svelte';
 import { fmtShort, nGames } from './format';
 import type { GameStatus, Title } from './types';
+import { consoleListPicks } from './consolelist.ts';
 
 /** Portadas visibles por estantería y paso (portada + hueco) en píxeles. */
 export const LIST_VIS = 9;
@@ -472,6 +473,33 @@ function followFocus() {
 /** Al lanzar un juego desde el visor: un pendiente pasa a «Jugando» (si el ajuste está activado). */
 export function onLaunched(t: Title) {
   if (app.config.listAutoPlay && t.status === 'pending') void setStatus(t, 'playing');
+}
+
+/* ------------------------------------------------------------------ */
+/* Switch: lo jugado en la consola entra solo en «Mi lista»             */
+/* ------------------------------------------------------------------ */
+
+/** Último día de consola ya atendido por juego (`id → inicio del día`), para no volver a meter un juego quitado a mano. */
+const NX_SEEN = 'visor_nx_list_seen';
+
+/** Tras cada escaneo: los juegos de Switch jugados en la consola pasan solos a «Jugando» (con el ajuste
+ *  «Al lanzar un pendiente, pasa a Jugando»). Si se quitan a mano, vuelven solo cuando se juegue otro día. */
+let consoleListBusy = false;
+export async function autoListConsole() {
+  if (!app.config.listAutoPlay || consoleListBusy) return;
+  consoleListBusy = true;
+  try {
+    let seen: Record<string, number> = {};
+    try { seen = JSON.parse(localStorage.getItem(NX_SEEN) ?? '{}') ?? {}; } catch { /* sin registro */ }
+    const all = app.lib.platforms.flatMap((p) => p.titles);
+    const r = consoleListPicks(all, seen, Date.now(), app.config.listStalledDays);
+    const added: string[] = [];
+    for (const t of r.pick) if (await setStatus(t, 'playing')) added.push(t.name);
+    try { localStorage.setItem(NX_SEEN, JSON.stringify(r.seen)); } catch { /* sin almacenamiento */ }
+    if (added.length) toast(added.length === 1 ? `${added[0]} pasa a Jugando (jugado en la Switch)` : `${added.length} juegos de Switch pasan a Jugando`, 3200);
+  } finally {
+    consoleListBusy = false;
+  }
 }
 
 /* ------------------------------------------------------------------ */

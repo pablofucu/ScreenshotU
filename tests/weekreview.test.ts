@@ -61,6 +61,8 @@ test('Switch: los dias de consola se suman al tiempo, a las barras y a «hasta»
   assert.equal(b.perDay[1], H);
   assert.equal(b.perDay[2], 90 * MIN);
   assert.equal(b.consoleUntil, at(11, 11));
+  // Una partida del PC y un día de consola: dos sesiones.
+  assert.equal(b.n, 2);
   assert.equal(w.activeDays, 2);
   // La semana anterior suma los 30 min del día 2.
   assert.equal(w.prevMs, 30 * MIN);

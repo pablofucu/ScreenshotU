@@ -49,8 +49,20 @@
   const wmax = $derived(Math.max(...week, 1));
   const wtot = $derived(week.reduce((a, b) => a + b, 0));
   const nSes = $derived(T?.sessions ?? 0);
-  // Con partidas registradas, los paneles de horas abren la evolución del juego.
-  const hasPlays = $derived((T?.plays?.length ?? 0) > 0);
+  // Tiempo de la consola (Switch con cuenta de Nintendo): sus días cuentan como sesiones y llenan la semana.
+  const hasConsole = $derived((T?.console?.days?.length ?? 0) > 0);
+  // Con partidas registradas (o días de consola), los paneles de horas abren la evolución del juego.
+  const hasPlays = $derived((T?.plays?.length ?? 0) > 0 || hasConsole);
+  // Sesiones de los últimos 7 días locales (los de las barras): partidas que empiezan en ellos y días de consola.
+  const wses = $derived.by(() => {
+    if (!T) return 0;
+    const d = new Date(app.now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6);
+    const from = d.getTime();
+    let n = 0;
+    for (const p of T.plays ?? []) if (p[0] >= from) n++;
+    for (const [day, min] of T.console?.days ?? []) if (min > 0 && day >= from) n++;
+    return n;
+  });
   // Menos de una hora va solo en minutos («45 min», no «0 h 45 min»).
   const fmtWeek = (m: number) => (m <= 0 ? 'sin partidas' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`);
 
@@ -229,11 +241,11 @@
     {/key}
   </div>
 
-  {#if T.launchable}
+  {#if T.launchable || hasConsole}
     <div class="dpanel dweek pill" class:fx={hasPlays} class:f={app.focus === 'dwk'} data-k="dwk" data-act="evo">
       <div class="chart">
         {#if gx}{#key gx}<span class="gainchip wk">{gx.label}</span>{/key}{/if}
-        <div class="hsub" style="margin:0">Últimos 7 días · <span class:wcount={wshow !== null}>{weekText}</span></div>
+        <div class="hsub" style="margin:0">Últimos 7 días · <span class:wcount={wshow !== null}>{weekText}</span>{wses > 0 ? ` · ${wses} ${wses === 1 ? 'sesión' : 'sesiones'}` : ''}</div>
         {#key gx}
           <div class="weekbars" class:gain={!!gx}>
             {#each week as v, i}

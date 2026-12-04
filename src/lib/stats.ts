@@ -2,7 +2,8 @@
 // Todo se agrupa por días locales; una partida que cruza la medianoche reparte su tiempo entre los dos días
 // y cuenta como partida del periodo en el que empezó.
 // Los días de la consola (Switch con cuenta de Nintendo, `Title.console.days`) suman tiempo y días en todas las cifras
-// por fechas como tramos sin hora (`consoleSpans`); no cuentan como partidas, ni para la partida más larga ni para la hora.
+// por fechas como tramos sin hora (`consoleSpans`), y cada día jugado cuenta como una sesión (Nintendo da minutos por
+// día, no partidas). No cuentan para la sesión más larga ni para la hora favorita: no se sabe a qué hora se jugó.
 import type { Library, Title } from './types';
 import { DAY_START_HOUR, consoleSpans, goalTrack, localDay, type GoalHist, type GoalKey } from './readgoals.ts';
 
@@ -120,15 +121,15 @@ export function rankPeriod(lib: Library, kind: PeriodKind, off: number, now = Da
   let first = Infinity, prevAll = 0, prevN = 0;
   for (const g of games(lib)) {
     if (g.pi !== pi) continue;
-    const { all: plays, real } = timed(g.t);
+    const { all: plays } = timed(g.t);
     let ms = 0, n = 0, prevMs = 0;
-    plays.forEach((p, i) => {
+    plays.forEach((p) => {
       first = Math.min(first, p[0]);
       ms += overlap(p, range.from, range.to);
-      if (i < real && p[0] >= range.from && p[0] < range.to) n++;
+      if (p[0] >= range.from && p[0] < range.to) n++;
       if (prev) {
         prevMs += overlap(p, prev.from, prev.to);
-        if (i < real && p[0] >= prev.from && p[0] < prev.to) prevN++;
+        if (p[0] >= prev.from && p[0] < prev.to) prevN++;
       }
       eachDay(p, Math.max(range.from, p[0]), Math.min(range.to, p[1]), (d) => days.add(d));
     });
@@ -165,12 +166,13 @@ export function titleStats(t: Title): TitleStats {
     if (!longest || ms > longest.ms) longest = { ms, at: p[0] };
     eachDay(p, -Infinity, Infinity, (d) => days.add(d));
   }
-  const cs = consoleSpans(t), hasConsole = cs.length > 0;
+  const cs = consoleSpans(t);
   for (const p of cs) eachDay(p, -Infinity, Infinity, (d) => days.add(d));
-  const ms = Math.max(sum, t.playSeconds * 1000), sessions = Math.max(plays.length, t.sessions);
+  // `t.sessions` ya trae sumados los días de consola (el núcleo los cuenta al construir el título).
+  const ms = Math.max(sum + cs.reduce((a, p) => a + p[1] - p[0], 0), t.playSeconds * 1000), sessions = Math.max(plays.length + cs.length, t.sessions);
   const l = plays.at(-1);
   return {
-    ms, sessions, avg: (hasConsole ? (plays.length ? sum / plays.length : 0) : sessions ? ms / sessions : 0), days: days.size, longest,
+    ms, sessions, avg: sessions ? ms / sessions : 0, days: days.size, longest,
     last: l ? { ms: l[1] - l[0], at: l[0] } : null,
     first: plays[0]?.[0] ?? t.firstPlayed ?? null,
   };
@@ -294,7 +296,7 @@ export interface Bucket {
   /** Etiqueta bajo la barra y nombre largo del periodo. */
   label: string; long: string;
   ms: number; n: number; days: number;
-  /** Tiempo de partidas reales (sin los días de consola): para medias por partida. */
+  /** Tiempo de las sesiones (partidas y días de consola) en el periodo: para medias por sesión. */
   realMs: number;
   longest: number; longestAt: number;
 }
@@ -333,11 +335,11 @@ export function evoBuckets(t: Title, kind: EvoKind, now = Date.now()): Bucket[] 
     const { all, real } = timed(t);
     for (const [i, p] of all.entries()) {
       ms += overlap(p, r.from, r.to);
-      if (i < real) realMs += overlap(p, r.from, r.to);
+      realMs += overlap(p, r.from, r.to);
       eachDay(p, Math.max(r.from, p[0]), Math.min(r.to, p[1]), (d) => days.add(d));
-      if (i < real && p[0] >= r.from && p[0] < r.to) {
+      if (p[0] >= r.from && p[0] < r.to) {
         n++;
-        if (p[1] - p[0] > longest) { longest = p[1] - p[0]; longestAt = p[0]; }
+        if (i < real && p[1] - p[0] > longest) { longest = p[1] - p[0]; longestAt = p[0]; }
       }
     }
     return { ...r, ms, realMs, n, days: days.size, longest, longestAt };
@@ -391,11 +393,10 @@ function yearTotals(lib: Library, year: number): YearTotals {
   lib.platforms.forEach((pl) => {
     for (const t of pl.titles) {
       if (t.hidden) continue;
-      const { all, real } = timed(t);
-      for (const [i, p] of all.entries()) {
+      for (const p of timed(t).all) {
         ms += overlap(p, from, to);
-        if (i < real) realMs += overlap(p, from, to);
-        if (i < real && p[0] >= from && p[0] < to) n++;
+        realMs += overlap(p, from, to);
+        if (p[0] >= from && p[0] < to) n++;
         eachDay(p, from, to, (d) => days.add(d));
       }
       for (const s of t.shots) if (shotYear(s.date) === year) shots++;
@@ -416,9 +417,9 @@ export function yearReview(lib: Library, year: number, favs: { has(p: string): b
     const { all, real } = timed(g.t);
     for (const [i, p] of all.entries()) {
       ms += overlap(p, from, to);
-      if (i < real && p[0] >= from && p[0] < to) {
+      if (p[0] >= from && p[0] < to) {
         n++;
-        if (!longest || p[1] - p[0] > longest.ms) longest = { ...g, start: p[0], end: p[1], ms: p[1] - p[0] };
+        if (i < real && (!longest || p[1] - p[0] > longest.ms)) longest = { ...g, start: p[0], end: p[1], ms: p[1] - p[0] };
       }
       eachDay(p, from, to, (d, m) => {
         dayset.set(d, (dayset.get(d) ?? 0) + m);
@@ -555,7 +556,8 @@ export function weekReview(
       if (t.console) {
         hasConsole = true;
         for (const [d] of t.console.days) cUntil = Math.max(cUntil, d);
-        const c = consoleAdd(t, from, to, (d, m) => { active.add(dayStart(d)); perDay[Math.min(6, Math.max(0, Math.round((dayStart(d) - from) / 864e5)))] += m; });
+        // Cada día de consola con minutos en la semana es una sesión.
+        const c = consoleAdd(t, from, to, (d, m) => { if (m > 0) n++; active.add(dayStart(d)); perDay[Math.min(6, Math.max(0, Math.round((dayStart(d) - from) / 864e5)))] += m; });
         tms += c; cMs += c;
         prevMs += consoleAdd(t, prev.from, prev.to);
         since += consoleAdd(t, from, Infinity);
@@ -695,9 +697,9 @@ export function catPeriod(lib: Library, pi: number, range: Range): CatPeriod {
     const { all: plays, real } = timed(g.t);
     for (const [i, p] of plays.entries()) {
       mine += overlap(p, range.from, range.to);
-      if (i >= real || p[0] < range.from || p[0] >= range.to) continue;
+      if (p[0] < range.from || p[0] >= range.to) continue;
       mn++;
-      if (!longest || p[1] - p[0] > longest.ms) longest = { ...g, start: p[0], ms: p[1] - p[0] };
+      if (i < real && (!longest || p[1] - p[0] > longest.ms)) longest = { ...g, start: p[0], ms: p[1] - p[0] };
     }
     if (all) { mine = Math.max(mine, g.t.playSeconds * 1000); mn = Math.max(mn, g.t.sessions); }
     ms += mine; n += mn;

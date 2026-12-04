@@ -41,7 +41,7 @@ import { addCollCmd, collCmd, collFirst, openCollShots, collFormCmd, collKey, co
 import { makeMoved } from './pointer';
 import { openRelease, rel, releaseCmd } from './release.svelte';
 import { achievementsCmd, cycleCardVariant, openAchievementsModal } from './achievements.svelte';
-import { buildBoard, checkStalled, listCmd, listFirst, listHas, listReveal, listTab, onLaunched, togglePin, openStatusBar, resetList, stalledCmd, statusBarCmd } from './milista.svelte';
+import { autoListConsole, buildBoard, checkStalled, listCmd, listFirst, listHas, listReveal, listTab, onLaunched, togglePin, openStatusBar, resetList, stalledCmd, statusBarCmd } from './milista.svelte';
 
 export const GRID_VIEW_H = 480;
 /** Medidas de la cuadrícula de juegos según el tamaño elegido (portadas por fila, filas, página). */
@@ -140,7 +140,9 @@ function validKey(view: View, key: string | undefined): string | undefined {
     if (key === 'drel') return !t.members ? key : undefined;
     if (/^ds\d+$/.test(key)) return n < Math.min(DETAIL_SHOTS, t.shots.length) ? key : undefined;
     if (key === 'dall') return t.shots.length ? key : undefined;
-    if (key === 'dhrs' || (key === 'dwk' && t.launchable)) return t.plays?.length ? key : undefined;
+    // Los paneles de horas se enfocan si hay partidas o días de consola (Switch); el de la semana sale con lanzador o con consola.
+    const timed = !!t.plays?.length || !!t.console?.days?.length;
+    if (key === 'dhrs' || (key === 'dwk' && (t.launchable || !!t.console?.days?.length))) return timed ? key : undefined;
   } else if (view === 'shots') {
     if (/^shot\d+$/.test(key)) return n < app.cur.shots.length ? key : undefined;
   } else if (view === 'stats') {
@@ -2298,6 +2300,7 @@ export async function rescan() {
     app.lib = await scanLib();
     const titles = app.lib.platforms.reduce((n, p) => n + p.titles.length, 0);
     toast(app.config.root ? `${titles} títulos encontrados` : 'Elige una carpeta para empezar');
+    void autoListConsole();
     // calienta las portadas
     const covers = app.lib.platforms.flatMap((p) => p.titles.map((t) => t.cover ?? t.shots[0]?.path)).filter(Boolean) as string[];
     backend.prefetch(covers.slice(0, 300));
@@ -2399,6 +2402,8 @@ async function refreshOnce() {
   // Juegos nuevos (añadidos o con su primera captura): sus grafismos de SteamGridDB.
   void sgdbAuto();
   void refreshAchievementsOverview();
+  // Switch jugado en la consola: a «Jugando» en Mi lista.
+  void autoListConsole();
 }
 
 function onBackendEvent(e: BackendEvent) {

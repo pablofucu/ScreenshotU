@@ -1,7 +1,7 @@
 // Biblioteca simulada para desarrollo en navegador (sin Tauri). El arte procede del mockup aprobado.
 import { hash, rng } from './rng';
 import type {
-  Achievement, AchievementSummary, AchievementsOverview, GameDetection, AccentInfo, AudioOutput, Backend, BackendEvent, Config, GameSource, HiddenEntry, Library, PairedDevice, Platform, Collection, ReleaseDate, Shot, SortMode, Swatch, Title,
+  Achievement, AchievementSummary, AchievementsOverview, ConsoleTime, GameDetection, AccentInfo, AudioOutput, Backend, BackendEvent, Config, GameSource, HiddenEntry, Library, PairedDevice, Platform, Collection, ReleaseDate, Shot, SortMode, Swatch, Title,
 } from './types';
 import { normalizeHex } from './oklch';
 
@@ -161,6 +161,7 @@ function mockTitle(p: (typeof MOCK_PLATS)[number], name: string, withShots: bool
   const key = p.id + '|' + name;
   const hue = meta.get(key)!.hue;
   const gid = src ? `mock:${p.id}:${name}` : null;
+  const con = consoleMock(key);
   return {
     id: gid ?? `${p.id}/${name.replace(/:/g, ' -').toLowerCase()}`, hidden: false, accentOverride: null, sortMode: null,
     accent: NO_ACCENT.has(key) ? null : mockAccent(hue),
@@ -175,7 +176,24 @@ function mockTitle(p: (typeof MOCK_PLATS)[number], name: string, withShots: bool
     gameId: gid, source: src, launchable: !!src, removable: src === 'manual' || src === 'emulator',
     lastPlayed: lastPlayed ?? plays.at(-1)?.[0] ?? null,
     playSeconds: plays.reduce((a, p) => a + Math.round((p[1] - p[0]) / 1000), 0),
+    // Tiempo de la consola ya sumado, como hace el núcleo (`apply_console`): total, sesiones (un día = una) y semana.
+    ...(con ? {
+      console: con,
+      playSeconds: plays.reduce((a, p) => a + Math.round((p[1] - p[0]) / 1000), 0) + con.seconds,
+      sessions: plays.length + con.days.length,
+      week: week.map((v, i) => v + (con.days.find(([d]) => d === mockDay(6 - i))?.[1] ?? 0)),
+      lastPlayed: Math.max(lastPlayed ?? plays.at(-1)?.[0] ?? 0, con.lastPlayed ?? 0),
+    } : {}),
   };
+}
+
+/** Inicio del día local de hace `n` días. */
+function mockDay(n: number): number { const d = new Date(NOW); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return d.getTime(); }
+/** Juego de Switch con tiempo de la consola (cuenta de Nintendo): minutos por día, sin partidas. */
+function consoleMock(key: string): ConsoleTime | null {
+  if (key !== 'switch|Splatoon 3') return null;
+  const days: Array<[number, number]> = [[mockDay(40), 95], [mockDay(12), 60], [mockDay(5), 45], [mockDay(3), 80], [mockDay(1), 35]];
+  return { seconds: days.reduce((a, [, m]) => a + m * 60, 0) + 42 * 3600, firstPlayed: mockDay(300), lastPlayed: mockDay(1) + 21 * 3600e3, days, source: 'history' };
 }
 
 const byRecent = (a: Title, b: Title) =>

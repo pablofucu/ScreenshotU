@@ -240,7 +240,8 @@ pub struct ScanOpts<'a> {
     pub console: Option<&'a crate::nintendo::merge::ConsoleMap>,
 }
 
-/// Suma el tiempo de consola al titulo: total, ultima/primera vez y semana. Con `console` ya aplicado no repite.
+/// Suma el tiempo de consola al titulo: total, ultima/primera vez, semana y sesiones (cada dia jugado en la
+/// consola cuenta como una sesion: Nintendo da minutos por dia, no partidas). Con `console` ya aplicado no repite.
 fn apply_console(t: &mut Title, map: &crate::nintendo::merge::ConsoleMap) {
     if t.console.is_some() {
         return;
@@ -248,6 +249,7 @@ fn apply_console(t: &mut Title, map: &crate::nintendo::merge::ConsoleMap) {
     let found = t.game_id.as_deref().and_then(|g| map.for_game(g)).or_else(|| map.for_folder(&t.folder));
     let Some(c) = found else { return };
     t.play_seconds += c.seconds;
+    t.sessions += c.days.iter().filter(|(_, m)| *m > 0).count() as u32;
     t.last_played = t.last_played.max(c.last_played);
     t.first_played = match (t.first_played, c.first_played) {
         (Some(a), Some(b)) => Some(a.min(b)),
@@ -900,11 +902,12 @@ mod tests {
     fn console_time_is_added_once() {
         use crate::nintendo::merge::{ConsoleMap, ConsoleTime};
         let mut map = ConsoleMap::default();
-        let c = ConsoleTime { seconds: 600, first_played: Some(100), last_played: Some(9000), days: vec![], source: "history".into() };
+        let c = ConsoleTime { seconds: 600, first_played: Some(100), last_played: Some(9000), days: vec![(0, 4), (86_400_000, 6), (172_800_000, 0)], source: "history".into() };
         map.by_folder.insert(norm_key("Hades"), c);
-        let mut t = Title { folder: "Hades".into(), play_seconds: 60, last_played: Some(5000), first_played: Some(500), ..Title::blank() };
+        let mut t = Title { folder: "Hades".into(), play_seconds: 60, last_played: Some(5000), first_played: Some(500), sessions: 3, ..Title::blank() };
         apply_console(&mut t, &map);
         assert_eq!((t.play_seconds, t.last_played, t.first_played), (660, Some(9000), Some(100)));
+        assert_eq!(t.sessions, 5, "cada dia de consola con minutos es una sesion");
         assert!(t.console.is_some());
         let before = t.play_seconds;
         apply_console(&mut t, &map);
