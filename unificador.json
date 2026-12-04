@@ -3072,7 +3072,10 @@
               ],
               "cat": "investigar",
               "updated": "2026-12-03T19:21:51+01:00",
-              "result": "Estudiados NSO-Album-Sync (login, nxapi, Coral, Media/List, descarga) y las condiciones de nxapi-znca-api; resumen en docs/referencia/nintendo-api.md"
+              "result": "Estudiados NSO-Album-Sync (login, nxapi, Coral, Media/List, descarga) y las condiciones de nxapi-znca-api; resumen en docs/referencia/nintendo-api.md",
+              "commits": [
+                "203440f529d2aef031cde93dafb9b9805f90aa81"
+              ]
             },
             {
               "id": "ÁDN-2",
@@ -3095,7 +3098,10 @@
               ],
               "cat": "decidir",
               "updated": "2026-12-03T19:21:52+01:00",
-              "result": "Plan en docs/planes/album-nintendo.md con decisiones D1-D5 por confirmar y el client_id de nxapi pendiente"
+              "result": "Plan en docs/planes/album-nintendo.md con decisiones D1-D5 por confirmar y el client_id de nxapi pendiente",
+              "commits": [
+                "203440f529d2aef031cde93dafb9b9805f90aa81"
+              ]
             }
           ],
           "review": {
@@ -3137,7 +3143,11 @@
               ],
               "cat": "codigo",
               "updated": "2026-12-04T22:53:14+01:00",
-              "result": "Login PKCE por perfil (ALBUM_LOGIN, client_id 71b963c1b7b6d119), session token en Secret::Album, orden nintendo_album_login_start. cargo test -p visor-core verde (prueba album_profile_uses_its_own_identity); falta el login real"
+              "result": "Login PKCE por perfil (ALBUM_LOGIN, client_id 71b963c1b7b6d119), session token en Secret::Album, orden nintendo_album_login_start. cargo test -p visor-core verde (prueba album_profile_uses_its_own_identity); falta el login real",
+              "commits": [
+                "074d062679c560ae3b710f6a90fb2b6471c5ddec",
+                "f32a42c96284376f4c847f58ab06a46679e603ce"
+              ]
             },
             {
               "id": "ÁDN-4",
@@ -3172,7 +3182,10 @@
               ],
               "cat": "codigo",
               "updated": "2026-12-04T22:57:49+01:00",
-              "result": "nxapi.rs: token de nxapi-auth con client assertion HS256 (probado en real: 200, scope ca:gf ca:er ca:dr), /config (real: nso_version 3.6.0), /f, /encrypt-request, /decrypt-response, Retry-After y tope de 10 f por hora. Pruebas de Retry-After."
+              "result": "nxapi.rs: token de nxapi-auth con client assertion HS256 (probado en real: 200, scope ca:gf ca:er ca:dr), /config (real: nso_version 3.6.0), /f, /encrypt-request, /decrypt-response, Retry-After y tope de 10 f por hora. Pruebas de Retry-After.",
+              "commits": [
+                "bf6c05a1027e35d2bffbbff2523074aeb0ae3aa2"
+              ]
             },
             {
               "id": "ÁDN-5",
@@ -3195,7 +3208,10 @@
               ],
               "cat": "codigo",
               "updated": "2026-12-04T22:57:49+01:00",
-              "result": "coral.rs: perfil users/me, f método 1, Account/Login cifrado, token de Coral guardado con caducidad en el Administrador de credenciales; Media/List; 9403/9404 olvidan el token. Pruebas de status y caducidad; falta el login real"
+              "result": "coral.rs: perfil users/me, f método 1, Account/Login cifrado, token de Coral guardado con caducidad en el Administrador de credenciales; Media/List; 9403/9404 olvidan el token. Pruebas de status y caducidad; falta el login real",
+              "commits": [
+                "38ccd989a40fefa32f4c78073d47d56b0cabbe48"
+              ]
             },
             {
               "id": "ÁDN-6",
@@ -3218,7 +3234,10 @@
               ],
               "cat": "interfaz",
               "updated": "2026-12-04T23:02:07+01:00",
-              "result": "Ajustes › Nintendo: fila «Álbum de la Switch 2» con el aviso de nxapi (enlace al proyecto) que hay que aceptar antes de nada, clave de nxapi por teclado en pantalla (oculta), conectar/desconectar. npm run check limpio; recorrido probado en el navegador simulado"
+              "result": "Ajustes › Nintendo: fila «Álbum de la Switch 2» con el aviso de nxapi (enlace al proyecto) que hay que aceptar antes de nada, clave de nxapi por teclado en pantalla (oculta), conectar/desconectar. npm run check limpio; recorrido probado en el navegador simulado",
+              "commits": [
+                "813f21c55659c06c856a89483c4e778fc51af63d"
+              ]
             }
           ],
           "review": {
@@ -3254,7 +3273,10 @@
               ],
               "cat": "codigo",
               "updated": "2026-12-04T23:02:09+01:00",
-              "result": "Media/List, descarga con tope y tamaño comprobado, .part y renombrar, fecha de captura como fecha de modificación (prueba writes_with_capture_date_and_never_overwrites)"
+              "result": "Media/List, descarga con tope y tamaño comprobado, .part y renombrar, fecha de captura como fecha de modificación (prueba writes_with_capture_date_and_never_overwrites)",
+              "commits": [
+                "38ccd989a40fefa32f4c78073d47d56b0cabbe48"
+              ]
             },
             {
               "id": "ÁDN-8",
@@ -3300,7 +3322,10 @@
               ],
               "cat": "codigo",
               "updated": "2026-12-04T23:02:10+01:00",
-              "result": "Hilo album-sync: primera vuelta al minuto y cada hora con «Traer las capturas solas»; Traer ahora; una a la vez; Retry-After guardado en meta"
+              "result": "Hilo album-sync: primera vuelta al minuto y cada hora con «Traer las capturas solas»; Traer ahora; una a la vez; Retry-After guardado en meta",
+              "commits": [
+                "38ccd989a40fefa32f4c78073d47d56b0cabbe48"
+              ]
             },
             {
               "id": "ÁDN-10",
@@ -3324,7 +3349,10 @@
               "cat": "pruebas",
               "together": true,
               "updated": "2026-12-04T23:02:10+01:00",
-              "result": "Pruebas de Media/List, selección (vistas, caducadas, vídeos, https) y switch_album sin duplicados; cargo test -p visor-core 354 en verde"
+              "result": "Pruebas de Media/List, selección (vistas, caducadas, vídeos, https) y switch_album sin duplicados; cargo test -p visor-core 354 en verde",
+              "commits": [
+                "074d062679c560ae3b710f6a90fb2b6471c5ddec"
+              ]
             }
           ],
           "review": {
@@ -3368,7 +3396,10 @@
               ],
               "cat": "interfaz",
               "updated": "2026-12-04T23:02:11+01:00",
-              "result": "Fila «Traer ahora» con última vez, nuevas, total, vídeos saltados, pausa por Retry-After y último aviso. Probado en el navegador simulado"
+              "result": "Fila «Traer ahora» con última vez, nuevas, total, vídeos saltados, pausa por Retry-After y último aviso. Probado en el navegador simulado",
+              "commits": [
+                "813f21c55659c06c856a89483c4e778fc51af63d"
+              ]
             }
           ]
         }
