@@ -1342,6 +1342,7 @@ pub fn run() {
             nintendo::sync::nintendo_sync_now,
             nintendo::sync::nintendo_title_times,
             nintendo::login::nintendo_login_start,
+            nintendo::login::nintendo_album_login_start,
             nintendo::login::nintendo_login_paste,
             nintendo::login::nintendo_status,
             nintendo::login::nintendo_logout,

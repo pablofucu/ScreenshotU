@@ -3115,8 +3115,16 @@
               "title": "Segundo inicio de sesión de Nintendo, solo para el álbum",
               "desc": "",
               "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "notes": [
+                {
+                  "at": "2026-12-04T22:37:16+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "Código del login del álbum hecho y registrado (nintendo_album_login_start); falta probar el login real en la ventana, que se hará con el botón de ÁDN-6."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T22:37:16+01:00"
             },
             {
               "id": "ÁDN-4",
@@ -6303,7 +6311,7 @@
       "color": 7,
       "created": "2026-12-04T18:36:17+01:00",
       "by": "claude",
-      "next_id": 9,
+      "next_id": 12,
       "phases": [
         {
           "name": "Recorrido",
@@ -6521,15 +6529,43 @@
               "cat": "pruebas",
               "updated": "2026-12-04T18:45:40+01:00",
               "result": "npm run check 0 errores, node --test 92/92, texto del Catálogo vacío visto a 1280x720 con ?mock"
+            },
+            {
+              "id": "RGD-9",
+              "title": "Cabecera del Catálogo y menú del juego",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-04T22:34:02+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "interfaz",
+              "by": "claude",
+              "updated": "2026-12-04T22:34:02+01:00"
+            },
+            {
+              "id": "RGD-10",
+              "title": "Terminados, Días y Tu año",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz",
+              "by": "claude"
+            },
+            {
+              "id": "RGD-11",
+              "title": "Lector, hook, tokens y menores",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo",
+              "by": "claude"
             }
-          ],
-          "review": {
-            "state": "waiting",
-            "text": "",
-            "by": "claude",
-            "at": "2026-12-04T18:45:40+01:00",
-            "seen": true
-          }
+          ]
         }
       ]
     }

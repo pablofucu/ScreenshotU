@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use visor_core::nintendo::pkce::Pkce;
-use visor_core::nintendo::HISTORY_REDIRECT_URI;
+use visor_core::nintendo::{LoginProfile, ALBUM_LOGIN, HISTORY_LOGIN};
 
 use super::auth;
 
@@ -24,6 +24,8 @@ static FINISHING: AtomicBool = AtomicBool::new(false);
 pub struct LoginResult {
     pub ok: bool,
     pub message: String,
+    /// Era el login del album (si no, el del historial de juego).
+    pub album: bool,
 }
 
 fn pending() -> std::sync::MutexGuard<'static, Option<Pkce>> {
@@ -40,14 +42,17 @@ fn finish(app: &AppHandle, redirect: String) {
     let _ = std::thread::Builder::new().name("nintendo-login-finish".into()).spawn(move || {
         let pkce = pending().clone();
         let result = match pkce {
-            None => LoginResult { ok: false, message: "No hay un inicio de sesion en curso".into() },
-            Some(p) => match auth::connect(&p, &redirect) {
-                Ok(_) => {
-                    *pending() = None;
-                    LoginResult { ok: true, message: "Cuenta conectada".into() }
+            None => LoginResult { ok: false, message: "No hay un inicio de sesion en curso".into(), album: false },
+            Some(p) => {
+                let album = p.profile == ALBUM_LOGIN;
+                match auth::connect(&p, &redirect) {
+                    Ok(_) => {
+                        *pending() = None;
+                        LoginResult { ok: true, message: "Cuenta conectada".into(), album }
+                    }
+                    Err(e) => LoginResult { ok: false, message: e.to_string(), album },
                 }
-                Err(e) => LoginResult { ok: false, message: e.to_string() },
-            },
+            }
         };
         log(&format!("resultado: ok={} {}", result.ok, result.message));
         FINISHING.store(true, Ordering::SeqCst);
@@ -61,11 +66,22 @@ fn finish(app: &AppHandle, redirect: String) {
 /// Abre la ventana de login de Nintendo.
 #[tauri::command]
 pub fn nintendo_login_start(app: AppHandle) -> Result<(), String> {
+    start(app, HISTORY_LOGIN)
+}
+
+/// Abre la ventana de login con la identidad del album (app Nintendo Switch Online).
+#[tauri::command]
+pub fn nintendo_album_login_start(app: AppHandle) -> Result<(), String> {
+    start(app, ALBUM_LOGIN)
+}
+
+fn start(app: AppHandle, profile: LoginProfile) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.set_focus();
         return Ok(());
     }
-    let pkce = Pkce::new();
+    let album = profile == ALBUM_LOGIN;
+    let pkce = Pkce::for_profile(profile);
     let url = pkce.login_url();
     *pending() = Some(pkce);
     FINISHING.store(false, Ordering::SeqCst);
@@ -82,7 +98,7 @@ pub fn nintendo_login_start(app: AppHandle) -> Result<(), String> {
                 .center()
                 .on_navigation(move |u| {
                     let s = u.as_str();
-                    if s.starts_with(HISTORY_REDIRECT_URI) {
+                    if s.starts_with(profile.redirect_uri) {
                         log("redireccion capturada");
                         finish(&nav, s.to_string());
                         return false;
@@ -99,13 +115,13 @@ pub fn nintendo_login_start(app: AppHandle) -> Result<(), String> {
                     w.on_window_event(move |e| {
                         if matches!(e, tauri::WindowEvent::Destroyed) && !FINISHING.swap(false, Ordering::SeqCst) {
                             log("ventana cerrada sin terminar");
-                            let _ = ev.emit(EVENT, LoginResult { ok: false, message: "Inicio de sesión cancelado".into() });
+                            let _ = ev.emit(EVENT, LoginResult { ok: false, message: "Inicio de sesión cancelado".into(), album });
                         }
                     });
                 }
                 Err(e) => {
                     log(&format!("no se pudo abrir la ventana: {e}"));
-                    let _ = a.emit(EVENT, LoginResult { ok: false, message: format!("No se pudo abrir la ventana: {e}") });
+                    let _ = a.emit(EVENT, LoginResult { ok: false, message: format!("No se pudo abrir la ventana: {e}"), album });
                 }
             }
         })

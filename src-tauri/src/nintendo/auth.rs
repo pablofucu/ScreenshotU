@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use visor_core::nintendo::pkce::Pkce;
 use visor_core::nintendo::{
-    HISTORY_CLIENT_ID, LOGIN_PLATFORM, LOGIN_PRODUCT_VERSION, LOGIN_USER_AGENT, SESSION_TOKEN_URL, TOKEN_URL,
+    LoginProfile, ALBUM_LOGIN, HISTORY_LOGIN, LOGIN_PLATFORM, LOGIN_PRODUCT_VERSION, LOGIN_USER_AGENT,
+    SESSION_TOKEN_URL, TOKEN_URL,
 };
 
 use super::secrets::{self, Secret};
@@ -98,15 +99,33 @@ fn parse_token(body: &str) -> Result<AccessToken, AuthError> {
     })
 }
 
+/// Cabeceras de cada identidad: el album imita a la app Nintendo Switch Online (como NSO-Album-Sync).
+fn user_agents(profile: LoginProfile) -> (&'static str, &'static str) {
+    if profile == ALBUM_LOGIN {
+        ("NASDKAPI; Android", "Dalvik/2.1.0 (Linux; U; Android 12)")
+    } else {
+        (LOGIN_USER_AGENT, LOGIN_USER_AGENT)
+    }
+}
+
+/// Donde se guarda el `session_token` de cada identidad.
+pub fn secret_for(profile: LoginProfile) -> Secret {
+    if profile == ALBUM_LOGIN {
+        Secret::Album
+    } else {
+        Secret::History
+    }
+}
+
 /// Canjea el `session_token_code` (de un solo uso, caduca a los 10 min) por el `session_token`.
-fn exchange_code(code: &str, verifier: &str) -> Result<String, AuthError> {
+fn exchange_code(profile: LoginProfile, code: &str, verifier: &str) -> Result<String, AuthError> {
     let body = agent()
         .post(SESSION_TOKEN_URL)
-        .set("User-Agent", LOGIN_USER_AGENT)
+        .set("User-Agent", user_agents(profile).0)
         .set("X-Platform", LOGIN_PLATFORM)
         .set("X-ProductVersion", LOGIN_PRODUCT_VERSION)
         .send_form(&[
-            ("client_id", HISTORY_CLIENT_ID),
+            ("client_id", profile.client_id),
             ("session_token_code", code),
             ("session_token_code_verifier", verifier),
         ])
@@ -116,15 +135,15 @@ fn exchange_code(code: &str, verifier: &str) -> Result<String, AuthError> {
     parse_session_token(&body)
 }
 
-/// Pide un `access_token` con el `session_token`.
-fn request_access(session_token: &str) -> Result<AccessToken, AuthError> {
+/// Pide un `access_token` (y el `id_token`) con el `session_token`.
+fn request_access(profile: LoginProfile, session_token: &str) -> Result<AccessToken, AuthError> {
     let body = agent()
         .post(TOKEN_URL)
-        .set("User-Agent", LOGIN_USER_AGENT)
+        .set("User-Agent", user_agents(profile).1)
         .set("X-Platform", LOGIN_PLATFORM)
         .set("X-ProductVersion", LOGIN_PRODUCT_VERSION)
         .send_json(serde_json::json!({
-            "client_id": HISTORY_CLIENT_ID,
+            "client_id": profile.client_id,
             "session_token": session_token,
             "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer-session-token",
         }))
@@ -134,13 +153,34 @@ fn request_access(session_token: &str) -> Result<AccessToken, AuthError> {
     parse_token(&body)
 }
 
+/// Tokens de la cuenta del album, recien pedidos (el album los usa una vez cada ~2 h, al entrar en
+/// Coral). Si Nintendo revoca el `session_token`, se borra para pedir volver a conectar.
+pub fn album_access() -> Result<AccessToken, AuthError> {
+    let session = secrets::get(Secret::Album)
+        .map_err(|e| AuthError::Transient(e.to_string()))?
+        .ok_or(AuthError::NotConnected)?;
+    match request_access(ALBUM_LOGIN, &session) {
+        Err(AuthError::Revoked(m)) => {
+            let _ = secrets::delete(Secret::Album);
+            let _ = secrets::delete(Secret::AlbumCoral);
+            Err(AuthError::Revoked(m))
+        }
+        r => r,
+    }
+}
+
 /// Termina el login: valida la URL de vuelta, canjea el codigo y guarda el `session_token`.
 /// Devuelve ya un `access_token` para empezar a sincronizar sin otra peticion.
 pub fn connect(pkce: &Pkce, redirect_url: &str) -> Result<AccessToken, AuthError> {
     let code = pkce.parse_redirect(redirect_url).map_err(|e| AuthError::Revoked(e.to_string()))?;
-    let session = exchange_code(&code, &pkce.verifier)?;
-    let access = request_access(&session)?;
-    secrets::set(Secret::History, &session).map_err(|e| AuthError::Transient(e.to_string()))?;
+    let session = exchange_code(pkce.profile, &code, &pkce.verifier)?;
+    let access = request_access(pkce.profile, &session)?;
+    let secret = secret_for(pkce.profile);
+    secrets::set(secret, &session).map_err(|e| AuthError::Transient(e.to_string()))?;
+    if secret == Secret::Album {
+        // Cuenta nueva: el token de Coral de la anterior ya no vale.
+        let _ = secrets::delete(Secret::AlbumCoral);
+    }
     Ok(access)
 }
 
@@ -174,7 +214,7 @@ impl Session {
         let session = secrets::get(Secret::History)
             .map_err(|e| AuthError::Transient(e.to_string()))?
             .ok_or(AuthError::NotConnected)?;
-        match request_access(&session) {
+        match request_access(HISTORY_LOGIN, &session) {
             Ok(t) => {
                 self.cached = Some(t.clone());
                 Ok(t)

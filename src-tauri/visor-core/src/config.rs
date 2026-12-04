@@ -90,6 +90,10 @@ pub struct Config {
     pub sgdb_auto: bool,
     /// Minutos minimos de juego para crear una ficha al importar de Nintendo.
     pub nintendo_min_minutes: u32,
+    /// Traer solas las capturas del album de Nintendo Switch Online (al abrir y cada hora).
+    pub nintendo_album_auto: bool,
+    /// La persona ha leido y aceptado el aviso del servicio externo (nxapi) del album.
+    pub nintendo_album_ack: bool,
     /// Clave de DeepSeek para traducir y explicar frases ("" = sin IA). Solo la usa la app, nunca la pagina.
     pub deepseek_key: String,
     pub deepseek_model: String,
@@ -235,6 +239,8 @@ impl Default for Config {
             sgdb_key: String::new(),
             sgdb_auto: true,
             nintendo_min_minutes: 60,
+            nintendo_album_auto: false,
+            nintendo_album_ack: false,
             deepseek_key: String::new(),
             deepseek_model: "deepseek-chat".into(),
             anki_url: "http://127.0.0.1:8765".into(),

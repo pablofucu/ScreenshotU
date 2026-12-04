@@ -14,6 +14,12 @@ use windows::Win32::Security::Credentials::{
 pub enum Secret {
     /// Session token de la cuenta del historial de juego.
     History,
+    /// Session token de la cuenta del album (identidad de la app Nintendo Switch Online).
+    Album,
+    /// Token de Coral del album en JSON (token, caducidad, na_id, id de usuario de Coral).
+    AlbumCoral,
+    /// Shared secret del cliente de nxapi-auth (lo pega la persona en Ajustes).
+    NxapiSecret,
     /// Session token del Control Parental (Moon), si se conecta.
     #[allow(dead_code)] // lo usara el Control Parental (SW-19)
     Parental,
@@ -23,6 +29,9 @@ impl Secret {
     pub fn target(self) -> &'static str {
         match self {
             Secret::History => "VisorCapturas/nintendo/history",
+            Secret::Album => "VisorCapturas/nintendo/album",
+            Secret::AlbumCoral => "VisorCapturas/nintendo/album-coral",
+            Secret::NxapiSecret => "VisorCapturas/nxapi/shared-secret",
             Secret::Parental => "VisorCapturas/nintendo/parental",
         }
     }
