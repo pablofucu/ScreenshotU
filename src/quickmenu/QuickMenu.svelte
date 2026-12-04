@@ -191,7 +191,12 @@
 
   async function handleCapture() {
     triggerShutterFlash();
-    await quickmenuCapture();
+    try {
+      await quickmenuCapture();
+    } catch {
+      notify('No se pudo hacer la captura');
+      return;
+    }
     // En la tablet no llega el aviso de captura nueva: se vuelve a pedir la lista cuando el PC ya la ha guardado.
     if (TABLET) setTimeout(() => { void refreshShots(); }, 1400);
   }
@@ -209,13 +214,14 @@
   }
 
   async function exitGame() {
+    // Solo se cierra el menú si el juego se ha cerrado: si falla, el aviso tiene que verse.
     try {
       await quickmenuCloseGame();
     } catch {
       notify('No se pudo cerrar el juego');
-    } finally {
-      nat()?.close();
+      return;
     }
+    nat()?.close();
   }
 
   function deleteShotDeferred(index: number) {
@@ -446,9 +452,10 @@
 
   function syncIfOpen() {
     // Solo si es otra apertura (otro gen): al recuperar el foco no se cierra la hoja ni se pierde el deshacer.
+    // En otra apertura sí se tiran los borrados pendientes, para que «deshacer» no meta una captura de la sesión anterior.
     fetchQuickmenuState()
       .then((init) => {
-        if (init.open && (qmState === null || closing || init.gen !== qmState.gen)) onOpenState(init, false);
+        if (init.open && (qmState === null || closing || init.gen !== qmState.gen)) onOpenState(init, init.gen !== qmState?.gen);
       })
       .catch(() => { /* sin respuesta: se queda como está */ });
   }

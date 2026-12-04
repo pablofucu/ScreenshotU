@@ -93,7 +93,7 @@
                 {#if r.t.cover || r.t.hero || r.t.shots[0]}
                   <CoverBg t={r.t} {named} cls="cvf fx" k={keyOf(r)} act={act(r)} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px" title={r.t.name} />
                 {:else}
-                  <div class="cvf fx nocov" class:f={app.focus === keyOf(r)} data-k={keyOf(r)} data-act={act(r)} title={r.t.name} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px">{#if named}<span>{r.t.name}</span>{/if}</div>
+                  <div class="cvf fx nocov" class:f={app.focus === keyOf(r)} data-k={keyOf(r)} data-act={act(r)} title={r.t.name} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px">{#if named}<span>{r.t.name}</span>{:else}<CIcon name={catIcon(l.id)} class="" />{/if}</div>
                 {/if}
               {/each}
             </div>
@@ -139,6 +139,7 @@
   .cell.fut{background:transparent;opacity:.5}
   .yg :global(.cvf){border-radius:6px;background-color:color-mix(in srgb,var(--v1) 45%,var(--panel));background-size:cover;background-position:center;cursor:pointer;box-shadow:0 4px 10px -5px rgba(20,30,50,.55);transition:transform .25s var(--e-bounce),box-shadow .2s;animation:drop .5s var(--e-bounce) both;animation-delay:calc(var(--i) * 30ms)}
   .yg :global(.nocov){display:flex;align-items:center;justify-content:center;padding:3px;text-align:center;font:800 var(--t-xs)/1.1 var(--round);color:var(--ink);overflow:hidden}
+  .yg :global(.nocov svg){width:60%;max-width:22px;height:auto;color:var(--ink-3)}
   .yg :global(.nocov span){display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
   .yg :global(.cvf:hover),.yg :global(.cvf.f){transform:scale(1.1);box-shadow:0 0 0 3px var(--v1),0 8px 18px -6px var(--v1);position:relative;z-index:2}
 

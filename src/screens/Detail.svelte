@@ -51,7 +51,8 @@
   const nSes = $derived(T?.sessions ?? 0);
   // Con partidas registradas, los paneles de horas abren la evolución del juego.
   const hasPlays = $derived((T?.plays?.length ?? 0) > 0);
-  const fmtWeek = (m: number) => (m > 0 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : 'sin partidas');
+  // Menos de una hora va solo en minutos («45 min», no «0 h 45 min»).
+  const fmtWeek = (m: number) => (m <= 0 ? 'sin partidas' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`);
 
   // Partida recién cerrada: el contador avanza desde el valor previo y la semana crece.
   // Se detecta antes de pintar para que el contador no repita la animación desde cero.

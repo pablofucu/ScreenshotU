@@ -6,9 +6,11 @@ export const fmt = (t: number) => {
   const d = new Date(t);
   return `${z(d.getUTCDate())}/${z(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`;
 };
+/** «8 ago»; con el año si no es el actual («8 ago 2025»). */
 export const fmtShort = (t: number) => {
   const d = new Date(t);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  const y = d.getUTCFullYear();
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${y !== new Date(naiveNow()).getUTCFullYear() ? ` ${y}` : ''}`;
 };
 export const resText = (w: number, h: number) => (w > 0 && h > 0 ? `${w}×${h}` : '');
 export const nCapturas = (n: number) => `${n} ${n === 1 ? 'captura' : 'capturas'}`;

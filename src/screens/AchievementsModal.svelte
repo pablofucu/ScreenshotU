@@ -211,7 +211,7 @@
           <h3>Cargando logros…</h3>
           <p>Leyendo los logros de este juego.</p>
         {:else if achState.error}
-          <h3>No se pudieron cargar</h3>
+          <h3>Sin logros por ahora</h3>
           <p>{achState.error}.</p>
         {:else if achState.tab === 'unlocked'}
           <h3>Aún sin logros</h3>

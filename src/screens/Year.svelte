@@ -35,7 +35,8 @@
     const f = (x: number) => { const d = new Date(x); return `${d.getDate()} ${MONTH_ABBR[d.getMonth()]}`; };
     return a === b ? f(a) : `del ${f(a)} al ${f(b)}`;
   };
-  const hm = (ms: number) => (ms <= 0 ? '' : ms < 36e5 ? `${Math.round(ms / 6e4)} min` : `${Math.round(ms / 36e5)} h`);
+  // Se redondea a minutos antes de elegir la unidad: 59,6 min es «1 h», no «60 min».
+  const hm = (ms: number) => { const m = Math.round(ms / 6e4); return m <= 0 ? '' : m < 60 ? `${m} min` : `${Math.round(ms / 36e5)} h`; };
   const dayName = (wd: number) => cap(WDAYS[wd]);
   /** La fecha de una captura es la hora local codificada como UTC. */
   const shotDay = (date: number) => { const d = new Date(date); return fmtDate(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime()); };
@@ -143,7 +144,7 @@
         <div class="y5">
           <div class="ypan">
             <div class="ysub">Mejor racha</div>
-            <div class="ymon">{Y.streak.n} <small>{Y.streak.n === 1 ? 'día seguido' : 'días seguidos'}</small></div>
+            <div class="ymon">{#if Y.streak.n}{Y.streak.n} <small>{Y.streak.n === 1 ? 'día seguido' : 'días seguidos'}</small>{:else}<small>Sin racha</small>{/if}</div>
             {#if Y.streak.n}<div class="ysub b">{range(Y.streak.from, Y.streak.to)}</div>{/if}
           </div>
           <div class="ypan">

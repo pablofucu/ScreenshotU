@@ -245,7 +245,7 @@
           {#if favCount}<span class="tfav">{@html ICON.starY}<b>{favCount}</b></span>{/if}
         </div>
       {:else if !vis.length}
-        <div class="thead"><h3>Ningún juego</h3><span>{#if app.catalogSearch}con la búsqueda «{app.catalogSearch}» (X para borrarla, Y para cambiarla){:else}con el filtro «{filterName}» (Start › Filtrar para cambiarlo){/if}</span></div>
+        <div class="thead"><h3>Ningún juego</h3><span>{#if app.catalogSearch}que contenga «{app.catalogSearch}» · X borra la búsqueda{:else}con el filtro «{filterName}» · Start › Filtrar{/if}</span></div>
       {:else}
         <div class="thead"><h3>Añadir juego</h3><span>Un ejecutable, un emulador o una carpeta de capturas</span></div>
       {/if}
@@ -363,7 +363,7 @@
 {:else}
   <Hints list={[
     ['A', 'Abrir', 'a'],
-    ...(cur?.launchable && vis.includes(app.t) ? [['X', 'Jugar', 'x'] as H] : app.catalogSearch ? [['X', 'Borrar búsqueda', 'x'] as H] : []),
+    ...(app.focus.startsWith('tit') && cur?.launchable && vis.includes(app.t) ? [['X', 'Jugar', 'x'] as H] : app.catalogSearch ? [['X', 'Borrar búsqueda', 'x'] as H] : []),
     ['Y', 'Buscar', 'y'],
     ['View', 'Vista', 'view'],
     ['LB/RB', 'Pestaña', 'rb'],

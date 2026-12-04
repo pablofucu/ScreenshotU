@@ -6294,6 +6294,244 @@
           }
         }
       ]
+    },
+    {
+      "key": "RGD",
+      "name": "Revisión general (4-dic)",
+      "goal": "Encontrar fallos, problemas de interfaz y mejoras en toda la app y arreglar los claros",
+      "icon": "🔍",
+      "color": 7,
+      "created": "2026-12-04T18:36:17+01:00",
+      "by": "claude",
+      "next_id": 9,
+      "phases": [
+        {
+          "name": "Recorrido",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RGD-1",
+              "title": "Navegación, biblioteca y visor",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:36:26+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:42:00+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-04T18:42:00+01:00",
+              "result": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+            },
+            {
+              "id": "RGD-2",
+              "title": "Estadísticas, rachas y metas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:36:27+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:42:00+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-04T18:42:00+01:00",
+              "result": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+            },
+            {
+              "id": "RGD-3",
+              "title": "Ajustes, conexiones, Nintendo y logros",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:36:27+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:42:01+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-04T18:42:01+01:00",
+              "result": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+            },
+            {
+              "id": "RGD-4",
+              "title": "Menú sobre el juego, lector y tablet",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:36:28+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:42:01+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+                }
+              ],
+              "cat": "investigar",
+              "together": true,
+              "updated": "2026-12-04T18:42:01+01:00",
+              "result": "Revisión de código por un revisor; hallazgos en el informe RGD-6"
+            },
+            {
+              "id": "RGD-5",
+              "title": "Repaso en el navegador a 1280×720",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:37:04+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:42:02+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Recorrido con ?mock a 1280x720: Inicio, Mi lista, ficha, Catálogo con teclado y búsqueda, Estadísticas (3 pestañas), Logros. check limpio, node --test 92/92, cargo test 353 ok"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-04T18:42:02+01:00",
+              "result": "Recorrido con ?mock a 1280x720: Inicio, Mi lista, ficha, Catálogo con teclado y búsqueda, Estadísticas (3 pestañas), Logros. check limpio, node --test 92/92, cargo test 353 ok"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T18:42:02+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Informe",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RGD-6",
+              "title": "Informe de fallos y mejoras",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:45:38+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:45:39+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Informe en docs/planes/revision-general.md: 8 arreglos, 10 pendientes por orden y 6 avisos descartados al comprobarlos"
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-04T18:45:39+01:00",
+              "result": "Informe en docs/planes/revision-general.md: 8 arreglos, 10 pendientes por orden y 6 avisos descartados al comprobarlos"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T18:45:39+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Arreglos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RGD-7",
+              "title": "Arreglar los fallos claros",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:45:39+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:45:40+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Menú sobre el juego (cerrar/captura/deshacer), visor, Catálogo, fmtShort con año, Detail, StatsFin, Year, Logros, Ajustes Nintendo"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T18:45:40+01:00",
+              "result": "Menú sobre el juego (cerrar/captura/deshacer), visor, Catálogo, fmtShort con año, Detail, StatsFin, Year, Logros, Ajustes Nintendo"
+            },
+            {
+              "id": "RGD-8",
+              "title": "Comprobar con check y pruebas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T18:45:40+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T18:45:40+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check 0 errores, node --test 92/92, texto del Catálogo vacío visto a 1280x720 con ?mock"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-04T18:45:40+01:00",
+              "result": "npm run check 0 errores, node --test 92/92, texto del Catálogo vacío visto a 1280x720 con ?mock"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T18:45:40+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -7530,6 +7768,27 @@
       "kind": "arreglo",
       "by": "claude",
       "at": "2026-12-04T02:01:05+01:00"
+    },
+    {
+      "text": "🔍 Revisión general (4-dic): Recorrido",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T18:42:02+01:00",
+      "ref": "RGD/Recorrido"
+    },
+    {
+      "text": "🔍 Revisión general (4-dic): Informe",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T18:45:39+01:00",
+      "ref": "RGD/Informe"
+    },
+    {
+      "text": "🔍 Revisión general (4-dic): Arreglos",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T18:45:40+01:00",
+      "ref": "RGD/Arreglos"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

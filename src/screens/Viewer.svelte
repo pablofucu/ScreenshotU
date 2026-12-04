@@ -21,6 +21,8 @@
   let prev = $state<{ url: string; dir: number; k: number } | null>(null);
   let prevT: ReturnType<typeof setTimeout> | undefined;
   let slideKey = 0;
+  // La captura no se pudo decodificar (fichero roto o borrado): se avisa en vez de enseñar una imagen rota.
+  let failed = $state(false);
   $effect(() => {
     if (!cur) return;
     const url = backend.fullUrl(cur.path);
@@ -28,8 +30,9 @@
     let dead = false;
     const im = new Image();
     im.src = url;
-    (im.decode ? im.decode() : Promise.resolve()).catch(() => {}).then(() => {
+    (im.decode ? im.decode() : Promise.resolve()).then(() => false, () => true).then((bad) => {
       if (dead) return;
+      failed = bad;
       const curShown = untrack(() => shown);
       if (curShown && curShown !== url && d !== 0) {
         clearTimeout(prevT);
@@ -99,6 +102,7 @@
         {#key shown}
           {#if shown}<img class={dir > 0 ? 'in-r' : dir < 0 ? 'in-l' : ''} alt="" src={shown} draggable="false" />{/if}
         {/key}
+        {#if failed}<div class="vfail pill">No se pudo abrir esta captura</div>{/if}
       </div>
     </div>
   </div>
