@@ -78,7 +78,7 @@ Propuestas en este plan (se confirman con la persona en el chat del 3-dic):
 - Exige autenticación del cliente: la web aún no deja crear client secrets, así que se usa un **shared secret** para
   firmar una client assertion. Lo crea la persona; la app lo pide una vez y lo guarda en el Administrador de
   credenciales, nunca en el repositorio.
-- `X-znca-Client-Version`: desde 3.1.0 lo da nxapi-auth; vale un valor fijo de 3.0.1 a 3.0.3.
+- `X-znca-Client-Version`: la `ZNCA_API_COMPATIBILITY_VERSION` de nxapi (`src/api/coral.ts`); cambia con Coral. Si `/f` da `incompatible_client`, se copia la nueva.
 
 ## Estado (4-dic)
 

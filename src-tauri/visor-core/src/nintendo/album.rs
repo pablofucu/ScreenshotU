@@ -30,9 +30,10 @@ pub const NXAPI_AUTH_ISSUER: &str = "https://nxapi-auth.fancy.org.uk";
 pub const NXAPI_TOKEN_URL: &str = "https://nxapi-auth.fancy.org.uk/api/oauth/token";
 pub const NXAPI_SCOPE: &str = "ca:gf ca:er ca:dr";
 pub const ZNCA_API_URL: &str = "https://nxapi-znca-api.fancy.org.uk/api/znca";
-/// Fijo, como piden las condiciones de nxapi (no se calcula). Desde 3.1.0 lo emite nxapi-auth;
-/// 3.0.1-3.0.3 siguen valiendo.
-pub const ZNCA_CLIENT_VERSION: &str = "3.0.3";
+/// Fijo, como piden las condiciones de nxapi (no se calcula): la `ZNCA_API_COMPATIBILITY_VERSION` de nxapi
+/// (`src/api/coral.ts`). Cambia con cada version de Coral; si `/f` responde `incompatible_client`, se copia
+/// la de nxapi. Esta es la de nxapi 1.6.x (Coral 3.5.0).
+pub const ZNCA_CLIENT_VERSION: &str = "d8fAZDPzwimzQ7c6";
 pub const CORAL_URL: &str = "https://api-lp1.znc.srv.nintendo.net";
 pub const NINTENDO_ME_URL: &str = "https://api.accounts.nintendo.com/2.0.0/users/me";
 
