@@ -3299,7 +3299,10 @@
               ],
               "cat": "codigo",
               "updated": "2026-12-04T23:02:09+01:00",
-              "result": "Carpeta por titleId: la enlazada en switch_titles o Switch/<nombre de Nintendo> (y se enlaza). Prueba folder_follows_the_link_or_the_name"
+              "result": "Carpeta por titleId: la enlazada en switch_titles o Switch/<nombre de Nintendo> (y se enlaza). Prueba folder_follows_the_link_or_the_name",
+              "commits": [
+                "f3580978d7a2b68f6dd7967cd2f77b4d6cf7d16d"
+              ]
             },
             {
               "id": "ÁDN-9",
@@ -3324,7 +3327,8 @@
               "updated": "2026-12-04T23:02:10+01:00",
               "result": "Hilo album-sync: primera vuelta al minuto y cada hora con «Traer las capturas solas»; Traer ahora; una a la vez; Retry-After guardado en meta",
               "commits": [
-                "38ccd989a40fefa32f4c78073d47d56b0cabbe48"
+                "38ccd989a40fefa32f4c78073d47d56b0cabbe48",
+                "f3580978d7a2b68f6dd7967cd2f77b4d6cf7d16d"
               ]
             },
             {
