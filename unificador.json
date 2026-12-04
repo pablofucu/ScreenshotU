@@ -7331,6 +7331,12 @@
       "by": "claude",
       "at": "2026-12-04T01:54:27+01:00",
       "ref": "ADL/Fluidez"
+    },
+    {
+      "text": "Arreglos de la tablet: asistente limpio con paso de accesibilidad, logo de arranque nuevo, X y apertura más rápida del menú, ficha bien encuadrada y menos carga",
+      "kind": "arreglo",
+      "by": "claude",
+      "at": "2026-12-04T01:54:42+01:00"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
