@@ -7930,7 +7930,7 @@
     }
   ],
   "next_ask": 28,
-  "next_tweak": 17,
+  "next_tweak": 18,
   "tweaks": [
     {
       "id": "R-1",
@@ -8074,6 +8074,15 @@
       "at": "2026-12-03T16:04:12+01:00",
       "commits": [
         "9f426bf21bdb6278fa7f8c99f745d14db19377c6"
+      ]
+    },
+    {
+      "id": "R-17",
+      "title": "El álbum de Nintendo vuelve a poder traer capturas: se actualiza la versión que pide nxapi",
+      "by": "claude",
+      "at": "2026-12-05T00:22:11+01:00",
+      "commits": [
+        "662954b800d8b3cb172d0fa5c6afe8575969073f"
       ]
     }
   ],
