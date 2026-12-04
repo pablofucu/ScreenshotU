@@ -962,6 +962,32 @@ svg.ch {
   opacity: .85;
 }
 
+.qx {
+  --r: 999px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  color: #fff;
+  cursor: pointer;
+}
+
+.qx svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.qx:hover,
+.qx:focus-visible {
+  border-color: rgba(255, 255, 255, .6);
+}
+
 .gridA {
   position: absolute;
   left: 80px;

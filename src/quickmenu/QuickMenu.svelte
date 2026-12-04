@@ -594,6 +594,10 @@
           <b>{clockTime}</b>
           <small>{clockDate}</small>
         </div>
+        <!-- Cerrar con un toque o un clic (desde la tablet por el streaming no hay botón B a mano). -->
+        <button type="button" class="glass qx" aria-label="Cerrar el menú" onclick={() => void triggerClose()}>
+          <svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
       </header>
 
       <main class="gridA">

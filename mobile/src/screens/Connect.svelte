@@ -12,7 +12,7 @@
   } from '../lib/source';
   import QrScan from '../components/QrScan.svelte';
 
-  type Step = 'pick' | 'wait' | 'stream' | 'done';
+  type Step = 'pick' | 'wait' | 'stream' | 'access' | 'done';
   interface Pc { id: string; name: string; host: string; port: number; version: string }
 
   const I = {
@@ -57,8 +57,16 @@
   let artUrl = '';
   let streamOk = $state(false);
 
-  const steps = $derived(['Elegir PC', 'Confirmar', ...(stream.tablet ? ['Streaming'] : []), 'Listo']);
-  const cur = $derived(step === 'pick' ? 1 : step === 'wait' ? 2 : step === 'stream' ? 3 : steps.length);
+  const steps = $derived(['Elegir PC', 'Confirmar', ...(stream.tablet ? ['Streaming', 'Botones'] : []), 'Listo']);
+  const cur = $derived(step === 'pick' ? 1 : step === 'wait' ? 2 : step === 'stream' ? 3 : step === 'access' ? 4 : steps.length);
+  /** Tras el streaming, la tablet pide activar el servicio de accesibilidad (captura y menú con el volumen) si falta. */
+  function afterStream() { step = stream.tablet && !stream.service ? 'access' : 'done'; }
+  // Al volver de los ajustes de Android se mira otra vez si el servicio ya está activado.
+  onMount(() => {
+    const again = () => { if (!document.hidden && step === 'access') void stream.refresh(); };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  });
 
   async function search() {
     searching = true;
@@ -255,7 +263,7 @@
           <button type="button" class="bigbtn main" onclick={() => { clearMsgs(); scanning = true; }} disabled={busy}><i class="bi">{@html I.qr}</i>Escanear QR</button>
           <div class="links">
             <button type="button" class="link" onclick={() => (manual = !manual)}><i class="si">{@html I.kbd}</i>Escribir dirección y billete</button>
-            <button type="button" class="link q" onclick={handleDemo} disabled={busy}><i class="si">{@html I.play}</i>Probar la demostración</button>
+            {#if !stream.tablet}<button type="button" class="link q" onclick={handleDemo} disabled={busy}><i class="si">{@html I.play}</i>Probar la demostración</button>{/if}
           </div>
           {#if manual}
             <form class="form" onsubmit={(e) => { e.preventDefault(); void submitManual(); }}>
@@ -305,12 +313,33 @@
           {#if sp === 'ready'}
             <button type="button" class="bigbtn main" onclick={() => openArtemis(true)}><i class="bi">{@html I.play}</i>Abrir Artemis</button>
           {:else if sp === 'opened'}
-            <button type="button" class="bigbtn main" onclick={() => (step = 'done')}>Continuar</button>
+            <button type="button" class="bigbtn main" onclick={afterStream}>Continuar</button>
           {:else if sp === 'manual'}
             <button type="button" class="bigbtn main" onclick={runStreamPair}><i class="bi">{@html I.refresh}</i>Reintentar</button>
             {#if stream.moonlight}<button type="button" class="link" onclick={() => openArtemis(false)}>Abrir Artemis</button>{/if}
           {/if}
-          <button type="button" class="link q" onclick={() => (step = 'done')}>Hacerlo después</button>
+          <button type="button" class="link q" onclick={afterStream}>Hacerlo después</button>
+        </div>
+
+      {:else if step === 'access'}
+        <h1>Activa los botones de volumen</h1>
+        <p class="lead">Con el servicio de accesibilidad del Visor, mientras juegas, volumen − hace una captura y volumen + abre el menú sobre el juego.</p>
+        <div class="todo glass-in">
+          <div class:ok={stream.service} class:wait={!stream.service}><i class="si">{@html stream.service ? I.check : I.key}</i>{stream.service ? 'Servicio activado' : 'Servicio sin activar'}</div>
+        </div>
+        {#if !stream.service}
+          <div class="tipcard glass-in">
+            <span class="tile"><i class="bi">{@html I.key}</i></span>
+            <div><b>Cómo activarlo</b><p>En Accesibilidad, entra en «Aplicaciones descargadas» (o «Servicios instalados»), toca «Visor» y actívalo. Después vuelve aquí.</p></div>
+          </div>
+        {/if}
+        <div class="foot">
+          {#if stream.service}
+            <button type="button" class="bigbtn main" onclick={() => (step = 'done')}>Continuar</button>
+          {:else}
+            <button type="button" class="bigbtn main" onclick={() => stream.openService()}><i class="bi">{@html I.key}</i>Abrir Accesibilidad</button>
+            <button type="button" class="link q" onclick={() => (step = 'done')}>Hacerlo después</button>
+          {/if}
         </div>
 
       {:else}

@@ -87,7 +87,7 @@
 
 <div class="bg">{@html bg}</div>
 
-{#if app.route.v !== 'viewer'}
+{#if app.server && app.route.v !== 'viewer'}
   <TopBar title={header.title} sub={header.sub} />
 {/if}
 
@@ -128,7 +128,7 @@
   {/if}
 </div>
 
-{#if app.route.v !== 'viewer'}
+{#if app.server && app.route.v !== 'viewer'}
   <TabBar />
 {/if}
 

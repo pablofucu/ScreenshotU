@@ -203,7 +203,7 @@
   </div>
 
   {#if T.launchable}
-    <div class="glass play fx" class:f={app.focus === 'play'} class:on={playing} data-k="play" data-act="play">
+    <div class="glass play fx" class:f={app.focus === 'play'} class:on={playing} class:long={playing && canResume(T?.gameId)} data-k="play" data-act="play">
       <div class="face">
         <span class="pi">{@html ICON.play}</span>
         <span><b>{playing ? (canResume(T?.gameId) ? 'Volver a la partida' : 'Jugando') : 'Jugar'}</b><small>{playing ? `Sesión ${sess}` : via}</small></span>

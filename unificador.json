@@ -5857,6 +5857,277 @@
           }
         }
       ]
+    },
+    {
+      "key": "ADL",
+      "name": "Arreglos de la tablet",
+      "goal": "Pulir lo que se nota al usar la tablet a diario",
+      "icon": "📱",
+      "color": 5,
+      "created": "2026-12-04T01:39:32+01:00",
+      "by": "claude",
+      "next_id": 10,
+      "phases": [
+        {
+          "name": "Asistente",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADL-1",
+              "title": "Asistente sin restos de la interfaz del móvil",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:39:36+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:18+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Sin servidor, el móvil y la tablet ya no enseñan la barra superior ni las pestañas; la demostración se oculta en la tablet. Visto en el navegador a 1280x800."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T01:54:18+01:00",
+              "result": "Sin servidor, el móvil y la tablet ya no enseñan la barra superior ni las pestañas; la demostración se oculta en la tablet. Visto en el navegador a 1280x800."
+            },
+            {
+              "id": "ADL-2",
+              "title": "Paso para activar la accesibilidad",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:19+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:23+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Paso «Botones» tras el streaming si el servicio de accesibilidad está apagado: botón que abre Accesibilidad, se vuelve a mirar al volver. npm run check limpio."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T01:54:23+01:00",
+              "result": "Paso «Botones» tras el streaming si el servicio de accesibilidad está apagado: botón que abre Accesibilidad, se vuelve a mirar al volver. npm run check limpio."
+            },
+            {
+              "id": "ADL-3",
+              "title": "Pantalla de arranque con el logo nuevo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:19+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:24+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "La pantalla de arranque era la imagen por defecto de Capacitor; ahora es un dibujable con el icono nuevo sobre el fondo claro. assembleDebug compila."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T01:54:24+01:00",
+              "result": "La pantalla de arranque era la imagen por defecto de Capacitor; ahora es un dibujable con el icono nuevo sobre el fondo claro. assembleDebug compila."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T01:54:24+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Menú sobre el juego",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADL-4",
+              "title": "Botón para cerrar el menú",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:20+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:24+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Botón X redondo arriba a la derecha del overlay del PC (el que se ve por el streaming al pulsar volumen +). Visto en quickmenu.html?mock."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T01:54:24+01:00",
+              "result": "Botón X redondo arriba a la derecha del overlay del PC (el que se ve por el streaming al pulsar volumen +). Visto en quickmenu.html?mock."
+            },
+            {
+              "id": "ADL-5",
+              "title": "Abrir el menú más rápido",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:20+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:25+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "El registro daba 2,4 s: 1,4 s en pasar la foto 2560x1600 a JPEG en la versión debug. Reducción previa por bloques 2x2 y dependencias optimizadas en debug. Prueba nueva en visor-core, verde."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T01:54:25+01:00",
+              "result": "El registro daba 2,4 s: 1,4 s en pasar la foto 2560x1600 a JPEG en la versión debug. Reducción previa por bloques 2x2 y dependencias optimizadas en debug. Prueba nueva en visor-core, verde."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T01:54:25+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Ficha del juego",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADL-6",
+              "title": "Logos de la ficha centrados",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:21+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:25+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "El logo se anclaba al borde de abajo del lienzo (720 en el PC, 800 en la tablet) y bajaba 80 px; ahora se calcula con --stage-h. Visto en ?mock&tablet."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T01:54:25+01:00",
+              "result": "El logo se anclaba al borde de abajo del lienzo (720 en el PC, 800 en la tablet) y bajaba 80 px; ahora se calcula con --stage-h. Visto en ?mock&tablet."
+            },
+            {
+              "id": "ADL-7",
+              "title": "Texto de Volver a la partida que quepa",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:22+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:26+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "«Volver a la partida» a 25 px en dos líneas dentro del botón; comprobado en el navegador sin desbordar."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T01:54:26+01:00",
+              "result": "«Volver a la partida» a 25 px en dos líneas dentro del botón; comprobado en el navegador sin desbordar."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T01:54:26+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Fluidez",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADL-8",
+              "title": "Animaciones ligeras en la tablet",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:22+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:26+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Tablet: fuera las formas difuminadas del fondo, las animaciones en bucle y la animación del logo de Inicio."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T01:54:26+01:00",
+              "result": "Tablet: fuera las formas difuminadas del fondo, las animaciones en bucle y la animación del logo de Inicio."
+            },
+            {
+              "id": "ADL-9",
+              "title": "Comprobar en el navegador a 1280x800",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T01:54:23+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T01:54:27+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Inicio, ficha y menú vistos a 1280x800 con ?mock&tablet; sin errores en consola."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-04T01:54:27+01:00",
+              "result": "Inicio, ficha y menú vistos a 1280x800 con ?mock&tablet; sin errores en consola."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T01:54:27+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -7032,6 +7303,34 @@
       "by": "claude",
       "at": "2026-12-03T19:25:41+01:00",
       "ref": "LN/Logo animado"
+    },
+    {
+      "text": "📱 Arreglos de la tablet: Asistente",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T01:54:24+01:00",
+      "ref": "ADL/Asistente"
+    },
+    {
+      "text": "📱 Arreglos de la tablet: Menú sobre el juego",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T01:54:25+01:00",
+      "ref": "ADL/Menú sobre el juego"
+    },
+    {
+      "text": "📱 Arreglos de la tablet: Ficha del juego",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T01:54:26+01:00",
+      "ref": "ADL/Ficha del juego"
+    },
+    {
+      "text": "📱 Arreglos de la tablet: Fluidez",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T01:54:27+01:00",
+      "ref": "ADL/Fluidez"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

@@ -386,7 +386,7 @@ button.srow,button.scat{width:100%}
 .banner .face .hfb{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(16px) brightness(.55) saturate(1.25);transform:scale(1.3)}
 .banner .face .hfb.plain{filter:none;transform:none;background:linear-gradient(150deg,color-mix(in srgb,var(--acc) 55%,#1b2030),color-mix(in srgb,var(--acc) 30%,#0e1220))}
 .banner .face .bshade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,10,18,.38),rgba(8,10,18,0) 48%);pointer-events:none}
-.dlogo{position:absolute;left:100px;bottom:366px;max-width:440px;max-height:112px;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5));z-index:5;pointer-events:none}
+.dlogo{position:absolute;left:100px;bottom:calc(var(--stage-h) - 354px);max-width:440px;max-height:112px;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5));z-index:5;pointer-events:none}
 .dlogo.txt{font-size:54px;font-weight:800;color:var(--on);text-shadow:0 4px 16px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.5);max-width:600px;max-height:none;line-height:1.08;filter:none;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .dlogo.txt.sm{font-size:40px}
 .dcover{left:1016px;top:88px;width:200px;height:280px;--r:26px;--bw:9px;z-index:4}
@@ -396,6 +396,7 @@ button.srow,button.scat{width:100%}
 .play .pi svg{width:22px;height:22px;margin-left:3px}
 .play .pi svg path{fill:var(--f1)}
 .play b{font-size:34px;font-weight:800;display:block;line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.2)}
+.play.long b{font-size:25px;line-height:1.08}
 .play small{font-size:var(--t-m);font-weight:600;opacity:.92;white-space:nowrap;font-variant-numeric:tabular-nums}
 .play.on .pi{animation:pulse 1.1s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(.86)}}
@@ -1048,6 +1049,14 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .tablet .glass{transition:transform .24s var(--e-bounce),background .24s ease}
 .tablet .bg-layer{transition:none;transform:none!important}
 .tablet .glass.f::after{animation:none}
+/* Fluidez en la tablet: sin las formas difuminadas del fondo (filter:blur caro en el WebView de Android), sin
+   animaciones en bucle y con el logo de Inicio ya montado. */
+.tablet .bg-ghosts,.tablet .bg-bokeh{display:none}
+.tablet .bg-layer{will-change:auto}
+.tablet .blob{transition:none}
+.tablet .caret,.tablet .rplaying i,.tablet .play.on .pi,.tablet .tcov>.ring,.tablet .ccover>.ring,.tablet .tcov>.halo,.tablet .ccover>.halo{animation:none!important}
+.tablet .logo *{animation:none!important}
+.tablet .logo .flash{opacity:0}
 .tablet .ccover:not(.f){transform:none}
 .tablet .scrim{background-color:rgba(20,26,36,.55)}
 .tablet #stage[data-theme=dark] .scrim{background-color:rgba(0,0,0,.68)}

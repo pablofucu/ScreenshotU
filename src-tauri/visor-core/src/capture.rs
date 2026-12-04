@@ -146,10 +146,16 @@ pub fn rgba_to_jpeg(width: u32, height: u32, rgba: &[u8], max_w: u32, quality: u
     if width == 0 || height == 0 || rgba.len() != width as usize * height as usize * 4 {
         anyhow::bail!("tamano de imagen incoherente");
     }
-    let mut rgb = Vec::with_capacity(rgba.len() / 4 * 3);
-    for p in rgba.chunks_exact(4) {
-        rgb.extend_from_slice(&p[0..3]);
-    }
+    // Antes del redimensionado fino, una reduccion entera por promedio de bloques k x k (barata) mientras se quita
+    // el canal alfa: una foto de 2560 px para 960 se reduce primero a 1280. Era casi todo el tiempo de abrir el menu.
+    let k = if max_w > 0 { (width / max_w).max(1) } else { 1 };
+    let (width, height, rgb) = if k > 1 { box_shrink(width, height, rgba, k) } else {
+        let mut rgb = Vec::with_capacity(rgba.len() / 4 * 3);
+        for p in rgba.chunks_exact(4) {
+            rgb.extend_from_slice(&p[0..3]);
+        }
+        (width, height, rgb)
+    };
     let img = image::RgbImage::from_raw(width, height, rgb).context("imagen incoherente")?;
     let img = if width > max_w && max_w > 0 {
         let h = ((height as u64 * max_w as u64) / width as u64).max(1) as u32;
@@ -160,6 +166,30 @@ pub fn rgba_to_jpeg(width: u32, height: u32, rgba: &[u8], max_w: u32, quality: u
     let mut out = Vec::new();
     JpegEncoder::new_with_quality(&mut out, quality).encode_image(&img)?;
     Ok(out)
+}
+
+/// RGBA -> RGB reducido `k` veces en cada lado, promediando cada bloque k x k (los bordes que sobran se descartan).
+fn box_shrink(width: u32, height: u32, rgba: &[u8], k: u32) -> (u32, u32, Vec<u8>) {
+    let (w2, h2) = ((width / k).max(1), (height / k).max(1));
+    let (k, w) = (k as usize, width as usize);
+    let n = (k * k) as u32;
+    let mut out = Vec::with_capacity(w2 as usize * h2 as usize * 3);
+    let mut acc = vec![0u32; w2 as usize * 3];
+    for by in 0..h2 as usize {
+        acc.iter_mut().for_each(|a| *a = 0);
+        for y in by * k..(by * k + k).min(height as usize) {
+            let row = &rgba[y * w * 4..(y + 1) * w * 4];
+            for (bx, a) in acc.chunks_exact_mut(3).enumerate() {
+                for p in row[bx * k * 4..(bx * k + k) * 4].chunks_exact(4) {
+                    a[0] += p[0] as u32;
+                    a[1] += p[1] as u32;
+                    a[2] += p[2] as u32;
+                }
+            }
+        }
+        out.extend(acc.iter().map(|a| (a / n) as u8));
+    }
+    (w2, h2, out)
 }
 
 /// Base64 estandar (con relleno), para mandar imagenes pequenas a una webview como `data:` URL.
@@ -588,6 +618,21 @@ mod tests {
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
         let j2 = rgba_to_jpeg(w, h, &px, 960, 80).unwrap();
         assert_eq!(image::load_from_memory(&j2).unwrap().width(), 400); // no se agranda
+    }
+
+    #[test]
+    fn jpeg_grande_reducido_por_bloques() {
+        // 2560x1600 a 960: primero bloques 2x2 (1280x800) y despues el redimensionado fino; el color se conserva.
+        let (w, h) = (2560u32, 1600u32);
+        let px: Vec<u8> = (0..w * h).flat_map(|_| [200u8, 100, 40, 255]).collect();
+        let img = image::load_from_memory(&rgba_to_jpeg(w, h, &px, 960, 90).unwrap()).unwrap().to_rgb8();
+        assert_eq!(img.dimensions(), (960, 600));
+        let c = img.get_pixel(480, 300).0;
+        assert!(c[0].abs_diff(200) < 6 && c[1].abs_diff(100) < 6 && c[2].abs_diff(40) < 6, "{c:?}");
+        // Bloques: la media de un 2x2 blanco/negro es gris medio.
+        let (rgb_w, rgb_h, rgb) = box_shrink(4, 2, &[255, 255, 255, 255, 0, 0, 0, 255, 9, 9, 9, 255, 9, 9, 9, 255, 255, 255, 255, 255, 0, 0, 0, 255, 9, 9, 9, 255, 9, 9, 9, 255], 2);
+        assert_eq!((rgb_w, rgb_h), (2, 1));
+        assert_eq!(rgb, vec![127, 127, 127, 9, 9, 9]);
     }
 
     fn at() -> NaiveDateTime {
