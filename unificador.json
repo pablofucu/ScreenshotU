@@ -8086,7 +8086,14 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "El álbum de Nintendo vuelve a traer las capturas",
+      "kind": "arreglo",
+      "by": "claude",
+      "at": "2026-12-05T00:23:31+01:00"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
