@@ -18,7 +18,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use visor_core::capture::unique_path;
 use visor_core::db::data as dbd;
 use visor_core::games::resolve_folder;
-use visor_core::nintendo::album::{self, MediaItem, MAX_DOWNLOAD_BYTES, SYNC_EVERY};
+use visor_core::nintendo::album::{self, MediaItem, CHECK_EVERY, MAX_DOWNLOAD_BYTES};
 use visor_core::nintendo::{store, FIRST_SYNC_DELAY, SWITCH_PLATFORM};
 use visor_core::relpath;
 
@@ -124,12 +124,14 @@ fn sync_once(app: &AppHandle) -> Result<Synced, AlbumError> {
         coral::media_list(&mut nx)?
     };
     let seen = db.with(album::seen_ids).map_err(|e| AlbumError::Transient(e.to_string()))?;
+    // Fichas y carpetas de Switch, para llevar cada captura a su juego aunque el titulo no este enlazado.
+    let candidates = super::import::switch_candidates(&state).map_err(AlbumError::Transient)?;
     let sel = album::select_new(&items, &seen, now);
     let plat_dir = root.join(visor_core::games::resolve_folder(&root, &platform_folder));
     let mut out = Synced { new: 0, folders: Vec::new(), error: None };
     for m in &sel.fetch {
         let title = m.nx_id.as_deref().and_then(|id| db.with(|c| store::title_get(c, id)).ok().flatten());
-        let target = album::target_folder(title.as_ref(), &m.app_name);
+        let target = album::target_folder(title.as_ref(), m.nx_id.as_deref(), &m.app_name, &candidates);
         let folder = resolve_folder(&plat_dir, &target.folder);
         let dir = plat_dir.join(&folder);
         // Una captura que falla no para las demas: se apunta el error y se prueba en la siguiente vuelta.
@@ -147,7 +149,7 @@ fn sync_once(app: &AppHandle) -> Result<Synced, AlbumError> {
             album::mark_fetched(c, m, &rel, now_ms())?;
             if target.link {
                 if let Some(id) = &m.nx_id {
-                    store::title_set_link(c, id, None, Some(&folder))?;
+                    store::title_set_link(c, id, target.game_id.as_deref(), Some(&folder))?;
                 }
             }
             Ok::<_, anyhow::Error>(())
@@ -170,8 +172,10 @@ fn sync_once(app: &AppHandle) -> Result<Synced, AlbumError> {
 
 /// Vuelta con su registro: guarda el error (y la espera pedida) en `meta` y avisa a la interfaz.
 fn run(app: &AppHandle) -> Synced {
-    let r = catch_unwind(AssertUnwindSafe(|| sync_once(app))).unwrap_or_else(|_| Err(AlbumError::Transient("fallo interno".into())));
     let db = app.state::<AppState>().db.clone();
+    // El dia se cuenta desde el ultimo intento: si falla no se insiste cada hora (nxapi no quiere reintentos).
+    let _ = db.with(|c| dbd::meta_set(c, "album.last_try_ms", &now_ms().to_string()));
+    let r = catch_unwind(AssertUnwindSafe(|| sync_once(app))).unwrap_or_else(|_| Err(AlbumError::Transient("fallo interno".into())));
     let ev = match r {
         Ok(s) => s,
         Err(e) => {
@@ -191,7 +195,8 @@ fn run(app: &AppHandle) -> Synced {
     ev
 }
 
-/// Hilo: primera vuelta al minuto de abrir y luego cada hora, solo con «Traer las capturas solas».
+/// Hilo: se despierta al minuto de abrir y luego cada hora; con «Traer las capturas solas» trae el album
+/// una vez al dia (si el ultimo intento fue hace 24 h o mas). «Traer ahora» siempre trae.
 pub fn spawn(app: AppHandle) {
     let (tx, rx) = mpsc::channel::<()>();
     *sender().lock().unwrap() = Some(tx);
@@ -204,9 +209,11 @@ pub fn spawn(app: AppHandle) {
                 Err(RecvTimeoutError::Disconnected) => return,
             };
             while rx.try_recv().is_ok() {}
-            wait = SYNC_EVERY;
-            let auto = app.state::<AppState>().config.lock().unwrap().nintendo_album_auto;
-            if (manual || auto) && is_connected() {
+            wait = CHECK_EVERY;
+            let state = app.state::<AppState>();
+            let auto = state.config.lock().unwrap().nintendo_album_auto;
+            let last_try = state.db.with(|c| dbd::meta_get(c, "album.last_try_ms")).ok().flatten().and_then(|s| s.parse::<i64>().ok());
+            if (manual || (auto && album::is_due(last_try, now_ms()))) && is_connected() {
                 run(&app);
             }
         }

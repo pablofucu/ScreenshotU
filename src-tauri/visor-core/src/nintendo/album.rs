@@ -14,9 +14,10 @@ use rusqlite::{params, Connection};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use super::link::{propose, Candidate};
 use super::normalize_title_id;
 use super::store::SwitchTitle;
-use crate::games::sanitize_folder_name;
+use crate::games::{norm_key, sanitize_folder_name};
 
 /* ------------------------------------------------------------------ */
 /* Servicios                                                            */
@@ -40,8 +41,15 @@ pub fn nxapi_user_agent(version: &str) -> String {
     format!("VisorCapturas/{version} (+https://github.com/pablofucu/ScreenshotU)")
 }
 
-/// Cada cuanto se mira el album si la persona lo permite.
-pub const SYNC_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+/// Cada cuanto se despierta el hilo para ver si toca (no pide nada si no toca).
+pub const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+/// Una vuelta automatica al dia: el album guarda 30 dias, asi que basta y se pide lo minimo a nxapi.
+pub const SYNC_EVERY_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// Toca traer el album solo: nunca se ha intentado o hace un dia del ultimo intento.
+pub fn is_due(last_try_ms: Option<i64>, now_ms: i64) -> bool {
+    last_try_ms.is_none_or(|t| now_ms - t >= SYNC_EVERY_MS)
+}
 /// Tope de lo que se acepta bajar por captura (NSO-Album-Sync usa el mismo).
 pub const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -217,23 +225,61 @@ pub fn select_new(items: &[MediaItem], seen: &HashSet<String>, now_ms: i64) -> S
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub folder: String,
-    /// El titulo existe en `switch_titles` sin enlace: hay que enlazarlo a `folder`.
+    /// Ficha de la biblioteca a la que corresponde, si se ha encontrado.
+    pub game_id: Option<String>,
+    /// Enlazar el titulo de `switch_titles` a esta carpeta (y ficha): existe, no esta ignorado ni enlazado.
     pub link: bool,
 }
 
-/// Si el titulo ya esta enlazado se usa su carpeta; si no, una con el nombre que da Nintendo
-/// (y se enlaza, si el titulo existe y no esta ignorado). Sin titulo ni nombre: «Nintendo Switch».
-pub fn target_folder(title: Option<&SwitchTitle>, app_name: &str) -> Target {
-    if let Some(folder) = title.and_then(|t| t.folder.as_deref()).filter(|f| !f.trim().is_empty()) {
-        return Target { folder: folder.to_string(), link: false };
+/// A que carpeta va una captura, en este orden:
+/// 1. el titulo ya enlazado (por su id de Nintendo) a una ficha o carpeta: esa;
+/// 2. una ficha o carpeta de Switch con el mismo nombre (el mismo emparejado que «Importar juegos»): esa, y se
+///    enlaza el titulo; si solo coincide el nombre base («… Switch 2 Edition») se usa sin enlazar, para que lo
+///    confirme la persona al importar;
+/// 3. si no hay ninguna, una carpeta nueva con el nombre que da Nintendo (y se enlaza el titulo).
+pub fn target_folder(title: Option<&SwitchTitle>, nx_id: Option<&str>, app_name: &str, candidates: &[Candidate]) -> Target {
+    if let Some(t) = title {
+        if let Some(folder) = t.folder.as_deref().filter(|f| !f.trim().is_empty()) {
+            return Target { folder: folder.to_string(), game_id: t.game_id.clone(), link: false };
+        }
     }
     let name = if !app_name.trim().is_empty() {
-        app_name
+        app_name.trim()
     } else {
         title.map(|t| t.name.as_str()).filter(|n| !n.trim().is_empty()).unwrap_or("Nintendo Switch")
     };
-    let link = title.is_some_and(|t| !t.ignored && t.game_id.is_none());
-    Target { folder: sanitize_folder_name(name), link }
+    let linkable = title.is_some_and(|t| !t.ignored && t.game_id.is_none());
+    // Se prueba el nombre del album y, si es otro, el del historial.
+    let mut names = vec![name.to_string()];
+    if let Some(t) = title {
+        if norm_key(&t.name) != norm_key(name) && !t.name.trim().is_empty() {
+            names.push(t.name.clone());
+        }
+    }
+    for n in &names {
+        let probe = SwitchTitle {
+            nx_id: nx_id.unwrap_or("").to_string(),
+            name: n.clone(),
+            image_url: None,
+            device_type: None,
+            first_played_ms: None,
+            last_played_ms: None,
+            total_minutes: 0,
+            history_ms: None,
+            game_id: None,
+            folder: None,
+            ignored: false,
+            seen_ms: 0,
+        };
+        let p = propose(&[probe], candidates);
+        if let Some(l) = p.enlazados.first() {
+            return Target { folder: l.folder.clone(), game_id: l.game_id.clone(), link: linkable };
+        }
+        if let Some(c) = p.dudosos.first().and_then(|d| d.options.first()) {
+            return Target { folder: c.folder.clone(), game_id: c.game_id.clone(), link: false };
+        }
+    }
+    Target { folder: sanitize_folder_name(name), game_id: None, link: linkable }
 }
 
 /// `Carpeta_AAAA-MM-DD_HH-MM-SS.jpg` en hora local, como el importador.
@@ -376,17 +422,55 @@ mod tests {
         }
     }
 
+    fn cand(game_id: Option<&str>, folder: &str, name: &str) -> Candidate {
+        Candidate { game_id: game_id.map(Into::into), folder: folder.into(), name: name.into() }
+    }
+
     #[test]
-    fn folder_follows_the_link_or_the_name() {
+    fn folder_follows_the_link_first() {
         let linked = title(Some("MK World"), Some("g1"), false);
-        assert_eq!(target_folder(Some(&linked), "Mario Kart World"), Target { folder: "MK World".into(), link: false });
+        let cands = [cand(Some("g2"), "Mario Kart World", "Mario Kart World")];
+        let t = target_folder(Some(&linked), Some("0100F2C0115B6000"), "Mario Kart World", &cands);
+        assert_eq!(t, Target { folder: "MK World".into(), game_id: Some("g1".into()), link: false }, "el enlace por id gana al nombre");
+    }
+
+    #[test]
+    fn unlinked_titles_find_the_existing_game_by_name() {
         let free = title(None, None, false);
-        assert_eq!(target_folder(Some(&free), "Zelda: Echoes"), Target { folder: "Zelda - Echoes".into(), link: true });
+        // Ficha con otro nombre de carpeta pero el mismo nombre de juego.
+        let cands = [cand(Some("g7"), "MKW", "Mario Kart World"), cand(None, "Kirby", "Kirby")];
+        assert_eq!(
+            target_folder(Some(&free), Some("0100F2C0115B6000"), "Mario Kart World", &cands),
+            Target { folder: "MKW".into(), game_id: Some("g7".into()), link: true }
+        );
+        // Sin titulo en el historial tambien encuentra la carpeta suelta, pero no hay nada que enlazar.
+        assert_eq!(target_folder(None, None, "KIRBY", &cands), Target { folder: "Kirby".into(), game_id: None, link: false });
+        // Solo el nombre base: se usa la ficha, sin enlazar (lo confirma la persona al importar).
+        let base = [cand(Some("g9"), "Zelda BotW", "The Legend of Zelda: Breath of the Wild")];
+        let t = target_folder(Some(&free), None, "The Legend of Zelda: Breath of the Wild – Nintendo Switch 2 Edition", &base);
+        assert_eq!((t.folder.as_str(), t.link), ("Zelda BotW", false));
+        // El nombre del historial sirve si el del album no coincide.
+        let mut hist = title(None, None, false);
+        hist.name = "Kirby".into();
+        assert_eq!(target_folder(Some(&hist), None, "Kirby y la tierra olvidada", &cands).folder, "Kirby");
+    }
+
+    #[test]
+    fn without_a_match_a_new_folder_is_named_by_nintendo() {
+        let free = title(None, None, false);
+        assert_eq!(target_folder(Some(&free), None, "Zelda: Echoes", &[]), Target { folder: "Zelda - Echoes".into(), game_id: None, link: true });
         let ignored = title(None, None, true);
-        assert!(!target_folder(Some(&ignored), "X").link, "un titulo ignorado no se enlaza");
-        assert_eq!(target_folder(None, "Kirby"), Target { folder: "Kirby".into(), link: false });
-        assert_eq!(target_folder(None, "  ").folder, "Nintendo Switch");
-        assert_eq!(target_folder(Some(&free), "").folder, "Mario Kart World", "sin nombre usa el del historial");
+        assert!(!target_folder(Some(&ignored), None, "X", &[]).link, "un titulo ignorado no se enlaza");
+        assert_eq!(target_folder(None, None, "  ", &[]).folder, "Nintendo Switch");
+        assert_eq!(target_folder(Some(&free), None, "", &[]).folder, "Mario Kart World", "sin nombre usa el del historial");
+    }
+
+    #[test]
+    fn syncs_once_a_day() {
+        let day = SYNC_EVERY_MS;
+        assert!(is_due(None, 5), "nunca traido: toca");
+        assert!(!is_due(Some(1_000), 1_000 + day - 1));
+        assert!(is_due(Some(1_000), 1_000 + day));
     }
 
     #[test]

@@ -101,7 +101,7 @@ export function albumAccountRow() {
   if (!s.hasSecret) return { l: 'Álbum de la Switch 2', v: 'Falta la clave', d: 'Primero guarda la clave de nxapi (la fila de abajo). Después, A aquí abre el inicio de sesión de Nintendo.' };
   const v = al.busy ? 'Conectando… (A abre otra vez la ventana)' : s.connected && al.confirm ? 'Pulsa A otra vez para desconectar' : s.connected ? 'Conectado' : 'Sin conectar';
   const d = s.connected
-    ? 'Las capturas que tu Switch 2 sube al álbum de la app Nintendo Switch Online se bajan a la carpeta de su juego, dentro de Switch, con su fecha. Nintendo las guarda 30 días. Pulsa A dos veces para desconectar: se borran los permisos de este PC y las capturas ya bajadas se quedan.'
+    ? 'Las capturas que tu Switch 2 sube al álbum de la app Nintendo Switch Online se bajan a la carpeta de su juego, dentro de Switch, con su fecha: la del juego enlazado o, si no lo está, la ficha o carpeta con el mismo nombre. Nintendo las guarda 30 días. Pulsa A dos veces para desconectar: se borran los permisos de este PC y las capturas ya bajadas se quedan.'
     : 'Pulsa A para iniciar sesión en una ventana propia con la cuenta de la Switch 2. Es un inicio de sesión aparte del historial de juego; tu contraseña no pasa por la app. ' + `Servicio externo: ${NXAPI_URL}.`;
   return { l: 'Álbum de la Switch 2', v, d };
 }
@@ -118,7 +118,7 @@ export function albumAutoRow() {
   return {
     l: 'Traer las capturas solas',
     v: app.config.nintendoAlbumAuto ? 'Sí' : 'No',
-    d: 'Mira el álbum al abrir el visor y luego cada hora, de una petición en una, y baja solo lo nuevo. Con No, solo se trae cuando pulsas «Traer ahora».',
+    d: 'Una vez al día (al abrir el visor si hace un día de la última vez, o mientras está abierto) mira el álbum y baja solo lo nuevo. El álbum guarda 30 días, así que basta. Con No, solo se trae cuando pulsas «Traer ahora».',
   };
 }
 

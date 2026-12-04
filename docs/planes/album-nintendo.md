@@ -21,15 +21,17 @@ Propuestas en este plan (se confirman con la persona en el chat del 3-dic):
 
 - **D1. Solo imágenes.** La biblioteca solo enseña png/jpg/webp; los vídeos se saltan y se cuentan en el estado
   («3 vídeos no se bajan»).
-- **D2. Juego sin carpeta.** Si el `titleId` ya está vinculado en `switch_titles` (game_id/folder), va a esa carpeta.
-  Si no, se crea `Switch/<appName>` con el nombre que da Nintendo (limpio para Windows) y se vincula el título a esa
-  carpeta, para que el tiempo de juego y las capturas acaben juntos.
+- **D2. Juego de cada captura** (4-dic). Por orden: el título ya enlazado por su id en `switch_titles`; si no, la ficha o
+  carpeta de Switch con el mismo nombre (mismo emparejado que «Importar juegos», con el nombre del álbum y el del
+  historial), que se enlaza; si solo coincide el nombre base («… Switch 2 Edition») se usa sin enlazar; si no hay
+  ninguna, `Switch/<appName>` y se enlaza.
 - **D3. Nombres.** Los del importador: `<Carpeta>_AAAA-MM-DD_HH-MM-SS.jpg` en hora local, y la fecha de captura como fecha
   de modificación. Así `parse_date_from_filename` la lee igual que el resto.
 - **D4. Sin duplicados por id.** Se apunta el `id` de cada captura de Nintendo en una tabla nueva; lo ya apuntado no se
   vuelve a bajar aunque se mueva o se borre el fichero (si la persona borra una captura, no reaparece).
-- **D5. Ritmo.** Al abrir la app y cada hora, solo si la persona ha activado «Traer las capturas solas». Siempre de una en
-  una, sin reintentos (salvo `Retry-After`). Botón «Traer ahora» en Ajustes.
+- **D5. Ritmo** (4-dic, lo pidió la persona). Una vez al día, solo con «Traer las capturas solas»: el hilo mira cada
+  hora si han pasado 24 h desde el último intento (si falla no insiste hasta el día siguiente). Siempre de una en una,
+  sin reintentos (salvo `Retry-After`). «Traer ahora» en Ajustes trae cuando se pulsa.
 
 ## Cómo encaja en el código
 
