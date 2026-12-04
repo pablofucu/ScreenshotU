@@ -2668,9 +2668,11 @@ export function onScreenClick(e: MouseEvent) {
   // Con el desplegable de audio abierto, un clic fuera solo lo cierra (no activa lo que haya debajo).
   if (app.audioMenu) { if (!t.closest('.aud')) closeAudioMenu(); return; }
   const f = t.closest<HTMLElement>('.fx');
-  if (f) { setFocus(f.dataset.k!); activate(f.dataset.act); return; }
   const h = t.closest<HTMLElement>('[data-hact]');
-  if (h?.dataset.hact) { cmd(h.dataset.hact); return; }
+  // Una orden dentro de un elemento enfocable (las flechas del periodo en Estadísticas) gana a la del elemento:
+  // si no, tocar la flecha solo lo enfocaba y en la tablet no había forma de cambiar de semana.
+  if (h?.dataset.hact && (!f || f.contains(h))) { if (f) setFocus(f.dataset.k!); cmd(h.dataset.hact); return; }
+  if (f) { setFocus(f.dataset.k!); activate(f.dataset.act); return; }
   const th = t.closest<HTMLElement>('.vthumb');
   if (th) { jumpViewer(+th.dataset.vi!); wake(); return; }
   // Visor: clic en el tercio izquierdo/derecho = anterior/siguiente sin ir a las flechas.

@@ -119,7 +119,7 @@
 </script>
 
 <!-- `cpane` da a las tarjetas el estilo de los chips de Estadísticas (chips.css); aquí no hay desplazamiento. -->
-<div class="sw cpane">
+<div class="wkp cpane">
   <nav class="rail glass">
     <div class="rh">Categoría</div>
     {#each rail as r, i (r.pi)}
@@ -196,7 +196,7 @@
 
 <style>
   /* Lienzo 1280×720: riel de 248 px y, a su derecha, el bloque grande arriba y dos paneles debajo. */
-  .sw{position:absolute;left:48px;right:48px;top:144px;bottom:64px;padding:0;transition:none;display:grid;grid-template-columns:248px 1fr;gap:var(--s-4)}
+  .wkp{position:absolute;left:48px;right:48px;top:144px;bottom:64px;padding:0;transition:none;display:grid;grid-template-columns:248px 1fr;gap:var(--s-4)}
 
   /* Riel de categorías */
   .rail{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r-m);overflow:hidden;min-height:0}

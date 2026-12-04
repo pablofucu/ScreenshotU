@@ -6128,6 +6128,172 @@
           }
         }
       ]
+    },
+    {
+      "key": "EL",
+      "name": "Estadísticas legibles",
+      "goal": "Que Semana y Terminados se entiendan en el PC y en la tablet",
+      "icon": "📊",
+      "color": 6,
+      "created": "2026-12-04T01:55:10+01:00",
+      "by": "claude",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Diagnóstico",
+          "icon": "",
+          "steps": [
+            {
+              "id": "EL-1",
+              "title": "Ver Semana y Terminados en PC y tablet",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T02:01:00+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T02:01:02+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Con la demo a 1280x720 y 1280x800: barras de 18 px pegadas a la izquierda, Terminados con carátulas de tamaños distintos, flechas táctiles que no hacían nada o cambiaban de pestaña."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-04T02:01:02+01:00",
+              "result": "Con la demo a 1280x720 y 1280x800: barras de 18 px pegadas a la izquierda, Terminados con carátulas de tamaños distintos, flechas táctiles que no hacían nada o cambiaban de pestaña."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T02:01:02+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Arreglos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "EL-2",
+              "title": "Barras de Semana bien puestas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T02:01:01+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T02:01:03+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "El panel de Semana se llamaba .sw, igual que las muestras de color (.sw i{width:18px}); renombrado a .wkp. Barras enteras y apiladas."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T02:01:03+01:00",
+              "result": "El panel de Semana se llamaba .sw, igual que las muestras de color (.sw i{width:18px}); renombrado a .wkp. Barras enteras y apiladas."
+            },
+            {
+              "id": "EL-3",
+              "title": "Terminados legible",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T02:01:01+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T02:01:03+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Terminados: un solo tamaño de carátula para todo el tablero, nombre dentro solo si cabe, tablero 80 px más alto en la tablet; demo con 14 terminados en 2026."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-04T02:01:03+01:00",
+              "result": "Terminados: un solo tamaño de carátula para todo el tablero, nombre dentro solo si cabe, tablero 80 px más alto en la tablet; demo con 14 terminados en 2026."
+            },
+            {
+              "id": "EL-4",
+              "title": "Estadísticas que funcionen en la tablet",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T02:01:01+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T02:01:04+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Un toque en una flecha dentro de un elemento enfocable manda la orden de la flecha (antes solo enfocaba); las flechas de categoría mandaban LB/RB (pestaña) y ahora LT/RT."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T02:01:04+01:00",
+              "result": "Un toque en una flecha dentro de un elemento enfocable manda la orden de la flecha (antes solo enfocaba); las flechas de categoría mandaban LB/RB (pestaña) y ahora LT/RT."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T02:01:04+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "EL-5",
+              "title": "Repaso a 1280x720 y 1280x800",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T02:01:02+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T02:01:04+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Semana y Terminados vistos a 1280x720 y 1280x800 con ?mock; npm run check limpio, 92 pruebas en verde."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-04T02:01:04+01:00",
+              "result": "Semana y Terminados vistos a 1280x720 y 1280x800 con ?mock; npm run check limpio, 92 pruebas en verde."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T02:01:04+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -7337,6 +7503,27 @@
       "kind": "arreglo",
       "by": "claude",
       "at": "2026-12-04T01:54:42+01:00"
+    },
+    {
+      "text": "📊 Estadísticas legibles: Diagnóstico",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T02:01:02+01:00",
+      "ref": "EL/Diagnóstico"
+    },
+    {
+      "text": "📊 Estadísticas legibles: Arreglos",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T02:01:04+01:00",
+      "ref": "EL/Arreglos"
+    },
+    {
+      "text": "📊 Estadísticas legibles: Comprobación",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-04T02:01:04+01:00",
+      "ref": "EL/Comprobación"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

@@ -269,6 +269,13 @@ function mockStates(lib: Library): Record<string, { status: string; finishedMs?:
   put('switch', 'Animal Crossing', { status: 'finished', finishedMs: d(2024, 3, 20), rating: 3 });
   put('switch', 'Kirby y la tierra olvidada', { status: 'finished', finishedMs: d(2025, 4, 12), rating: 4 });
   put('switch', 'Super Mario Odyssey', { status: 'finished', finishedMs: d(2026, 5, 9), rating: 4 });
+  // Varios terminados en el mismo mes y en las tres categorías, para ver Terminados con una biblioteca de verdad.
+  put('switch', 'Splatoon 3', { status: 'finished', finishedMs: d(2026, 5, 22), rating: 3 });
+  put('switch', 'Fire Emblem Engage', { status: 'finished', finishedMs: d(2026, 8, 3), rating: 4 });
+  put('pc', 'Hollow Knight', { status: 'finished', finishedMs: d(2026, 8, 27), rating: 5 });
+  put('pc', 'Vampire Survivors', { status: 'finished', finishedMs: d(2026, 8, 9) });
+  for (const [n, m, day] of [['Steins;Gate', 2, 10], ['Clannad', 2, 25], ['Danganronpa', 6, 4], ['Doki Doki Literature Club', 6, 7], ['Ace Attorney', 6, 18], ['999', 10, 1]] as const)
+    put('vn', n, { status: 'finished', finishedMs: d(2026, m, day), rating: 4 });
   return out;
 }
 

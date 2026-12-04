@@ -85,9 +85,9 @@
 <!-- Categoría (LT/RT), la misma en las tres pestañas de Mi actividad. -->
 {#snippet catCtl()}
   <span class="gl catc">
-    <span class="chev" class:dis={ci <= 0} data-hact="lb">{@render chev(true)}</span>
+    <span class="chev" class:dis={ci <= 0} data-hact="lt">{@render chev(true)}</span>
     {#key app.statsCat}<span class="lbl pop-in">{catName}</span>{/key}
-    <span class="chev" class:dis={ci >= cats.length - 1} data-hact="rb">{@render chev(false)}</span>
+    <span class="chev" class:dis={ci >= cats.length - 1} data-hact="rt">{@render chev(false)}</span>
   </span>
 {/snippet}
 <!-- Periodo: se enfoca con la cruceta (arriba) y izquierda/derecha lo cambian. -->

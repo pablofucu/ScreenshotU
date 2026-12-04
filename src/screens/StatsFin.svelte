@@ -8,10 +8,12 @@
   import ChipPane from '../components/ChipPane.svelte';
   import CIcon from '../components/CIcon.svelte';
   import CoverBg from '../components/CoverBg.svelte';
+  import { IS_TABLET } from '../lib/backend';
 
   const MH = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const LBL = 132, GAP = 6, BODY = 320;
+  // En la tablet el lienzo mide 800 de alto: el tablero se lleva los 80 px de más.
+  const LBL = 132, GAP = 6, BODY = IS_TABLET ? 400 : 320;
 
   const F = $derived(finishedYear(app.lib, app.finYear, app.statsCat));
   const plat = (pi: number) => app.lib.platforms[pi];
@@ -54,6 +56,12 @@
     return best;
   }
 
+  /** Un solo tamaño para todo el tablero (el del mes más lleno): carátulas iguales se leen como una tabla, no como
+   *  manchas de tamaños distintos. El nombre dentro de la carátula solo si cabe; si no, va en la línea de abajo. */
+  const maxN = $derived(Math.max(1, ...lanes.flatMap((l) => l.months.map((c) => c.length))));
+  const sz = $derived(fit(maxN));
+  const named = $derived(sz.w >= 64);
+
   const fut = (m: number) => F.year > nowY || (F.year === nowY && m > nowM);
   const keyOf = (r: FinRef) => `fn${r.pi}_${r.ti}`;
   /** La carátula enfocada o, si no hay ninguna, el último terminado. */
@@ -80,13 +88,12 @@
           {@const tone = toneStyle(catTone(l.id))}
           <div class="l" style="{tone};height:{laneH}px"><CIcon name={catIcon(l.id)} class="" /><span>{l.name}</span><em>{l.count}</em></div>
           {#each l.months as cells, j}
-            {@const sz = fit(cells.length)}
             <div class="cell" class:fut={fut(j)} class:has={cells.length > 0} style="{tone};height:{laneH}px">
               {#each cells as r, n (keyOf(r))}
                 {#if r.t.cover || r.t.hero || r.t.shots[0]}
-                  <CoverBg t={r.t} named cls="cvf fx" k={keyOf(r)} act={act(r)} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px" title={r.t.name} />
+                  <CoverBg t={r.t} {named} cls="cvf fx" k={keyOf(r)} act={act(r)} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px" title={r.t.name} />
                 {:else}
-                  <div class="cvf fx nocov" class:f={app.focus === keyOf(r)} data-k={keyOf(r)} data-act={act(r)} title={r.t.name} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px"><span>{r.t.name}</span></div>
+                  <div class="cvf fx nocov" class:f={app.focus === keyOf(r)} data-k={keyOf(r)} data-act={act(r)} title={r.t.name} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px">{#if named}<span>{r.t.name}</span>{/if}</div>
                 {/if}
               {/each}
             </div>
@@ -133,7 +140,7 @@
   .yg :global(.cvf){border-radius:6px;background-color:color-mix(in srgb,var(--v1) 45%,var(--panel));background-size:cover;background-position:center;cursor:pointer;box-shadow:0 4px 10px -5px rgba(20,30,50,.55);transition:transform .25s var(--e-bounce),box-shadow .2s;animation:drop .5s var(--e-bounce) both;animation-delay:calc(var(--i) * 30ms)}
   .yg :global(.nocov){display:flex;align-items:center;justify-content:center;padding:3px;text-align:center;font:800 var(--t-xs)/1.1 var(--round);color:var(--ink);overflow:hidden}
   .yg :global(.nocov span){display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
-  .yg :global(.cvf:hover),.yg :global(.cvf.f){transform:scale(1.18);box-shadow:0 0 0 3px var(--v1),0 8px 18px -6px var(--v1);position:relative;z-index:2}
+  .yg :global(.cvf:hover),.yg :global(.cvf.f){transform:scale(1.1);box-shadow:0 0 0 3px var(--v1),0 8px 18px -6px var(--v1);position:relative;z-index:2}
 
   .cap{display:flex;align-items:center;gap:10px;margin-top:var(--s-3);padding:0 6px;font:600 var(--t-m)/1.2 var(--round);color:var(--ink-2);white-space:nowrap;overflow:hidden}
   .cap i{width:12px;height:12px;border-radius:4px;background:var(--c);flex:none}
