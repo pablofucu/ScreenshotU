@@ -97,7 +97,7 @@
             <div class="what">Días seguidos llegando a <b>{goalTxt(G.goal)}</b> en {GC.full}. Un día libre salva un día flojo.</div>
             <div class="today">
               <span class="bar"><i style="width:{Math.round(G.frac * 100)}%"></i></span>
-              <span class="tt">{G.done ? 'Hoy, hecho' : `Hoy (desde las 7:00) ${Math.round(G.today) < 60 ? `${Math.round(G.today)} min` : goalTxt(Math.round(G.today))} de ${goalTxt(G.goal)}`}</span>
+              <span class="tt">{G.done ? 'Hoy, hecho' : `Hoy ${Math.round(G.today) < 60 ? `${Math.round(G.today)} min` : goalTxt(Math.round(G.today))} de ${goalTxt(G.goal)} · la meta cuenta desde las 7:00`}</span>
             </div>
           </div>
           <div class="num"><span use:countUp={{ to: G.streak, key: `dg:${gkey}` }}>{G.streak}</span><small>{days(G.streak)}</small></div>
@@ -150,7 +150,7 @@
       <div class="day">
         <div class="dt">
           {fmtLongDay(dayMs, now)}
-          <small>{dayTot ? `${fmtHM(dayTot)} jugadas` : 'Sin partidas'}</small>
+          <small>{dayTot ? `${fmtHM(dayTot)} jugadas` : 'Sin partidas'}{G && di === last ? ' · de 0:00 a 24:00' : ''}</small>
           {#if split.length > 1}
             <div class="split">{#each split as s (s.pi)}<i style="flex:{s.ms};{toneStyle(catTone(plat(s.pi).id))}" title={plat(s.pi).name}></i>{/each}</div>
           {/if}

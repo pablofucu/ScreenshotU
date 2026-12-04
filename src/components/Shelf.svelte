@@ -248,11 +248,11 @@
   .slip .rtrack{left:9px}
   .slab{position:absolute;top:0;height:100%;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
     font-size:var(--t-s);font-weight:700;color:var(--ink-2);transition:color .2s}
-  .slab em{font-style:normal;font-size:var(--t-s);letter-spacing:-.5px;color:#d9a520}
+  .slab em{font-style:normal;font-size:var(--t-s);letter-spacing:-.5px;color:color-mix(in srgb,var(--warn) 85%,black)}
   .slab s{text-decoration:none;display:flex;align-items:center;gap:4px;padding:2px 9px;border-radius:var(--r-pill)}
   .slab.on s{background:var(--acc);color:var(--ink);text-shadow:var(--tsh);font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--acc) 55%,white)}
-  .slab.on em{color:#FFE27A}
-  .shelf.dk .slab.on em{color:#7a5a00}
+  .slab.on em{color:color-mix(in srgb,var(--warn) 55%,white)}
+  .shelf.dk .slab.on em{color:color-mix(in srgb,var(--warn) 50%,black)}
   .sm{position:absolute;top:54px;z-index:6;font-style:normal;font-size:var(--t-m);font-weight:800;color:var(--ink-2);pointer-events:none;
     padding:3px 10px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:0 0 0 1px var(--line)}
   .sm.l{left:8px}

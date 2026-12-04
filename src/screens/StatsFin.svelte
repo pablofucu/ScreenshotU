@@ -56,11 +56,13 @@
     return best;
   }
 
-  /** Un solo tamaño para todo el tablero (el del mes más lleno): carátulas iguales se leen como una tabla, no como
-   *  manchas de tamaños distintos. El nombre dentro de la carátula solo si cabe; si no, va en la línea de abajo. */
-  const maxN = $derived(Math.max(1, ...lanes.flatMap((l) => l.months.map((c) => c.length))));
-  const sz = $derived(fit(maxN));
-  const named = $derived(sz.w >= 64);
+  /** Un tamaño por carril (el del mes más lleno de esa categoría): dentro de una fila las carátulas son iguales y se
+   *  leen como una tabla, y un mes muy lleno de una categoría ya no encoge las de las demás. El nombre dentro de la
+   *  carátula solo si cabe; si no, va en la línea de abajo. */
+  const sizes = $derived(new Map(lanes.map((l) => {
+    const s = fit(Math.max(1, ...l.months.map((c) => c.length)));
+    return [l.pi, { ...s, named: s.w >= 64 }] as const;
+  })));
 
   const fut = (m: number) => F.year > nowY || (F.year === nowY && m > nowM);
   const keyOf = (r: FinRef) => `fn${r.pi}_${r.ti}`;
@@ -85,15 +87,16 @@
         <div class="tot"><b>{F.count}</b> en {F.year}</div>
         {#each MH as m, j}<div class="mh" class:now={F.year === nowY && j === nowM}>{m}</div>{/each}
         {#each lanes as l, li (l.pi)}
+          {@const sz = sizes.get(l.pi) ?? { w: 40, h: 57, named: false }}
           {@const tone = toneStyle(catTone(l.id))}
           <div class="l" style="{tone};height:{laneH}px"><CIcon name={catIcon(l.id)} class="" /><span>{l.name}</span><em>{l.count}</em></div>
           {#each l.months as cells, j}
             <div class="cell" class:fut={fut(j)} class:has={cells.length > 0} style="{tone};height:{laneH}px">
               {#each cells as r, n (keyOf(r))}
                 {#if r.t.cover || r.t.hero || r.t.shots[0]}
-                  <CoverBg t={r.t} {named} cls="cvf fx" k={keyOf(r)} act={act(r)} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px" title={r.t.name} />
+                  <CoverBg t={r.t} named={sz.named} cls="cvf fx" k={keyOf(r)} act={act(r)} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px" title={r.t.name} />
                 {:else}
-                  <div class="cvf fx nocov" class:f={app.focus === keyOf(r)} data-k={keyOf(r)} data-act={act(r)} title={r.t.name} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px">{#if named}<span>{r.t.name}</span>{:else}<CIcon name={catIcon(l.id)} class="" />{/if}</div>
+                  <div class="cvf fx nocov" class:f={app.focus === keyOf(r)} data-k={keyOf(r)} data-act={act(r)} title={r.t.name} style="--i:{li * 3 + j + n};width:{sz.w}px;height:{sz.h}px">{#if sz.named}<span>{r.t.name}</span>{:else}<CIcon name={catIcon(l.id)} class="" />{/if}</div>
                 {/if}
               {/each}
             </div>

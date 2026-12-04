@@ -23,7 +23,7 @@ pub fn spawn(app: AppHandle, created: Vec<Created>) {
     }
     {
         let st = app.state::<AppState>();
-        let cfg = st.config.lock().unwrap();
+        let cfg = st.config.lock().unwrap_or_else(|e| e.into_inner());
         if cfg.sgdb_key.is_empty() || !cfg.sgdb_auto {
             return;
         }

@@ -549,7 +549,7 @@
   .v3 {
     /* Fondo noche: la portada desenfocada (.blurc) sobre negro tintado del color del juego */
     background: color-mix(in srgb, var(--night) 30%, #0b0d12);
-    color: #fff;
+    color: var(--on);
     padding: var(--s-3);
     gap: var(--s-2);
   }
@@ -578,7 +578,7 @@
   .v3 .cnt b {
     font-size: var(--t-xl);
     font-weight: 800;
-    color: #fff;
+    color: var(--on);
   }
   .v3 .mos {
     display: grid;

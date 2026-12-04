@@ -19,7 +19,7 @@ use crate::state::AppState;
 pub(crate) fn switch_candidates(state: &AppState) -> Result<Vec<Candidate>, String> {
     let manual = state.db.with(dbd::manual_load).map_err(|e| e.to_string())?;
     let all = games::all_games(&manual);
-    let cfg = state.config.lock().unwrap().clone();
+    let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut folders: Vec<String> = Vec::new();
     if let (Some(root), Some(p)) = (cfg.root.as_deref(), cfg.platforms.iter().find(|p| p.id == SWITCH_PLATFORM)) {
         if let Some(dir) = find_dir_ci(Path::new(root), &p.folder) {
@@ -55,7 +55,7 @@ pub async fn nintendo_import_preview(
     min_minutes: Option<i64>,
     refresh: bool,
 ) -> Result<PreviewReport, String> {
-    let min = min_minutes.unwrap_or_else(|| state.config.lock().unwrap().nintendo_min_minutes as i64).max(0);
+    let min = min_minutes.unwrap_or_else(|| state.config.lock().unwrap_or_else(|e| e.into_inner()).nintendo_min_minutes as i64).max(0);
     let cands = switch_candidates(&state)?;
     let db = state.db.clone();
     tauri::async_runtime::spawn_blocking(move || {

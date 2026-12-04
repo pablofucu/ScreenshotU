@@ -1,7 +1,7 @@
 <script lang="ts">
   // Mitad izquierda del panel inferior: las dos fichas de días libres cada 7 días,
   // en dos tarjetas claras sin cortes de texto y con mínimo de 13 px.
-  import type { GoalTrack } from '../../lib/readgoals';
+  import { FREE_MAX, FREE_WINDOW, type GoalTrack } from '../../lib/readgoals';
   import { freeClose, freeDayName } from '../../lib/readfmt';
   import IconoRacha from './IconoRacha.svelte';
 
@@ -15,7 +15,7 @@
 <div class="bleft">
   <div class="ch">
     <b>Días libres</b>
-    <span>2 cada 7 días</span>
+    <span>{FREE_MAX} cada {FREE_WINDOW} días</span>
   </div>
   <div class="cgrid">
     {#each slots as f, k (k)}

@@ -236,13 +236,16 @@
     {#if grid}
       {#if cur}
         {@const a = app.titleAcc(app.p, app.t)}
-        <div class="thead">
+        <!-- Dos líneas: el nombre entero arriba y los datos debajo (en una sola fila los chips le quitaban el sitio). -->
+        <div class="thead two">
           <h3>{cur.name}</h3>
-          <span class="tag" style="background:{a.c};color:#fff">{cur.shots.length ? nCapturas(cur.shots.length) : 'Sin capturas'}</span>
-          {#if cur.playSeconds >= 60}<span>Jugado <b>{fmtDur(cur.playSeconds)}</b></span>{/if}
-          {#if cur.lastPlayed}<span>Última partida <b>{fmtAgo(cur.lastPlayed).toLowerCase()}</b></span>
-          {:else if cur.shots.length}<span>Última captura <b>{fmtShort(cur.shots[0].date)}</b></span>{/if}
-          {#if favCount}<span class="tfav">{@html ICON.starY}<b>{favCount}</b></span>{/if}
+          <div class="tmeta">
+            <span class="tag" style="background:{a.c}">{cur.shots.length ? nCapturas(cur.shots.length) : 'Sin capturas'}</span>
+            {#if cur.playSeconds >= 60}<span>Jugado <b>{fmtDur(cur.playSeconds)}</b></span>{/if}
+            {#if cur.lastPlayed}<span>Última partida <b>{fmtAgo(cur.lastPlayed).toLowerCase()}</b></span>
+            {:else if cur.shots.length}<span>Última captura <b>{fmtShort(cur.shots[0].date)}</b></span>{/if}
+            {#if favCount}<span class="tfav">{@html ICON.starY}<b>{favCount}</b></span>{/if}
+          </div>
         </div>
       {:else if !vis.length}
         <div class="thead"><h3>Ningún juego</h3><span>{#if app.catalogSearch}que contenga «{app.catalogSearch}» · X borra la búsqueda{:else}con el filtro «{filterName}» · Start › Filtrar{/if}</span></div>
@@ -292,7 +295,7 @@
         {#if app.titleOrder === 'az'}<em style="bottom:-20px">Z</em>{/if}
         {#if hov}
           <div class="sbub glass-lite" style="top:{hov.y}px">
-            {#if hovTi < titles.length}<span class="sdot" style="background:{titleHex(titles[hovTi]) ?? '#8a93a3'}"></span><b>{titles[hovTi].name}</b><small>{FAMS[famOf(hovTi)]}</small>{:else}<b>Añadir juego</b>{/if}
+            {#if hovTi < titles.length}<span class="sdot" style="background:{titleHex(titles[hovTi]) ?? 'var(--ink-3)'}"></span><b>{titles[hovTi].name}</b><small>{FAMS[famOf(hovTi)]}</small>{:else}<b>Añadir juego</b>{/if}
           </div>
         {/if}
         <div class="shit" role="slider" tabindex="-1" aria-label="Saltar a un juego" aria-valuenow={q} aria-valuemin={0} aria-valuemax={slots - 1}

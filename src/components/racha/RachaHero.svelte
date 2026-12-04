@@ -1,7 +1,7 @@
 <script lang="ts">
   // Panel izquierdo (Altar): aura de categoría, llama cristalina con brasas, contador grande,
   // chips de estado, mensaje breve y tarjeta de progreso de hoy.
-  import { dayDate, GOAL_COL, groupOf, type GoalTrack, type StreakState } from '../../lib/readgoals';
+  import { dayDate, FREE_MAX, GOAL_COL, groupOf, type GoalTrack, type StreakState } from '../../lib/readgoals';
   import { fmtGoal, fmtMin, freeDayName } from '../../lib/readfmt';
   import IconoRacha from './IconoRacha.svelte';
 
@@ -123,7 +123,7 @@
     {#if effState === 'urgent' && track.urgent}
       Te quedan <b class="r">{fmtMin(track.urgent.owe, true)}</b> para cubrir el día libre del <b class="a">{freeDayName(track.urgent.day, true)}</b>. El plazo acaba <b class="r">{track.urgent.left <= 1 ? 'hoy' : 'mañana'}</b>.
     {:else if effState === 'tope'}
-      Has usado tus <b class="a">2 días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b> la racha se corta. {#if track.owe > 0}Debes <b class="a">{fmtMin(track.owe, true)}</b> en total.{/if}
+      Has usado tus <b class="a">{FREE_MAX} días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b> la racha se corta. {#if track.owe > 0}Debes <b class="a">{fmtMin(track.owe, true)}</b> en total.{/if}
     {:else if effState === 'debt' && track.open.length}
       {@const f = track.open[0]}
       El <b class="a">{freeDayName(f.day, true)}</b> usaste un día libre. Recupera <b class="a">{fmtMin(f.owe, true)}</b> hasta el <b>{freeDayName(f.deadline, false)}</b> {isPlay ? 'jugando' : 'leyendo'} por encima de tu meta.
@@ -259,7 +259,7 @@
     color: transparent;
   }
   :global(#stage[data-theme='dark']) .nn {
-    background: linear-gradient(125deg, #ffffff 10%, var(--g1) 52%, var(--v1));
+    background: linear-gradient(125deg, var(--on) 10%, var(--g1) 52%, var(--v1));
     -webkit-background-clip: text;
     background-clip: text;
   }

@@ -433,9 +433,9 @@
   .sdrawer .srow .sv { max-width: 200px; font-size: var(--t-s); }
   .sdrawer .srow.dim:not(.f) { color: var(--ink-3); }
   .sdrawer .bt { align-self: flex-start; }
-  .tog { flex: none; position: relative; width: 38px; height: 22px; border-radius: var(--r-s); background: rgba(120, 130, 150, 0.35); transition: background 0.15s; }
+  .tog { flex: none; position: relative; width: 38px; height: 22px; border-radius: var(--r-s); background: var(--line-2); transition: background 0.15s; }
   .tog i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--on); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: left 0.15s; }
   .tog.on { background: var(--ok); }
   .tog.on i { left: 19px; }
-  .savedet { margin: 6px 0 4px; height: 62px; overflow: hidden; border-radius: var(--r-s); padding: 8px 14px; background: rgba(214, 220, 230, 0.45); font-size: var(--t-s); font-weight: 600; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+  .savedet { margin: 6px 0 4px; height: 62px; overflow: hidden; border-radius: var(--r-s); padding: 8px 14px; background: color-mix(in srgb, var(--ink-3) 12%, transparent); font-size: var(--t-s); font-weight: 600; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
 </style>

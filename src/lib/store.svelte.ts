@@ -530,7 +530,6 @@ class Store {
   /** Filtro de la lista de títulos y orden visible resultante (índices reales en `platform.titles`). */
   titleFilter = $state<TitleFilter>('all');
   catalogSearch = $state('');
-  catalogLetter = $state('');
   /** Pestaña de la lista de juegos (solo «Todos» tiene contenido por ahora). */
   titlesTab = $state<TitlesTab>('list');
   /** «Mi lista»: primera portada visible de cada estantería, primera estantería visible, barra de estado y aviso de parados. */
@@ -616,9 +615,6 @@ class Store {
     if (this.catalogSearch.trim()) {
       const q = this.catalogSearch;
       v = v.filter((i) => titleMatches(titles[i].name, q));
-    }
-    if (this.catalogLetter) {
-      v = v.filter((i) => titles[i].name.toUpperCase().startsWith(this.catalogLetter));
     }
     return sortTitles(titles, v, this.titleOrder, this.secPair(this.p).h1);
   });

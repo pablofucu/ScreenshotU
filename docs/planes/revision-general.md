@@ -15,18 +15,20 @@ De la revisión del 3-dic ([revision-interfaz.md](revision-interfaz.md)) casi to
 - **Logros:** el error ya no repite «No se pudieron cargar» en el título y el texto.
 - **Ajustes › Nintendo:** con un error, la fila enseña el error y además qué hace A.
 
-## Queda pendiente (por orden)
+## Arreglado después (segunda tanda, 4-dic)
 
-1. **Cabecera del Catálogo:** con chips, el título sigue cortándose (~25 letras, «Zelda: Tears of the Kingd···») y «Última partida…» también. Pasar los datos a una segunda línea o quitar «Por color» de la cabecera.
-2. **Menú del juego (ActionMenu):** panel de 620 px en una columna; etiquetas largas con elipsis («Grafismos (SteamGrid…»).
-3. **Terminados:** con meses llenos las carátulas quedan diminutas (dos por celda, ~20 px); valorar una fila por mes o desplazar.
-4. **Días y rachas:** «Hoy (desde las 7:00)» junto a días contados desde medianoche. Es una decisión: unificar o explicarlo en la misma línea.
-5. **Tu año › Más capturas en:** títulos parecidos se ven iguales (tres «The Legend of Heroes: Trail…»).
-6. **Lector:** el resultado de Anki de otra línea o con el modal cerrado se descarta sin aviso (`reader/Reader.svelte` ~260).
-7. **Hook de texto:** si un `a.on(...)` falla, los oyentes ya registrados no se quitan (`hook/App.svelte` ~153).
-8. **Nintendo (Rust):** `lock().unwrap()` en `nintendo/sync.rs`, `import.rs`, `art.rs`; un pánico envenena el mutex y tumba la app. Usar `unwrap_or_else(|e| e.into_inner())` como `login.rs`. Lo dejo para la sesión que trabaja en el álbum de Nintendo (tiene cambios sin subir en esa carpeta).
-9. **Colores fijos en vez de tokens:** `Titles.svelte` (#fff, #8a93a3), `Shelf.svelte` (dorados), `racha/RachaHero.svelte`, `racha/VelasSemana.svelte`, `stats/GameLevel.svelte`, `Saves.svelte` (.savedet, .tog), `AchievementCard.svelte`.
-10. **Menores:** «2 días libres» escrito a mano en vez de `FREE_MAX` (ReadCard, DiasLibres, RachaHero); `catalogLetter` sin uso en `store.svelte.ts`; temporizadores sin limpiar en `library.svelte.ts` (restartSoon) y `ResumePill.svelte`; en Tu año, si no hay juego top, la tarjeta 1 repite la de comparación.
+1. **Cabecera del Catálogo:** en dos líneas, el nombre entero arriba y capturas, horas y última partida debajo.
+2. **Menú del juego:** medido a 1280×720, ninguna etiqueta se corta; los «…» son del texto (abren otra pantalla). Sin cambios.
+3. **Terminados:** tamaño de carátula por categoría; un mes lleno de una categoría ya no encoge las demás.
+4. **Días y rachas:** no se unifica (habría que cambiar cómo cuentan las metas); se explica en la misma línea: «Hoy 0 min de 1 h · la meta cuenta desde las 7:00», y el panel de hoy dice «de 0:00 a 24:00».
+5. **Tu año:** los nombres largos se cortan por el medio para que se vea el final («The Legend of He…Cold Steel II»); la tarjeta 1 sin partidas dice «No jugaste a nada en 2026» en vez de repetir la comparación.
+6. **Lector:** ya estaba bien (el error de Anki se avisa siempre). Sin cambios.
+7. **Hook de texto:** los oyentes se registran por separado; si uno falla, los demás se quitan al cerrar.
+8. **Nintendo:** `sync.rs`, `import.rs` y `art.rs` ya no tumban la app con un mutex envenenado. `cargo check` limpio.
+9. **Colores:** tokens en Saves, Titles, Shelf, AchievementCard y RachaHero. Se dejan los blancos de VelasSemana (brillos) y GameLevel (texto sobre imagen).
+10. **Menores:** `FREE_MAX`/`FREE_WINDOW` en los textos de días libres; fuera `catalogLetter`. Los temporizadores de `restartSoon` y `ResumePill` no causan fallos (la app se reinicia / son avisos cortos) y se dejan.
+
+Queda para otro momento: el resto de la app usa `lock().unwrap()` (unos 220 sitios); solo se cambió Nintendo.
 
 ## Descartado al comprobarlo
 

@@ -6534,38 +6534,82 @@
               "id": "RGD-9",
               "title": "Cabecera del Catálogo y menú del juego",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-04T22:34:02+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T22:37:56+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Cabecera del Catálogo en dos líneas (nombre entero arriba, capturas/jugado/última partida debajo), vista a 1280x720. Menú del juego: medido con JS, ninguna etiqueta se corta; los «…» son del texto"
                 }
               ],
               "cat": "interfaz",
               "by": "claude",
-              "updated": "2026-12-04T22:34:02+01:00"
+              "updated": "2026-12-04T22:37:56+01:00",
+              "result": "Cabecera del Catálogo en dos líneas (nombre entero arriba, capturas/jugado/última partida debajo), vista a 1280x720. Menú del juego: medido con JS, ninguna etiqueta se corta; los «…» son del texto"
             },
             {
               "id": "RGD-10",
               "title": "Terminados, Días y Tu año",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T22:37:57+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T22:39:10+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Terminados: tamaño de carátula por categoría; Días: 'la meta cuenta desde las 7:00' en la misma línea y 'de 0:00 a 24:00' en el día de hoy (unificar exigía cambiar las reglas de metas); Tu año: nombres largos cortados por el medio. Visto con ?mock"
+                }
+              ],
               "cat": "interfaz",
-              "by": "claude"
+              "by": "claude",
+              "updated": "2026-12-04T22:39:10+01:00",
+              "result": "Terminados: tamaño de carátula por categoría; Días: 'la meta cuenta desde las 7:00' en la misma línea y 'de 0:00 a 24:00' en el día de hoy (unificar exigía cambiar las reglas de metas); Tu año: nombres largos cortados por el medio. Visto con ?mock"
             },
             {
               "id": "RGD-11",
               "title": "Lector, hook, tokens y menores",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T22:39:10+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T22:41:37+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Hook con oyentes por separado, Nintendo sin unwrap de mutex (cargo check), tokens en 5 componentes, FREE_MAX en textos, fuera catalogLetter, Tu año tarjeta 1 sin partidas. check 0 errores, node --test 92/92"
+                }
+              ],
               "cat": "codigo",
-              "by": "claude"
+              "by": "claude",
+              "updated": "2026-12-04T22:41:37+01:00",
+              "result": "Hook con oyentes por separado, Nintendo sin unwrap de mutex (cargo check), tokens en 5 componentes, FREE_MAX en textos, fuera catalogLetter, Tu año tarjeta 1 sin partidas. check 0 errores, node --test 92/92"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-04T22:41:37+01:00",
+            "seen": true
+          }
         }
       ]
     }

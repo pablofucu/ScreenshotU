@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
   import { fly, fade } from 'svelte/transition';
   import { app } from '../lib/store.svelte';
-  import { GOAL_COL, goalMin, type GoalKey, type GoalTrack } from '../lib/readgoals';
+  import { FREE_MAX, GOAL_COL, goalMin, type GoalKey, type GoalTrack } from '../lib/readgoals';
   import { createReadRings } from '../lib/readrings.svelte';
   import { fmtGoal } from '../lib/readfmt';
   import ReadRings from './ReadRings.svelte';
@@ -83,7 +83,7 @@
       {/key}
     </div>
   </div>
-  <div class="rmeta" style="left:{left + 4}px;width:{w - 4}px">{fmtGoal(activeGoal)} al día<span>&nbsp;· 2 días libres por semana</span></div>
+  <div class="rmeta" style="left:{left + 4}px;width:{w - 4}px">{fmtGoal(activeGoal)} al día<span>&nbsp;· {FREE_MAX} días libres por semana</span></div>
 {/if}
 
 <style>

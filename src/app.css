@@ -591,6 +591,12 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .catbar .thead h3{flex:0 1 auto;min-width:min(100%,380px)}
 .catbar .thead > span{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .catbar .thead .tag{flex:none}
+.catbar .thead.two{flex-direction:column;align-items:stretch;gap:3px}
+.catbar .thead.two h3{font-size:28px;line-height:1.1;min-width:0}
+.tmeta{display:flex;align-items:center;gap:12px;min-width:0;overflow:hidden;white-space:nowrap}
+.tmeta > span{font-size:var(--t-m);font-weight:600;color:var(--ink-2);flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tmeta > span b{color:var(--ink);font-weight:800}
+.tmeta .tag{flex:none;font-size:var(--t-s);padding:2px 10px;color:var(--on)}
 .cat-tools{margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
 .cat-tools > :not(.tsearch){flex:none}
 .cat-tools .tflt{height:36px}

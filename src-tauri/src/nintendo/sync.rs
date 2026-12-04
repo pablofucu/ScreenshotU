@@ -41,7 +41,7 @@ fn step(app: &AppHandle, streak: &mut u32) -> (Duration, Option<Synced>) {
     }
     let state = app.state::<AppState>();
     let db = state.db.clone();
-    let min = state.config.lock().unwrap().nintendo_min_minutes as i64;
+    let min = state.config.lock().unwrap_or_else(|e| e.into_inner()).nintendo_min_minutes as i64;
     let result = refresh(&db);
     let (wait, changed, expired, error) = match result {
         Ok(r) => {
@@ -62,7 +62,7 @@ fn step(app: &AppHandle, streak: &mut u32) -> (Duration, Option<Synced>) {
 /// Arranca el hilo. Espera `FIRST_SYNC_DELAY` y luego `next_delay`; `nintendo_sync_now` lo despierta al momento.
 pub fn spawn(app: AppHandle) {
     let (tx, rx) = mpsc::channel::<()>();
-    *sender().lock().unwrap() = Some(tx);
+    *sender().lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
     let _ = std::thread::Builder::new().name("nintendo-sync".into()).spawn(move || {
         let mut wait = FIRST_SYNC_DELAY;
         let mut streak = 0u32;
@@ -94,7 +94,7 @@ pub fn spawn(app: AppHandle) {
 /// Pide una sincronizacion inmediata (la descarga real sigue limitada por `MIN_FETCH_GAP`).
 #[tauri::command]
 pub fn nintendo_sync_now() {
-    if let Some(tx) = sender().lock().unwrap().as_ref() {
+    if let Some(tx) = sender().lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let _ = tx.send(());
     }
 }
@@ -107,6 +107,6 @@ pub fn nintendo_title_times(state: State<'_, AppState>) -> Result<Vec<TitleTimes
     let games = visor_core::games::all_games(&manual);
     let folders: Vec<String> =
         state.db.with(store::titles_load).map_err(|e| e.to_string())?.into_iter().filter_map(|t| t.folder).collect();
-    let stats = state.stats.lock().unwrap().clone();
+    let stats = state.stats.lock().unwrap_or_else(|e| e.into_inner()).clone();
     Ok(scan::title_times(&games, &stats, &map, &folders))
 }

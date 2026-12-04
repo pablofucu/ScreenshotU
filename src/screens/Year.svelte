@@ -38,6 +38,8 @@
   // Se redondea a minutos antes de elegir la unidad: 59,6 min es «1 h», no «60 min».
   const hm = (ms: number) => { const m = Math.round(ms / 6e4); return m <= 0 ? '' : m < 60 ? `${m} min` : `${Math.round(ms / 36e5)} h`; };
   const dayName = (wd: number) => cap(WDAYS[wd]);
+  /** Nombres largos cortados por el medio: en sagas («The Legend of Heroes: Trails…») lo que distingue es el final. */
+  const midName = (n: string) => (n.length > 34 ? `${n.slice(0, 17).trimEnd()}…${n.slice(-15).trimStart()}` : n);
   /** La fecha de una captura es la hora local codificada como UTC. */
   const shotDay = (date: number) => { const d = new Date(date); return fmtDate(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime()); };
 
@@ -90,7 +92,8 @@
           </div>
         </div>
 
-      {:else if card === 1 && top}
+      {:else if card === 1}
+      {#if top}
         {@const a = accOf(top.pi, top.ti)}
         <div class="yk" style="color:{a}">{Y.year} · Juego del año</div>
         <div class="y2" style="--acc:{a};--accv:{accvOf(top.pi, top.ti)};--g:{a}">
@@ -105,6 +108,9 @@
           <div class="ycov"><MiniCover t={top.t} acc={a} /></div>
         </div>
 
+      {:else}
+        <div class="ynone">No jugaste a nada en {Y.year}.</div>
+      {/if}
       {:else if card === 2}
         <div class="yk">{Y.year} · Tus 5 juegos más jugados</div>
         <div class="y3">
@@ -193,7 +199,7 @@
               <div class="ysub b">Más capturas en</div>
               {#each Y.shotGames.slice(0, 3) as g (g.t.id)}
                 {@const ga = accOf(g.pi, g.ti)}
-                <div class="yrow s" style="--g:{ga}"><MiniCover t={g.t} acc={ga} small /><span class="nm" style="white-space:normal;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:var(--t-m)">{g.t.name}</span><span class="tm">{g.n}</span></div>
+                <div class="yrow s" style="--g:{ga}"><MiniCover t={g.t} acc={ga} small /><span class="nm" style="white-space:normal;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:var(--t-m)" title={g.t.name}>{midName(g.t.name)}</span><span class="tm">{g.n}</span></div>
               {/each}
             </div>
             <figure class="yfav">

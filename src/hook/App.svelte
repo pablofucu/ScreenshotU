@@ -154,24 +154,26 @@
       api = given ?? (await getApi());
       if (dead) return;
       const a = api;
-      offs.push(
-        await a.on<ProcInfo>('th-proc', p => (proc = p)),
-        await a.on<ThreadInfo>('th-thread', upsertThread),
-        await a.on<{ key: string }>('th-thread-removed', ({ key }) => {
+      // Cada oyente por separado: si uno falla, los demás se guardan y se quitan al cerrar (antes se perdían todos).
+      const regs = await Promise.allSettled([
+        a.on<ProcInfo>('th-proc', p => (proc = p)),
+        a.on<ThreadInfo>('th-thread', upsertThread),
+        a.on<{ key: string }>('th-thread-removed', ({ key }) => {
           threads = threads.filter(t => t.key !== key);
           if (selected === key) selected = null;
           if (nameThread === key) nameThread = null;
         }),
-        await a.on<{ key: string; text: string }>('th-text', ({ key, text }) => (texts[key] = text)),
-        await a.on<ReaderLine>('th-line', l => {
+        a.on<{ key: string; text: string }>('th-text', ({ key, text }) => (texts[key] = text)),
+        a.on<ReaderLine>('th-line', l => {
           lines.push(l);
           if (lines.length > 40) lines.splice(0, lines.length - 40);
           if (l.who && prefs && !prefs.characters.some(c => c.name === l.who)) prefs.characters.push({ name: l.who, color: l.color });
         }),
-        await a.on<SearchHit>('th-search', h => { if (!hits.some(x => x.code === h.code)) hits.push(h); }),
-        await a.on<{ count: number }>('th-search-done', ({ count }) => { searching = false; searchDone = count; }),
-        await a.on<string>('th-log', m => { logs.push(m); if (logs.length > 200) logs.splice(0, logs.length - 200); }),
-      );
+        a.on<SearchHit>('th-search', h => { if (!hits.some(x => x.code === h.code)) hits.push(h); }),
+        a.on<{ count: number }>('th-search-done', ({ count }) => { searching = false; searchDone = count; }),
+        a.on<string>('th-log', m => { logs.push(m); if (logs.length > 200) logs.splice(0, logs.length - 200); }),
+      ]);
+      for (const r of regs) if (r.status === 'fulfilled') offs.push(r.value); else console.error('hook: oyente sin registrar', r.reason);
       if (dead) { offs.forEach(f => f()); return; } // se cerró antes de registrar los oyentes
       const st = await run<ThStatus>('th_status');
       if (dead) return;
@@ -183,7 +185,7 @@
         const p = await run<NovelPrefs>('novel_get_prefs', { gameId: st.gameId });
         if (p) prefs = p;
       }
-    })();
+    })().catch((e) => console.error('hook: no se pudo iniciar', e));
     window.addEventListener('beforeunload', flush);
     return () => { dead = true; offs.forEach(f => f()); window.removeEventListener('beforeunload', flush); };
   });
