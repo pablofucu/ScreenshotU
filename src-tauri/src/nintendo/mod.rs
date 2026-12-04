@@ -1,11 +1,14 @@
 //! Integracion con Nintendo Switch (solo escritorio Windows). La logica pura esta en
 //! `visor_core::nintendo`; aqui va lo que toca el sistema (credenciales, ventana de login, red).
 
+pub mod album;
 pub mod art;
 pub mod auth;
+pub mod coral;
 pub mod history;
 pub mod import;
 pub mod login;
+pub mod nxapi;
 pub mod secrets;
 pub mod sync;
 

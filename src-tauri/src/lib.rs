@@ -1269,6 +1269,7 @@ pub fn run() {
             }
             if !is_test_env {
                 nintendo::sync::spawn(app.handle().clone());
+                nintendo::album::spawn(app.handle().clone());
             }
             // Si el visor se cerro a mitad de partida, el monitor principal sigue cambiado: se restaura.
             let st = app.state::<AppState>();
@@ -1343,6 +1344,10 @@ pub fn run() {
             nintendo::sync::nintendo_title_times,
             nintendo::login::nintendo_login_start,
             nintendo::login::nintendo_album_login_start,
+            nintendo::album::album_status,
+            nintendo::album::album_set_secret,
+            nintendo::album::album_sync_now,
+            nintendo::album::album_logout,
             nintendo::login::nintendo_login_paste,
             nintendo::login::nintendo_status,
             nintendo::login::nintendo_logout,

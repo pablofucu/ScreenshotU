@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 
 use anyhow::{Context, Result};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use chrono::{DateTime, Local};
 use rusqlite::{params, Connection};
@@ -48,6 +48,15 @@ pub const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 /* ------------------------------------------------------------------ */
 /* Client assertion de nxapi-auth                                       */
 /* ------------------------------------------------------------------ */
+
+/// Base64 estandar (con relleno), el que usan `/encrypt-request` y `/decrypt-response`.
+pub fn b64_encode(data: &[u8]) -> String {
+    STANDARD.encode(data)
+}
+
+pub fn b64_decode(text: &str) -> Result<Vec<u8>> {
+    STANDARD.decode(text.trim()).context("base64 invalido")
+}
 
 /// HMAC-SHA256 (RFC 2104).
 pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
@@ -276,6 +285,13 @@ mod tests {
 
     fn hex(b: &[u8]) -> String {
         b.iter().map(|x| format!("{x:02x}")).collect()
+    }
+
+    #[test]
+    fn base64_roundtrip() {
+        assert_eq!(b64_encode(b"\x00\xffhola"), "AP9ob2xh");
+        assert_eq!(b64_decode(" AP9ob2xh ").unwrap(), b"\x00\xffhola");
+        assert!(b64_decode("!!").is_err());
     }
 
     #[test]

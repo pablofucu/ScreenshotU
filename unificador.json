@@ -3114,23 +3114,36 @@
               "id": "ÁDN-3",
               "title": "Segundo inicio de sesión de Nintendo, solo para el álbum",
               "desc": "",
-              "state": "pending",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-04T22:37:16+01:00",
                   "by": "claude",
                   "kind": "note",
                   "text": "Código del login del álbum hecho y registrado (nintendo_album_login_start); falta probar el login real en la ventana, que se hará con el botón de ÁDN-6."
+                },
+                {
+                  "at": "2026-12-04T22:53:13+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T22:53:14+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Login PKCE por perfil (ALBUM_LOGIN, client_id 71b963c1b7b6d119), session token en Secret::Album, orden nintendo_album_login_start. cargo test -p visor-core verde (prueba album_profile_uses_its_own_identity); falta el login real"
                 }
               ],
               "cat": "codigo",
-              "updated": "2026-12-04T22:37:16+01:00"
+              "updated": "2026-12-04T22:53:14+01:00",
+              "result": "Login PKCE por perfil (ALBUM_LOGIN, client_id 71b963c1b7b6d119), session token en Secret::Album, orden nintendo_album_login_start. cargo test -p visor-core verde (prueba album_profile_uses_its_own_identity); falta el login real"
             },
             {
               "id": "ÁDN-4",
               "title": "Cliente de nxapi-znca-api (código f, cifrar y descifrar) con nuestro acceso",
               "desc": "",
-              "state": "pending",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-11-22T01:05:58+01:00",
@@ -3143,18 +3156,46 @@
                   "by": "claude",
                   "kind": "note",
                   "text": "client_id uETrUVduAuvkfDpwYj1X5g (screenshotU, Personal), scope ca:gf ca:er ca:dr concedido el 3-dic. Falta el shared secret para la client assertion (lo crea la persona)."
+                },
+                {
+                  "at": "2026-12-04T22:53:14+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T22:57:49+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "nxapi.rs: token de nxapi-auth con client assertion HS256 (probado en real: 200, scope ca:gf ca:er ca:dr), /config (real: nso_version 3.6.0), /f, /encrypt-request, /decrypt-response, Retry-After y tope de 10 f por hora. Pruebas de Retry-After."
                 }
               ],
               "cat": "codigo",
-              "updated": "2026-12-03T20:33:51+01:00"
+              "updated": "2026-12-04T22:57:49+01:00",
+              "result": "nxapi.rs: token de nxapi-auth con client assertion HS256 (probado en real: 200, scope ca:gf ca:er ca:dr), /config (real: nso_version 3.6.0), /f, /encrypt-request, /decrypt-response, Retry-After y tope de 10 f por hora. Pruebas de Retry-After."
             },
             {
               "id": "ÁDN-5",
               "title": "Entrar en la app Switch Online y guardar las credenciales",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-04T22:57:49+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-04T22:57:49+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "coral.rs: perfil users/me, f método 1, Account/Login cifrado, token de Coral guardado con caducidad en el Administrador de credenciales; Media/List; 9403/9404 olvidan el token. Pruebas de status y caducidad; falta el login real"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-04T22:57:49+01:00",
+              "result": "coral.rs: perfil users/me, f método 1, Account/Login cifrado, token de Coral guardado con caducidad en el Administrador de credenciales; Media/List; 9403/9404 olvidan el token. Pruebas de status y caducidad; falta el login real"
             },
             {
               "id": "ÁDN-6",
