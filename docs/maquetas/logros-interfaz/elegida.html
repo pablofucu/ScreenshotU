@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Logros · Propuesta C · Escaparate</title><style>
+<title>Logros · Interfaz de logros · elegida</title><style>
 :root{--ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--glass-in:rgba(255,255,255,.55);--chip:rgba(255,255,255,.82);
 --rar-0:#9A4BD8;--rar-1:#E8384F;--rar-2:#F27A1A;--rar-3:#3BB54A;--rar-4:#00A0D8;--warn:#E9A100;--acc:#8a5cf6;--acc-2:#c06cf0;
 --r-s:12px;--r-m:18px;--r-l:28px;--round:"M PLUS Rounded 1c","Nunito","Segoe UI Variable","Segoe UI",system-ui,sans-serif}
@@ -49,53 +49,51 @@ body{margin:0;background:#e9ecf2;font-family:var(--round);color:var(--ink)}
 .more{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);height:28px;padding:0 12px;border-radius:999px;background:var(--chip);font-size:13px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(60,70,100,.15)}
 .more svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4}
 
-.tabsC{position:absolute;left:36px;top:80px}
-.heroC{position:absolute;left:36px;top:134px;width:720px;bottom:70px;overflow:hidden;padding:0}
-.heroC .art{position:relative;height:236px}
-.heroC .art .ov{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(20,25,40,.55))}
-.heroC .art h3{position:absolute;left:190px;bottom:22px;margin:0;color:#fff;font-size:40px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.4)}
-.heroC .art h3 small{display:block;font-size:15px;font-weight:700;opacity:.9;margin-top:4px}
-.heroC .rg{position:absolute;left:28px;top:168px;background:#fff;border-radius:50%;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
-.heroC .body{padding:66px 28px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px 26px}
-.trowC{display:flex;align-items:center;gap:9px;font-weight:800;font-size:14px;height:30px}
-.trowC .nm{width:96px}.trowC .bar{flex:1;height:7px}.trowC .n{width:34px;text-align:right;color:var(--ink-2)}
-.nextC{grid-column:2;grid-row:1/span 3;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
-.nextC .it{display:flex;gap:10px;align-items:center}.nextC b{display:block;font-size:14.5px}.nextC small{font-size:12.5px;font-weight:700;color:var(--ink-2)}
-.listC{position:absolute;left:772px;right:36px;top:80px;bottom:70px;padding:14px;display:flex;flex-direction:column;gap:8px}
-.gl2{height:70px;display:flex;align-items:center;gap:12px;padding:0 14px 0 8px}
-.gl2 .mid{flex:1;min-width:0}.gl2 b{display:block;font-size:16px;font-weight:800;margin-bottom:6px}
-.gl2 .pr{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800}.gl2 .pr .bar{flex:1;height:7px}
-.week{margin-top:auto;padding:12px 14px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:14px;color:var(--ink-2)}
-.week b{color:var(--ink);font-size:20px}
-/* ficha */
-.spot{position:absolute;left:36px;right:36px;top:80px;height:300px;display:flex;align-items:center;gap:34px;padding:0 36px;overflow:hidden}
-.spot .burst{position:absolute;left:-40px;top:-60px;width:420px;height:420px;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c) 14%,transparent) 0 8deg,transparent 8deg 20deg);
- -webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%)}
-.spot .aura{position:relative;padding:10px;border-radius:46px;background:conic-gradient(from 0deg,var(--c),#ffb0bc,var(--c),#ffd0d6,var(--c));box-shadow:0 0 44px color-mix(in srgb,var(--c) 60%,transparent)}
-.spot .tx{position:relative;width:420px}.spot h4{margin:12px 0 6px;font-size:36px;font-weight:800;line-height:1.05}.spot p{margin:0 0 14px;font-size:17px;font-weight:600;color:var(--ink-2)}
-.spot .when{font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px}.spot .when svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2}
-.scale{flex:1;padding:18px 20px}
-.zones{display:flex;height:16px;border-radius:99px;overflow:visible;position:relative;margin:44px 0 8px}
-.zones i{flex:1;height:100%}.zones i:first-child{border-radius:99px 0 0 99px}.zones i:last-child{border-radius:0 99px 99px 0}
-.pin{position:absolute;top:-40px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
-.pin b{background:var(--ink);color:#fff;font-size:14px;font-weight:800;padding:4px 10px;border-radius:99px;white-space:nowrap}
-.pin:after{content:'';width:4px;height:22px;background:var(--ink);border-radius:2px;margin-top:2px}
-.zl{display:flex;font-size:11.5px;font-weight:800;color:var(--ink-2)}.zl span{flex:1;text-align:center}
-.scale .note{margin-top:14px;font-weight:700;font-size:14.5px;color:var(--ink-2);line-height:1.45}.scale .note b{color:var(--ink)}
-.stripH{position:absolute;left:36px;right:36px;top:396px;display:flex;align-items:center;gap:12px}
-.stripH .r{margin-left:auto;font-weight:700;font-size:14px;color:var(--ink-2)}
-.strip{position:absolute;left:36px;right:36px;top:448px;height:190px;padding:14px 18px;display:flex;gap:10px;overflow:hidden}
-.seg{display:flex;flex-direction:column;gap:8px;flex:none}
-.seg .sl{font-size:13px;font-weight:800;color:var(--c);display:flex;align-items:center;gap:6px;height:20px}
-.seg .row{display:flex;gap:10px}
-.tc{width:92px;height:122px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;position:relative}
-.tc .pc{font-size:13px;font-weight:800;color:var(--c)}.tc.off .pc{color:var(--ink-3)}
-.tc:after{content:'';position:absolute;left:14px;right:14px;bottom:0;height:4px;border-radius:4px 4px 0 0;background:var(--c)}
-.tc.off:after{opacity:.35}
-.tc.focus{transform:translateY(-6px)}
-.segsep{width:1px;background:var(--line);margin:28px 2px 6px;flex:none}
+.medals{position:absolute;left:36px;right:36px;top:80px;height:232px;display:flex;padding:18px 18px 18px 26px;gap:12px}
+.ms{width:236px;display:flex;flex-direction:column;justify-content:center}
+.ms h3{margin:8px 0 0;font-size:56px;font-weight:800;line-height:1}.ms h3 small{font-size:18px;color:var(--ink-2);font-weight:700;margin-left:4px}
+.ms p{margin:8px 0 0;font-weight:700;color:var(--ink-2);font-size:15px;line-height:1.5}
+.md{flex:1;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 6px 14px;position:relative;
+ background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--c) 16%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
+.md b{font-size:38px;font-weight:800;line-height:1;margin-top:4px;color:var(--c)}.md span{font-weight:800;font-size:15px;margin-top:2px}.md em{font-style:normal;font-weight:700;font-size:12px;color:var(--ink-2)}
+.shelfh{position:absolute;left:36px;right:36px;top:326px;display:flex;align-items:center;gap:14px}
+.shelfh .r{margin-left:auto;font-weight:700;font-size:14px;color:var(--ink-2)}
+.shelf{position:absolute;left:36px;right:36px;top:378px;display:flex;gap:22px;justify-content:space-between}
+.gc{width:174px;display:flex;flex-direction:column;gap:7px}
+.gc .cv{position:relative;border-radius:20px;box-shadow:0 6px 18px rgba(40,50,80,.2)}
+.gc .cv.focus{transform:translateY(-6px)}
+.gc .rb{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);border-radius:50%;padding:3px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.gc .st{position:absolute;left:0;right:0;bottom:0;height:7px;display:flex}
+.gc .st i{display:block;height:100%}
+.gc b{font-weight:800;font-size:16px;padding:0 4px;display:flex;align-items:center;gap:6px}.gc small{font-weight:700;font-size:13px;color:var(--ink-2);padding:0 4px}
+.plat{height:20px;padding:0 8px;border-radius:99px;font-size:11px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f0b400,#e98a00);display:inline-flex;align-items:center}
+
+.side{position:absolute;left:36px;top:80px;bottom:70px;width:340px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.side .head{display:flex;gap:14px;align-items:center}
+.side .head b{display:block;font-size:24px;font-weight:800}.side .head small{font-size:14px;font-weight:700;color:var(--ink-2)}
+.trow{display:flex;align-items:center;gap:9px;font-weight:800;font-size:14px;height:30px}
+.trow .nm{width:98px}.trow .bar{flex:1;height:7px}.trow .n{width:34px;text-align:right;color:var(--ink-2)}
+.easy{padding:10px 12px;display:flex;gap:12px;align-items:center;margin-top:auto}
+.easy b{display:block;font-size:15px}.easy small{font-size:13px;font-weight:700;color:var(--ink-2)}
+.main{position:absolute;left:392px;right:36px;top:80px;bottom:70px;padding:14px 16px 0;overflow:hidden}
+.mh{display:flex;align-items:center;gap:12px;margin-bottom:8px}.mh .r{margin-left:auto}
+.grp{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin:10px 4px 6px;color:var(--ink-2)}
+.grp b{color:var(--c)}.grp:after{content:'';flex:1;height:1px;background:var(--line)}
+.ar{height:66px;display:flex;align-items:center;gap:14px;padding:0 14px 0 8px;margin-bottom:6px}
+.ar.got .ico{box-shadow:0 0 0 3px var(--c),0 3px 8px rgba(40,50,80,.18)}
+.ar .tx{flex:1;min-width:0}.ar .tx b{display:block;font-size:17px;font-weight:800}.ar .tx span{display:block;font-size:14px;color:var(--ink-2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar.off .tx b{color:var(--ink-2)}
+.rr{width:170px;display:flex;flex-direction:column;gap:5px}
+.rr .top2{display:flex;justify-content:space-between;font-size:13px;font-weight:800}.rr .top2 em{font-style:normal;color:var(--c)}
+.rr .bar{height:6px}
+.dt{width:112px;text-align:right;font-size:13.5px;font-weight:800}.dt.no{color:var(--ink-3)}
+
+.plat2{height:22px;padding:0 9px 0 4px;border-radius:99px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#7cc4ea,#0a86c4);display:inline-flex;align-items:center;gap:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.gc .pb{position:absolute;right:8px;top:8px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;
+ background:radial-gradient(circle at 35% 30%,#fff,#e3eef8);box-shadow:0 0 0 3px #7cc4ea,0 4px 14px rgba(10,134,196,.45)}
+.ms .pl{display:inline-flex;align-items:center;gap:6px}
 </style></head><body><div class="page">
-<h1>Propuesta C · Escaparate</h1><p class="lead">Un logro protagonista cada vez. Centro: el juego elegido en grande con su portada, el progreso por rareza y los logros que te faltan más fáciles; a la derecha, la lista de juegos. Ficha: el logro elegido ocupa la parte de arriba con su escala de rareza (dónde cae entre los cinco niveles) y debajo una tira con todos los logros agrupados por rareza.</p>
+<h1>Interfaz de logros · elegida</h1><p class="lead">Centro de logros del Medallero (B) con la copa de platino nueva, y ficha de juego de la Vitrina (A) con las medallas de rareza del Medallero.</p>
 <section class="shot"><h2>Centro de logros (Inicio › Logros)</h2><div class="frame"><div class="stage" id="s1"></div></div></section>
 <section class="shot"><h2>Ficha de un juego (Elden Ring)</h2><div class="frame"><div class="stage" id="s2"></div></div></section>
 </div><script>
@@ -174,32 +172,43 @@ function chrome(crumb,hints){return `<div class="top"><div class="ava">${svg('us
 const CR_HUB='Inicio <span class="sep">›</span> <b>Logros</b>', CR_GAME='Inicio <span class="sep">›</span> Juegos PC <span class="sep">›</span> Elden Ring <span class="sep">›</span> <b>Logros</b>';
 function fit(){document.querySelectorAll('.frame').forEach(f=>{const s=f.querySelector('.stage');s.style.transform=`scale(${f.clientWidth/1280})`})}
 
-const s1=document.getElementById('s1'),s2=document.getElementById('s2');
-const g=GAMES[0];
-s1.innerHTML=chrome(CR_HUB,[['A','a','Ver logros'],['X','x','Ficha del juego'],['LB RB','n','Pestaña'],['B','b','Volver']])+`
-<div class="tabsC chips"><span class="chip on">Juegos <small>6</small></span><span class="chip">Recientes</span><span class="chip">Más raros</span></div>
-<div class="glass heroC"><div class="art">${cover(g,720,236,false)}<div class="ov"></div><h3>Elden Ring<small>14 de 24 logros · último hoy, 15:35</small></h3></div>
- <div class="rg">${ring(58,124,12,'58 %')}</div>
- <div class="body"><div>${g.t.map((x,t)=>`<div class="trowC">${gemSvg(t,20)}<span class="nm">${TIERS[t].n}</span><div class="bar"><i style="width:${x[0]/x[1]*100}%;--c:${TC[t]}"></i></div><span class="n">${x[0]}/${x[1]}</span></div>`).join('')}</div>
- <div class="gin nextC"><div class="lbl">TE FALTA POCO</div>
-  ${[ER[16],ER[9],ER[8]].map(a=>`<div class="it">${ico(a,38)}<div><b>${a.n}</b><small>${fmt(a.p)} de jugadores · ${TIERS[a.t].n}</small></div></div>`).join('')}</div></div></div>
-<div class="glass listC"><div class="lbl" style="margin:2px 4px 2px">JUEGOS CON LOGROS</div>
- ${GAMES.map((x,i)=>`<div class="gin gl2 ${i==0?'focus':''}">${cover(x,54,54,false)}<div class="mid"><b>${x.n}</b><div class="pr"><div class="bar"><i style="width:${x.got/x.tot*100}%"></i></div>${Math.round(x.got/x.tot*100)} %</div></div></div>`).join('')}
-</div>`;
+function medal(t,s,dim){const c=TC[t];return `<svg viewBox="0 0 64 78" width="${s}" height="${s*78/64}" style="flex:none;opacity:${dim?.3:1}"><path d="M18 2h12l6 22H24z" fill="${c}" opacity=".55"/><path d="M34 2h12l-6 22H28z" fill="${c}" opacity=".8"/>
+ <circle cx="32" cy="48" r="26" fill="${c}"/><circle cx="32" cy="48" r="20" fill="#fff" opacity=".28"/><circle cx="32" cy="48" r="26" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+ <path d="M32 34l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4L32 55.6 23.6 60l1.6-9.4-6.8-6.6 9.4-1.4z" fill="#fff"/><ellipse cx="24" cy="36" rx="9" ry="4" fill="#fff" opacity=".35" transform="rotate(-30 24 36)"/></svg>`}
+// Platino: copa de platino (azul plateado, el color de Platino en la app) con brillo y estrella.
+function platCup(s){return `<svg viewBox="0 0 48 52" width="${s}" height="${s*52/48}" style="flex:none"><defs>
+ <linearGradient id="pc1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f8fd"/><stop offset=".45" stop-color="#b9d3ea"/><stop offset=".7" stop-color="#5fb4e2"/><stop offset="1" stop-color="#0a86c4"/></linearGradient></defs>
+ <path d="M10 6H4a6 6 0 0 0 7 9M38 6h6a6 6 0 0 1-7 9" fill="none" stroke="#5f9fc8" stroke-width="3.2" stroke-linecap="round"/>
+ <path d="M10 3h28v11c0 9-6.3 15-14 15S10 23 10 14z" fill="url(#pc1)" stroke="#fff" stroke-width="1.5"/>
+ <path d="M24 9l2.6 5.3 5.8.8-4.2 4.1 1 5.8L24 22.3 18.8 25l1-5.8-4.2-4.1 5.8-.8z" fill="#fff"/>
+ <path d="M21 29h6l1.5 8h-9z" fill="#8fbddb"/><rect x="13" y="37" width="22" height="7" rx="3" fill="url(#pc1)" stroke="#fff" stroke-width="1.2"/>
+ <rect x="16" y="45" width="16" height="4" rx="2" fill="#5f9fc8"/><path d="M14 6c0 6 1 10 4 13" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/></svg>`}
 
-const sel=2,a=ER[sel],c=TC[a.t];
-// posicion del pin: zonas iguales (0-5, 5-12, 12-25, 25-50, 50-100)
-const B=[0,5,12,25,50,100];const z=a.t;const pos=(z+(a.p-B[z])/(B[z+1]-B[z]))/5*100;
-let strip='';[0,1,2,3,4].forEach((t,k)=>{const xs=ER.filter(x=>x.t==t);if(k)strip+='<div class="segsep"></div>';
- strip+=`<div class="seg" style="--c:${TC[t]}"><div class="sl">${gemSvg(t,16)}${TIERS[t].n} · ${xs.filter(x=>x.g).length}/${xs.length}</div><div class="row">${xs.map(x=>`<div class="gin tc ${x.g?'':'off'} ${x===a?'focus':''}" style="--c:${TC[t]}">${ico(x,54)}<span class="pc">${fmt(x.p)}</span></div>`).join('')}</div></div>`});
-s2.innerHTML=chrome(CR_GAME,[['A','a','Detalle'],['Y','y','Ver ocultos'],['LB RB','n','Saltar rareza'],['B','b','Volver']])+`
-<div class="glass spot" style="--c:${c}"><div class="burst"></div><div class="aura">${ico(a,150)}</div>
- <div class="tx"><span class="pill" style="--c:${c}">${TIERS[a.t].n}</span><h4>${a.n}</h4><p>${a.d}</p><div class="when">${svg('clock')}Conseguido hoy, 15:35</div></div>
- <div class="gin scale"><div class="lbl">${svg('users')}QUÉ PARTE DE LOS JUGADORES LO TIENE</div>
-  <div class="zones">${TC.map(x=>`<i style="background:${x}"></i>`).join('')}<div class="pin" style="left:${pos}%"><b>${fmt(a.p)}</b></div></div>
-  <div class="zl"><span>&lt;5 %</span><span>5–12 %</span><span>12–25 %</span><span>25–50 %</span><span>50 %+</span></div>
-  <div class="note"><b>Solo 3 de cada 100 jugadores</b> lo tienen. Es el 3.º logro más raro de los 24 de Elden Ring.</div></div></div>
-<div class="stripH"><div class="chips"><span class="chip on">Todos <small>24</small></span><span class="chip">Conseguidos <small>14</small></span><span class="chip">Pendientes <small>10</small></span></div><span class="r">14 de 24 · 58 % · de más raro a más común</span></div>
-<div class="glass strip">${strip}</div>`;
+const s1=document.getElementById('s1'),s2=document.getElementById('s2');
+s1.innerHTML=chrome(CR_HUB,[['A','a','Ver logros'],['X','x','Ficha del juego'],['LB RB','n','Pestaña'],['B','b','Volver']])+`
+<div class="glass medals"><div class="ms"><div class="lbl">${svg('trophy')}TU MEDALLERO</div><h3>66<small>de 144</small></h3><p>6 juegos con logros<br><span class="pl">${platCup(18)}1 platino</span> · 10 muy raros</p></div>
+ ${TIER_GOT.map((n,t)=>`<div class="md" style="--c:${TC[t]}">${medal(t,70)}<b>${n}</b><span>${TIERS[t].pl}</span><em>${TIERS[t].r}</em></div>`).join('')}</div>
+<div class="shelfh"><div class="chips"><span class="chip on">Juegos <small>6</small></span><span class="chip">Recientes</span><span class="chip">Más raros</span></div><span class="r">Elden Ring · último logro hoy, 15:35</span></div>
+<div class="shelf">${GAMES.map((g,i)=>{const tt=g.t.reduce((a,x)=>a+x[0],0)||1;return `<div class="gc"><div class="cv ${i==0?'focus':''}">${cover(g,174,186,false)}
+ ${g.plat?`<div class="pb">${platCup(34)}</div>`:`<div class="rb">${ring(Math.round(g.got/g.tot*100),46,6,Math.round(g.got/g.tot*100)+'')}</div>`}
+ <div class="st">${g.t.map((x,t)=>`<i style="width:${x[0]/tt*100}%;background:${TC[t]}"></i>`).join('')}</div></div>
+ <b>${g.n}${g.plat?`<span class="plat2">${platCup(14)}Platino</span>`:''}</b><small>${g.got} de ${g.tot} logros</small></div>`}).join('')}</div>`;
+gemSvg=(t,s,dim)=>medal(t,Math.round(s*1.1),dim);
+const sel=2;let rows='',cur=-1;
+ER.forEach((a,i)=>{if(a.t!==cur){cur=a.t;const n=ER.filter(x=>x.t==cur),got=n.filter(x=>x.g).length;
+ rows+=`<div class="grp" style="--c:${TC[cur]}">${gemSvg(cur,18)}<b>${TIERS[cur].n}</b> · ${got} de ${n.length} · ${TIERS[cur].r}</div>`}
+ rows+=`<div class="gin ar ${a.g?'got':'off'} ${i==sel?'focus':''}" style="--c:${TC[a.t]}">${ico(a,50)}
+  <div class="tx"><b>${a.n}</b><span>${a.d}</span></div>
+  <div class="rr"><div class="top2"><em>${TIERS[a.t].n}</em>${fmt(a.p)}</div><div class="bar"><i style="width:${Math.max(3,a.p)}%;--c:${TC[a.t]}"></i></div></div>
+  <div class="dt ${a.g?'':'no'}">${a.g||'Pendiente'}</div></div>`});
+const g=GAMES[0];
+s2.innerHTML=chrome(CR_GAME,[['A','a','Detalle'],['Y','y','Ver ocultos'],['X','x','Orden'],['LB RB','n','Filtro'],['B','b','Volver']])+`
+<div class="glass side">${cover(g,308,118,true,22)}
+ <div class="head">${ring(58,92,10,'58 %')}<div><b>14 de 24</b><small>2 por debajo del 12 %<br>Último: hoy, 15:35</small></div></div>
+ <div>${g.t.map((x,t)=>`<div class="trow">${gemSvg(t,20)}<span class="nm">${TIERS[t].n}</span><div class="bar"><i style="width:${x[0]/x[1]*100}%;--c:${TC[t]}"></i></div><span class="n">${x[0]}/${x[1]}</span></div>`).join('')}</div>
+ <div class="gin easy">${ico(ER[16],40)}<div><small>El más fácil que te falta</small><b>Cumbre helada · 41 %</b></div></div></div>
+<div class="glass main"><div class="mh"><div class="chips"><span class="chip on">Todos <small>24</small></span><span class="chip">Conseguidos <small>14</small></span><span class="chip">Pendientes <small>10</small></span></div>
+ <span class="r chip" style="background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)">Orden: de más raro a más común</span></div>${rows}
+ <div class="fade"></div><div class="more">${svg('down')}Más abajo</div></div>`;
 
 fit();addEventListener('resize',fit);</script></body></html>

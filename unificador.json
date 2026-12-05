@@ -7133,19 +7133,33 @@
               "id": "TDP-2",
               "title": "Elegir la transición nueva",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T16:26:08+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:21:03+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Elegida Acercar (P-28): docs/maquetas/transiciones/1-acercar.html"
                 }
               ],
               "cat": "decidir",
-              "updated": "2026-12-05T16:26:08+01:00"
+              "updated": "2026-12-05T21:21:03+01:00",
+              "result": "Elegida Acercar (P-28): docs/maquetas/transiciones/1-acercar.html"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-05T21:21:03+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Motor nuevo",
@@ -7155,9 +7169,17 @@
               "id": "TDP-3",
               "title": "Transición de pantallas solo con transform y opacidad seguras",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:21:03+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-05T21:21:03+01:00"
             },
             {
               "id": "TDP-4",
@@ -7210,7 +7232,7 @@
       "color": 3,
       "created": "2026-12-05T16:30:43+01:00",
       "by": "claude",
-      "next_id": 8,
+      "next_id": 11,
       "phases": [
         {
           "name": "Rarezas de Steam",
@@ -7349,17 +7371,24 @@
               "id": "LRE-6",
               "title": "Maquetas de la nueva interfaz",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T19:07:59+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:21:56+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Elegida: centro de B (Medallero) con copa de platino nueva + ficha de A (Vitrina) con medallas. Maqueta combinada en docs/maquetas/logros-interfaz/elegida.html, plan en docs/planes/logros-interfaz.md"
                 }
               ],
               "cat": "interfaz",
-              "updated": "2026-12-05T19:07:59+01:00"
+              "updated": "2026-12-05T21:21:56+01:00",
+              "result": "Elegida: centro de B (Medallero) con copa de platino nueva + ficha de A (Vitrina) con medallas. Maqueta combinada en docs/maquetas/logros-interfaz/elegida.html, plan en docs/planes/logros-interfaz.md"
             },
             {
               "id": "LRE-7",
@@ -7368,6 +7397,33 @@
               "state": "pending",
               "notes": [],
               "cat": "interfaz"
+            },
+            {
+              "id": "LRE-8",
+              "title": "Recuento por rareza de cada juego",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo",
+              "by": "claude"
+            },
+            {
+              "id": "LRE-9",
+              "title": "Centro de logros: medallero y estantería",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz",
+              "by": "claude"
+            },
+            {
+              "id": "LRE-10",
+              "title": "Ficha de logros: lista con medallas",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz",
+              "by": "claude"
             }
           ]
         }
@@ -8402,7 +8458,13 @@
         }
       ],
       "recommend": 1,
-      "answer": null,
+      "answer": {
+        "option": 1,
+        "text": "Acercar",
+        "by": "persona",
+        "at": "2026-12-05T21:21:02+01:00",
+        "seen": true
+      },
       "by": "claude",
       "created": "2026-12-05T16:26:09+01:00"
     },
@@ -8431,7 +8493,13 @@
         }
       ],
       "recommend": 1,
-      "answer": null,
+      "answer": {
+        "option": 2,
+        "text": "Centro de logros de B (Medallero) con otro icono de platino, y ficha de juego de A (Vitrina) con las medallas de B en vez de las gemas",
+        "by": "persona",
+        "at": "2026-12-05T21:20:23+01:00",
+        "seen": true
+      },
       "by": "claude",
       "created": "2026-12-05T19:12:02+01:00"
     }
@@ -8614,6 +8682,13 @@
       "by": "claude",
       "at": "2026-12-05T16:33:59+01:00",
       "ref": "LRE/Rarezas de Steam"
+    },
+    {
+      "text": "🎞️ Transiciones de pantalla desde cero: Diagnóstico",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-05T21:21:03+01:00",
+      "ref": "TDP/Diagnóstico"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
