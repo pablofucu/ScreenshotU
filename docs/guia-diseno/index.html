@@ -33,6 +33,10 @@
   .swatch{width:132px}
   .swatch b{display:block;height:56px;border-radius:var(--r-s);box-shadow:inset 0 0 0 1px var(--line)}
   .swatch span{display:block;margin-top:6px}
+  .itile{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--on);background:var(--gv);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 8px color-mix(in srgb,var(--v1) 30%,transparent)}
+  .itile .ic{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
+  .itile.l{width:64px;height:64px;border-radius:20px;box-shadow:0 8px 20px color-mix(in srgb,var(--v1) 35%,transparent)}
+  .itile.l .ic{width:34px;height:34px}
   .sub{margin:var(--s-5) 0 var(--s-3);font:800 var(--t-l)/1.2 var(--round)}
   .sub:first-child{margin-top:0}
   .type div{display:flex;align-items:baseline;gap:var(--s-4);padding:var(--s-2) 0;border-bottom:1px solid var(--line)}
@@ -115,6 +119,8 @@
         <div class="row">
           <div class="swatch"><b style="background:var(--grad)"></b><span class="lab"><code>--grad</code> suave</span></div>
           <div class="swatch"><b style="background:var(--gf)"></b><span class="lab"><code>--gf</code> relleno</span></div>
+          <div class="swatch"><b style="background:var(--gv)"></b><span class="lab"><code>--gv</code> vivo</span></div>
+          <div class="swatch"><b style="background:var(--v1)"></b><span class="lab"><code>--v1</code></span></div>
           <div class="swatch"><b style="background:var(--f1)"></b><span class="lab"><code>--f1</code> = <code>--acc</code></span></div>
           <div class="swatch"><b style="background:var(--g1)"></b><span class="lab"><code>--g1</code></span></div>
           <div class="swatch" style="width:280px"><b style="background:var(--rbx)"></b><span class="lab"><code>--rby</code> arcoíris en orden</span></div>
@@ -247,6 +253,14 @@
           <svg class="ic l" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
           <svg class="ic l" viewBox="0 0 24 24" style="color:var(--f1)"><path d="M8 5l10 7-10 7z"/></svg>
         </div>
+        <h3 class="sub">Tesela de icono</h3>
+        <p class="lead">Cuadrado relleno con un icono blanco y sin texto (riel de Ajustes, vista previa): degradado vivo <code>--gv</code>, nunca el oscuro <code>--gf</code>. El icono lleva una sombra leve para leerse sobre el amarillo.</p>
+        <div class="row" style="align-items:center;gap:var(--s-4)">
+          <span class="itile"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg></span>
+          <span class="itile"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg></span>
+          <span class="itile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/></svg></span>
+          <span class="itile l"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+        </div>
       </div></div>
     </section>
 
@@ -343,6 +357,10 @@ function acento(i){
   s.setProperty('--f1', f(h1)); s.setProperty('--f2', f(h2));
   s.setProperty('--grad', `linear-gradient(115deg,${g(h1)},${g(h2)})`);
   s.setProperty('--gf', `linear-gradient(115deg,${f(h1)},${f(h2)})`);
+  // Pareja viva (vivo() en atmos.ts): el color puro del arcoíris.
+  const v1 = RB[i][0], v2 = RB[(i + 1) % RB.length][0];
+  s.setProperty('--v1', v1); s.setProperty('--v2', v2);
+  s.setProperty('--gv', `linear-gradient(115deg,${v1},${v2})`);
   s.setProperty('--b1', g(h1)); s.setProperty('--b2', g(h2)); s.setProperty('--b3', g((h1 + h2) / 2));
   s.setProperty('--acc', 'var(--f1)'); s.setProperty('--on', '#fff');
   [...sw.children].forEach((c, k) => c.classList.toggle('on', k === i));

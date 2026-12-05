@@ -63,6 +63,7 @@ El acento no se elige en cada pantalla: lo inyecta `App.svelte` desde la atmósf
 
 - ¿Hay texto encima, o es texto? → `--f1` / `--gf`.
 - ¿Es un trazo, una barra, un relleno de gráfico o un icono grande sin texto? → `--v1` / `--gv`.
+- Teselas de icono (cuadrado relleno con un icono blanco y sin texto, como el riel de Ajustes) → `--gv`, nunca `--gf`: el degradado oscuro las deja apagadas. El icono lleva `drop-shadow(0 1px 1.5px rgba(0,0,0,.3))` para leerse sobre el amarillo.
 - Nunca texto en `--v1` sobre fondo claro, ni texto blanco sobre `--v1`.
 - Los trazos vivos pueden llevar brillo: `drop-shadow(0 2px 6px color-mix(in srgb,var(--v1) 55%,transparent))`.
 | `--rby`, `--rbsec` | Arcoíris completo y tramo de la sección | Barras y subrayados decorativos |
@@ -250,6 +251,7 @@ Los `.24s` y `.28s` de hoy pasan a 200 y 300. Las animaciones de ambiente (manch
 - Rejilla de 24, trazo de 2 px, extremos y uniones redondos, sin relleno.
 - Tres tamaños: `--i-s` 16, `--i-m` 20, `--i-l` 28.
 - El color es `currentColor`: el icono hereda el del texto.
+- Sobre relleno de acento sin texto (tesela de icono) el fondo es el vivo `--gv` (ver sección de color).
 - Los glifos grandes de categoría en Inicio (rejilla 120, blancos sobre acento) son ilustración y se quedan como están.
 
 Los iconos actuales con `stroke="#fff"` y rejillas de 40 o 48 se redibujan al formato nuevo cuando se migra la pantalla que los usa.

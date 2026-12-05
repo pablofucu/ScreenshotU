@@ -309,8 +309,8 @@
   .st-mslide { position: absolute; left: 10px; right: 10px; top: 16px; height: 64px; border-radius: var(--r-m); background: var(--glass-chip); box-shadow: inset 0 0 0 2px var(--f1); pointer-events: none; transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-1) var(--e-soft); }
   .st-mslide.f { box-shadow: var(--ring); }
   .st-mrow { position: relative; z-index: 1; flex: none; height: 64px; margin-bottom: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; color: var(--ink-2); cursor: pointer; }
-  .st-sq { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--on); background: var(--gf); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 30%, transparent); transition: scale var(--d-2) var(--e-bounce); }
-  .st-sq :global(svg) { width: var(--i-m); height: var(--i-m); }
+  .st-sq { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--on); background: var(--gv); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 30%, transparent); transition: scale var(--d-2) var(--e-bounce); }
+  .st-sq :global(svg) { width: var(--i-m); height: var(--i-m); filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .3)); }
   .st-mrow:not(.on) .st-sq { opacity: .82; }
   .st-mrow.on .st-sq { scale: 1.1; }
   .st-mn { font-size: var(--t-s); font-weight: 800; white-space: nowrap; }

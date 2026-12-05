@@ -193,8 +193,8 @@
   .state.val { color: var(--f1); font-weight: 800; }
   .desc { margin: 0; font-size: var(--t-m); font-weight: 500; line-height: 1.4; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 8; line-clamp: 8; -webkit-box-orient: vertical; }
   .empty { font-size: var(--t-m); font-weight: 700; color: var(--ink-2); padding: var(--s-5); text-align: center; }
-  .big { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; color: var(--on); background: var(--gf); box-shadow: 0 8px 20px color-mix(in srgb, var(--v1) 35%, transparent); }
-  .big :global(svg) { width: 34px; height: 34px; }
+  .big { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; color: var(--on); background: var(--gv); box-shadow: 0 8px 20px color-mix(in srgb, var(--v1) 35%, transparent); }
+  .big :global(svg) { width: 34px; height: 34px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
   .badge { position: absolute; left: var(--s-3); bottom: var(--s-3); display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 var(--s-3); border-radius: var(--r-pill); background: var(--glass-chip); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); font-size: var(--t-s); font-weight: 800; color: var(--ink); }
   .badge :global(svg), .tn :global(svg), .out :global(svg) { width: var(--i-s); height: var(--i-s); flex: none; }
 
