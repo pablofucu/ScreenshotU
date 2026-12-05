@@ -7169,44 +7169,109 @@
               "id": "TDP-3",
               "title": "Transición de pantallas solo con transform y opacidad seguras",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T21:21:03+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:28:00+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:28:00+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Pantallas: motion.ts nuevo; cada cristal y cada bloque sin cristal se anima por su cuenta solo con translate, scale y opacidad; lo nuevo crece desde lo pulsado y lo viejo se aleja en 150 ms; sin fundir #screen"
                 }
               ],
               "cat": "codigo",
-              "updated": "2026-12-05T21:21:03+01:00"
+              "updated": "2026-12-05T21:28:00+01:00",
+              "result": "Pantallas: motion.ts nuevo; cada cristal y cada bloque sin cristal se anima por su cuenta solo con translate, scale y opacidad; lo nuevo crece desde lo pulsado y lo viejo se aleja en 150 ms; sin fundir #screen"
             },
             {
               "id": "TDP-4",
               "title": "Menús y modales con la misma regla",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:28:01+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:28:01+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Modales (.modal) crecen desde lo enfocado y vuelven a ello; al cerrar, cada pieza se apaga sola (antes se fundía el contenedor); el fondo se para mientras"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-05T21:28:01+01:00",
+              "result": "Modales (.modal) crecen desde lo enfocado y vuelven a ello; al cerrar, cada pieza se apaga sola (antes se fundía el contenedor); el fondo se para mientras"
             },
             {
               "id": "TDP-5",
               "title": "Quitar el fantasma y el ajuste viejo",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:28:02+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:28:02+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Fuera el fantasma (clip-path), la onda, la gelatina, leaveMs y el ajuste Estilo de movimiento; motionStyle queda en la config sin usar"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-05T21:28:02+01:00",
+              "result": "Fuera el fantasma (clip-path), la onda, la gelatina, leaveMs y el ajuste Estilo de movimiento; motionStyle queda en la config sin usar"
             },
             {
               "id": "TDP-6",
               "title": "npm run check y prueba en el navegador",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:28:02+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:28:03+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check limpio; en el navegador con ?mock, ir y volver de Juegos PC y abrir Añadir juego: ningún contenedor con cristal se funde, el cristal se ve bien a mitad de animación y la pantalla vieja se quita a los 150 ms"
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "updated": "2026-12-05T21:28:03+01:00",
+              "result": "npm run check limpio; en el navegador con ?mock, ir y volver de Juegos PC y abrir Añadir juego: ningún contenedor con cristal se funde, el cristal se ve bien a mitad de animación y la pantalla vieja se quita a los 150 ms"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-05T21:28:03+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Comprobación",
@@ -7216,9 +7281,17 @@
               "id": "TDP-7",
               "title": "Probar en el monitor y en la tele",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:28:12+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-05T21:28:12+01:00"
             }
           ]
         }
@@ -8821,6 +8894,13 @@
       "by": "claude",
       "at": "2026-12-05T21:21:03+01:00",
       "ref": "TDP/Diagnóstico"
+    },
+    {
+      "text": "🎞️ Transiciones de pantalla desde cero: Motor nuevo",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-05T21:28:03+01:00",
+      "ref": "TDP/Motor nuevo"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
