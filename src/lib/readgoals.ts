@@ -522,7 +522,8 @@ export function readDetail(key: GoalKey, goal: number, platforms: Platform[], li
     if (localDay(b - 1) === today || localDay(a) === today) todaySpans.push([a, b]);
     // Horas del día: se reparte la partida por horas de reloj.
     if (localDay(b - 1) >= from30) {
-      for (let x = Math.max(a, (from30 * 864e5) + DAY_SHIFT + new Date(a).getTimezoneOffset() * 60000); x < b;) {
+      const from30Start = dayStart(from30);
+      for (let x = Math.max(a, from30Start); x < b;) {
         const h = new Date(x);
         const next = new Date(h); next.setMinutes(60, 0, 0);
         const end = Math.min(b, next.getTime());
@@ -532,17 +533,18 @@ export function readDetail(key: GoalKey, goal: number, platforms: Platform[], li
     }
   });
 
-  // Hora a la que se llegó a la meta hoy: se suman las partidas de hoy en orden.
+  // Hora a la que se llegó a la meta hoy: se suman las partidas de hoy en orden usando la meta vigente hoy.
   let doneAt: number | null = null;
-  if (metGoal(mins.get(today) ?? 0, goal)) {
+  const goalToday = goalAt(hist, today, goal);
+  if (metGoal(mins.get(today) ?? 0, goalToday)) {
     let acc = 0;
     for (const [a, b] of todaySpans.sort((p, q) => p[0] - q[0])) {
       const one = new Map<number, number>();
       addSpan(one, a, b);
       const v = one.get(today) ?? 0;
-      if (metGoal(acc + v, goal)) {
+      if (metGoal(acc + v, goalToday)) {
         const start = localDay(a) === today ? a : b - v * 60000;
-        doneAt = Math.min(b, start + Math.max(0, goalMinLeft(acc, goal)) * 60000);
+        doneAt = Math.min(b, start + Math.max(0, goalMinLeft(acc, goalToday)) * 60000);
         break;
       }
       acc += v;

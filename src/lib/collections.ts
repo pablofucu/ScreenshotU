@@ -10,10 +10,19 @@ const EMPTY: Omit<Title, 'name' | 'cover' | 'shots' | 'id' | 'members'> = {
   week: [0, 0, 0, 0, 0, 0, 0], plays: [], hidden: false, accent: null, accentOverride: null, sortMode: null,
 };
 
+/** Convierte `s.date` (hora local codificada como UTC) a epoch real en hora local para compararlo con `firstPlayed`. */
+function shotRealMs(date: number): number {
+  const u = new Date(date);
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds(), u.getUTCMilliseconds()).getTime();
+}
+
 /** Instante de la primera captura o la primera partida de un juego (null = ninguno de los dos). */
 export function firstMs(t: Title): number | null {
   let m = t.firstPlayed ?? Infinity;
-  for (const s of t.shots) if (s.date < m) m = s.date;
+  for (const s of t.shots) {
+    const ms = shotRealMs(s.date);
+    if (ms < m) m = ms;
+  }
   return Number.isFinite(m) ? m : null;
 }
 /** Año de un juego: el de su fecha de lanzamiento y, si no la tiene, el de su primera captura o partida. */
@@ -72,7 +81,7 @@ export function autoHex(titles: Title[]): string | null {
     if (!hex || !rgb) continue;
     const [, c, h] = rgbToLch(rgb);
     if (c < 0.04) continue;
-    const b = Math.floor((h % 360) / 30);
+    const b = Math.floor((((h % 360) + 360) % 360) / 30);
     const cur = bins.get(b);
     if (!cur) bins.set(b, { w: 1, hex, c });
     else { cur.w++; if (c > cur.c) { cur.hex = hex; cur.c = c; } }

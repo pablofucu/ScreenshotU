@@ -190,16 +190,17 @@ pub fn parse_schema_json(
             if path_str.is_empty() {
                 return None;
             }
+            if path_str.starts_with("http://") || path_str.starts_with("https://") || path_str.starts_with("data:") {
+                return Some(path_str.to_string());
+            }
+            if path_str.starts_with(r"\\") || path_str.starts_with("//") {
+                return None;
+            }
+            let rel = crate::backup::safe_rel(path_str)?;
             if let Some(base) = base_dir {
-                let p = Path::new(path_str);
-                if p.is_absolute() {
-                    Some(path_str.to_string())
-                } else {
-                    let full = base.join(p);
-                    Some(full.to_string_lossy().to_string())
-                }
+                Some(base.join(rel).to_string_lossy().to_string())
             } else {
-                Some(path_str.to_string())
+                Some(rel.to_string_lossy().to_string())
             }
         };
 
@@ -760,7 +761,7 @@ pub fn unlocks_between(c: &Connection, from_s: i64, to_s: i64) -> Result<Vec<Ran
          ORDER BY u.unlocked_at DESC";
     let with = BASE.replace("{PCT}", "r.pct").replace(
         "{JOIN}",
-        "LEFT JOIN ach_rarity r ON r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
+        "LEFT JOIN ach_rarity r ON u.app_id GLOB '[0-9]*' AND u.app_id NOT GLOB '*[^0-9]*' AND r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
     );
     let mut st = match c.prepare(&with) {
         Ok(st) => st,
@@ -868,7 +869,7 @@ pub fn global_overview(
             )
             .replace(
                 "{JOIN}",
-                "LEFT JOIN ach_rarity r ON r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
+                "LEFT JOIN ach_rarity r ON u.app_id GLOB '[0-9]*' AND u.app_id NOT GLOB '*[^0-9]*' AND r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
             );
         let mut st = match c.prepare(&with) {
             Ok(st) => st,
@@ -909,7 +910,7 @@ pub fn global_overview(
              {JOIN}";
         let with = LEVEL_BASE.replace("{PCT}", "r.pct").replace(
             "{JOIN}",
-            "LEFT JOIN ach_rarity r ON r.app_id = CAST(a.app_id AS INTEGER) AND lower(r.api_name) = lower(a.api_name)",
+            "LEFT JOIN ach_rarity r ON a.app_id GLOB '[0-9]*' AND a.app_id NOT GLOB '*[^0-9]*' AND r.app_id = CAST(a.app_id AS INTEGER) AND lower(r.api_name) = lower(a.api_name)",
         );
         let mut st = match c.prepare(&with) {
             Ok(st) => st,
@@ -956,7 +957,7 @@ pub fn global_overview(
             .replace("{PCT}", "r.pct")
             .replace(
                 "{JOIN}",
-                "LEFT JOIN ach_rarity r ON r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
+                "LEFT JOIN ach_rarity r ON u.app_id GLOB '[0-9]*' AND u.app_id NOT GLOB '*[^0-9]*' AND r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
             )
             .replace("{WHERE}", "")
             .replace("{ORDER}", "u.unlocked_at DESC, u.rowid DESC");
@@ -979,7 +980,7 @@ pub fn global_overview(
             .replace("{PCT}", "r.pct")
             .replace(
                 "{JOIN}",
-                "INNER JOIN ach_rarity r ON r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
+                "INNER JOIN ach_rarity r ON u.app_id GLOB '[0-9]*' AND u.app_id NOT GLOB '*[^0-9]*' AND r.app_id = CAST(u.app_id AS INTEGER) AND lower(r.api_name) = lower(u.api_name)",
             )
             .replace("{WHERE}", "")
             .replace("{ORDER}", "r.pct ASC, u.unlocked_at DESC");
@@ -1297,5 +1298,58 @@ mod tests {
         assert_eq!(raw.apps[0].levels, [[1, 1], [0, 0], [0, 0], [0, 0], [1, 1], [0, 0]]);
         // Juego 20: D legendario sin conseguir, C ultra raro conseguido, E sin dato.
         assert_eq!(raw.apps[1].levels, [[0, 1], [1, 1], [0, 0], [0, 0], [0, 0], [0, 1]]);
+    }
+
+    #[test]
+    fn parse_schema_rejects_traversal_and_absolute_icons() {
+        let json = r#"[
+            { "name": "OK_REL", "displayName": "Ok", "icon": "achievement_images/a.jpg", "icongray": "https://cdn.example/b.jpg" },
+            { "name": "BAD_TRAV", "displayName": "Bad", "icon": "../../secret.png", "icongray": "C:\\Windows\\win.ini" },
+            { "name": "BAD_UNC", "displayName": "Unc", "icon": "\\\\evil\\share\\x.png" }
+        ]"#;
+        let res = parse_schema_json("480", json, Some(Path::new("/game/steam_settings"))).unwrap();
+        assert_eq!(res.len(), 3);
+        assert!(res[0].icon.as_deref().unwrap().ends_with("a.jpg"));
+        assert_eq!(res[0].icon_gray.as_deref(), Some("https://cdn.example/b.jpg"));
+        assert_eq!(res[1].icon, None);
+        assert_eq!(res[1].icon_gray, None);
+        assert_eq!(res[2].icon, None);
+    }
+
+    #[test]
+    fn global_overview_ignores_non_numeric_app_id_rarity_join() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        conn.execute_batch(RARITY_SCHEMA).unwrap();
+        let mk = |app: &str, api: &str| Achievement {
+            app_id: app.into(),
+            api_name: api.into(),
+            display_name: api.into(),
+            description: String::new(),
+            hidden: false,
+            icon: None,
+            icon_gray: None,
+            earned: false,
+            unlocked_at: None,
+            source: "gse".into(),
+            stat_current: None,
+            stat_max: None,
+            rarity_tier: 0,
+            rarity_pct: None,
+        };
+        // app_id 0 y 480 tienen rarezas en ach_rarity; "manual:1" (CAST->0) y "480_mod" (CAST->480) NO deben heredarlas.
+        rarity_store(&conn, 0, &[("A".into(), 1.0)], 1).unwrap();
+        rarity_store(&conn, 480, &[("B".into(), 2.0)], 1).unwrap();
+        achievements_save(&conn, "manual:1", &[mk("manual:1", "A")]).unwrap();
+        unlock_record(&conn, "manual:1", "A", 100, "gse", None).unwrap();
+        achievements_save(&conn, "480_mod", &[mk("480_mod", "B")]).unwrap();
+        unlock_record(&conn, "480_mod", "B", 200, "gse", None).unwrap();
+
+        let raw = global_overview(&conn, 10, 10).unwrap();
+        assert!(raw.rarest.is_empty(), "los app_id no numericos no deben enlazar con ach_rarity");
+        assert!(raw.recent.iter().all(|r| r.pct.is_none()));
+        assert!(raw.apps.iter().all(|a| a.rare_unlocked == 0));
+        let u = unlocks_between(&conn, 0, 500).unwrap();
+        assert!(u.iter().all(|r| r.pct.is_none()));
     }
 }

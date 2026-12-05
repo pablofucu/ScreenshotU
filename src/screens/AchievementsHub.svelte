@@ -163,16 +163,18 @@
     </div>
   </section>
 
-  <div class="ah-bar sx">
-    <span class="gl vsw">
-      {#each TABS as [k, label]}
-        <span class="o" class:gem={app.achHubTab === k} data-hact="ahtab:{k}">{label}</span>
-      {/each}
-    </span>
-    {#if focusedGame}
-      <span class="ah-note">{focusedGame.ref.title.name}{#if focusedGame.ov.lastUnlockedAt} · último logro {formatUnlockDate(focusedGame.ov.lastUnlockedAt).toLowerCase()}{/if}</span>
-    {/if}
-  </div>
+  {#if ov && (gamesCount > 0 || recentItems.length > 0)}
+    <div class="ah-bar sx">
+      <span class="gl vsw">
+        {#each TABS as [k, label]}
+          <span class="o" class:gem={app.achHubTab === k} data-hact="ahtab:{k}">{label}</span>
+        {/each}
+      </span>
+      {#if focusedGame}
+        <span class="ah-note">{focusedGame.ref.title.name}{#if focusedGame.ov.lastUnlockedAt} · último logro {formatUnlockDate(focusedGame.ov.lastUnlockedAt).toLowerCase()}{/if}</span>
+      {/if}
+    </div>
+  {/if}
 
   {#if app.achOverviewLoading && !ov}
     <div class="glass note-card ah-empty">

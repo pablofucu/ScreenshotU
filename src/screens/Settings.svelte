@@ -130,19 +130,21 @@
   const RH = 56, HH = 36, VIEW = 516;
   const L = $derived(layoutRows(view.map((r) => r.g), RH, HH));
   let off = $state(0);
+  let prevSec = -1;
   const maxOff = () => Math.max(0, L.total - VIEW);
   const setOff = (o: number) => { off = Math.max(0, Math.min(maxOff(), Math.round(o))); };
   $effect(() => {
+    const s = app.setSec;
     const i = app.setRow;
+    let curOff = untrack(() => off);
+    if (s !== prevSec) { prevSec = s; curOff = 0; }
     const y = L.y[i];
-    if (y === undefined) { if (off) off = 0; return; }
+    if (y === undefined) { if (untrack(() => off) !== 0) off = 0; return; }
     const first = i === 0 || view[i - 1]?.g !== view[i]?.g;
     // 16 px de aire bajo la fila enfocada para que el degradado de abajo no tape su anillo.
-    const o = Math.min(maxOff(), scrollToRow(untrack(() => off), y, RH - 4 + 16, first && view[i].g ? HH : 0, VIEW, L.total + 16));
+    const o = Math.min(maxOff(), scrollToRow(curOff, y, RH - 4 + 16, first && view[i].g ? HH : 0, VIEW, L.total + 16));
     if (o !== untrack(() => off)) off = o;
   });
-  // Al cambiar de sección la lista empieza arriba.
-  $effect(() => { void app.setSec; untrack(() => { off = 0; }); });
 
   const vars = (t: number) => { const p = pair(t); return Object.entries(variablesCSS(p.h1, p.h2)).map(([k, v]) => `${k}:${v}`).join(';'); };
   const SEC_ICON: Record<string, string> = { General: 'sliders', Apariencia: 'palette', Mando: 'pad', Conexiones: 'wifi', Biblioteca: 'folder', 'Mi lista': 'list', Nintendo: 'console', 'Acerca de': 'info' };
@@ -163,15 +165,22 @@
 
   // Arrastre con cualquier puntero (dedo, lápiz o ratón: Artemis entrega los toques de varias maneras). Se sigue con
   // escuchas en window, sin depender de la captura de puntero, que falla con toques inyectados.
+  const activeTracks = new Set<() => void>();
+  $effect(() => () => { for (const stop of activeTracks) stop(); activeTracks.clear(); });
   function track(id: number, onMove: (e: PointerEvent) => void, onEnd?: () => void) {
     const mv = (e: PointerEvent) => { if (e.pointerId === id) onMove(e); };
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== id) return;
+    const stop = () => {
       window.removeEventListener('pointermove', mv);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      activeTracks.delete(stop);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      stop();
       onEnd?.();
     };
+    activeTracks.add(stop);
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
@@ -212,8 +221,14 @@
   function hover(e: MouseEvent, i: number) {
     if (moved(e)) { if (app.setRow !== i) dropRestore(); app.setRow = i; setNav.zone = 'body'; }
   }
-  /** ‹ › con el ratón o el dedo: cambian el valor sin activar la fila. */
-  function arrow(e: MouseEvent, id: SettingId, d: number) { e.stopPropagation(); settingsAct(id, d); }
+  /** ‹ › con el ratón o el dedo: cambian el valor sincronizando el foco y la vista previa. */
+  function arrow(e: MouseEvent, i: number, id: SettingId, d: number) {
+    e.stopPropagation();
+    if (app.setRow !== i) dropRestore();
+    app.setRow = i;
+    setNav.zone = 'body';
+    settingsAct(id, d);
+  }
 </script>
 
 <div class="scrim st-scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeSettings(); }}>
@@ -255,10 +270,10 @@
                   {:else if c.kind === 'cycle'}
                     <span class="cyc">
                       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                      <span class="sarr" onclick={(e) => arrow(e, r.id, -1)}>{@html I('chevL')}</span>
+                      <span class="sarr" onclick={(e) => arrow(e, i, r.id, -1)}>{@html I('chevL')}</span>
                       <span class="sv">{c.v}</span>
                       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                      <span class="sarr" onclick={(e) => arrow(e, r.id, 1)}>{@html I('chevR')}</span>
+                      <span class="sarr" onclick={(e) => arrow(e, i, r.id, 1)}>{@html I('chevR')}</span>
                     </span>
                   {:else if c.kind === 'action'}
                     {#if c.v}<span class="sv">{c.v}</span>{/if}

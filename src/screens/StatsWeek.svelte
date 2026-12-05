@@ -104,13 +104,15 @@
   let rs = $state<ReadStats | null>(null);
   const hasJvn = $derived(app.lib.platforms.some((p) => p.id === 'jvn'));
   onMount(() => {
-    if (!IS_TAURI || !hasJvn) return;
+    if (!hasJvn) return;
     import('../lib/ipc').then(({ invoke }) => invoke<ReadStats>('readstats_get', { gameId: null })).then((s) => (rs = s)).catch(() => {});
   });
   const jp = $derived.by(() => {
     if (!rs || sel < 0 || plat(sel)?.id !== 'jvn') return null;
     const d0 = Math.floor((W.range.from - new Date(W.range.from).getTimezoneOffset() * 60000) / 864e5);
     const wd = rs.days.filter((d) => d.day >= d0 && d.day < d0 + 7);
+    // `readstats_get` solo devuelve los últimos 30 días: fuera de esa ventana no mostramos ceros falsos.
+    if (!wd.length) return null;
     const chars = wd.reduce((a, d) => a + d.chars, 0), t = wd.reduce((a, d) => a + d.activeMs, 0);
     return { chars, cph: t > 0 ? Math.round(chars / (t / 3600000)) : 0, fresh: wd.reduce((a, d) => a + d.newKnown, 0) };
   });

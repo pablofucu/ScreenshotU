@@ -184,9 +184,15 @@
     }
   }
 
+  let shutterT: ReturnType<typeof setTimeout> | undefined;
+  let tabletShotsT: ReturnType<typeof setTimeout> | undefined;
+  let bgClearT: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => { clearTimeout(shutterT); clearTimeout(tabletShotsT); clearTimeout(bgClearT); });
+
   function triggerShutterFlash() {
     flashActive = true;
-    setTimeout(() => { flashActive = false; }, 360);
+    clearTimeout(shutterT);
+    shutterT = setTimeout(() => { flashActive = false; }, 360);
   }
 
   async function handleCapture() {
@@ -198,7 +204,10 @@
       return;
     }
     // En la tablet no llega el aviso de captura nueva: se vuelve a pedir la lista cuando el PC ya la ha guardado.
-    if (TABLET) setTimeout(() => { void refreshShots(); }, 1400);
+    if (TABLET) {
+      clearTimeout(tabletShotsT);
+      tabletShotsT = setTimeout(() => { void refreshShots(); }, 1400);
+    }
   }
 
   async function refreshShots() {
@@ -279,6 +288,8 @@
     closing = false;
     holdProgress = -1;
     achievements = null;
+    achievementsLoading = false;
+    clearTimeout(bgClearT);
     loadAchievementsOnce();
     tick().then(() => {
       if (stageEl) {
@@ -299,7 +310,8 @@
     flushPendingTrash();
     closing = true;
     // La foto del juego pesa: no se queda en memoria con el menú oculto.
-    setTimeout(() => { if (closing && qmState) qmState.background = null; }, 240);
+    clearTimeout(bgClearT);
+    bgClearT = setTimeout(() => { if (closing && qmState) qmState.background = null; }, 240);
   }
 
   /** Une las capturas de esta partida con las anteriores del juego, que no traen imagen (se piden al verlas). */

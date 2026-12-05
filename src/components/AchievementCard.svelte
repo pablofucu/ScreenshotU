@@ -17,10 +17,13 @@
     title: string;
     coverPath?: string | null;
     summary?: AchievementSummary | null;
+    list?: Achievement[] | null;
     focused?: boolean;
   }
 
-  const { gameId, title, coverPath, summary, focused }: Props = $props();
+  const { gameId, title, coverPath, summary, list: listProp = null, focused }: Props = $props();
+  const uid = $props.id();
+  const ownList = $derived((listProp ?? (achState.gameId === gameId ? achState.list : [])) as Ach[]);
 
   const variant = $derived(app.config.achievementsCardVariant ?? summary?.variant ?? 1);
   const total = $derived(summary?.total ?? 0);
@@ -60,7 +63,7 @@
     return 5;
   }
   const mosaic = $derived.by(() => {
-    const list = (achState.list ?? []) as Ach[];
+    const list = ownList;
     const cells: { a: Ach | null; earned: boolean; secret: boolean; ti: number; more?: number }[] = list.length
       ? [...list]
           .map((a) => ({ a, earned: a.earned, secret: a.hidden && !a.earned, ti: tierOf(a) }))
@@ -89,11 +92,11 @@
 >
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
-      <linearGradient id="card-gold" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="{uid}-gold" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" style="stop-color:var(--gold-hi)" />
         <stop offset="1" style="stop-color:var(--gold-lo)" />
       </linearGradient>
-      <linearGradient id="card-silver" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="{uid}-silver" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" style="stop-color:white" />
         <stop offset="0.45" style="stop-color:color-mix(in srgb, var(--ink-3) 25%, white)" />
         <stop offset="1" style="stop-color:color-mix(in srgb, var(--ink-3) 80%, white)" />
@@ -126,7 +129,7 @@
               cy="50"
               r="45"
               fill="none"
-              stroke="url(#card-gold)"
+              stroke="url(#{uid}-gold)"
               stroke-width="9"
               stroke-linecap="round"
               pathLength="100"
@@ -174,7 +177,7 @@
           </div>
           <div class="gb"><i style="width:{pct}%"></i></div>
           <div class="ics">
-            {#each (achState.list && achState.list.length > 0 ? achState.list.filter(a => a.earned).slice(0, 5) : Array(Math.min(5, unlocked)).fill(null)) as ach, i}
+            {#each (ownList.length > 0 ? ownList.filter(a => a.earned).slice(0, 5) : Array(Math.min(5, unlocked)).fill(null)) as ach, i}
               <div class="ai mini" style="--h:{i * 60 + 20};width:20px;height:20px">
                 {#if ach?.icon}
                   <img src={ach.icon} alt={ach?.displayName ?? ''} class="card-ico-img" />
@@ -230,7 +233,7 @@
         <svg viewBox="0 0 120 128" width="112" height="120">
           <path d="M36 0h20l14 42H50z" style="fill:var(--f2, var(--ink-2))" />
           <path d="M84 0H64L50 42h20z" style="fill:var(--bad)" />
-          <circle cx="60" cy="80" r="44" fill="url(#card-silver)" style="stroke:white" stroke-width="3" />
+          <circle cx="60" cy="80" r="44" fill="url(#{uid}-silver)" style="stroke:white" stroke-width="3" />
           <circle cx="60" cy="80" r="35" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="2" stroke-dasharray="3 4" />
           <text x="60" y="88" text-anchor="middle" font-family="'M PLUS Rounded 1c', sans-serif" font-size="24" font-weight="800" style="fill:var(--ink-2)">
             {pct}%
@@ -251,8 +254,9 @@
       <div class="fc v7">
         <div class="hs">Logros conseguidos</div>
         <div class="odo">
-          <span class="c">{Math.floor(unlocked / 10)}</span>
-          <span class="c">{unlocked % 10}</span>
+          {#each String(unlocked).padStart(2, '0').split('') as digit}
+            <span class="c">{digit}</span>
+          {/each}
           <span class="u">/ {total}</span>
         </div>
         <div class="pc">{pct} % completado</div>
@@ -274,6 +278,10 @@
       </div>
     {:else if variant === 8}
       <!-- VARIANTE 8: Por rareza -->
+      {@const seg = total > 0 ? 24 / total : 0}
+      {@const cLen = summary.rarityCommon * seg}
+      {@const rLen = summary.rarityRare * seg}
+      {@const uLen = summary.rarityUltra * seg}
       <div class="fc v8">
         <div class="blurc" style={blur ? `background-image:url(${blur})` : ''}></div>
         <div class="lab">
@@ -283,24 +291,29 @@
         <div class="rg" style="width:110px;height:110px">
           <svg viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="10" />
-            <!-- Segmentos aproximados según distribución -->
-            <circle
-              cx="50" cy="50" r="44" fill="none" style="stroke:var(--rar-4)" stroke-width="10"
-              pathLength="24" stroke-dasharray="{Math.max(1, summary.rarityCommon * (total ? 24 / total : 1))} 24"
-              transform="rotate(-90 50 50)"
-            />
-            <circle
-              cx="50" cy="50" r="44" fill="none" style="stroke:var(--rar-2)" stroke-width="10"
-              pathLength="24" stroke-dasharray="{Math.max(1, summary.rarityRare * (total ? 24 / total : 1))} 24"
-              stroke-dashoffset="-{summary.rarityCommon * (total ? 24 / total : 1)}"
-              transform="rotate(-90 50 50)"
-            />
-            <circle
-              cx="50" cy="50" r="44" fill="none" style="stroke:var(--rar-1)" stroke-width="10"
-              pathLength="24" stroke-dasharray="{Math.max(1, summary.rarityUltra * (total ? 24 / total : 1))} 24"
-              stroke-dashoffset="-{(summary.rarityCommon + summary.rarityRare) * (total ? 24 / total : 1)}"
-              transform="rotate(-90 50 50)"
-            />
+            {#if cLen > 0}
+              <circle
+                cx="50" cy="50" r="44" fill="none" style="stroke:var(--rar-4)" stroke-width="10"
+                pathLength="24" stroke-dasharray="{cLen} 24"
+                transform="rotate(-90 50 50)"
+              />
+            {/if}
+            {#if rLen > 0}
+              <circle
+                cx="50" cy="50" r="44" fill="none" style="stroke:var(--rar-2)" stroke-width="10"
+                pathLength="24" stroke-dasharray="{rLen} 24"
+                stroke-dashoffset="-{cLen}"
+                transform="rotate(-90 50 50)"
+              />
+            {/if}
+            {#if uLen > 0}
+              <circle
+                cx="50" cy="50" r="44" fill="none" style="stroke:var(--rar-1)" stroke-width="10"
+                pathLength="24" stroke-dasharray="{uLen} 24"
+                stroke-dashoffset="-{cLen + rLen}"
+                transform="rotate(-90 50 50)"
+              />
+            {/if}
           </svg>
           <div class="in">
             <b>{unlocked}<small>/{total}</small></b>

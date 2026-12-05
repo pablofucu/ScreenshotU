@@ -143,10 +143,17 @@ pub fn install(port: u16) -> Result<ApolloStatus, String> {
     }
     apps.retain(|a| a["name"] != APP_NAME);
     apps.push(entry);
-    let tmp = std::env::temp_dir().join("visor-apps.json");
+    let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let tmp = std::env::temp_dir().join(format!("visor-apps-{}-{nonce}.json", std::process::id()));
+    struct TmpGuard(PathBuf);
+    impl Drop for TmpGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
     std::fs::write(&tmp, serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let _tmp_guard = TmpGuard(tmp.clone());
     imp::write_elevated(&f.apps_json, &tmp, &f.service)?;
-    let _ = std::fs::remove_file(&tmp);
     Ok(status(port))
 }
 

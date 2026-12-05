@@ -155,7 +155,6 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
         "sgdb_info" => val(sgdb::sgdb_info(st(), arg(a, "titleId")?)),
         "sgdb_link" => val(sgdb::sgdb_link(st(), arg(a, "titleId")?, arg(a, "gameId")?, arg(a, "gameName")?, arg(a, "year")?)),
         "sgdb_apply" => out(block(sgdb::sgdb_apply(st(), arg(a, "titleId")?, arg(a, "kind")?, arg(a, "image")?))),
-        "sgdb_local" => out(block(sgdb::sgdb_local(st(), arg(a, "titleId")?, arg(a, "kind")?, arg(a, "path")?))),
         "sgdb_clear" => out(sgdb::sgdb_clear(st(), arg(a, "titleId")?, arg(a, "kind")?)),
 
         /* --- frases, lectura y logros --- */

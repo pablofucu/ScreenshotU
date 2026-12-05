@@ -10,7 +10,7 @@ import type { ClientInfoOut } from './types';
 export type DevicesId = 'pcuse' | 'pcmode' | 'pcmoon' | 'pcwake' | 'pcunpair';
 const ALL: DevicesId[] = ['pcuse', 'pcmode', 'pcmoon', 'pcwake', 'pcunpair'];
 export const isDevicesId = (id: string): id is DevicesId => (ALL as string[]).includes(id);
-export const DEVICES_CYCLE = new Set<DevicesId>();
+export const DEVICES_CYCLE = new Set<DevicesId>(['pcmoon']);
 
 /** Filas según el modo de este equipo (en modo cliente los dispositivos se gestionan en el PC principal). */
 export function devicesRows(): DevicesId[] {

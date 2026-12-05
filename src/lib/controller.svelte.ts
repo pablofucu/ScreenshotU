@@ -1,4 +1,5 @@
-import { captureOrigin, enter, motionOn } from './motion';
+import { captureOrigin, enter, hold, motionOn } from './motion';
+import { resetCounts } from './countup';
 import { errMessage } from './errtext';
 import { tick } from 'svelte';
 import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_LABEL, TITLES_TABS, validFilter, type MenuItem, type Overlay, type SortMode, type TitleFilter, type View } from './store.svelte';
@@ -40,7 +41,7 @@ import { libraryCmd, loadLibraryInfo, openLibrary } from './library.svelte';
 import { addCollCmd, collCmd, collFirst, openCollShots, collFormCmd, collKey, collTab, collValid, loadCollections, openAddColl, openCollForm, pickerCmd, resetColl, setCollFocus } from './coleccion.svelte';
 import { makeMoved } from './pointer';
 import { openRelease, rel, releaseCmd } from './release.svelte';
-import { achievementsCmd, cycleCardVariant, onRarityUpdated, openAchievementsModal } from './achievements.svelte';
+import { achState, achievementsCmd, cycleCardVariant, loadGameAchievements, onRarityUpdated, openAchievementsModal } from './achievements.svelte';
 import { autoListConsole, buildBoard, checkStalled, listCmd, listFirst, listHas, listReveal, listTab, onLaunched, togglePin, openStatusBar, resetList, stalledCmd, statusBarCmd } from './milista.svelte';
 
 export const GRID_VIEW_H = 480;
@@ -90,8 +91,13 @@ export function hideToast() {
 /** Cambia y guarda la configuración. Si el núcleo la rechaza (p. ej. un atajo ocupado), avisa, recupera la
  *  que de verdad quedó guardada y devuelve `false`. */
 let cfgQueue: Promise<unknown> = Promise.resolve();
+let cfgSeq = 0;
+const cfgKeyRev: Record<string, number> = {};
 export function patchConfig(p: Partial<Config>): Promise<boolean> {
-  // El cambio se ve al instante; los guardados van en cola para que uno viejo nunca pise a uno nuevo.
+  // El cambio se ve al instante; los guardados van en cola y un error solo revierte claves que nadie más haya vuelto a tocar.
+  const rev = ++cfgSeq;
+  const keys = Object.keys(p) as Array<keyof Config>;
+  for (const k of keys) cfgKeyRev[k] = rev;
   Object.assign(app.config, p);
   const run = cfgQueue.then(async (): Promise<boolean> => {
     try {
@@ -100,7 +106,12 @@ export function patchConfig(p: Partial<Config>): Promise<boolean> {
     } catch (e) {
       toast(errMessage('No se pudo guardar la configuración', e), 3600);
       console.error(e);
-      try { Object.assign(app.config, await backend.loadConfig()); } catch { /* */ }
+      try {
+        const fresh = await backend.loadConfig();
+        for (const k of keys) {
+          if (cfgKeyRev[k] === rev) (app.config as unknown as Record<string, unknown>)[k] = (fresh as unknown as Record<string, unknown>)[k];
+        }
+      } catch { /* */ }
       return false;
     }
   });
@@ -170,7 +181,11 @@ function validKey(view: View, key: string | undefined): string | undefined {
   return undefined;
 }
 function defaultKey(view: View): string {
-  if (view === 'home') return app.config.root ? validKey('home', 'plat' + app.resolvedHp) ?? ('plat' + firstHomePlat(app.lib.platforms)) : IS_TABLET ? 'dock0' : 'welcome';
+  if (view === 'home') {
+    if (!app.config.root) return IS_TABLET ? 'dock0' : 'welcome';
+    if (!app.lib.platforms.length) return 'space0';
+    return validKey('home', 'plat' + app.resolvedHp) ?? ('plat' + firstHomePlat(app.lib.platforms));
+  }
   if (view === 'titles') {
     if (app.titlesTab === 'coll') return collFirst();
     return listTab() ? (listFirst() === undefined ? 'list-empty' : 'tit' + listFirst()) : 'tit' + atPos(0);
@@ -190,7 +205,13 @@ function defaultKey(view: View): string {
   if (view === 'gstats') return app.gsScope === 'cat' ? (app.gsCat.rows.length ? 'gs0' : 'gc0') : 'gt0';
   if (view === 'achievements') {
     const o = app.achOverview;
-    const has = o ? (app.achHubTab === 'games' ? o.games.length > 0 : app.achHubTab === 'recent' ? o.recent.length > 0 : o.rarest.length > 0) : false;
+    const vis = new Set<string>();
+    for (const p of app.lib.platforms) for (const t of p.titles) if (!t.hidden) vis.add(t.gameId ?? t.dir);
+    const has = o ? (
+      app.achHubTab === 'games' ? o.games.some((g) => vis.has(g.gameId))
+        : app.achHubTab === 'recent' ? o.recent.some((g) => vis.has(g.gameId))
+          : o.rarest.some((g) => vis.has(g.gameId))
+    ) : false;
     return has || screenEl()?.querySelector('[data-k="ah0"]') ? 'ah0' : '';
   }
   return '';
@@ -259,7 +280,7 @@ function chipReveal(k: string) {
   const topIn = (e: HTMLElement) => { let t = 0; for (let p: HTMLElement | null = e; p && p !== pane; p = p.offsetParent as HTMLElement | null) t += p.offsetTop; return t; };
   const H = pane.parentElement!.clientHeight, full = pane.scrollHeight, max = Math.max(0, full - H);
   const top = topIn(el), h = el.offsetHeight;
-  const sec = el.closest('.cgrid, .cols, .lanes')?.previousElementSibling as HTMLElement | null | undefined;
+  const sec = el.closest('.cgrid, .cols, .lanes, .ah-shelf')?.previousElementSibling as HTMLElement | null | undefined;
   const head = sec?.classList.contains('sh') && top - topIn(sec) < 260 ? topIn(sec) - 10 : top - 16;
   let y = app.goff;
   if (head < y) y = head;
@@ -433,7 +454,10 @@ function morph(from: HTMLElement | null | undefined, update: (vt: boolean) => vo
       while (!screenEl()?.querySelector('.vframe img') && performance.now() - t0 < 250) await new Promise((r) => setTimeout(r, 16));
     }
   });
-  vt.finished.finally(() => { if (dest) dest.style.viewTransitionName = ''; });
+  vt.finished.finally(() => {
+    from.style.viewTransitionName = '';
+    if (dest) dest.style.viewTransitionName = '';
+  }).catch(() => {});
 }
 
 /* ---------- pantallas ---------- */
@@ -449,16 +473,10 @@ function elOrigin(el: Element | null | undefined): string {
   const y = Math.max(0, Math.min(100, (((eb.top + eb.bottom) / 2 - sb.top) / sb.height) * 100));
   return `${x.toFixed(1)}% ${y.toFixed(1)}%`;
 }
-let movingT: ReturnType<typeof setTimeout> | undefined;
 export function go(v: View, anim: 'fwd' | 'back' | '' = '', origin = '50% 50%') {
   goT = performance.now();
   // Las manchas del fondo se paran mientras dura el cambio de pantalla: menos desenfoques que recalcular.
-  if (anim) {
-    const stage = document.getElementById('stage');
-    stage?.classList.add('moving');
-    clearTimeout(movingT);
-    movingT = setTimeout(() => stage?.classList.remove('moving'), 360);
-  }
+  if (anim) hold(360);
   captureOrigin(anim);
   app.audioMenu = false;
   app.transOrigin = origin;
@@ -466,6 +484,7 @@ export function go(v: View, anim: 'fwd' | 'back' | '' = '', origin = '50% 50%') 
   app.anim = anim;
   app.animKey++;
   app.goff = 0;
+  resetCounts();
   resetZoom();
   app.vbare = v === 'viewer'; app.vinfoMore = false;
   if (v !== 'shots' && v !== 'viewer') { exitSel(); app.collOpen = null; }
@@ -473,7 +492,12 @@ export function go(v: View, anim: 'fwd' | 'back' | '' = '', origin = '50% 50%') 
     app.vdir = 0;
     wake();
   } else {
-    setFocus(validKey(v, app.fk[v]) ?? defaultKey(v));
+    const k = validKey(v, app.fk[v]) ?? defaultKey(v);
+    setFocus(k);
+    if ((v === 'achievements' || v === 'stats') && k) {
+      const targetKey = app.animKey;
+      void tick().then(() => { if (app.animKey === targetKey && app.view === v && app.focus === k) chipReveal(k); });
+    }
   }
   if (v === 'shots') backend.prefetch(app.cur.shots.slice(0, 40).map((s) => s.path));
   if (v !== 'viewer') flushRefresh();
@@ -751,8 +775,13 @@ export function activate(act: string | undefined) {
   press(el);
   if (app.selMode || calm()) { runAct(act, el); return; }
   pressing = true;
-  const key = app.animKey;
-  setTimeout(() => { pressing = false; if (app.animKey === key) runAct(act, el); }, 60);
+  const key = app.animKey, ov = app.overlay, osk = app.osk.open, aud = app.audioMenu, tab = app.titlesTab;
+  setTimeout(() => {
+    pressing = false;
+    if (app.animKey === key && app.overlay === ov && app.osk.open === osk && app.audioMenu === aud && app.titlesTab === tab) {
+      runAct(act, el);
+    }
+  }, 60);
 }
 
 function runAct(act: string, el: HTMLElement | null | undefined) {
@@ -799,8 +828,10 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
     app.s = 0; app.fk.shots = 'shot0';
     go('shots', 'fwd');
   } else if (a === 'shot') {
+    const sh = app.cur.shots[+b];
+    if (!sh) return;
     app.s = +b;
-    if (app.selMode) { toggleSel(app.cur.shots[+b].path); return; }
+    if (app.selMode) { toggleSel(sh.path); return; }
     app.viewerFrom = 'shots';
     morph(el, () => go('viewer', ''), () => screenEl()?.querySelector('.vframe'));
   } else if (a === 'welcome') {
@@ -2316,8 +2347,12 @@ export async function rescan() {
   app.albumMode = 'none';
   app.homeSpace = null;
   app.p = 0; app.t = 0; app.s = 0;
+  captureOrigin('');
+  app.anim = '';
   app.view = 'home';
   app.animKey++;
+  app.goff = 0;
+  resetCounts();
   setFocus(defaultKey('home'));
   void sgdbAuto();
   void refreshAchievementsOverview();
@@ -2388,13 +2423,17 @@ async function refreshOnce() {
   }
   let lost = false;
   panels.forEach(([ov, , set], k) => {
+    // El menú de capturas sobre Álbum o Colección no depende del índice de un título concreto.
+    if (ov === 'menu' && app.menu.kind === 'shots' && (app.isAlbum || app.collOpen)) return;
     const key = panelKeys[k];
     const j = key ? titles.findIndex((t) => titleKey(t) === key) : -1;
     if (j >= 0) set(j);
     else if (app.overlay === ov || app.overlayStack.includes(ov)) lost = true;
   });
   if (lost) closeOverlay();
-  if (app.view === 'titles') setFocus(validKey('titles', app.titlesTab === 'coll' ? app.focus : 'tit' + app.t) ?? defaultKey('titles'));
+  if (ti < 0 && tkey && (app.view === 'detail' || app.view === 'evo' || (app.view === 'gstats' && app.gsScope === 'title') || (app.view === 'shots' && !app.isAlbum && !app.collOpen))) {
+    go(titles.length ? 'titles' : 'home');
+  } else if (app.view === 'titles') setFocus(validKey('titles', app.titlesTab === 'coll' ? app.focus : 'tit' + app.t) ?? defaultKey('titles'));
   else if (app.view === 'shots') setFocus(validKey('shots', 'shot' + app.s) ?? defaultKey('shots'));
   else if (app.view === 'detail') setFocus(validKey('detail', app.focus) ?? defaultKey('detail'));
   else if (app.view === 'home') setFocus(validKey('home', app.focus) ?? defaultKey('home'));
@@ -2441,6 +2480,9 @@ function onBackendEvent(e: BackendEvent) {
     void softRefresh();
   } else if (e.type === 'achievement-unlocked') {
     void refreshAchievementsOverview();
+    if (achState.gameId && (app.view === 'detail' || app.overlay === 'achievements')) {
+      void loadGameAchievements(achState.gameId);
+    }
   }
 }
 

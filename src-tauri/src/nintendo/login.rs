@@ -38,8 +38,12 @@ fn log(msg: &str) {
 
 /// Canjea la URL de vuelta, avisa a la interfaz y cierra la ventana.
 fn finish(app: &AppHandle, redirect: String) {
+    // Marca el canje antes de la red para evitar que cerrar la ventana a medias emita "cancelado" en paralelo.
+    if FINISHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let app = app.clone();
-    let _ = std::thread::Builder::new().name("nintendo-login-finish".into()).spawn(move || {
+    let res = std::thread::Builder::new().name("nintendo-login-finish".into()).spawn(move || {
         let pkce = pending().clone();
         let result = match pkce {
             None => LoginResult { ok: false, message: "No hay un inicio de sesion en curso".into(), album: false },
@@ -48,6 +52,9 @@ fn finish(app: &AppHandle, redirect: String) {
                 match auth::connect(&p, &redirect) {
                     Ok(_) => {
                         *pending() = None;
+                        if !album {
+                            super::reset_session();
+                        }
                         LoginResult { ok: true, message: "Cuenta conectada".into(), album }
                     }
                     Err(e) => LoginResult { ok: false, message: e.to_string(), album },
@@ -55,12 +62,15 @@ fn finish(app: &AppHandle, redirect: String) {
             }
         };
         log(&format!("resultado: ok={} {}", result.ok, result.message));
-        FINISHING.store(true, Ordering::SeqCst);
         if let Some(w) = app.get_webview_window(LABEL) {
             let _ = w.close();
         }
         let _ = app.emit(EVENT, result);
     });
+    if let Err(e) = res {
+        FINISHING.store(false, Ordering::SeqCst);
+        log(&format!("no se pudo iniciar el canje: {e}"));
+    }
 }
 
 /// Abre la ventana de login de Nintendo.
@@ -114,6 +124,7 @@ fn start(app: AppHandle, profile: LoginProfile) -> Result<(), String> {
                     let ev = a.clone();
                     w.on_window_event(move |e| {
                         if matches!(e, tauri::WindowEvent::Destroyed) && !FINISHING.swap(false, Ordering::SeqCst) {
+                            *pending() = None;
                             log("ventana cerrada sin terminar");
                             let _ = ev.emit(EVENT, LoginResult { ok: false, message: "Inicio de sesión cancelado".into(), album });
                         }
@@ -151,5 +162,7 @@ pub fn nintendo_status() -> Status {
 
 #[tauri::command]
 pub fn nintendo_logout() -> Result<(), String> {
-    auth::disconnect().map_err(|e| e.to_string())
+    let res = auth::disconnect().map_err(|e| e.to_string());
+    super::reset_session();
+    res
 }

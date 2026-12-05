@@ -24,7 +24,7 @@ export const READING_ROWS: ReadingId[] = [
   'rechotkey', 'phrasesreview',
 ];
 export const isReadingId = (id: string): id is ReadingId => (READING_ROWS as string[]).includes(id);
-export const READING_CYCLE = new Set<ReadingId>(['dsmodel', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+export const READING_CYCLE = new Set<ReadingId>(['dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
 
 /** Metas diarias que se pueden elegir con ‹ › (minutos). */
 const GOALS = [10, 15, 20, 30, 45, 60, 90, 120, 180];
@@ -231,7 +231,7 @@ export function readingAct(id: ReadingId, dir: number) {
       void patchConfig({ ankiStyle: cycle(STYLES.map((s) => s.id), app.config.ankiStyle, dir) });
       blip(880);
     }
-  } else if (id === 'ankiauto' && dir === 0) {
+  } else if (id === 'ankiauto') {
     void patchConfig({ ankiAutostart: !app.config.ankiAutostart });
     blip(1320);
   } else if (id === 'ankiexe' && dir === 0) {

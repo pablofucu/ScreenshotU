@@ -47,7 +47,7 @@
   const pad = $derived((new Date(H.from).getDay() + 6) % 7);
   const last = $derived.by(() => {
     const t = Math.round((new Date(now).setHours(0, 0, 0, 0) - H.from) / 864e5);
-    return Math.min(H.total.length - 1, t);
+    return Math.max(-1, Math.min(H.total.length - 1, t));
   });
   const isNow = $derived(H.year === new Date(now).getFullYear());
   // Escala: nada, menos de 30 min, menos de 1 h, menos de 2 h, 2 h o más.
@@ -59,7 +59,7 @@
     const i = Math.round((new Date(H.year, m, 1).getTime() - H.from) / 864e5);
     return { t, col: Math.floor((pad + i) / 7) + 1 };
   }));
-  const played = $derived(arr.slice(0, last + 1).filter((v) => v > 0).length);
+  const played = $derived(arr.slice(0, Math.max(0, last + 1)).filter((v) => v > 0).length);
   const totalMs = $derived(arr.reduce((a, b) => a + b, 0));
   const hcStyle = $derived(cat >= 0 && plat(cat) ? `${toneStyle(catTone(plat(cat).id))};--hc:var(--v1)` : '--hc:var(--accv)');
 
@@ -124,7 +124,7 @@
   <div class="glass hm" style={hcStyle}>
     <div class="face">
       <div class="hm-head">
-        <div class="t">Tus días de {H.year}<small><span use:countUp={{ to: played, key: `dd:${wave}` }}>{played}</span> {played === 1 ? 'día jugado' : 'días jugados'} de {last + 1} · {fmtHM(totalMs)}</small></div>
+        <div class="t">Tus días de {H.year}<small><span use:countUp={{ to: played, key: `dd:${wave}` }}>{played}</span> {played === 1 ? 'día jugado' : 'días jugados'} de {Math.max(0, last + 1)} · {fmtHM(totalMs)}</small></div>
         <div class="leg">
           {#if cat >= 0}<span class="ccat">{plat(cat)?.name}</span>{/if}
           Menos {#each [0, 1, 2, 3, 4] as l}<i class="l{l}"></i>{/each} Más
@@ -204,7 +204,7 @@
   .leg .ccat{margin-right:var(--s-2);padding:4px 10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--hc) 18%,transparent);color:var(--ink)}
   .hm-grid{display:grid;grid-template-columns:30px 1fr;column-gap:6px}
   .hm-months{grid-column:2;display:grid;grid-template-columns:repeat(54,1fr);font:700 var(--t-xs)/1 var(--round);color:var(--ink-2);height:14px;margin-bottom:4px}
-  .hm-days{display:grid;grid-template-rows:repeat(7,22px);gap:4px;font:700 11px/22px var(--round);color:var(--ink-3)}
+  .hm-days{display:grid;grid-template-rows:repeat(7,22px);gap:4px;font:700 11px/22px var(--round);color:var(--ink-2)}
   .hm-cells{display:grid;grid-template-rows:repeat(7,22px);grid-auto-flow:column;grid-template-columns:repeat(54,1fr);gap:4px}
   .hm-cells i{border-radius:4px;position:relative;transition:transform var(--d-1) var(--e-soft);animation:pop .32s var(--e-bounce) calc(var(--w,0) * 9ms + 120ms) both}
   .hm-cells i.pad{visibility:hidden;animation:none}

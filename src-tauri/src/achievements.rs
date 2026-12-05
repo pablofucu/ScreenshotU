@@ -74,7 +74,7 @@ pub fn sync_achievements_from_disk(
                 let base = schema_path.parent();
                 if let Ok(schema_list) = parse_schema_json(&app_id, &content, base) {
                     if !schema_list.is_empty() {
-                        fetch_missing_icons(&app_id, &schema_list);
+                        fetch_missing_icons(&app_id, base, &schema_list);
                         let _ = state.db.with(|c| core::achievements_save(c, &app_id, &schema_list));
                     }
                 }
@@ -162,28 +162,42 @@ pub struct WeekAch {
     pub pct: Option<f32>,
 }
 
-/// AppID -> id de juego, calculado una vez por sesion (resolverlo puede leer el disco de cada juego).
-/// Se rehace si cambia el numero de juegos.
-static APP_TO_GAME: std::sync::Mutex<Option<(usize, HashMap<String, String>)>> = std::sync::Mutex::new(None);
+/// AppID -> id de juego, calculado una vez mientras no cambie la lista de juegos ni sus rutas.
+type GamesSig = Vec<(String, Option<String>, Option<String>)>;
+static APP_TO_GAME: std::sync::Mutex<Option<(GamesSig, HashMap<String, String>)>> = std::sync::Mutex::new(None);
 
 fn game_for_app(state: &AppState, app_id: &str) -> Option<String> {
-    let ids: Vec<String> = state.games.lock().unwrap().iter().map(|g| g.id.clone()).collect();
+    let sig: GamesSig = {
+        let games = state.games.lock().unwrap_or_else(|e| e.into_inner());
+        games
+            .iter()
+            .map(|g| (g.id.clone(), g.install_dir.clone(), g.launch.command().map(|(exe, _)| exe.to_string())))
+            .collect()
+    };
     // Lo barato primero: el id del juego ya es el AppID o `steam:<AppID>`.
     let steam = format!("steam:{app_id}");
-    if let Some(id) = ids.iter().find(|id| **id == steam || *id == app_id) {
+    if let Some((id, _, _)) = sig.iter().find(|(id, _, _)| *id == steam || id == app_id) {
         return Some(id.clone());
     }
-    let mut cache = APP_TO_GAME.lock().unwrap();
-    if cache.as_ref().map(|(n, _)| *n) != Some(ids.len()) {
-        let mut map = HashMap::new();
-        for id in &ids {
-            if let (Some(app), _) = resolve_game_info(state, id, None) {
-                map.entry(app).or_insert_with(|| id.clone());
-            }
-        }
-        *cache = Some((ids.len(), map));
+    if let Some(hit) = APP_TO_GAME
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .filter(|(s, _)| *s == sig)
+        .map(|(_, m)| m.get(app_id).cloned())
+    {
+        return hit;
     }
-    cache.as_ref().and_then(|(_, m)| m.get(app_id).cloned())
+    // Construir fuera del lock de APP_TO_GAME para no retener el mutex durante E/S de disco.
+    let mut map = HashMap::new();
+    for (id, _, _) in &sig {
+        if let (Some(app), _) = resolve_game_info(state, id, None) {
+            map.entry(app).or_insert_with(|| id.clone());
+        }
+    }
+    let out = map.get(app_id).cloned();
+    *APP_TO_GAME.lock().unwrap_or_else(|e| e.into_inner()) = Some((sig, map));
+    out
 }
 
 /// Logros desbloqueados entre `from_ms` y `to_ms` (resumen semanal). Solo lee la BD: no sincroniza con el disco.
@@ -255,7 +269,7 @@ pub async fn achievements_overview(app: AppHandle) -> Result<AchievementsOvervie
         let state = app.state::<AppState>();
         let raw = state
             .db
-            .with(|c| core::global_overview(c, 60, 40))
+            .with(|c| core::global_overview(c, 200, 200))
             .map_err(|e| e.to_string())?;
 
         let mut app_to_game: HashMap<String, Option<String>> = HashMap::new();
@@ -280,10 +294,22 @@ pub async fn achievements_overview(app: AppHandle) -> Result<AchievementsOvervie
             };
             match by_game.get_mut(&game_id) {
                 Some(prev) => {
-                    if candidate.unlocked > prev.unlocked
-                        || (candidate.unlocked == prev.unlocked && candidate.total > prev.total)
-                    {
-                        *prev = candidate;
+                    prev.total += candidate.total;
+                    prev.unlocked += candidate.unlocked;
+                    prev.rare_unlocked += candidate.rare_unlocked;
+                    prev.last_unlocked_at = match (prev.last_unlocked_at, candidate.last_unlocked_at) {
+                        (Some(a), Some(b)) => Some(a.max(b)),
+                        (a, b) => a.or(b),
+                    };
+                    for i in 0..6 {
+                        prev.levels[i][0] += candidate.levels[i][0];
+                        prev.levels[i][1] += candidate.levels[i][1];
+                    }
+                    if candidate.unlocked > 0 && prev.app_id != candidate.app_id {
+                        // Conserva el app_id con mayor actividad si hay varios.
+                        if candidate.unlocked >= prev.unlocked - candidate.unlocked {
+                            prev.app_id = candidate.app_id;
+                        }
                     }
                 }
                 None => {
@@ -372,32 +398,53 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
+/// Guardia RAII que garantiza liberar `app_id` de `RARITY_BUSY` incluso ante pánico.
+struct RarityBusyGuard(String);
+
+impl Drop for RarityBusyGuard {
+    fn drop(&mut self) {
+        RARITY_BUSY.lock().unwrap_or_else(|e| e.into_inner()).retain(|a| a != &self.0);
+    }
+}
+
+fn rarity_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(5))
+        .timeout(Duration::from_secs(15))
+        .build()
+}
+
 /// Si la rareza global del juego no se ha consultado en 7 dias, la baja de la API publica de Steam en un hilo
 /// aparte (sin bloquear el comando) y la guarda en `ach_rarity`. Sin red o con error se conserva la cache anterior.
 /// Al llegar datos nuevos emite `achievements-rarity-updated` con `{ appId }`.
 fn refresh_rarity_in_background(app: &AppHandle, app_id: &str) {
-    let Some(id) = claim_rarity(app, app_id) else { return };
+    let Some((id, guard)) = claim_rarity(app, app_id) else { return };
     let (app, app_id) = (app.clone(), app_id.to_string());
-    std::thread::spawn(move || {
-        if fetch_and_store_rarity(&app, &app_id, id) {
+    let res = std::thread::Builder::new().name("rarity-one".into()).spawn(move || {
+        let _guard = guard;
+        let agent = rarity_agent();
+        if fetch_and_store_rarity(&app, &agent, &app_id, id) {
             let _ = app.emit("achievements-rarity-updated", serde_json::json!({ "appId": app_id }));
         }
     });
+    if res.is_err() {
+        // `guard` se libera automaticamente si no se movio al hilo.
+    }
 }
 
-/// Lo mismo para varios juegos a la vez (el centro de logros): un solo hilo los pide uno tras otro y avisa una
-/// vez al final, con `appId` nulo, si alguno trajo datos.
+/// Lo mismo para varios juegos a la vez (el centro de logros): un solo hilo reclama cada juego justo antes de
+/// pedirlo y avisa una vez al final, con `appId` nulo, si alguno trajo datos.
 fn refresh_rarity_many_in_background(app: &AppHandle, app_ids: Vec<String>) {
-    let claimed: Vec<(String, i64)> =
-        app_ids.into_iter().filter_map(|a| claim_rarity(app, &a).map(|id| (a, id))).collect();
-    if claimed.is_empty() {
+    if app_ids.is_empty() {
         return;
     }
     let app = app.clone();
-    std::thread::spawn(move || {
+    let _ = std::thread::Builder::new().name("rarity-batch".into()).spawn(move || {
+        let agent = rarity_agent();
         let mut any = false;
-        for (app_id, id) in &claimed {
-            any |= fetch_and_store_rarity(&app, app_id, *id);
+        for app_id in app_ids {
+            let Some((id, _guard)) = claim_rarity(&app, &app_id) else { continue };
+            any |= fetch_and_store_rarity(&app, &agent, &app_id, id);
         }
         if any {
             let _ = app.emit("achievements-rarity-updated", serde_json::json!({ "appId": null }));
@@ -406,8 +453,8 @@ fn refresh_rarity_many_in_background(app: &AppHandle, app_ids: Vec<String>) {
 }
 
 /// Si hay que pedir la rareza de este juego (caducada, sin fallo reciente y nadie pidiendola ya), lo marca como
-/// en curso y devuelve su AppID numerico.
-fn claim_rarity(app: &AppHandle, app_id: &str) -> Option<i64> {
+/// en curso y devuelve su AppID numerico junto al guardia RAII que lo libera al terminar.
+fn claim_rarity(app: &AppHandle, app_id: &str) -> Option<(i64, RarityBusyGuard)> {
     if app_id.is_empty() || !app_id.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -417,20 +464,25 @@ fn claim_rarity(app: &AppHandle, app_id: &str) -> Option<i64> {
     if !state.db.with(|c| core::rarity_is_stale(c, id, now)) {
         return None;
     }
-    if RARITY_FAILED.lock().unwrap().iter().any(|(a, t)| a == app_id && now - *t < RARITY_RETRY_SECS) {
+    if RARITY_FAILED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|(a, t)| a == app_id && now - *t < RARITY_RETRY_SECS)
+    {
         return None;
     }
-    let mut busy = RARITY_BUSY.lock().unwrap();
+    let mut busy = RARITY_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     if busy.iter().any(|a| a == app_id) {
         return None;
     }
     busy.push(app_id.to_string());
-    Some(id)
+    Some((id, RarityBusyGuard(app_id.to_string())))
 }
 
-/// Pide y guarda la rareza de un juego ya reclamado con [`claim_rarity`] y lo suelta. `true` si llegaron datos.
-fn fetch_and_store_rarity(app: &AppHandle, app_id: &str, id: i64) -> bool {
-    let outcome = fetch_rarity(app_id);
+/// Pide y guarda la rareza de un juego ya reclamado con [`claim_rarity`]. `true` si llegaron datos.
+fn fetch_and_store_rarity(app: &AppHandle, agent: &ureq::Agent, app_id: &str, id: i64) -> bool {
+    let outcome = fetch_rarity(agent, app_id);
     let state = app.state::<AppState>();
     let mut got = false;
     match outcome {
@@ -440,12 +492,11 @@ fn fetch_and_store_rarity(app: &AppHandle, app_id: &str, id: i64) -> bool {
         },
         Err(e) => {
             eprintln!("[logros] rareza de {app_id} no disponible: {e}");
-            let mut failed = RARITY_FAILED.lock().unwrap();
+            let mut failed = RARITY_FAILED.lock().unwrap_or_else(|e| e.into_inner());
             failed.retain(|(a, _)| a != app_id);
             failed.push((app_id.to_string(), now_secs()));
         }
     }
-    RARITY_BUSY.lock().unwrap().retain(|a| a != app_id);
     got
 }
 
@@ -453,11 +504,7 @@ fn fetch_and_store_rarity(app: &AppHandle, app_id: &str, id: i64) -> bool {
 /// found»); el nuevo es `...ForApp`, con la misma respuesta. Un 400/403 (juego sin logros o desconocido) cuenta como
 /// "sin datos" correcto; el 404 (metodo desaparecido), el 429 y el resto de fallos (sin red, 5xx, JSON roto) se
 /// devuelven como error para conservar la cache y no marcar el juego como consultado.
-fn fetch_rarity(app_id: &str) -> Result<Vec<(String, f32)>, String> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(5))
-        .timeout(Duration::from_secs(15))
-        .build();
+fn fetch_rarity(agent: &ureq::Agent, app_id: &str) -> Result<Vec<(String, f32)>, String> {
     let url = format!(
         "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={app_id}"
     );
@@ -479,14 +526,23 @@ static ICON_FAILED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::n
 /// Los iconos del schema de Goldberg se nombran por el hash de Steam (`<sha1>.jpg`) y a menudo la carpeta
 /// `achievement_images` esta vacia: los que faltan se bajan de la CDN de Steam a su misma ruta. Al ejecutarse en
 /// cada sincronizacion cubre tanto los juegos nuevos como los antiguos.
-fn fetch_missing_icons(app_id: &str, list: &[Achievement]) {
+fn fetch_missing_icons(app_id: &str, base_dir: Option<&Path>, list: &[Achievement]) {
     if app_id.is_empty() || !app_id.bytes().all(|b| b.is_ascii_digit()) {
         return;
     }
+    let Some(base) = base_dir else {
+        return;
+    };
     let mut todo: Vec<PathBuf> = Vec::new();
     for a in list {
         for p in [a.icon.as_deref(), a.icon_gray.as_deref()].into_iter().flatten() {
+            if p.starts_with(r"\\") || p.starts_with("//") {
+                continue;
+            }
             let path = PathBuf::from(p);
+            if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) || !path.starts_with(base) {
+                continue;
+            }
             let stem_ok = path
                 .file_stem()
                 .and_then(|s| s.to_str())
@@ -497,7 +553,7 @@ fn fetch_missing_icons(app_id: &str, list: &[Achievement]) {
         }
     }
     {
-        let failed = ICON_FAILED.lock().unwrap();
+        let failed = ICON_FAILED.lock().unwrap_or_else(|e| e.into_inner());
         todo.retain(|p| !failed.contains(&p.to_string_lossy().to_string()));
     }
     if todo.is_empty() {
@@ -526,7 +582,7 @@ fn fetch_missing_icons(app_id: &str, list: &[Achievement]) {
                         std::fs::write(path, bytes).ok()
                     })();
                     if ok.is_none() {
-                        ICON_FAILED.lock().unwrap().push(path.to_string_lossy().to_string());
+                        ICON_FAILED.lock().unwrap_or_else(|e| e.into_inner()).push(path.to_string_lossy().to_string());
                     }
                 }
             });
@@ -537,18 +593,32 @@ fn fetch_missing_icons(app_id: &str, list: &[Achievement]) {
 /// La webview no puede leer rutas del disco fuera de la cache (scope de assets): los iconos que son
 /// ficheros locales se mandan como `data:`; las URL y los `data:` ya existentes se dejan igual.
 fn inline_icon(icon: Option<String>) -> Option<String> {
+    const MAX_ICON_BYTES: u64 = 4 * 1024 * 1024;
     let s = icon?;
     if s.starts_with("data:") || s.starts_with("http://") || s.starts_with("https://") {
         return Some(s);
     }
-    let bytes = std::fs::read(&s).ok()?;
-    let mime = match Path::new(&s).extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
+    if s.starts_with(r"\\") || s.starts_with("//") {
+        return None;
+    }
+    let path = Path::new(&s);
+    if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return None;
+    }
+    let mime = match path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
         Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
         Some("webp") => "image/webp",
         Some("gif") => "image/gif",
         Some("ico") => "image/x-icon",
-        _ => "image/jpeg",
+        Some("bmp") => "image/bmp",
+        _ => return None,
     };
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_ICON_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
     Some(format!("data:{mime};base64,{}", visor_core::capture::base64(&bytes)))
 }
 

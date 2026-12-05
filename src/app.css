@@ -82,8 +82,8 @@ body.nocursor,body.nocursor *{cursor:none !important}
 /* Acercar (src/lib/motion.ts): la pantalla nueva no lleva su fundido CSS (fundir #screen rompe el cristal); se anima pieza a pieza. */
 .screen[data-mx]{animation:none}
 #stage[data-motion] .glass.f{translate:0 -5px}
-/* Los modales los anima motion.ts (crecen desde lo enfocado); la tablet sigue con modalIn y modalOut. */
-#stage[data-motion] .modal,#stage[data-motion] .ov-host.closing .modal{animation:none}
+/* Los modales y paneles los anima motion.ts (sin competir con modalOut CSS); la tablet sigue con modalIn y modalOut. */
+#stage[data-motion] .modal,#stage[data-motion] .ov-host.closing .modal,#stage[data-motion] .ov-host.closing .st-rail,#stage[data-motion] .ov-host.closing .st-body,#stage[data-motion] .ov-host.closing .st-prev,#stage[data-motion] .ov-host.closing .audmenu{animation:none}
 @media (prefers-reduced-motion: reduce){#stage[data-motion] .glass.f{translate:none}}
 #stage.moving .blob{animation-play-state:paused}
 
@@ -118,7 +118,7 @@ body.nocursor,body.nocursor *{cursor:none !important}
 .btn.hit{transform:scale(.88);filter:brightness(1.18)}
 .gi{display:inline-block;vertical-align:-.125em;flex:none}
 .btn .gi{width:16px;height:16px}
-.btn.a{--b:var(--ok)}.btn.b{--b:var(--bad)}.btn.x{--b:var(--arc-azul)}.btn.y{--b:var(--warn);color:var(--ink);text-shadow:none}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.x{--b:var(--arc-azul)}.btn.y{--b:var(--warn);color:#3a414e;text-shadow:none}
 .btn.sh{border-radius:var(--r-xs);margin:0;display:grid;place-items:center;gap:0;padding:0 var(--s-2);font:800 var(--t-s)/1 var(--round);letter-spacing:0;color:var(--btn-n-fg);text-shadow:none;
   background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%);
   box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px var(--btn-n-edge),0 1px 2px rgba(0,0,0,.25)}
@@ -697,11 +697,14 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .rbox{height:88px;box-sizing:border-box;border-radius:var(--r-m);padding:10px 18px;background:var(--face-hi);box-shadow:inset 0 1px 0 var(--glass-top),0 0 0 1px var(--line),0 10px 20px -14px rgba(40,50,70,.4);min-width:0}
 .rbox .k{font-size:var(--t-s);font-weight:700;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rbox .v{font-size:30px;font-weight:800;color:var(--ink);line-height:1.15;white-space:nowrap}
-.rbox .v small{font-size:var(--t-m);color:var(--ink-3);margin-left:2px}
+.rbox .v small{font-size:var(--t-m);color:var(--ink-2);margin-left:2px}
 .rbox .v.acc{color:color-mix(in srgb,var(--acc) 82%,black)}
+#stage[data-theme=dark] .rbox .v.acc{color:color-mix(in srgb,var(--v1) 68%,white)}
 .rbox .s{font-size:var(--t-s);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.up{color:var(--ok)}.down{color:var(--bad)}.eq{color:var(--ink-3)}
-.stnone{position:absolute;left:50%;top:300px;transform:translateX(-50%);font-size:var(--t-l);font-weight:700;color:var(--ink-3);white-space:nowrap}
+.up{color:var(--ok-f)}.down{color:var(--bad-f)}.eq{color:var(--ink-2)}
+#stage[data-theme=dark] .up{color:color-mix(in srgb,var(--ok) 72%,white)}
+#stage[data-theme=dark] .down{color:color-mix(in srgb,var(--bad) 72%,white)}
+.stnone{position:absolute;left:50%;top:300px;transform:translateX(-50%);font-size:var(--t-l);font-weight:700;color:var(--ink-2);white-space:nowrap}
 
 /* top 3: fila con hero fundido hacia el blanco y logo */
 .medal{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:var(--t-m);font-weight:800;color:var(--on);--m:#d9a520;
@@ -881,6 +884,7 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .y4{display:grid;grid-template-columns:300px 1fr;gap:30px;height:390px}
 .ymeta{align-self:center}
 .ymon{font-size:64px;font-weight:800;line-height:1.1;color:color-mix(in srgb,var(--acc) 82%,black);white-space:nowrap}
+#stage[data-theme=dark] .ymon{color:color-mix(in srgb,var(--v1) 68%,white)}
 .ymon small{font-size:var(--t-2xl);color:var(--ink-2)}
 .ybars{display:flex;gap:10px;align-items:flex-end;padding-bottom:4px;border-bottom:3px solid var(--line)}
 .ybars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%;font-size:var(--t-m);font-weight:700;color:var(--ink-2)}

@@ -112,7 +112,7 @@
       {/if}
     </div>
   {:else}
-    <div class="cnone">Aún no hay juegos terminados. Al marcar uno como terminado aparecerá aquí, en su mes y con el color de su categoría.</div>
+    <div class="cnone">{app.statsCat >= 0 ? `Aún no hay juegos terminados en ${plat(app.statsCat)?.name ?? 'esta categoría'}.` : 'Aún no hay juegos terminados.'} Al marcar uno como terminado aparecerá aquí, en su mes y con el color de su categoría.</div>
   {/if}
 </ChipPane>
 
@@ -127,7 +127,7 @@
   .mix i{background:var(--c)}
   .fyr.on{background:var(--panel);box-shadow:inset 0 0 0 2px var(--ink);transform:scale(1.04)}
 
-  .board{border-radius:var(--r-l);background:var(--panel);padding:12px 14px}
+  .board{border-radius:var(--r-l);background:var(--panel);padding:12px 14px;overflow-y:auto;max-height:410px}
   .yg{display:grid;align-items:center}
   .tot{font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
   .tot b{font:800 var(--t-l)/1 var(--round);color:var(--ink)}
@@ -136,7 +136,7 @@
   .l{display:flex;align-items:center;gap:8px;font:800 var(--t-s)/1.1 var(--round);color:var(--ink);padding-left:10px;border-left:4px solid var(--v1);border-radius:2px}
   .l span{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .l :global(svg){width:20px;height:20px;flex:none;color:var(--v1);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .l em{margin-left:auto;font:800 var(--t-m)/1 var(--round);font-style:normal;color:var(--v1);font-variant-numeric:tabular-nums}
+  .l em{margin-left:auto;font:800 var(--t-m)/1 var(--round);font-style:normal;color:var(--ink);font-variant-numeric:tabular-nums}
   .cell{border-radius:10px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:3px;background:color-mix(in srgb,var(--v1) 7%,transparent)}
   .cell.has{background:color-mix(in srgb,var(--v1) 16%,transparent)}
   .cell.fut{background:transparent;opacity:.5}

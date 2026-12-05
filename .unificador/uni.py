@@ -572,6 +572,19 @@ def review_phase(plan: Dict[str, Any], branch_ref: str, phase_name: Optional[str
     return branch, phase
 
 
+def approve_waiting(plan: Dict[str, Any], by: str = "persona", seen: bool = True) -> List[Tuple[dict, dict]]:
+    """Aprueba de una vez todas las fases que esperan revisión (ramas archivadas fuera). Devuelve [(rama, fase)]."""
+    out = []
+    for branch in plan.get("branches", []):
+        if branch.get("archived"):
+            continue
+        for phase in branch.get("phases", []):
+            if review_state(phase) == WAITING:
+                phase["review"] = {"state": APPROVED, "text": "", "by": by, "at": now(), "seen": bool(seen)}
+                out.append((branch, phase))
+    return out
+
+
 def set_nonstop(plan: Dict[str, Any], branch_ref: str, on: bool) -> dict:
     """Rama sin paradas: al terminar sus fases no se espera la revisión de la persona."""
     branch = find_branch(plan, branch_ref)
@@ -1153,11 +1166,16 @@ def link_commit(plan: Dict[str, Any], ref: str, sha: str) -> dict:
     return target
 
 
+# En Windows, un proceso sin consola (el servidor) abre una ventana nueva por cada git que lanza: así no.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
 def git(folder: Path, *args: str) -> Optional[str]:
     """Salida de git en ``folder`` o None si no hay git o no es un repositorio."""
     try:
         r = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=10)
+                           encoding="utf-8", errors="replace", timeout=10, stdin=subprocess.DEVNULL,
+                           creationflags=NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
         return None
     return r.stdout if r.returncode == 0 else None
@@ -1170,9 +1188,10 @@ def resolve_commit(folder: Path, ref: str) -> str:
     return out.strip()
 
 
-def git_log(folder: Path, since: Optional[str] = None, limit: int = GIT_WINDOW) -> Optional[List[dict]]:
+def git_log(folder: Path, since: Optional[str] = None, limit: int = GIT_WINDOW,
+            extra: Tuple[str, ...] = ()) -> Optional[List[dict]]:
     """Commits de la rama actual (los más nuevos primero): [{sha, subject, body, date, files}]."""
-    args = ["log", "--no-merges", "--name-only", "--format=%x1e%H%x1f%cI%x1f%s%x1f%b%x1f"]
+    args = ["log", "--no-merges", "--name-only", "--format=%x1e%H%x1f%cI%x1f%s%x1f%b%x1f", *extra]
     if since:
         args.append(f"{since}..HEAD")
     else:
@@ -1213,6 +1232,41 @@ def commit_refs(plan: Dict[str, Any], commit: dict) -> List[str]:
         if any(sha.startswith(c) or c.startswith(sha[:7]) for c in t.get("commits") or []):
             refs.append(t["id"])
     return list(dict.fromkeys(refs))
+
+
+PHASE_COMMITS = 50  # como mucho, cuántos commits se enseñan al revisar una fase
+
+
+def phase_commits(plan: Dict[str, Any], folder: Path, branch_ref: str,
+                  phase_name: Optional[str]) -> Optional[List[dict]]:
+    """Commits de una fase: los que nombran sus pasos en el mensaje o están enlazados a ellos.
+
+    Sin los ficheros del plan. Los más nuevos primero; None si no hay git."""
+    branch = find_branch(plan, branch_ref)
+    phase = find_phase(branch, phase_name)
+    ids = {st["id"].upper() for st in phase["steps"]}
+    if not ids:
+        return []
+    greps = tuple(f"--grep={i}" for i in sorted(ids))
+    found = git_log(folder, None, 500, ("--fixed-strings", "-i", *greps))
+    if found is None:
+        return None
+    out = {c["sha"]: c for c in found}
+    for st in phase["steps"]:  # enlazados con «link» o «done --commit», aunque el mensaje no los nombre
+        for sha in st.get("commits") or []:
+            if not any(k.startswith(sha) or sha.startswith(k[:7]) for k in out):
+                one = git_log(folder, None, 1, (sha,))
+                for c in one or []:
+                    out[c["sha"]] = c
+    items = []
+    for c in out.values():
+        refs = commit_refs(plan, c)
+        if not ids.intersection(r.upper() for r in refs):
+            continue
+        items.append({"sha": c["sha"], "subject": c["subject"], "date": c["date"], "refs": refs,
+                      "files": [f for f in c["files"] if f != PLAN_FILE and not f.startswith(".unificador/")]})
+    items.sort(key=lambda c: c["date"], reverse=True)
+    return items[:PHASE_COMMITS]
 
 
 def _plan_only(commit: dict) -> bool:
@@ -2034,8 +2088,8 @@ def _ensure_daemon(project_root: Path, srv: Dict[str, Any]) -> None:
         kwargs: Dict[str, Any] = {"cwd": str(project_root), "env": env,
                                   "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}
         if sys.platform == "win32":
-            kwargs["creationflags"] = (getattr(subprocess, "DETACHED_PROCESS", 0)
-                                       | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            # Consola oculta, no DETACHED_PROCESS: sin consola, cada git o tailscale que lance abriría una ventana.
+            kwargs["creationflags"] = (getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
                                        | getattr(subprocess, "CREATE_NO_WINDOW", 0))
         else:
             kwargs["start_new_session"] = True

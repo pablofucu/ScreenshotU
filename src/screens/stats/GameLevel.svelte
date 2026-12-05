@@ -95,7 +95,7 @@
             <div class="x-bars sb">
               {#each ser.bars as b, i (uid + app.gsScale + i)}
                 <div class={b.cur ? 'x-top' : ''}>
-                  <em>{b.ms > 0 ? hrTxt(b.ms) : ''}</em>
+                  <em>{b.ms > 0 ? `${hrTxt(b.ms)} ${hrU(b.ms)}` : ''}</em>
                   <i style="--h:{b.ms > 0 ? Math.max(4, (b.ms / smax) * 100) : 2}%;--i:{i}"></i>
                   <span>{b.label}</span>
                 </div>

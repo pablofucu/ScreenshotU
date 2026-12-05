@@ -162,11 +162,12 @@
 
     <div class="alist">
       {#each displayedList as a, i}
+        {@const arc = ['rojo', 'naranja', 'amarillo', 'verde', 'azul', 'anil', 'violeta']}
         <div class="arow" data-f data-id="ach-{a.apiName}">
           <div
             class="ai"
             class:lk={!a.earned}
-            style="--g:linear-gradient(135deg, var(--r{((i % 6) + 1)}), var(--r{(((i + 2) % 6) + 1)}))"
+            style="--g:linear-gradient(135deg, var(--arc-{arc[i % arc.length]}), var(--arc-{arc[(i + 2) % arc.length]}))"
           >
             {#if a.earned}
               <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>

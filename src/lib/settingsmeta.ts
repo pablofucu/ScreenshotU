@@ -99,13 +99,18 @@ export function controlOf(id: string, v: string, arrows: boolean): Control {
   const yn = YES_NO.exec(v);
   if (yn) return { kind: 'switch', on: yn[1] === 'Sí', extra: yn[2] ?? '' };
   if (arrows) return { kind: 'cycle', v };
-  // «Pulsa otra vez»: la primera A ya armó la acción (desconectar, quitar…).
-  if (v === 'Pulsa otra vez') return { kind: 'action', label: v, v: '', danger: true, disabled: false };
+  // «Pulsa otra vez» / «Pulsa A otra vez…»: la primera A ya armó la acción (desconectar, quitar…).
+  if (/^Pulsa (?:A )?otra vez/.test(v)) return { kind: 'action', label: 'Pulsa otra vez', v: '', danger: true, disabled: false };
   if (id === 'restore' && v) return { kind: 'action', label: 'Restaurar', v, danger: true, disabled: false };
   if (id === 'update') {
-    return /^(Instalar|Buscar ahora|Error)/.test(v)
-      ? { kind: 'action', label: v.replace(' · A para reintentar', ''), v: v.startsWith('Error') ? 'Error' : '', danger: false, disabled: false }
+    if (v.startsWith('Error')) return { kind: 'action', label: 'Reintentar', v: 'Error', danger: false, disabled: false };
+    return /^(Instalar|Buscar ahora)/.test(v)
+      ? { kind: 'action', label: v, v: '', danger: false, disabled: false }
       : { kind: 'info', v };
+  }
+  if (id === 'connapp') {
+    if (v === 'Apollo no encontrado') return { kind: 'action', label: 'Crear', v, danger: false, disabled: true };
+    if (v === 'Crear' || v === 'Actualizar') return { kind: 'action', label: v, v: '', danger: false, disabled: false };
   }
   if (ACTION[id]) return { kind: 'action', label: ACTION[id], v: v === '—' ? '' : v, danger: DANGER.has(id), disabled: v === '—' };
   if (INFO.has(id)) return { kind: 'info', v };

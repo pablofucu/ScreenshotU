@@ -66,6 +66,11 @@ test('acciones, peligro y confirmación', () => {
   assert.deepEqual(controlOf('ntimport', '3 nuevos', false), { kind: 'action', label: 'Importar', v: '3 nuevos', danger: false, disabled: false });
   assert.equal(controlOf('update', 'Estás al día', false).kind, 'info');
   assert.deepEqual(controlOf('update', 'Instalar 2.15.0', false), { kind: 'action', label: 'Instalar 2.15.0', v: '', danger: false, disabled: false });
+  assert.deepEqual(controlOf('update', 'Error · A para reintentar', false), { kind: 'action', label: 'Reintentar', v: 'Error', danger: false, disabled: false });
+  assert.deepEqual(controlOf('ntaccount', 'Pulsa A otra vez para desconectar', false), { kind: 'action', label: 'Pulsa otra vez', v: '', danger: true, disabled: false });
+  assert.deepEqual(controlOf('connapp', 'Apollo no encontrado', false), { kind: 'action', label: 'Crear', v: 'Apollo no encontrado', danger: false, disabled: true });
+  assert.deepEqual(controlOf('connapp', 'Crear', false), { kind: 'action', label: 'Crear', v: '', danger: false, disabled: false });
+  assert.deepEqual(controlOf('connapp', 'Actualizar', false), { kind: 'action', label: 'Actualizar', v: '', danger: false, disabled: false });
 });
 
 test('vistas previas y atajos', () => {

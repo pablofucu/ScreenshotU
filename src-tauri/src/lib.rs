@@ -166,9 +166,10 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
             hotkey_err = Some(e);
         }
     }
-    // Una combinacion que contiene a otra las dispararia a la vez; lo mismo con el raton. Se mantiene lo anterior.
-    {
-        let c = state.config.lock().unwrap();
+    // Una combinacion que contiene a otra las dispararia a la vez; lo mismo con el raton.
+    // Guardamos y actualizamos bajo el mismo lock para evitar carreras con `set_device_name` u otro `save_config`.
+    let (keep_in_tray, start_with_windows) = {
+        let mut c = state.config.lock().unwrap_or_else(|e| e.into_inner());
         let menu = combo_mask(&config.overlay_combo);
         if combos_overlap(menu, combo_mask(&config.capture_combo)) || combos_overlap(menu, combo_mask(&config.audio_combo)) {
             config.overlay_combo = c.overlay_combo.clone();
@@ -181,31 +182,27 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
             config.capture_mouse = c.capture_mouse.clone();
             hotkey_err = Some("El botón del ratón del menú no puede ser el mismo que el de captura.".to_string());
         }
-    }
-    // El codigo fijo del movil ya no se usa (el emparejamiento es por solicitud): se conserva el guardado, sin leerlo.
-    config.remote_token = state.config.lock().unwrap().remote_token.clone();
-    config.remote_id = state.config.lock().unwrap().remote_id.clone();
-    // El nombre del equipo se cambia con `set_device_name` (reinicia el descubrimiento).
-    config.device_name = state.config.lock().unwrap().device_name.clone();
-    // Las capturas van siempre en la biblioteca: la interfaz no elige la raiz.
-    config.root = state.config.lock().unwrap().root.clone();
-    // Sin biblioteca encontrada no se escribe nada (crearia la carpeta en un disco que no esta).
-    if state.lib_mode != state::LibMode::Missing {
-        config.save(&state.config_file()).map_err(|e| e.to_string())?;
-    }
-    state.combo_mask.store(combo_mask(&config.capture_combo), Ordering::Relaxed);
-    state.audio_mask.store(combo_mask(&config.audio_combo), Ordering::Relaxed);
-    state.overlay_mask.store(combo_mask(&config.overlay_combo), Ordering::Relaxed);
-    state.mouse_button.store(mouse_button_index(&config.capture_mouse), Ordering::Relaxed);
-    state.overlay_mouse.store(mouse_button_index(&config.overlay_mouse), Ordering::Relaxed);
-    let root_changed = state.config.lock().unwrap().root != config.root;
-    let new_root = config.root.clone();
-    let keep_in_tray = config.keep_in_tray || config.start_with_windows;
-    let start_with_windows = config.start_with_windows;
-    *state.config.lock().unwrap() = config;
-    if root_changed {
-        *state.favorites.lock().unwrap() = load_favorites(&state.db, new_root.as_deref().map(Path::new));
-    }
+        // El codigo fijo del movil ya no se usa (el emparejamiento es por solicitud): se conserva el guardado, sin leerlo.
+        config.remote_token = c.remote_token.clone();
+        config.remote_id = c.remote_id.clone();
+        // El nombre del equipo se cambia con `set_device_name` (reinicia el descubrimiento).
+        config.device_name = c.device_name.clone();
+        // Las capturas van siempre en la biblioteca: la interfaz no elige la raiz.
+        config.root = c.root.clone();
+        // Sin biblioteca encontrada no se escribe nada (crearia la carpeta en un disco que no esta).
+        if state.lib_mode != state::LibMode::Missing {
+            config.save(&state.config_file()).map_err(|e| e.to_string())?;
+        }
+        state.combo_mask.store(combo_mask(&config.capture_combo), Ordering::Relaxed);
+        state.audio_mask.store(combo_mask(&config.audio_combo), Ordering::Relaxed);
+        state.overlay_mask.store(combo_mask(&config.overlay_combo), Ordering::Relaxed);
+        state.mouse_button.store(mouse_button_index(&config.capture_mouse), Ordering::Relaxed);
+        state.overlay_mouse.store(mouse_button_index(&config.overlay_mouse), Ordering::Relaxed);
+        let keep_in_tray = config.keep_in_tray || config.start_with_windows;
+        let start_with_windows = config.start_with_windows;
+        *c = config;
+        (keep_in_tray, start_with_windows)
+    };
     remote::apply(&app);
     tray::sync(&app, keep_in_tray);
     autostart::sync(start_with_windows);
@@ -1525,6 +1522,7 @@ pub fn run() {
         .expect("error al ejecutar la aplicacion")
         .run(|app, ev| {
             if let tauri::RunEvent::Exit = ev {
+                quickmenu::resume_on_exit(app);
                 if let Some(st) = app.try_state::<AppState>() {
                     stream::restore_cursor(&st.config_dir);
                 }

@@ -69,7 +69,7 @@
     {@render catCtl()}
     {@render perCtl(String(app.finYear), fi > 0, fi >= 0 && fi < app.finYearsNav.length - 1)}
   {:else}
-    {@const ys = app.years.includes(app.now.getFullYear()) ? app.years : [...app.years, app.now.getFullYear()].sort()}
+    {@const ys = app.years.includes(app.now.getFullYear()) ? app.years : [...app.years, app.now.getFullYear()].sort((a, b) => a - b)}
     {@const yi = ys.indexOf(app.daysYear)}
     {@render catCtl()}
     {@render perCtl(String(app.daysYear), yi > 0, yi >= 0 && yi < ys.length - 1)}

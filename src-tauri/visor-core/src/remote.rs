@@ -298,18 +298,30 @@ impl EventBus {
     pub fn current(&self) -> u64 {
         lock(&self.st).seq
     }
+    /// Despierta a todos los clientes esperando en `poll` (p. ej. al detener el servidor).
+    pub fn wake(&self) {
+        self.cv.notify_all();
+    }
     /// Eventos con `seq > since`; si no hay, espera hasta `wait` y devuelve lo que llegue. `since == 0` (o de un
     /// servidor anterior, mayor que la secuencia actual) devuelve solo la secuencia vigente.
     pub fn poll(&self, since: u64, wait: Duration) -> (u64, Vec<Event>) {
+        let never = AtomicBool::new(false);
+        self.poll_until(since, wait, &never)
+    }
+    /// Igual que [`poll`], pero sale de inmediato si `stop` se activa.
+    pub fn poll_until(&self, since: u64, wait: Duration, stop: &AtomicBool) -> (u64, Vec<Event>) {
         let deadline = Instant::now() + wait;
         let mut st = lock(&self.st);
-        if since == 0 || since > st.seq {
+        if since == 0 || since > st.seq || stop.load(Ordering::SeqCst) {
             return (st.seq, Vec::new());
         }
         loop {
             if st.seq > since {
                 let ev = st.buf.iter().filter(|e| e.seq > since).cloned().collect();
                 return (st.seq, ev);
+            }
+            if stop.load(Ordering::SeqCst) {
+                return (st.seq, Vec::new());
             }
             let now = Instant::now();
             if now >= deadline {
@@ -729,6 +741,8 @@ struct Inner {
     /// Solicitudes de emparejamiento y billete activo (solo en memoria).
     pairing: Mutex<Pairing>,
     pairing_cv: Condvar,
+    /// Bandera de parada compartida con `RemoteServer` para abortar long-polls.
+    stop: Arc<AtomicBool>,
 }
 
 enum ReqState {
@@ -827,6 +841,7 @@ impl Inner {
             building: Mutex::new(()),
             throttle: Throttle::default(),
             gen_locks: (0..16).map(|_| Mutex::new(())).collect(),
+            stop: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -1031,8 +1046,11 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
         "pair_wait" => return pair_wait_reply(inner, req, now),
         _ => {}
     }
-    // El ayudante de streaming habla desde el propio PC: sin codigo desde loopback.
-    let local_ok = (ep == "session" || ep == "session_start") && req.ip.is_loopback();
+    // El ayudante de streaming habla desde el propio PC sin navegador (sin Origin ni Sec-Fetch-Site).
+    let local_ok = (ep == "session" || ep == "session_start")
+        && req.ip.is_loopback()
+        && req.header("origin").is_none()
+        && req.header("sec-fetch-site").is_none();
     if ep == "session_start" && !local_ok {
         return Reply::error(403, "Solo desde el propio equipo");
     }
@@ -1091,7 +1109,7 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
     }
     if ep == "events" {
         let num = |k: &str| req.query.get(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-        let (seq, events) = event_bus().poll(num("since"), Duration::from_secs(num("wait").min(EVENTS_MAX_WAIT)));
+        let (seq, events) = event_bus().poll_until(num("since"), Duration::from_secs(num("wait").min(EVENTS_MAX_WAIT)), &inner.stop);
         return Reply::json(200, &serde_json::json!({ "seq": seq, "events": events })).with("Cache-Control", "no-store");
     }
     if ep == "asset" {
@@ -1243,6 +1261,9 @@ fn pair_wait_reply(inner: &Inner, req: &Req, now: Instant) -> Reply {
     let status = |s: &str| Reply::json(200, &serde_json::json!({ "status": s })).with("Cache-Control", "no-store");
     let mut g = lock(&inner.pairing);
     loop {
+        if inner.stop.load(Ordering::SeqCst) {
+            return status("pending");
+        }
         let at = now + started.elapsed();
         let Some(i) = g.reqs.iter().position(|r| &r.secret == id) else {
             return status("expired");
@@ -1502,8 +1523,8 @@ impl RemoteServer {
         let server = tiny_http::Server::http(bind).map_err(|e| anyhow!("No se pudo abrir el puerto {}: {e}", bind.port()))?;
         let addr = server.server_addr().to_ip().unwrap_or(bind);
         let server = Arc::new(server);
-        let stop = Arc::new(AtomicBool::new(false));
         let inner = Arc::new(Inner::new(provider, addr.port()));
+        let stop = inner.stop.clone();
         // Vigila las solicitudes: las que caducan sin que nadie las toque avisan a la app.
         {
             let (inner, stop) = (inner.clone(), stop.clone());
@@ -1584,6 +1605,7 @@ impl RemoteServer {
             self.server.unblock();
         }
         self.inner.pairing_cv.notify_all();
+        event_bus().wake();
     }
 }
 
@@ -2516,5 +2538,39 @@ mod tests {
             let _ = s.read_to_end(&mut buf);
             buf.is_empty()
         }).unwrap_or(true), "parado no contesta");
+    }
+
+    #[test]
+    fn loopback_session_rejects_browser_origin_and_event_bus_stops_fast() {
+        let d = tempfile::tempdir().unwrap();
+        let inner = Inner::new(Arc::new(paired_in(d.path())), 47811);
+        let loop_ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        // Sin Origin/Sec-Fetch-Site desde loopback: permitido para el ayudante nativo.
+        let native = Req::parse("GET", "/api/v1/session", vec![], loop_ip);
+        assert_eq!(route(&inner, &native).status, 200);
+        // Con Origin de navegador web en loopback: rechazado.
+        let browser_get = Req::parse("GET", "/api/v1/session", vec![("origin".into(), "https://evil.example".into())], loop_ip);
+        assert_eq!(route(&inner, &browser_get).status, 401);
+        let browser_post = Req::parse("POST", "/api/v1/session/start", vec![("origin".into(), "https://evil.example".into())], loop_ip);
+        assert_eq!(route(&inner, &browser_post).status, 403);
+        let fetch_site = Req::parse("POST", "/api/v1/session/start", vec![("sec-fetch-site".into(), "cross-site".into())], loop_ip);
+        assert_eq!(route(&inner, &fetch_site).status, 403);
+
+        // EventBus::poll_until despierta inmediatamente al activar stop + wake().
+        let bus = Arc::new(EventBus::new());
+        bus.push("ping", serde_json::json!(1));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (b2, s2) = (bus.clone(), stop.clone());
+        let t0 = Instant::now();
+        let jh = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(60));
+            s2.store(true, Ordering::SeqCst);
+            b2.wake();
+        });
+        let (seq, evs) = bus.poll_until(1, Duration::from_secs(10), &stop);
+        jh.join().unwrap();
+        assert_eq!(seq, 1);
+        assert!(evs.is_empty());
+        assert!(t0.elapsed() < Duration::from_secs(2), "poll_until no salio al detener");
     }
 }

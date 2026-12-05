@@ -12,7 +12,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use walkdir::WalkDir;
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub const COPY_JSON: &str = "copia.json";
 /// Notas y copias fijadas de un juego, junto a los .zip (por nombre de archivo).
@@ -387,7 +390,7 @@ fn restore_some(zip: &Path, dir: &Path, now_ms: i64, stamp: &str, only: Option<&
     }
     let before = create(&CopyReq { dir, game_id: &man.game_id, game_name: &man.game_name, locs: &locs, kind: CopyKind::Antes, now_ms, stamp, skip_if_same: false })?;
     let mut z = zip::ZipArchive::new(File::open(zip)?)?;
-    let tmp = dir.join(format!(".tmp-restaurar-{}-{now_ms}", std::process::id()));
+    let tmp = dir.join(format!(".tmp-restaurar-{}-{now_ms}-{}", std::process::id(), TMP_SEQ.fetch_add(1, Ordering::Relaxed)));
     let mut rep = RestoreReport { files: 0, registry: 0, before };
     if let Some(o) = only {
         if z.by_name(o).is_err() {
@@ -674,7 +677,7 @@ fn current_files(e: &CopyEntry) -> Vec<(String, u64, i64)> {
 pub fn compare(zip: &Path) -> Result<CopyFiles> {
     let man = read_manifest(zip)?;
     let mut z = zip::ZipArchive::new(File::open(zip)?)?;
-    let tmp = zip.parent().unwrap_or(Path::new(".")).join(format!(".tmp-comparar-{}", std::process::id()));
+    let tmp = zip.parent().unwrap_or(Path::new(".")).join(format!(".tmp-comparar-{}-{}", std::process::id(), TMP_SEQ.fetch_add(1, Ordering::Relaxed)));
     let mut files: Vec<CopyFile> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     let r = (|| -> Result<()> {

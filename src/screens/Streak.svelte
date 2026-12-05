@@ -70,8 +70,15 @@
     if (scheduled.has(id)) return;
     scheduled.add(id);
     const wait = calm() ? 0 : 900;
-    const h = setTimeout(() => light(t.key), wait);
+    let fired = false;
+    const h = setTimeout(() => { fired = true; light(t.key); }, wait);
     rr.timers.push(h);
+    return () => {
+      if (!fired) {
+        clearTimeout(h);
+        scheduled.delete(id);
+      }
+    };
   });
 
   onMount(() => () => clearTimeout(toastTimer));

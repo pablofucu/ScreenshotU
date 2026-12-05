@@ -117,6 +117,13 @@
       <p class="wgo"><span class="btn a">A</span> Elegir carpeta</p>
     </div>
   </div>
+  {:else}
+  <div class="glass note-card" style="left:240px;top:210px;width:800px">
+    <div class="face">
+      <h2>La biblioteca del PC aún no está configurada</h2>
+      <p>Abre el visor en el PC principal y elige la carpeta de tu biblioteca para verla aquí.</p>
+    </div>
+  </div>
   {/if}
 {:else}
   {#each shown as { p, i }, k (p.id)}

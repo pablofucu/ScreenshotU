@@ -34,6 +34,12 @@ fn last_fetch() -> &'static Mutex<Option<Instant>> {
     L.get_or_init(|| Mutex::new(None))
 }
 
+/// Limpia el AccessToken en memoria y el marcador de ultima descarga (al cerrar sesion o cambiar de cuenta).
+pub fn reset_session() {
+    session().lock().unwrap_or_else(|e| e.into_inner()).invalidate();
+    *last_fetch().lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// Resultado de [`refresh`]. `fetched: false` si se reutilizo una descarga reciente.
 #[derive(Debug, Default)]
 pub struct Refresh {

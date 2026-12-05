@@ -43,7 +43,10 @@
   const totalSec = $derived((context?.title.playSeconds ?? game?.playSeconds ?? 0) + sessionSec);
   const totalStr = $derived(fmtDur(totalSec));
 
-  const hasGoal = $derived(!!context?.key && context.key in GOAL_COL);
+  const ARC = ['rojo', 'naranja', 'amarillo', 'verde', 'azul', 'anil', 'violeta'] as const;
+  const arcVar = (i: number) => `var(--arc-${ARC[i % ARC.length]})`;
+
+  const hasGoal = $derived(!!context?.key && context.key in GOAL_COL && (goals[context.key as GoalKey] ?? 0) > 0);
   const goalKey = $derived((context?.key ?? 'vn') as GoalKey);
   const goalMinutes = $derived(goals[goalKey] ?? 60);
   const hist = $derived<GoalHist>(goalHistOf({ goalHist: goalHist ?? {} }, goalKey));
@@ -281,7 +284,7 @@
         <div class="wk">
           {#each weekBarsList as b, i}
             <div class={b.isToday ? 'td' : ''}>
-              <i style="height:{b.pct}%;background:linear-gradient(180deg, var(--r{((i % 6) + 1)}), var(--r{(((i + 1) % 6) + 1)}))"></i>
+              <i style="height:{b.pct}%;background:linear-gradient(180deg, {arcVar(i)}, {arcVar(i + 1)})"></i>
               <small>{b.letter}</small>
             </div>
           {/each}
@@ -443,7 +446,7 @@
       <div class="week">
         {#each weekBarsList as b, i}
           <div class={b.isToday ? 'td' : ''}>
-            <i style="height:{b.pct}%;background:linear-gradient(180deg, var(--r{((i % 6) + 1)}), var(--r{(((i + 1) % 6) + 1)}))"></i>
+            <i style="height:{b.pct}%;background:linear-gradient(180deg, {arcVar(i)}, {arcVar(i + 1)})"></i>
             <small>{b.letter}</small>
           </div>
         {/each}

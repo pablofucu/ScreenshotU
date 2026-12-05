@@ -632,6 +632,7 @@ mod win {
             return Err(format!("VirtualAllocEx fallo (error {})", GetLastError()));
         }
         let mut written = 0usize;
+        let mut can_free = true;
         let res = if WriteProcessMemory(h, remote, w.as_ptr() as *const c_void, bytes, &mut written) == 0 {
             Err(format!("WriteProcessMemory fallo (error {})", GetLastError()))
         } else {
@@ -644,6 +645,8 @@ mod win {
                 let ok = GetExitCodeThread(t, &mut code);
                 CloseHandle(t);
                 if w != 0 {
+                    // El hilo remoto puede seguir leyendo `remote`; no liberar para evitar UAF en el juego.
+                    can_free = false;
                     Err("LoadLibraryW no termino a tiempo en el juego".into())
                 } else if ok != 0 && code == 0 {
                     Err("LoadLibraryW devolvio error en el juego (DLL bloqueada por un antivirus o dependencias que faltan)".into())
@@ -652,7 +655,9 @@ mod win {
                 }
             }
         };
-        VirtualFreeEx(h, remote, 0, MEM_RELEASE);
+        if can_free {
+            VirtualFreeEx(h, remote, 0, MEM_RELEASE);
+        }
         res
     }
 }

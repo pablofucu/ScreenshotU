@@ -555,19 +555,31 @@ async function trashShots(paths: string[]) {
 /* ------------------------------------------------------------------ */
 export function openMoveTo(paths: string[]) {
   const cur = curTitle();
-  const exclude = !app.isAlbum && cur ? cur.dir : '';
+  const exclude = new Set<string>();
+  if (!app.isAlbum && cur?.dir) exclude.add(cur.dir);
   const targets: MoveTarget[] = [];
-  // Solo la categoría de la captura: nunca se mezclan categorías.
+  // Solo la categoría de las capturas: nunca se mezclan categorías.
   let from = app.p;
   if (app.isAlbum) {
-    const f = app.lib.platforms.findIndex((p) => p.titles.some((t) => t.shots.some((s) => s.path === paths[0])));
-    if (f >= 0) from = f;
+    const plats = new Set<number>();
+    for (const path of paths) {
+      for (let pi = 0; pi < app.lib.platforms.length; pi++) {
+        const hit = app.lib.platforms[pi].titles.find((t) => t.shots.some((s) => s.path === path));
+        if (hit) {
+          plats.add(pi);
+          if (hit.dir) exclude.add(hit.dir);
+          break;
+        }
+      }
+    }
+    if (plats.size > 1) { toast('No se pueden mover a la vez capturas de categorías distintas'); return; }
+    if (plats.size === 1) from = [...plats][0];
   }
   for (const pi of [from]) {
     const p = app.lib.platforms[pi];
     if (!p) continue;
     for (const t of p.titles) {
-      if (!t.dir || t.dir === exclude || t.hidden) continue;
+      if (!t.dir || exclude.has(t.dir) || t.hidden) continue;
       targets.push({ id: t.id, name: t.name, platform: p.id, platformName: p.name, dir: t.dir });
     }
   }

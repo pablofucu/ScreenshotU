@@ -63,9 +63,11 @@ export function startEventLoop() {
 
 async function loop() {
   let wasUp = true;
+  let lastBase = '';
   for (;;) {
     const ep = endpoint();
-    if (!ep) { await sleep(2000); continue; }
+    if (!ep) { lastBase = ''; seq = 0; await sleep(2000); continue; }
+    if (ep.base !== lastBase) { lastBase = ep.base; seq = 0; }
     const ctl = new AbortController();
     const kill = setTimeout(() => ctl.abort(), seq ? 40000 : 6000);
     try {

@@ -75,15 +75,17 @@ export function createReadRings(o: ReadRingsOpts) {
   // Entrada: los anillos se dibujan al montar (dos fotogramas después, para que la transición arranque).
   let drawn = $state(false);
   let mountedAt = 0;
+  let dead = false;
   const timers: ReturnType<typeof setTimeout>[] = [];
   onMount(() => {
     mountedAt = Date.now();
     requestAnimationFrame(() => requestAnimationFrame(() => (drawn = true)));
   });
-  onDestroy(() => timers.forEach(clearTimeout));
+  onDestroy(() => { dead = true; timers.forEach(clearTimeout); });
 
   /** «La racha se enciende»: gira el número y la medalla; `spec.enter` pone el resto de animaciones. */
   function light(k: GoalKey, root: HTMLElement | undefined, spec: LightSpec) {
+    if (dead) return;
     const day = today;
     const done = () => {
       lit[k] = day;
@@ -93,12 +95,14 @@ export function createReadRings(o: ReadRingsOpts) {
     const num = box?.querySelector<HTMLElement>(spec.num);
     if (!box || !num || spec.skip?.()) { done(); return; }
     num.animate(spec.out, spec.outOpts).onfinish = async () => {
+      if (dead) return;
       done();
       await tick();
+      if (dead || !box.isConnected) return;
       num.getAnimations().forEach((a) => a.cancel());
       spec.enter(box, num);
       blip(1320);
-      setTimeout(() => blip(1760), 110);
+      timers.push(setTimeout(() => { if (!dead) blip(1760); }, 110));
     };
   }
 

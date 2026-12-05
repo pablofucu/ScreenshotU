@@ -62,10 +62,42 @@ export function getFilteredAchievements(): Achievement[] {
   return achState.list;
 }
 
+type AchExtra = Achievement & { rarityPct?: number | null; rarityTier?: number };
+function rarityOrder(a: AchExtra): number {
+  const p = a.rarityPct;
+  if (typeof p === 'number') return p < 5 ? 0 : p < 12 ? 1 : p < 25 ? 2 : p < 50 ? 3 : 4;
+  return 5;
+}
+function sortByRarity(list: Achievement[]): Achievement[] {
+  return [...list].sort((a, b) => {
+    const ax = a as AchExtra, bx = b as AchExtra;
+    return rarityOrder(ax) - rarityOrder(bx) || Number(b.earned) - Number(a.earned) || (ax.rarityPct ?? 100) - (bx.rarityPct ?? 100);
+  });
+}
+
+function applyListPreservingFocus(rawList: Achievement[]) {
+  const prevApi = achState.selectedIdx >= 0 ? getFilteredAchievements()[achState.selectedIdx]?.apiName : undefined;
+  achState.list = sortByRarity(rawList);
+  const nextFiltered = getFilteredAchievements();
+  if (prevApi) {
+    const idx = nextFiltered.findIndex((a) => a.apiName === prevApi);
+    achState.selectedIdx = idx;
+  } else if (achState.selectedIdx >= nextFiltered.length) {
+    achState.selectedIdx = -1;
+  }
+}
+
+let loadSeq = 0;
+
 export async function loadGameAchievements(gameId: string, appId?: string) {
+  const seq = ++loadSeq;
+  const sameGame = achState.gameId === gameId;
   achState.gameId = gameId;
-  achState.summary = null;
-  achState.list = [];
+  if (!sameGame) {
+    achState.summary = null;
+    achState.list = [];
+    achState.selectedIdx = -1;
+  }
   achState.error = '';
   achState.loading = true;
   try {
@@ -73,20 +105,17 @@ export async function loadGameAchievements(gameId: string, appId?: string) {
       backend.getAchievementsSummary(gameId, appId),
       backend.getGameAchievements(gameId, appId),
     ]);
-    if (achState.gameId === gameId) {
+    if (seq === loadSeq && achState.gameId === gameId) {
       achState.summary = summary
         ? { ...summary, variant: app.config.achievementsCardVariant ?? summary.variant }
         : null;
-      achState.list = list;
-      if (achState.selectedIdx >= list.length) {
-        achState.selectedIdx = -1;
-      }
+      applyListPreservingFocus(list);
     }
   } catch (err) {
     console.error('Error al cargar logros:', err);
-    if (achState.gameId === gameId) achState.error = errMessage('No se pudieron cargar los logros', err);
+    if (seq === loadSeq && achState.gameId === gameId) achState.error = errMessage('No se pudieron cargar los logros', err);
   } finally {
-    if (achState.gameId === gameId) {
+    if (seq === loadSeq && achState.gameId === gameId) {
       achState.loading = false;
     }
   }
@@ -134,18 +163,23 @@ export function onRarityUpdated(cb: () => void) {
 async function listenRarity() {
   if (rarityListening || !IS_TAURI) return;
   rarityListening = true;
-  const { listen } = await import('./ipc');
-  void listen('achievements-rarity-updated', async () => {
-    for (const cb of rarityHooks) cb();
-    const gameId = achState.gameId;
-    if (!gameId || !achState.list.length) return;
-    try {
-      const list = await backend.getGameAchievements(gameId);
-      if (achState.gameId === gameId) achState.list = list;
-    } catch (err) {
-      console.error('Error al refrescar la rareza:', err);
-    }
-  });
+  try {
+    const { listen } = await import('./ipc');
+    void listen('achievements-rarity-updated', async () => {
+      for (const cb of rarityHooks) cb();
+      const gameId = achState.gameId;
+      if (!gameId || !achState.list.length) return;
+      try {
+        const list = await backend.getGameAchievements(gameId);
+        if (achState.gameId === gameId) applyListPreservingFocus(list);
+      } catch (err) {
+        console.error('Error al refrescar la rareza:', err);
+      }
+    });
+  } catch (err) {
+    rarityListening = false;
+    console.error('Error al escuchar rareza de logros:', err);
+  }
 }
 
 /** Juego al que pertenecen los secretos revelados: al abrir otro se vuelven a ocultar. */
@@ -186,7 +220,9 @@ export function formatUnlockDate(epoch?: number | null): string {
   if (!epoch) return 'Bloqueado';
   const d = new Date(epoch * 1000);
   const now = new Date();
-  const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startToday - startDay) / 86400000);
   if (diffDays === 0) {
     return `Hoy a las ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
   }
@@ -223,10 +259,6 @@ export function achievementsCmd(c: string) {
       achState.selectedIdx++;
       blip(880);
     }
-  } else if ((c === 'left' || c === 'right') && filtered.length > 0) {
-    // Con el mosaico, ‹ › recorren los medallones (las pestañas se cambian con LB/RB).
-    const n = achState.selectedIdx < 0 ? 0 : Math.max(0, Math.min(filtered.length - 1, achState.selectedIdx + (c === 'right' ? 1 : -1)));
-    if (n !== achState.selectedIdx) { achState.selectedIdx = n; blip(880); }
   } else if (c === 'lb' || c === 'lt' || c === 'left') {
     if (achState.tab === 'locked') achState.tab = 'unlocked';
     else if (achState.tab === 'unlocked') achState.tab = 'all';

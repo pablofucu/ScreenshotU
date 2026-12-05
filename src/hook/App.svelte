@@ -67,7 +67,15 @@
   const current = $derived(threads.find(t => t.key === selected) ?? null);
   const recent = $derived(lines.slice(-6));
 
-  function setErr(e: unknown) { console.error(e); const msg = errMessage('No se pudo completar la acción', e); err = msg; setTimeout(() => { if (err === msg) err = ''; }, 5000); }
+  let errTimer: ReturnType<typeof setTimeout> | null = null;
+  let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+  function setErr(e: unknown) {
+    console.error(e);
+    const msg = errMessage('No se pudo completar la acción', e);
+    err = msg;
+    if (errTimer) clearTimeout(errTimer);
+    errTimer = setTimeout(() => { errTimer = null; if (err === msg) err = ''; }, 5000);
+  }
   async function run<T = void>(cmd: string, args?: Record<string, unknown>): Promise<T | undefined> {
     try { return await api!.call<T>(cmd, args); } catch (e) { setErr(e); return undefined; }
   }
@@ -97,7 +105,12 @@
   function removeHook(key: string) { void run('th_remove_hook', { key }); }
   function clearThreads() { threads = threads.filter(t => t.live || t.key === selected || t.key === nameThread); }
   async function copyCode(code: string) {
-    try { await navigator.clipboard.writeText(code); copied = true; setTimeout(() => (copied = false), 1500); } catch (e) { setErr(e); }
+    try {
+      await navigator.clipboard.writeText(code);
+      copied = true;
+      if (copiedTimer) clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => { copiedTimer = null; copied = false; }, 1500);
+    } catch (e) { setErr(e); }
   }
 
   // ---- códigos y búsqueda ----
@@ -114,8 +127,12 @@
   async function startSearch() {
     if (!searchText.trim()) return;
     hits = []; searchDone = null; searching = true;
-    const r = await run('th_search_text', { text: searchText.trim(), codepage, deep });
-    if (r === undefined && err) searching = false;
+    try {
+      await api!.call('th_search_text', { text: searchText.trim(), codepage, deep });
+    } catch (e) {
+      setErr(e);
+      searching = false;
+    }
   }
   function cancelSearch() { void run('th_search_cancel'); searching = false; }
 
@@ -183,11 +200,19 @@
       }
       if (st?.gameId) {
         const p = await run<NovelPrefs>('novel_get_prefs', { gameId: st.gameId });
+        if (dead) return;
         if (p) prefs = p;
       }
     })().catch((e) => console.error('hook: no se pudo iniciar', e));
     window.addEventListener('beforeunload', flush);
-    return () => { dead = true; offs.forEach(f => f()); window.removeEventListener('beforeunload', flush); };
+    return () => {
+      dead = true;
+      if (saveTimer) void flushSave();
+      if (errTimer) { clearTimeout(errTimer); errTimer = null; }
+      if (copiedTimer) { clearTimeout(copiedTimer); copiedTimer = null; }
+      offs.forEach(f => f());
+      window.removeEventListener('beforeunload', flush);
+    };
   });
 </script>
 

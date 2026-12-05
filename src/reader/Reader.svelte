@@ -164,7 +164,14 @@
       seenIds.add(l.id);
       chars += l.text.length;
     }
-    if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
+    if (lines.length > MAX_LINES) {
+      const removed = lines.splice(0, lines.length - MAX_LINES);
+      for (const r of removed) delete st[r.id];
+      if (seenIds.size > MAX_LINES * 4) {
+        seenIds.clear();
+        for (const x of lines) seenIds.add(x.id);
+      }
+    }
     if (stick) selId = null;
   }
 
@@ -178,11 +185,11 @@
 
   function onMsg(m: ReaderMsg) {
     if (m.type === 'hello') {
+      ankiFor = null;
+      sending = false;
+      ankiErr = '';
       if (m.game !== game) {
         // cambio de juego: lo que dependía del anterior se descarta
-        ankiFor = null;
-        sending = false;
-        ankiErr = '';
         rec = { state: 'idle', secs: 0 };
         hOpen = false;
       }
@@ -448,8 +455,10 @@
   function sendAnki(o: SendOpts) {
     if (!ankiFor) return;
     ankiErr = '';
+    const fl = lines.find((l) => l.id === ankiFor!.lineId) ?? current;
+    if (!fl) return;
     const w = ankiFor.word;
-    if (!send({ type: 'anki', lineId: ankiFor.lineId, word: w?.base ?? null, tok: w?.tok ?? null, ...o })) { ankiErr = NOLINK; return; }
+    if (!send({ type: 'anki', lineId: fl.id, word: w?.base ?? null, tok: w?.tok ?? null, ...o })) { ankiErr = NOLINK; return; }
     sending = true;
   }
   const testAnki = () => send({ type: 'ankiTest' });

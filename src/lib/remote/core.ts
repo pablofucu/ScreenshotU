@@ -37,13 +37,18 @@ const DB = 'visor-tablet';
 let dbp: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
   return (dbp ??= new Promise((ok, ko) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => {
-      r.result.createObjectStore('reads', { keyPath: 'key' });
-      r.result.createObjectStore('outbox', { autoIncrement: true });
-    };
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => ko(r.error);
+    try {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore('reads', { keyPath: 'key' });
+        r.result.createObjectStore('outbox', { autoIncrement: true });
+      };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => { dbp = null; ko(r.error); };
+    } catch (e) {
+      dbp = null;
+      ko(e);
+    }
   }));
 }
 function tx<T>(store: string, mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
@@ -68,11 +73,17 @@ const cachePut = (key: string, v: unknown) => tx('reads', 'readwrite', (s) => s.
 interface OutItem { base: string; cmd: string; args: unknown }
 const outAll = () => db().then((d) => new Promise<Array<{ k: IDBValidKey; v: OutItem }>>((ok) => {
   const out: Array<{ k: IDBValidKey; v: OutItem }> = [];
-  const c = d.transaction('outbox').objectStore('outbox').openCursor();
-  c.onsuccess = () => { const cur = c.result; if (cur) { out.push({ k: cur.key, v: cur.value }); cur.continue(); } else ok(out); };
-  c.onerror = () => ok(out);
-}), () => []);
-async function refreshPending() { remoteStatus.pending = (await outAll()).length; }
+  try {
+    const c = d.transaction('outbox').objectStore('outbox').openCursor();
+    c.onsuccess = () => { const cur = c.result; if (cur) { out.push({ k: cur.key, v: cur.value }); cur.continue(); } else ok(out); };
+    c.onerror = () => ok(out);
+  } catch { ok(out); }
+})).catch(() => []);
+async function refreshPending() {
+  const ep = endpoint();
+  const all = await outAll();
+  remoteStatus.pending = ep ? all.filter((x) => x.v.base === ep.base).length : 0;
+}
 
 /* ---------- red ---------- */
 class NetFail extends Error {}
@@ -92,7 +103,7 @@ function probe(ep: Endpoint): Promise<boolean> {
   if (probing) return probing;
   if (Date.now() - probedAt < 4000) return Promise.resolve(false);
   probing = http(ep, '/api/v1/hello', {}, 3500).then((r) => r.ok, () => false).then((ok) => {
-    probedAt = Date.now();
+    probedAt = ok ? 0 : Date.now();
     if (ok) { markOnline(); onUp(); } else markOffline();
     return ok;
   }).finally(() => { probing = null; });
@@ -165,6 +176,21 @@ async function offline<T>(ep: Endpoint, cmd: string, args: unknown): Promise<T> 
   return (await patchLocal(ep, cmd, (args ?? {}) as Record<string, unknown>)) as T;
 }
 
+async function patchCachedLib(ep: Endpoint, mutate: (t: Record<string, unknown>) => void, id: string) {
+  for (const libCmd of ['cached_library', 'scan_library']) {
+    const key = readKey(ep, libCmd, {});
+    const hit = await cacheGet<{ platforms?: Array<{ titles?: Array<Record<string, unknown>> }> }>(key, legacyKey(ep, libCmd, {}));
+    if (!hit?.v?.platforms) continue;
+    let changed = false;
+    for (const p of hit.v.platforms) {
+      for (const t of p.titles ?? []) {
+        if (t.id === id || t.gameId === id) { mutate(t); changed = true; }
+      }
+    }
+    if (changed) await cachePut(key, hit.v);
+  }
+}
+
 /** Que la interfaz siga coherente mientras el cambio espera: se retoca la copia guardada de lo que lee. */
 async function patchLocal(ep: Endpoint, cmd: string, a: Record<string, unknown>): Promise<unknown> {
   if (cmd === 'set_favorite') {
@@ -178,6 +204,16 @@ async function patchLocal(ep: Endpoint, cmd: string, a: Record<string, unknown>)
     return a.collections;
   } else if (cmd === 'save_config') {
     await cachePut(readKey(ep, 'get_config', {}), a.config);
+  } else if (cmd === 'set_title_status' && typeof a.id === 'string') {
+    await patchCachedLib(ep, (t) => { t.status = a.status ?? null; }, a.id);
+  } else if (cmd === 'set_hidden' && typeof a.id === 'string') {
+    await patchCachedLib(ep, (t) => { t.hidden = !!a.hidden; }, a.id);
+  } else if (cmd === 'set_release_date' && typeof a.id === 'string') {
+    await patchCachedLib(ep, (t) => { t.release = a.release ?? null; }, a.id);
+  } else if (cmd === 'set_accent_override' && typeof a.id === 'string') {
+    await patchCachedLib(ep, (t) => { t.accentOverride = a.color ?? null; }, a.id);
+  } else if (cmd === 'set_sort_pref' && typeof a.id === 'string') {
+    await patchCachedLib(ep, (t) => { t.sortPref = a.order ?? null; }, a.id);
   }
   return null;
 }

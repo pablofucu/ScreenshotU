@@ -11,6 +11,7 @@ import {
   goalHistOf,
   goalTrack,
   localDay,
+  readDetail,
   type GoalHist,
   type GoalKey,
   type GoalTrack,
@@ -425,4 +426,15 @@ test('el día libre extra ganado en el día 15 salva hoy cuando ya hay dos libre
   const mañana = new Date(2026, 9, 21, 8).getTime();
   const t = goalTrack('vn', 60, lib('vn', p), null, mañana, 10, []);
   assert.equal(t.streak > 0, true);
+});
+
+test('readDetail.doneAt usa la meta vigente hoy de goalHist y no la meta cambiada para mañana', () => {
+  const p: Plays = [];
+  day(p, 0, 35); // hoy 35 min (cumple 30 min, no cumple 60 min)
+  const hist: GoalHist = [
+    [T - 10, 30],
+    [T + 1, 60], // cambiada hoy -> aplica mañana
+  ];
+  const d = readDetail('vn', 60, lib('vn', p), null, NOW, hist);
+  assert.notEqual(d.doneAt, null, 'doneAt debe reflejar el cumplimiento de la meta vigente hoy (30 min)');
 });

@@ -74,7 +74,9 @@
       <div class="lh"><span>{band.label}</span><em>{band.items.length} {band.items.length === 1 ? 'juego' : 'juegos'}</em></div>
       <div class="its" onwheel={(e) => {
         if (!e.deltaY) return;
-        if (rows > 1) e.currentTarget.scrollTop += e.deltaY; else e.currentTarget.scrollLeft += e.deltaY;
+        const el = e.currentTarget;
+        if (el.scrollHeight > el.clientHeight) el.scrollTop += e.deltaY;
+        else el.scrollLeft += e.deltaY;
         e.preventDefault();
       }}>
         {#each band.items as it (it.ti)}

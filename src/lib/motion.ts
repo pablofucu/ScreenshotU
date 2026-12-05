@@ -46,11 +46,13 @@ function units(root: HTMLElement): Unit[] {
   const walk = (n: Element) => {
     for (const c of n.children) {
       if (!(c instanceof HTMLElement)) continue;
-      if (glass.has(c) || !holds.has(c)) {
+      if (holds.has(c)) {
+        walk(c);
+      } else {
         const r = c.getBoundingClientRect();
         if (!r.width || !r.height || r.bottom < s.sb.top || r.top > s.sb.bottom || r.right < s.sb.left || r.left > s.sb.right) continue;
         out.push({ e: c, cx: ((r.left + r.right) / 2 - s.sb.left) / s.k, cy: ((r.top + r.bottom) / 2 - s.sb.top) / s.k });
-      } else walk(c);
+      }
     }
   };
   walk(root);
@@ -139,9 +141,20 @@ export function hold(ms: number) {
   movingT = setTimeout(() => st.classList.remove('moving'), ms);
 }
 
+/** Cancela animaciones WAAPI activas en un subárbol (evita que un outro cancelado deje el panel en opacity:0). */
+export function cancelAnims(root: HTMLElement) {
+  safe(() => {
+    for (const a of root.getAnimations({ subtree: true })) a.cancel();
+  });
+}
+
 /** Cierre de un panel superpuesto: cada pieza se apaga por su cuenta (nunca el contenedor, que tiene cristal dentro). */
 export function fadeOut(root: HTMLElement, ms: number, skip?: Element | null) {
   safe(() => {
-    for (const { e } of units(root)) if (e !== skip) e.animate([{ opacity: 0, offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
+    const scrim = root.querySelector<HTMLElement>('.scrim');
+    if (scrim) {
+      scrim.animate([{ backgroundColor: 'rgba(0,0,0,0)', offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
+    }
+    for (const { e } of units(root)) if (e !== skip && e !== scrim) e.animate([{ opacity: 0, offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
   });
 }

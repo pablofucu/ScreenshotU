@@ -166,7 +166,12 @@ pub fn trigger_down(app: &AppHandle, src: Src, pads: u8) {
         let now = now_ms();
         let (act, pads) = {
             let mut t = lock(&TRIG);
-            if !t.fsm.is_active() || t.since + STUCK_MS < now {
+            if !t.fsm.is_active() {
+                return;
+            }
+            if t.since + STUCK_MS < now {
+                t.src = None;
+                t.fsm = TriggerFsm::new();
                 return;
             }
             (t.fsm.tick(now), t.pads)
@@ -692,6 +697,11 @@ fn resume_all(app: &AppHandle) {
         proc::resume(pid);
     }
     let _ = std::fs::remove_file(suspended_file(app));
+}
+
+/// Al cerrar Visor: reanuda cualquier proceso del juego que quedara pausado por el menú rápido.
+pub fn resume_on_exit(app: &AppHandle) {
+    resume_all(app);
 }
 
 /// Al arrancar: si el visor se cerro con el juego en pausa, lo reanuda (si sigue siendo el mismo programa).

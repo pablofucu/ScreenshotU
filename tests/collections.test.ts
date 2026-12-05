@@ -1,7 +1,7 @@
 // Pruebas de colecciones (muestreo equilibrado de capturas y rango de años). Se ejecutan con: node --test tests/collections.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collGrid, collYearSpan, pickCollShots, pickGameShots } from '../src/lib/collections.ts';
+import { autoHex, collGrid, collYearSpan, gameYear, pickCollShots, pickGameShots } from '../src/lib/collections.ts';
 
 const mkShot = (path: string, date: number) => ({
   name: path,
@@ -86,4 +86,17 @@ test('collGrid deja pocas portadas en una fila y reparte muchas en varias filas 
   assert.ok(usedW <= 860);
   const usedH = many.rows * (many.cw * 4 / 3 + 46) + (many.rows - 1) * 14;
   assert.ok(usedH <= 280 + 1);
+});
+
+test('gameYear decodifica s.date (local en UTC) sin saltar de año cerca de medianoche y autoHex normaliza tonos', () => {
+  const shotAtNewYear = Date.UTC(2026, 0, 1, 0, 15, 0); // 1 ene 2026 00:15 local codificado como UTC
+  const title = {
+    id: 't1', name: 'T1', cover: null, hero: null, logo: null, folder: 'T1', dir: 'T1', hasFolder: true,
+    gameId: null, source: null, launchable: false, removable: false, lastPlayed: null, playSeconds: 0,
+    launcher: null, sessions: 0, firstPlayed: null, week: [0, 0, 0, 0, 0, 0, 0], plays: [], hidden: false,
+    accent: null, accentOverride: '#E8384F', sortMode: null,
+    shots: [mkShot('a.png', shotAtNewYear)],
+  };
+  assert.equal(gameYear(title), 2026);
+  assert.equal(autoHex([title]), '#E8384F');
 });

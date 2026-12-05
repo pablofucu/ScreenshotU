@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  import type { AchievementSummary } from '../../lib/types';
-  /** Juego de muestra para la tarjeta de logros (el que más logros tiene); se pide una vez por sesión. */
-  let achSample: Promise<{ gameId: string; summary: AchievementSummary } | null> | null = null;
+  import type { Achievement, AchievementSummary } from '../../lib/types';
+  /** Juego de muestra para la tarjeta de logros (el que más logros tiene); se pide una vez mientras haya resultado. */
+  let achSample: Promise<{ gameId: string; summary: AchievementSummary; list: Achievement[] } | null> | null = null;
 </script>
 
 <script lang="ts">
@@ -48,17 +48,25 @@
   const flatShots = $derived(shotSample.flatMap((d) => d.shots).slice(0, 8));
 
   /* ---------- tarjeta de logros ---------- */
-  let ach = $state<{ gameId: string; summary: AchievementSummary } | null>(null);
+  let ach = $state<{ gameId: string; summary: AchievementSummary; list: Achievement[] } | null>(null);
   let achTried = $state(false);
   $effect(() => {
     if (kind !== 'achcard') return;
+    let dead = false;
     achSample ??= backend.achievementsOverview().then(async (o) => {
       const g = [...o.games].sort((a, b) => b.unlocked - a.unlocked)[0];
       if (!g) return null;
-      const summary = await backend.getAchievementsSummary(g.gameId, g.appId);
-      return summary ? { gameId: g.gameId, summary } : null;
+      const [summary, list] = await Promise.all([
+        backend.getAchievementsSummary(g.gameId, g.appId),
+        backend.getGameAchievements(g.gameId, g.appId).catch(() => [] as Achievement[]),
+      ]);
+      return summary ? { gameId: g.gameId, summary, list } : null;
     }).catch(() => null);
-    void achSample.then((r) => { ach = r; achTried = true; });
+    void achSample.then((r) => {
+      if (!r) achSample = null;
+      if (!dead) { ach = r; achTried = true; }
+    });
+    return () => { dead = true; };
   });
   const achTitle = $derived.by(() => {
     if (!ach) return null;
@@ -103,7 +111,7 @@
     {:else if kind === 'achcard'}
       {#if ach}
         <div class="achwrap"><div class="achscale">
-          <AchievementCard gameId={ach.gameId} title={achTitle?.name ?? ''} coverPath={achTitle?.cover ?? achTitle?.shots[0]?.path ?? null} summary={ach.summary} />
+          <AchievementCard gameId={ach.gameId} title={achTitle?.name ?? ''} coverPath={achTitle?.cover ?? achTitle?.shots[0]?.path ?? null} summary={ach.summary} list={ach.list} />
         </div></div>
       {:else}
         <div class="empty">{achTried ? 'Aún no hay logros en ningún juego' : 'Cargando un juego con logros…'}</div>

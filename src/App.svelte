@@ -7,7 +7,7 @@
   import { buildBackground } from './lib/bg';
   import { lerpH, rbGrad, variablesCSS } from './lib/atmos';
   import { parallaxFor } from './lib/juice';
-  import { LEAVE_MS, fadeOut, hold, leave, menuIn, menuOut, motionOn } from './lib/motion';
+  import { LEAVE_MS, cancelAnims, fadeOut, hold, leave, menuIn, menuOut, motionOn } from './lib/motion';
   import { IS_TABLET } from './lib/backend';
   import { lastSyncLabel, remoteStatus } from './lib/remote/status.svelte';
   const RBY = rbGrad('180deg');
@@ -258,7 +258,7 @@
     {/key}
     {#if app.overlay}
       {#key app.overlay}
-        <div class="ov-host" use:modalIn out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}>
+        <div class="ov-host" use:modalIn out:modalOut onintrostart={(e) => { e.currentTarget.classList.remove('closing'); cancelAnims(e.currentTarget); }} onoutrostart={(e) => e.currentTarget.classList.add('closing')}>
           {#if app.overlay === 'settings'}<Settings />
           {:else if app.overlay === 'form'}<GameForm />
           {:else if app.overlay === 'menu'}<ActionMenu />
@@ -285,10 +285,10 @@
       {/key}
     {/if}
     {#if app.audioMenu}
-      <div class="ov-host ov-top" use:modalIn out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}><AudioMenu /></div>
+      <div class="ov-host ov-top" use:modalIn out:modalOut onintrostart={(e) => { e.currentTarget.classList.remove('closing'); cancelAnims(e.currentTarget); }} onoutrostart={(e) => e.currentTarget.classList.add('closing')}><AudioMenu /></div>
     {/if}
     {#if app.osk.open}
-      <div class="ov-host ov-top" use:modalIn out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}><Osk /></div>
+      <div class="ov-host ov-top" use:modalIn out:modalOut onintrostart={(e) => { e.currentTarget.classList.remove('closing'); cancelAnims(e.currentTarget); }} onoutrostart={(e) => e.currentTarget.classList.add('closing')}><Osk /></div>
     {/if}
   {/if}
   {#if error}<div class="note pill" style="left:50%;top:330px">No se pudo iniciar: {error}</div>{/if}

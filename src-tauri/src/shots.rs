@@ -52,9 +52,17 @@ pub fn capture_line(app: &AppHandle, line_id: u64) {
     if pids.is_empty() || BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    let _ = std::thread::Builder::new().name("reader-shot".into()).spawn(move || {
+    struct BusyGuard;
+    impl Drop for BusyGuard {
+        fn drop(&mut self) {
+            BUSY.store(false, Ordering::SeqCst);
+        }
+    }
+    let guard = BusyGuard;
+    let res = std::thread::Builder::new().name("reader-shot".into()).spawn(move || {
+        let _guard = guard;
         let r = platform::grab(&pids, scaled).and_then(|g| rgba_to_jpeg(g.width, g.height, &g.rgba, MAX_W, QUALITY).map_err(|e| e.to_string()));
-        BUSY.store(false, Ordering::SeqCst);
+        drop(_guard);
         match r {
             Ok(jpeg) => {
                 {
@@ -69,6 +77,9 @@ pub fn capture_line(app: &AppHandle, line_id: u64) {
             Err(e) => eprintln!("captura de lectura: {e}"),
         }
     });
+    if let Err(e) = res {
+        eprintln!("captura de lectura (spawn): {e}");
+    }
 }
 
 fn in_memory(line_id: u64) -> Option<Arc<Vec<u8>>> {

@@ -175,18 +175,26 @@ pub async fn saves_backup(state: State<'_, AppState>, id: String) -> Result<Save
     .map_err(|e| e.to_string())?
 }
 
+/// Valida que la ruta externa elegida para importar sea un `.zip` local (no UNC ni directorio).
+fn valid_import_zip(file: &str) -> Result<PathBuf, String> {
+    if file.starts_with(r"\\") || file.starts_with("//") {
+        return Err("Solo se pueden importar copias desde discos locales".into());
+    }
+    let p = PathBuf::from(file);
+    if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
+        return Err("El archivo elegido no es una copia .zip".into());
+    }
+    Ok(p)
+}
+
 /// Restaura una copia del juego (no con el juego abierto). Antes guarda lo que hay.
 #[tauri::command]
 pub async fn saves_restore(state: State<'_, AppState>, id: String, file: String) -> Result<RestoreReport, String> {
     if state.active.lock().unwrap().as_ref().map(|a| a.id == id).unwrap_or(false) {
         return Err("Cierra el juego antes de restaurar sus partidas".into());
     }
-    let g = game_of(&state, &id)?;
-    let dir = archive::game_dir(&saves_root(&state), &g.id, &g.name);
-    if !Path::new(&file).starts_with(&dir) {
-        return Err("Esa copia no es de este juego".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || archive::restore(Path::new(&file), &dir, now_ms(), &stamp()).map_err(|e| format!("{e:#}")))
+    let (dir, zip) = copy_of(&state, &id, &file)?;
+    tauri::async_runtime::spawn_blocking(move || archive::restore(&zip, &dir, now_ms(), &stamp()).map_err(|e| format!("{e:#}")))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -200,9 +208,10 @@ fn here_locs(db: &visor_core::db::Db, m: Option<&Manifest>, g: &Game) -> Vec<(St
 #[tauri::command]
 pub async fn saves_import_preview(state: State<'_, AppState>, id: String, file: String) -> Result<archive::ImportPlan, String> {
     let g = game_of(&state, &id)?;
+    let zip = valid_import_zip(&file)?;
     let (db, m) = (state.db.clone(), manifest(&state));
     tauri::async_runtime::spawn_blocking(move || {
-        archive::plan_import(Path::new(&file), &here_locs(&db, m.as_deref(), &g)).map_err(|e| format!("{e:#}"))
+        archive::plan_import(&zip, &here_locs(&db, m.as_deref(), &g)).map_err(|e| format!("{e:#}"))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -215,24 +224,35 @@ pub async fn saves_import(state: State<'_, AppState>, id: String, file: String) 
         return Err("Cierra el juego antes de restaurar sus partidas".into());
     }
     let g = game_of(&state, &id)?;
+    let zip = valid_import_zip(&file)?;
     let (db, m) = (state.db.clone(), manifest(&state));
     let dir = archive::game_dir(&saves_root(&state), &g.id, &g.name);
     tauri::async_runtime::spawn_blocking(move || {
         let here = here_locs(&db, m.as_deref(), &g);
-        archive::restore_import(Path::new(&file), &dir, &here, now_ms(), &stamp()).map_err(|e| format!("{e:#}"))
+        archive::restore_import(&zip, &dir, &here, now_ms(), &stamp()).map_err(|e| format!("{e:#}"))
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-/// Carpeta de copias del juego y ruta de una de ellas (que debe estar dentro).
+/// Carpeta de copias del juego y ruta de una de ellas (hijo directo `.zip` dentro de esa carpeta).
 fn copy_of(state: &AppState, id: &str, file: &str) -> Result<(PathBuf, PathBuf), String> {
     let g = game_of(state, id)?;
     let dir = archive::game_dir(&saves_root(state), &g.id, &g.name);
-    if !Path::new(file).starts_with(&dir) {
+    let req = Path::new(file);
+    if req.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
         return Err("Esa copia no es de este juego".into());
     }
-    Ok((dir, PathBuf::from(file)))
+    let real_dir = std::fs::canonicalize(&dir).map_err(|_| "Esa copia no es de este juego".to_string())?;
+    let real_file = std::fs::canonicalize(req).map_err(|_| "Esa copia no es de este juego".to_string())?;
+    if real_file.parent() != Some(real_dir.as_path())
+        || !real_file.is_file()
+        || !real_file.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+    {
+        return Err("Esa copia no es de este juego".into());
+    }
+    let name = real_file.file_name().ok_or_else(|| "Esa copia no es de este juego".to_string())?;
+    Ok((dir.clone(), dir.join(name)))
 }
 
 /// Restaura un solo archivo de una copia (antes guarda lo que hay, como la restauracion completa).

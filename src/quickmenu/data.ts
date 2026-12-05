@@ -428,22 +428,28 @@ export async function quickmenuSetVolume(volume: number): Promise<AudioState | n
 let volPending: number | null = null;
 let volTimer: ReturnType<typeof setTimeout> | null = null;
 let lastVolSent = 0;
+let volSeq = 0;
 
 export function setVolumeThrottled(volume: number, onResult?: (st: AudioState | null) => void) {
   volPending = Math.max(0, Math.min(100, Math.round(volume)));
+  const seq = ++volSeq;
   if (!volTimer) {
     const wait = Math.max(0, 80 - (Date.now() - lastVolSent));
     volTimer = setTimeout(async () => {
       volTimer = null;
       if (volPending !== null) {
         const v = volPending;
+        const sentSeq = volSeq;
         volPending = null;
         lastVolSent = Date.now();
-        const res = await quickmenuSetVolume(v);
-        if (onResult) onResult(res);
+        try {
+          const res = await quickmenuSetVolume(v);
+          if (onResult && sentSeq === volSeq) onResult(res);
+        } catch { /* ignorar error puntual al deslizar */ }
       }
     }, wait);
   }
+  void seq;
 }
 
 export async function quickmenuSetMute(mute: boolean): Promise<AudioState | null> {

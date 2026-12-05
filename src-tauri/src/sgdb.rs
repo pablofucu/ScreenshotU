@@ -386,21 +386,47 @@ fn steam_hit(app: &SteamApp, kind: ArtKind, verify: bool) -> Option<ImageHit> {
 
 /// Solo se descargan imagenes del CDN de SteamGridDB o del de Steam (assets originales).
 fn allowed(url: &str) -> bool {
-    let rest = match url.strip_prefix("https://") {
-        Some(r) => r,
-        None => return false,
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
     };
-    let host = rest.split('/').next().unwrap_or("");
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') || authority.contains(':') {
+        return false;
+    }
+    let host = authority.to_ascii_lowercase();
     host == "steamgriddb.com" || host.ends_with(".steamgriddb.com") || host.ends_with(".steamstatic.com")
 }
 
-/// Baja los bytes de una imagen. El `bool` del error indica si merece otro intento.
+/// Baja los bytes de una imagen (validando también el destino de posibles redirecciones). El `bool` del error indica si merece otro intento.
 fn fetch_bytes(url: &str) -> Result<(String, Vec<u8>), (bool, String)> {
-    let resp = match agent().get(url).call() {
-        Ok(r) => r,
-        Err(ureq::Error::Status(c, _)) if matches!(c, 403 | 404 | 410) => return Err((false, format!("La imagen ya no esta disponible ({c})"))),
-        Err(ureq::Error::Status(c, _)) => return Err((true, format!("El servidor de imagenes respondio con un error ({c})"))),
-        Err(ureq::Error::Transport(t)) => return Err((true, format!("Sin conexion para descargar la imagen: {t}"))),
+    let no_redir = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(10))
+        .timeout(Duration::from_secs(40))
+        .redirects(0)
+        .user_agent(concat!("visor-capturas/", env!("CARGO_PKG_VERSION")))
+        .build();
+    let mut current = url.to_string();
+    let mut hops = 0;
+    let resp = loop {
+        if !allowed(&current) {
+            return Err((false, "Esa imagen no viene de SteamGridDB".into()));
+        }
+        match no_redir.get(&current).call() {
+            Ok(r) if matches!(r.status(), 301 | 302 | 303 | 307 | 308) => {
+                hops += 1;
+                if hops > 3 {
+                    return Err((false, "Demasiadas redirecciones al descargar la imagen".into()));
+                }
+                let Some(loc) = r.header("location") else {
+                    return Err((false, "Redireccion sin destino al descargar la imagen".into()));
+                };
+                current = loc.to_string();
+            }
+            Ok(r) => break r,
+            Err(ureq::Error::Status(c, _)) if matches!(c, 403 | 404 | 410) => return Err((false, format!("La imagen ya no esta disponible ({c})"))),
+            Err(ureq::Error::Status(c, _)) => return Err((true, format!("El servidor de imagenes respondio con un error ({c})"))),
+            Err(ureq::Error::Transport(t)) => return Err((true, format!("Sin conexion para descargar la imagen: {t}"))),
+        }
     };
     let mime = resp.content_type().to_string();
     let mut bytes = Vec::new();
@@ -838,6 +864,9 @@ pub async fn sgdb_local(state: State<'_, AppState>, title_id: String, kind: Stri
     let base = state.sgdb_dir();
     let id = title_id.clone();
     let p = tauri::async_runtime::spawn_blocking(move || {
+        if path.starts_with(r"\\") || path.starts_with("//") {
+            return Err("Elige una imagen de un disco local".to_string());
+        }
         let src = PathBuf::from(&path);
         let ext = src.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let ext = match ext.as_str() {

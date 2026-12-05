@@ -40,26 +40,30 @@
         <div class="stile"><b>{fmtNum(stats.knownTotal)}</b><span>palabras conocidas</span></div>
       </div>
 
-      <div class="stitle">Caracteres por día · últimos 30 días <em>{fmtNum(monthChars)} en total</em></div>
-      <div class="sbars" role="img" aria-label="Caracteres leídos cada día">
-        {#each stats.days as d (d.day)}
-          <div class="sbar" class:today={d.day === stats.today} title="{dayLabel(d.day)}: {fmtNum(d.chars)} caracteres · {fmtDur(d.activeMs)}">
-            <i style="height:{d.chars ? Math.max(4, (d.chars / maxChars) * 100) : 0}%"></i>
-          </div>
-        {/each}
-      </div>
-      <div class="saxis"><span>{dayLabel(stats.days[0].day)}</span><span>hoy</span></div>
+      {#if stats.days.length}
+        <div class="stitle">Caracteres por día · últimos 30 días <em>{fmtNum(monthChars)} en total</em></div>
+        <div class="sbars" role="img" aria-label="Caracteres leídos cada día">
+          {#each stats.days as d (d.day)}
+            <div class="sbar" class:today={d.day === stats.today} title="{dayLabel(d.day)}: {fmtNum(d.chars)} caracteres · {fmtDur(d.activeMs)}">
+              <i style="height:{d.chars ? Math.max(4, (d.chars / maxChars) * 100) : 0}%"></i>
+            </div>
+          {/each}
+        </div>
+        <div class="saxis"><span>{dayLabel(stats.days[0].day)}</span><span>hoy</span></div>
+      {/if}
 
-      <div class="stitle">Palabras conocidas nuevas por semana <em>últimas 8 semanas</em></div>
-      <div class="sbars wk" role="img" aria-label="Palabras nuevas cada semana">
-        {#each stats.weeks as w, i (w.start)}
-          <div class="sbar" class:today={i === stats.weeks.length - 1} title="Semana del {dayLabel(w.start)}: {w.newKnown} palabras">
-            <em>{w.newKnown || ''}</em>
-            <i class="k" style="height:{w.newKnown ? Math.max(6, (w.newKnown / maxKnown) * 70) : 0}%"></i>
-          </div>
-        {/each}
-      </div>
-      <div class="saxis"><span>{dayLabel(stats.weeks[0].start)}</span><span>esta semana</span></div>
+      {#if stats.weeks.length}
+        <div class="stitle">Palabras conocidas nuevas por semana <em>últimas 8 semanas</em></div>
+        <div class="sbars wk" role="img" aria-label="Palabras nuevas cada semana">
+          {#each stats.weeks as w, i (w.start)}
+            <div class="sbar" class:today={i === stats.weeks.length - 1} title="Semana del {dayLabel(w.start)}: {w.newKnown} palabras">
+              <em>{w.newKnown || ''}</em>
+              <i class="k" style="height:{w.newKnown ? Math.max(6, (w.newKnown / maxKnown) * 70) : 0}%"></i>
+            </div>
+          {/each}
+        </div>
+        <div class="saxis"><span>{dayLabel(stats.weeks[0].start)}</span><span>esta semana</span></div>
+      {/if}
       {#if stats.knownDated < stats.knownTotal}
         <p class="mut snote">Solo se cuentan las palabras marcadas desde que existe el registro ({stats.knownDated} de {stats.knownTotal}).</p>
       {/if}

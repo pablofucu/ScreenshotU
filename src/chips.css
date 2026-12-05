@@ -50,6 +50,7 @@
   :where(.cpane) .spark .pt{animation:pop .4s 1.4s var(--e-bounce) both,cpulse 2s 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
   @keyframes cpulse{50%{transform:scale(1.5);opacity:.6}}
   :where(.cpane) .delta{display:inline-flex;align-items:center;gap:var(--s-1);height:24px;padding:0 var(--s-2);border-radius:var(--r-pill);font:800 var(--t-s)/1 var(--round);color:var(--f1);background:color-mix(in srgb,var(--f1) 12%,var(--tint-base));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f1) 30%,transparent)}
+  #stage[data-theme=dark] :where(.cpane) .delta{color:color-mix(in srgb,var(--v1) 68%,white);background:color-mix(in srgb,var(--v1) 18%,var(--tint-base));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--v1) 40%,transparent)}
   :where(.cpane) .delta svg{width:12px;height:12px}
   :where(.cpane) .vrow{display:flex;align-items:baseline;gap:var(--s-3)}
 
@@ -60,6 +61,7 @@
   :where(.cpane) .x-bars .x-top i{background:linear-gradient(180deg,var(--v1),var(--v2));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -6px var(--v1)}
   :where(.cpane) .x-bars span{font:800 var(--t-xs)/1 var(--round);color:var(--ink-2)}
   :where(.cpane) .x-bars .x-top span{color:var(--f1)}
+  #stage[data-theme=dark] :where(.cpane) .x-bars .x-top span{color:color-mix(in srgb,var(--v1) 68%,white)}
   @keyframes grow{from{transform:scaleY(0)}}
 
   /* F · Racha */

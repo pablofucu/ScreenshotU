@@ -76,18 +76,7 @@
       .sort((a, b) => (b.rarityPct ?? 0) - (a.rarityPct ?? 0))[0] ?? null
   );
 
-  // La lista se ordena por rareza (luego conseguidos, luego más raros) para que el orden de lectura coincida
-  // con selectedIdx y el mando recorra lo que se ve.
-  $effect(() => {
-    const cur = achState.list as Ach[];
-    const sorted = [...cur].sort(
-      (a, b) =>
-        tierOf(a) - tierOf(b) ||
-        Number(b.earned) - Number(a.earned) ||
-        (a.rarityPct ?? 100) - (b.rarityPct ?? 100)
-    );
-    if (sorted.some((a, i) => a !== cur[i])) achState.list = sorted;
-  });
+  // `achState.list` ya llega ordenada por rareza desde `achievements.svelte.ts` conservando la selección.
 
   const groups = $derived(
     TIERS.map((t, ti) => {

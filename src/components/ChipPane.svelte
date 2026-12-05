@@ -2,9 +2,8 @@
   // Zona desplazable de chips: el contenido sube y baja con `app.goff` (lo fija el controlador al mover el foco),
   // con barra lateral y el aviso «N chips más abajo».
   import type { Snippet } from 'svelte';
-  import { onDestroy, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { resetCounts } from '../lib/countup';
   import CIcon from './CIcon.svelte';
 
   let { children }: { children: Snippet } = $props();
@@ -32,7 +31,6 @@
     if (vp) ro.observe(vp);
     return () => ro.disconnect();
   });
-  onDestroy(() => { app.goff = 0; resetCounts(); });
 </script>
 
 <div class="cvp" bind:this={vp}>
