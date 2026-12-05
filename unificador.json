@@ -7507,18 +7507,25 @@
               "id": "LRE-9",
               "title": "Centro de logros: medallero y estantería",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T21:25:17+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:30:59+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Centro de logros: medallero (total, platinos, muy raros y una medalla por rareza con su recuento) y estantería por categoría con portadas, anillo de progreso o copa de platino y franja de rareza; Recientes y Más raros con medalla junto al porcentaje. Componente AchMedal. Probado en ?mock a 1280x720: foco con flechas, LB/RB entre pestañas"
                 }
               ],
               "cat": "interfaz",
               "by": "claude",
-              "updated": "2026-12-05T21:25:17+01:00"
+              "updated": "2026-12-05T21:30:59+01:00",
+              "result": "Centro de logros: medallero (total, platinos, muy raros y una medalla por rareza con su recuento) y estantería por categoría con portadas, anillo de progreso o copa de platino y franja de rareza; Recientes y Más raros con medalla junto al porcentaje. Componente AchMedal. Probado en ?mock a 1280x720: foco con flechas, LB/RB entre pestañas"
             },
             {
               "id": "LRE-10",

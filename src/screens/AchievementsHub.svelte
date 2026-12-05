@@ -12,6 +12,7 @@
   import Thumb from '../components/Thumb.svelte';
   import CIcon from '../components/CIcon.svelte';
   import Hints from '../components/Hints.svelte';
+  import AchMedal from '../components/AchMedal.svelte';
 
   type HubTab = 'games' | 'recent' | 'rarest';
   const TABS: Array<[HubTab, string]> = [
@@ -21,6 +22,8 @@
   ];
 
   const TIER_NAME = ['Legendario', 'Ultra raro', 'Raro', 'Poco común', 'Común', 'Sin rareza'];
+  const TIER_PLURAL = ['Legendarios', 'Ultra raros', 'Raros', 'Poco comunes', 'Comunes'];
+  const TIER_RANGE = ['menos del 5 %', 'del 5 al 12 %', 'del 12 al 25 %', 'del 25 al 50 %', '50 % o más'];
   const tierOf = (p: number | null | undefined) =>
     typeof p !== 'number' ? 5 : p < 5 ? 0 : p < 12 ? 1 : p < 25 ? 2 : p < 50 ? 3 : 4;
   const fmtPct = (p: number) => p.toFixed(1).replace('.', ',') + ' %';
@@ -103,37 +106,61 @@
   const pctTotal = $derived(ov && ov.totalAchievements > 0 ? Math.round((ov.totalUnlocked / ov.totalAchievements) * 100) : 0);
   const gamesCount = $derived(ov?.games.length ?? 0);
   const activeFocused = $derived(app.focus.startsWith('ah'));
+  /** Logros conseguidos por nivel de rareza en toda la biblioteca (0 legendario … 4 común, 5 sin rareza). */
+  const levelGot = $derived.by(() => {
+    const out = [0, 0, 0, 0, 0, 0];
+    for (const g of ov?.games ?? []) g.levels?.forEach(([got], i) => (out[i] += got));
+    return out;
+  });
+  /** Porcentaje de cada nivel dentro de lo conseguido de un juego, para la franja de colores bajo la portada. */
+  function stripe(g: GameAchOverview): Array<[number, number]> {
+    const got = (g.levels ?? []).map(([n]) => n);
+    const sum = got.reduce((a, b) => a + b, 0);
+    return sum ? got.map((n, i) => [i, (n / sum) * 100] as [number, number]).filter(([, w]) => w > 0) : [];
+  }
+  const focusedGame = $derived.by(() => {
+    if (app.achHubTab !== 'games' || !app.focus.startsWith('ah')) return null;
+    const i = +app.focus.slice(2);
+    for (const g of catGroups) for (const c of g.cards) if (c.idx === i) return c;
+    return null;
+  });
 </script>
 
 <div class="ahub">
   <TopBar crumbs={['Inicio', 'Logros']} />
 
+  <section class="glass ah-medals">
+    <div class="face ah-mface">
+      <div class="ah-msum">
+        <span class="ah-lbl">{@html ICON.trophy}Tu medallero</span>
+        <b class="ah-big">{(ov?.totalUnlocked ?? 0).toLocaleString('es-ES')}<small>de {(ov?.totalAchievements ?? 0).toLocaleString('es-ES')} · {pctTotal} %</small></b>
+        <span class="ah-mline">{gamesCount} {gamesCount === 1 ? 'juego' : 'juegos'} con logros</span>
+        <span class="ah-mline">
+          {#if ov?.completedGames}<AchMedal plat size={18} />{ov.completedGames} {ov.completedGames === 1 ? 'platino' : 'platinos'} ·{/if}
+          {ov?.rareUnlocked ?? 0} muy raros
+        </span>
+        {#if levelGot[5]}<span class="ah-mline soft">{levelGot[5]} sin dato de rareza</span>{/if}
+      </div>
+      {#each TIER_PLURAL as name, i (i)}
+        <div class="ah-med" style="--c:var(--rar-{i})">
+          <AchMedal level={i} size={54} dim={!levelGot[i]} />
+          <b>{levelGot[i].toLocaleString('es-ES')}</b>
+          <span>{name}</span>
+          <em>{TIER_RANGE[i]}</em>
+        </div>
+      {/each}
+    </div>
+  </section>
+
   <div class="ah-bar sx">
-    <span class="cat">Vitrina global</span>
     <span class="gl vsw">
       {#each TABS as [k, label]}
         <span class="o" class:gem={app.achHubTab === k} data-hact="ahtab:{k}">{label}</span>
       {/each}
     </span>
-  </div>
-
-  <div class="stsum ah-sum">
-    <div class="rbox">
-      <div class="k">Desbloqueados</div>
-      <div class="v ah-v-acc">{(ov?.totalUnlocked ?? 0).toLocaleString('es-ES')}<small>&nbsp;de {(ov?.totalAchievements ?? 0).toLocaleString('es-ES')} · {pctTotal} %</small></div>
-    </div>
-    <div class="rbox">
-      <div class="k">Al 100 %</div>
-      <div class="v">{ov?.completedGames ?? 0}<small>&nbsp;{ov?.completedGames === 1 ? 'juego' : 'juegos'}</small></div>
-    </div>
-    <div class="rbox">
-      <div class="k">Muy raros</div>
-      <div class="v">{ov?.rareUnlocked ?? 0}<small>&nbsp;menos del 12 %</small></div>
-    </div>
-    <div class="rbox">
-      <div class="k">Juegos con logros</div>
-      <div class="v">{gamesCount}</div>
-    </div>
+    {#if focusedGame}
+      <span class="ah-note">{focusedGame.ref.title.name}{#if focusedGame.ov.lastUnlockedAt} · último logro {formatUnlockDate(focusedGame.ov.lastUnlockedAt).toLowerCase()}{/if}</span>
+    {/if}
   </div>
 
   {#if app.achOverviewLoading && !ov}
@@ -179,38 +206,33 @@
               {grp.platName}
               <span>{grp.cards.length} {grp.cards.length === 1 ? 'juego' : 'juegos'} · {grp.unlocked.toLocaleString('es-ES')} logros</span>
             </h3>
-            <div class="cgrid ah-ggrid">
+            <div class="ah-shelf">
               {#each grp.cards as c (c.ref.title.id)}
                 {@const art = c.ref.title.cover ?? c.ref.title.shots[0]?.path}
                 {@const acc = app.titleAcc(c.ref.pi, c.ref.ti).c}
-                <div
-                  class="glass ah-game fx"
-                  class:f={app.focus === 'ah' + c.idx}
-                  class:done={c.complete}
-                  data-k="ah{c.idx}"
-                  data-act="ahgame:{c.ref.pi}:{c.ref.ti}"
-                  style="--cat:{grp.color};--acc:{acc}"
-                >
-                  <div class="face ah-gface">
-                    <div class="ah-cov">
+                <div class="ah-gc">
+                  <div
+                    class="glass ah-game fx"
+                    class:f={app.focus === 'ah' + c.idx}
+                    class:done={c.complete}
+                    data-k="ah{c.idx}"
+                    data-act="ahgame:{c.ref.pi}:{c.ref.ti}"
+                    style="--cat:{grp.color};--acc:{acc}"
+                  >
+                    <div class="face ah-gface">
                       {#if art}<Thumb path={art} />{/if}
-                    </div>
-                    <div class="ah-gi">
-                      <div class="ah-gtop">
-                        <b>{c.ref.title.name}</b>
-                        {#if c.complete}
-                          <span class="ah-plat">100 %</span>
-                        {:else if c.ov.rareUnlocked > 0}
-                          <span class="ah-rare">{c.ov.rareUnlocked} {c.ov.rareUnlocked === 1 ? 'raro' : 'raros'}</span>
-                        {/if}
-                      </div>
-                      <div class="ah-pbar"><i style="width:{c.pct}%"></i></div>
-                      <div class="ah-gm">
-                        <span>{c.ov.unlocked} de {c.ov.total}</span>
-                        <b>{c.pct} %</b>
-                      </div>
+                      {#if c.complete}
+                        <span class="ah-cup"><AchMedal plat size={34} /></span>
+                      {:else}
+                        <span class="ah-ring" style="--p:{c.pct}"><b>{c.pct}</b></span>
+                      {/if}
+                      <span class="ah-stripe">
+                        {#each stripe(c.ov) as [lv, w] (lv)}<i style="width:{w}%;background:var(--rar-{lv})"></i>{/each}
+                      </span>
                     </div>
                   </div>
+                  <b class="ah-gn">{c.ref.title.name}{#if c.complete}<span class="ah-plat"><AchMedal plat size={13} />Platino</span>{/if}</b>
+                  <small class="ah-gm">{c.ov.unlocked} de {c.ov.total} logros</small>
                 </div>
               {/each}
             </div>
@@ -252,7 +274,7 @@
                     <div class="ah-atitle">
                       <b>{entry.item.displayName}</b>
                       {#if typeof entry.item.pct === 'number'}
-                        <span class="ah-tier" style="--tc:var(--rar-{tier})">{fmtPct(entry.item.pct)}</span>
+                        <span class="ah-tier" style="--tc:var(--rar-{tier})"><AchMedal level={tier} size={13} />{fmtPct(entry.item.pct)}</span>
                       {/if}
                     </div>
                     {#if entry.item.description}
@@ -287,11 +309,102 @@
     position: absolute;
     inset: 0;
   }
+  .ah-medals {
+    position: absolute;
+    left: 48px;
+    right: 48px;
+    top: 80px;
+    height: 190px;
+    --r: var(--r-l);
+  }
+  .ah-mface {
+    display: flex;
+    gap: 12px;
+    padding: 14px 14px 14px 26px;
+    box-sizing: border-box;
+  }
+  .ah-msum {
+    width: 230px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+  .ah-lbl {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: var(--t-s);
+    font-weight: 800;
+    color: var(--ink-2);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .ah-lbl :global(svg) {
+    width: 16px;
+    height: 16px;
+  }
+  .ah-big {
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--ink);
+    margin: 4px 0 6px;
+  }
+  .ah-big small {
+    font-size: var(--t-m);
+    font-weight: 700;
+    color: var(--ink-2);
+    margin-left: 6px;
+  }
+  .ah-mline {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: var(--t-s);
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+  .ah-mline.soft {
+    color: var(--ink-3);
+  }
+  .ah-med {
+    flex: 1;
+    min-width: 0;
+    border-radius: var(--r-m);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 6px 10px;
+    background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--c) 16%, transparent));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 24%, transparent);
+  }
+  .ah-med b {
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1;
+    margin-top: 4px;
+    color: var(--c);
+  }
+  .ah-med span {
+    font-size: var(--t-s);
+    font-weight: 800;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+  .ah-med em {
+    font-style: normal;
+    font-size: var(--t-xs);
+    font-weight: 700;
+    color: var(--ink-2);
+  }
   .ah-bar {
     position: absolute;
     left: 48px;
     right: 48px;
-    top: 86px;
+    top: 282px;
     height: 44px;
     display: flex;
     align-items: center;
@@ -299,7 +412,7 @@
     z-index: 4;
   }
   .ah-bar .vsw {
-    margin-left: auto;
+    margin: 0;
     gap: 2px;
     padding: 4px;
   }
@@ -314,28 +427,28 @@
     font-size: var(--t-m);
     font-weight: 800;
   }
-  .ah-sum {
-    top: 140px;
-  }
-  .ah-v-acc {
-    color: var(--acc);
-  }
-  :global(#stage[data-theme='dark']) .ah-v-acc {
-    color: color-mix(in srgb, var(--v1) 76%, white);
+  .ah-note {
+    margin-left: auto;
+    font-size: var(--t-s);
+    font-weight: 700;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .ahub :global(.cvp) {
-    top: 238px;
+    top: 332px;
     bottom: calc(var(--stage-h) - var(--content-end));
   }
   .ahub :global(.cbar) {
-    top: 252px;
+    top: 346px;
     bottom: calc(var(--stage-h) - var(--content-end) + 14px);
   }
   .ahub :global(.cmore) {
     bottom: calc(var(--stage-h) - var(--content-end) + 10px);
   }
   .ahub :global(.cpane) {
-    padding-top: 8px;
+    padding-top: 10px;
   }
   .ahub :global(h3.sh) {
     display: flex;
@@ -368,57 +481,89 @@
     flex: none;
     box-shadow: 0 0 0 2px var(--hl-ring);
   }
-  .ah-ggrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 14px !important;
-  }
   .ah-ugrid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 12px !important;
   }
+  /* Estantería: una por categoría, portadas en vertical con anillo (o copa de platino) y franja de rareza. */
+  .ah-shelf {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 16px 22px;
+    padding: 6px 4px 4px;
+  }
+  .ah-gc {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
   .ah-game {
     --r: var(--r-m);
-    --bw: 5px;
-    height: 108px;
+    --bw: 4px;
+    aspect-ratio: 1 / 1.05;
   }
   .ah-gface {
-    background: var(--face-hi);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 14px 8px 8px;
-    box-sizing: border-box;
-  }
-  .ah-cov {
-    width: 64px;
-    height: 86px;
-    border-radius: var(--r-s);
+    position: relative;
     overflow: hidden;
-    flex: none;
     background: linear-gradient(155deg, color-mix(in srgb, var(--acc, var(--cat)) 45%, var(--tint-base)), var(--cat));
-    box-shadow: inset 0 0 0 1px var(--line);
   }
-  .ah-cov :global(img) {
+  .ah-gface :global(img) {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-  .ah-gi {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .ah-ring {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(circle, var(--face-hi) 58%, transparent 60%),
+      conic-gradient(var(--arc-naranja), var(--arc-verde) calc(var(--p) * 0.6%), var(--arc-azul) calc(var(--p) * 1%), color-mix(in srgb, var(--ink-3) 22%, var(--face-hi)) 0);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
   }
-  .ah-gtop {
+  .ah-ring b {
+    font-size: var(--t-s);
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .ah-cup {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--arc-azul) 12%, #fff));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--arc-azul) 55%, #fff), 0 4px 14px color-mix(in srgb, var(--arc-azul) 45%, transparent);
+  }
+  .ah-stripe {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 7px;
+    display: flex;
+  }
+  .ah-stripe i {
+    display: block;
+    height: 100%;
+  }
+  .ah-gn {
     display: flex;
     align-items: center;
-    gap: 8px;
-  }
-  .ah-gtop b {
-    flex: 1;
-    min-width: 0;
+    gap: 6px;
+    margin-top: 4px;
     font-size: var(--t-m);
     font-weight: 800;
     color: var(--ink);
@@ -426,48 +571,23 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .ah-plat,
-  .ah-rare {
+  .ah-plat {
     flex: none;
-    padding: 2px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    padding: 0 8px 0 4px;
     border-radius: var(--r-pill);
     font-size: var(--t-xs);
     font-weight: 800;
     color: var(--on);
-  }
-  .ah-plat {
-    background: var(--arc-azul);
-  }
-  .ah-rare {
-    background: var(--rar-0);
-  }
-  .ah-pbar {
-    position: relative;
-    height: 9px;
-    border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--ink-3) 20%, transparent);
-    overflow: hidden;
-  }
-  .ah-pbar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--cat) 75%, white), var(--cat));
-  }
-  .ah-game.done .ah-pbar i {
-    background: linear-gradient(90deg, var(--arc-azul), var(--arc-violeta));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--arc-azul) 55%, #fff), var(--arc-azul));
   }
   .ah-gm {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     font-size: var(--t-s);
     font-weight: 700;
     color: var(--ink-2);
-  }
-  .ah-gm b {
-    color: var(--ink);
-    font-weight: 800;
   }
 
   .ah-ach {
@@ -529,12 +649,16 @@
   }
   .ah-tier {
     flex: none;
-    padding: 2px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px 2px 5px;
     border-radius: var(--r-pill);
     font-size: var(--t-xs);
     font-weight: 800;
-    color: var(--on);
-    background: var(--tc);
+    color: var(--tc);
+    background: var(--glass-chip);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tc) 45%, transparent);
   }
   .ah-adesc {
     font-size: var(--t-s);
