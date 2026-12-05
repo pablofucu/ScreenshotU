@@ -3105,10 +3105,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-03T19:21:52+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -3241,10 +3241,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T23:02:07+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -3360,10 +3360,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T23:02:10+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -3422,10 +3422,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-05T01:37:06+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -4462,10 +4462,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-11-25T02:03:19+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -4522,10 +4522,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-11-25T02:03:21+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -4576,10 +4576,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "ia",
-            "at": "2026-11-26T23:40:05+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -4659,10 +4659,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "ia",
-            "at": "2026-11-26T23:41:21+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -4725,10 +4725,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-01T13:36:56+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -4755,10 +4755,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-01T13:37:15+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -4909,10 +4909,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-01T21:54:03+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -4980,10 +4980,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-01T22:08:15+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -5128,10 +5128,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-01T22:17:22+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -5205,10 +5205,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-01T22:32:46+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -5241,10 +5241,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-01T22:32:47+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -5313,10 +5313,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-02T17:51:21+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -5349,10 +5349,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-02T17:51:26+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -5443,10 +5443,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-02T18:06:33+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -5502,10 +5502,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-02T18:10:01+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -5585,10 +5585,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-02T18:20:51+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -5753,10 +5753,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-03T15:26:07+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -5836,10 +5836,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-03T15:58:28+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -5993,10 +5993,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-03T19:22:13+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6059,10 +6059,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-03T19:25:41+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -6153,10 +6153,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T01:54:24+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6212,10 +6212,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T01:54:25+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6271,10 +6271,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T01:54:26+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6330,10 +6330,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T01:54:27+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -6378,10 +6378,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T02:01:02+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6460,10 +6460,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T02:01:04+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6496,10 +6496,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T02:01:04+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -6639,10 +6639,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T18:42:02+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6675,10 +6675,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T18:45:39+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6806,10 +6806,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T22:41:37+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -6878,10 +6878,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T23:04:35+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -6937,10 +6937,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-04T23:09:48+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -7008,10 +7008,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-05T02:13:39+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -7154,10 +7154,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-05T21:21:03+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -7266,10 +7266,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-05T21:28:03+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -7406,10 +7406,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-05T16:33:59+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -7560,10 +7560,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-05T21:34:19+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         }
@@ -7631,10 +7631,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "claude",
-            "at": "2026-12-05T21:31:08+01:00",
+            "by": "persona",
+            "at": "2026-12-05T22:02:37+01:00",
             "seen": true
           }
         },
@@ -8789,7 +8789,7 @@
     }
   ],
   "next_ask": 31,
-  "next_tweak": 19,
+  "next_tweak": 20,
   "tweaks": [
     {
       "id": "R-1",
@@ -8952,59 +8952,18 @@
       "commits": [
         "34ff8eb82443b58c12e4088cc5c7a2fa60e11584"
       ]
+    },
+    {
+      "id": "R-19",
+      "title": "Logros: copa de platino nueva, medallas con emblema por rareza, ticks de completado e icono de jugadores en el porcentaje",
+      "by": "claude",
+      "at": "2026-12-05T22:14:17+01:00",
+      "commits": [
+        "b4de3c0322d19248818f64d9ed7bf7e2b821d9e6"
+      ]
     }
   ],
-  "news": [
-    {
-      "text": "🖼️ Álbum de Nintendo: Pruebas reales",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-05T01:37:06+01:00",
-      "ref": "ÁDN/Pruebas reales"
-    },
-    {
-      "text": "🔌 Capturas de Switch por USB: Reconocimiento",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-05T02:13:39+01:00",
-      "ref": "CDS/Reconocimiento"
-    },
-    {
-      "text": "Logros: rarezas e interfaz: Rarezas de Steam",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-05T16:33:59+01:00",
-      "ref": "LRE/Rarezas de Steam"
-    },
-    {
-      "text": "🎞️ Transiciones de pantalla desde cero: Diagnóstico",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-05T21:21:03+01:00",
-      "ref": "TDP/Diagnóstico"
-    },
-    {
-      "text": "🎞️ Transiciones de pantalla desde cero: Motor nuevo",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-05T21:28:03+01:00",
-      "ref": "TDP/Motor nuevo"
-    },
-    {
-      "text": "⚙ Ajustes nuevos: Maquetas",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-05T21:31:08+01:00",
-      "ref": "AN2/Maquetas"
-    },
-    {
-      "text": "Logros: rarezas e interfaz: Interfaz",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-05T21:34:19+01:00",
-      "ref": "LRE/Interfaz"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -9601,6 +9560,64 @@
       ],
       "sha": "a095d4e19aafe5b2b4daeb903ba5afc4f6342dfa",
       "tag": "v2.14.1"
+    },
+    {
+      "version": "2.15.0",
+      "at": "2026-12-05T22:42:43+01:00",
+      "by": "ia",
+      "news": [
+        {
+          "text": "🖼️ Álbum de Nintendo: Pruebas reales",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-05T01:37:06+01:00",
+          "ref": "ÁDN/Pruebas reales"
+        },
+        {
+          "text": "🔌 Capturas de Switch por USB: Reconocimiento",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-05T02:13:39+01:00",
+          "ref": "CDS/Reconocimiento"
+        },
+        {
+          "text": "Logros: rarezas e interfaz: Rarezas de Steam",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-05T16:33:59+01:00",
+          "ref": "LRE/Rarezas de Steam"
+        },
+        {
+          "text": "🎞️ Transiciones de pantalla desde cero: Diagnóstico",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-05T21:21:03+01:00",
+          "ref": "TDP/Diagnóstico"
+        },
+        {
+          "text": "🎞️ Transiciones de pantalla desde cero: Motor nuevo",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-05T21:28:03+01:00",
+          "ref": "TDP/Motor nuevo"
+        },
+        {
+          "text": "⚙ Ajustes nuevos: Maquetas",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-05T21:31:08+01:00",
+          "ref": "AN2/Maquetas"
+        },
+        {
+          "text": "Logros: rarezas e interfaz: Interfaz",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-05T21:34:19+01:00",
+          "ref": "LRE/Interfaz"
+        }
+      ],
+      "sha": "b4de3c0322d19248818f64d9ed7bf7e2b821d9e6",
+      "tag": "v2.15.0"
     }
   ]
 }
