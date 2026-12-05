@@ -17,7 +17,7 @@ Descartadas: A y C enteras para el centro, B y C para la ficha.
 - Pestañas del centro sin cambios (Juegos, Recientes, Más raros); Recientes y Más raros conservan sus listas y ganan la medalla de rareza en cada fila.
 - Rareza: los cinco niveles de siempre (`--rar-0`…`--rar-4`) y «Sin rareza» (`--rar-5`) para logros sin porcentaje; esa medalla solo sale si hay alguno.
 - Los logros con progreso (`statMax`) enseñan su barra de progreso en la fila en lugar de la de rareza mientras no se consigan.
-- Los ocultos siguen ocultos hasta pulsar Y.
+- Los ocultos siguen ocultos hasta pulsar X.
 - Mando: en la ficha, arriba/abajo recorre la lista (una columna) y la desplaza; LB/RB cambia el filtro; X revela u oculta un secreto e Y cambia la tarjeta de la página del juego, como antes. El modal deja de usar la rejilla de iconos y el globo flotante. (El cambio de orden de la maqueta no se hizo: el orden fijo es de más raro a más común.)
 
 ## Estado
