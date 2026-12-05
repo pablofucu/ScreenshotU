@@ -8789,7 +8789,7 @@
     }
   ],
   "next_ask": 31,
-  "next_tweak": 18,
+  "next_tweak": 19,
   "tweaks": [
     {
       "id": "R-1",
@@ -8942,6 +8942,15 @@
       "at": "2026-12-05T00:22:11+01:00",
       "commits": [
         "662954b800d8b3cb172d0fa5c6afe8575969073f"
+      ]
+    },
+    {
+      "id": "R-18",
+      "title": "Iconos de Ajustes con degradado vivo en vez del oscuro; anotado en la guía de diseño",
+      "by": "claude",
+      "at": "2026-12-05T21:57:12+01:00",
+      "commits": [
+        "34ff8eb82443b58c12e4088cc5c7a2fa60e11584"
       ]
     }
   ],
