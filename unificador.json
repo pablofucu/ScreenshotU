@@ -7467,17 +7467,24 @@
               "id": "LRE-7",
               "title": "Aplicar la maqueta elegida",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T21:22:09+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:34:19+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Maqueta elegida aplicada en LRE-8, LRE-9 y LRE-10"
                 }
               ],
               "cat": "interfaz",
-              "updated": "2026-12-05T21:22:09+01:00"
+              "updated": "2026-12-05T21:34:19+01:00",
+              "result": "Maqueta elegida aplicada en LRE-8, LRE-9 y LRE-10"
             },
             {
               "id": "LRE-8",
@@ -7531,12 +7538,34 @@
               "id": "LRE-10",
               "title": "Ficha de logros: lista con medallas",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:31:11+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:34:19+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Ficha: columna con portada, anillo (o copa de platino), progreso por rareza con medallas y el más fácil que falta; lista agrupada por rareza con icono, descripción, rareza (nombre, % y barra) o progreso, y fecha. Clases con prefijo ac- (chocaban con .side, .plat y .lb globales). Probado en ?mock: flechas desplazan la lista, X revela secretos, LB/RB filtra"
+                }
+              ],
               "cat": "interfaz",
-              "by": "claude"
+              "by": "claude",
+              "updated": "2026-12-05T21:34:19+01:00",
+              "result": "Ficha: columna con portada, anillo (o copa de platino), progreso por rareza con medallas y el más fácil que falta; lista agrupada por rareza con icono, descripción, rareza (nombre, % y barra) o progreso, y fecha. Clases con prefijo ac- (chocaban con .side, .plat y .lb globales). Probado en ?mock: flechas desplazan la lista, X revela secretos, LB/RB filtra"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-05T21:34:19+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -7581,11 +7610,33 @@
               "id": "AN2-2",
               "title": "Elegir maqueta",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "decidir"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:31:07+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:31:08+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Elegida B · Con vista previa"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-05T21:31:08+01:00",
+              "result": "Elegida B · Con vista previa"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-05T21:31:08+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Implementación",
@@ -8711,7 +8762,13 @@
         }
       ],
       "recommend": 2,
-      "answer": null,
+      "answer": {
+        "option": 2,
+        "text": "Dale a vista previa, curratelo",
+        "by": "persona",
+        "at": "2026-12-05T21:31:06+01:00",
+        "seen": true
+      },
       "by": "claude",
       "created": "2026-12-05T21:26:52+01:00"
     }
@@ -8908,6 +8965,20 @@
       "by": "claude",
       "at": "2026-12-05T21:28:03+01:00",
       "ref": "TDP/Motor nuevo"
+    },
+    {
+      "text": "⚙ Ajustes nuevos: Maquetas",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-05T21:31:08+01:00",
+      "ref": "AN2/Maquetas"
+    },
+    {
+      "text": "Logros: rarezas e interfaz: Interfaz",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-05T21:34:19+01:00",
+      "ref": "LRE/Interfaz"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

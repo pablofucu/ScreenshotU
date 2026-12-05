@@ -1,4 +1,7 @@
 <script lang="ts">
+  // Ficha de logros de un juego (maqueta «Vitrina», docs/maquetas/logros-interfaz/elegida.html): columna con portada,
+  // anillo, progreso por rareza y el logro más fácil que falta; a la derecha, la lista agrupada por rareza con la
+  // descripción, la rareza (nombre, porcentaje y barra) y la fecha. Arriba/abajo recorren la lista.
   import { app } from '../lib/store.svelte';
   import {
     achState,
@@ -11,6 +14,8 @@
   import type { Achievement } from '../lib/types';
   import Hints from '../components/Hints.svelte';
   import TopBar from '../components/TopBar.svelte';
+  import Thumb from '../components/Thumb.svelte';
+  import AchMedal from '../components/AchMedal.svelte';
 
   // El backend (visor-core) ya envía estos campos; el tipo del frontend aún no los declara.
   type Ach = Achievement & {
@@ -23,42 +28,55 @@
   // Niveles de rareza, de más raro (arriba) a más común. Los colores viven en el CSS (--rar-N).
   const TIERS = [
     { k: 'Legendario', range: 'menos del 5 %' },
-    { k: 'Ultra raro', range: '5–12 %' },
-    { k: 'Raro', range: '12–25 %' },
-    { k: 'Poco común', range: '25–50 %' },
+    { k: 'Ultra raro', range: 'del 5 al 12 %' },
+    { k: 'Raro', range: 'del 12 al 25 %' },
+    { k: 'Poco común', range: 'del 25 al 50 %' },
     { k: 'Común', range: '50 % o más' },
-    { k: 'Sin datos de rareza', range: 'sin porcentaje' },
+    { k: 'Sin rareza', range: 'sin porcentaje de Steam' },
   ];
   const NO_DATA = 5;
 
   function tierOf(a: Ach): number {
     const p = a.rarityPct;
     if (typeof p === 'number') return p < 5 ? 0 : p < 12 ? 1 : p < 25 ? 2 : p < 50 ? 3 : 4;
-    // Sin porcentaje: el backend solo da 0 común, 1 raro, 2 ultra raro.
-    const t = a.rarityTier ?? 0;
-    if (t >= 1) return t >= 2 ? 1 : 2;
-    // Sin dato real nunca es «Común»: los secretos sin conseguir van a «Raro», el resto a «Sin datos».
-    return a.hidden && !a.earned ? 2 : NO_DATA;
+    return NO_DATA;
   }
 
   const fmtPct = (p: number) => p.toFixed(1).replace('.', ',') + ' %';
 
   const summary = $derived(achState.summary);
-  const total = $derived(summary?.total ?? achState.list.length);
-  const unlocked = $derived(summary?.unlocked ?? achState.list.filter((a) => a.earned).length);
+  const all = $derived(achState.list as Ach[]);
+  const total = $derived(summary?.total ?? all.length);
+  const unlocked = $derived(summary?.unlocked ?? all.filter((a) => a.earned).length);
   const pct = $derived(total ? Math.round((unlocked / total) * 100) : 0);
   const rank = $derived(getRankTier(pct));
+  const complete = $derived(total > 0 && unlocked >= total);
 
   const filtered = $derived(getFilteredAchievements() as Ach[]);
-  // selectedIdx < 0: tarjeta cerrada.
+  // selectedIdx < 0: ningún logro enfocado.
   const selected = $derived(achState.selectedIdx >= 0 ? (filtered[achState.selectedIdx] ?? null) : null);
 
-  // Los logros con porcentaje de jugadores por debajo del 12 % que ya tienes.
-  const rareOwned = $derived((achState.list as Ach[]).filter((a) => a.earned && tierOf(a) <= 1).length);
-  const hasPct = $derived((achState.list as Ach[]).some((a) => typeof a.rarityPct === 'number'));
+  const rareOwned = $derived(all.filter((a) => a.earned && tierOf(a) <= 1).length);
+  const hasPct = $derived(all.some((a) => typeof a.rarityPct === 'number'));
+  const lastAt = $derived(all.reduce((m, a) => (a.earned && (a.unlockedAt ?? 0) > m ? (a.unlockedAt ?? 0) : m), 0));
 
-  // La lista global se ordena por rareza (luego conseguidos, luego más raros) para que el orden
-  // de lectura de las baldas coincida con selectedIdx y el mando (arriba/abajo) recorra lo que se ve.
+  /** `[conseguidos, total]` por nivel; el nivel «sin rareza» solo se enseña si hay alguno. */
+  const levels = $derived(
+    TIERS.map((t, ti) => {
+      const xs = all.filter((a) => tierOf(a) === ti);
+      return { ...t, ti, ok: xs.filter((a) => a.earned).length, count: xs.length };
+    }).filter((l) => l.ti !== NO_DATA || l.count > 0)
+  );
+
+  /** El pendiente con más porcentaje de jugadores (sin contar secretos sin revelar). */
+  const easiest = $derived(
+    all
+      .filter((a) => !a.earned && typeof a.rarityPct === 'number' && !isSecretHidden(a))
+      .sort((a, b) => (b.rarityPct ?? 0) - (a.rarityPct ?? 0))[0] ?? null
+  );
+
+  // La lista se ordena por rareza (luego conseguidos, luego más raros) para que el orden de lectura coincida
+  // con selectedIdx y el mando recorra lo que se ve.
   $effect(() => {
     const cur = achState.list as Ach[];
     const sorted = [...cur].sort(
@@ -73,14 +91,13 @@
   const groups = $derived(
     TIERS.map((t, ti) => {
       const items = filtered.map((a, i) => ({ a, i })).filter((x) => tierOf(x.a) === ti);
-      const all = (achState.list as Ach[]).filter((a) => tierOf(a) === ti);
-      return { ...t, ti, items, ok: all.filter((a) => a.earned).length, count: all.length };
+      const xs = all.filter((a) => tierOf(a) === ti);
+      return { ...t, ti, items, ok: xs.filter((a) => a.earned).length, count: xs.length };
     }).filter((g) => g.items.length > 0)
   );
 
+  const lockSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
   const trophySvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6"/></svg>`;
-  const lockSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-  const checkSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
   function isSecretHidden(ach: { hidden: boolean; earned: boolean; apiName: string }) {
     return ach.hidden && !ach.earned && !achState.revealedSecrets.has(ach.apiName);
@@ -90,106 +107,81 @@
     return a.statMax ? Math.min(1, (a.statCurrent ?? 0) / a.statMax) : 0;
   }
 
-  // Ratón: pasar por encima muestra la tarjeta; un clic la fija hasta otro clic o un clic fuera.
-  let pinnedIdx = $state(-1);
-
-  $effect(() => {
-    if (achState.selectedIdx !== pinnedIdx) pinnedIdx = -1;
-  });
-
-  function hoverAch(index: number) {
-    if (pinnedIdx < 0) achState.selectedIdx = index;
-  }
-
-  function leaveAch() {
-    if (pinnedIdx < 0) achState.selectedIdx = -1;
-  }
-
-  function clickAch(index: number) {
-    if (pinnedIdx === index) {
-      pinnedIdx = -1;
-    } else {
-      achState.selectedIdx = index;
-      pinnedIdx = index;
-    }
-  }
-
-  function onRootClick(e: MouseEvent) {
-    if (pinnedIdx >= 0 && !(e.target as Element).closest('.med, .pop')) {
-      pinnedIdx = -1;
-      achState.selectedIdx = -1;
-    }
-  }
-
   function setTab(tab: 'all' | 'unlocked' | 'locked') {
     achState.tab = tab;
     achState.selectedIdx = -1;
   }
 
-  function onToggleSecret() {
-    if (selected && selected.hidden && !selected.earned) {
-      toggleRevealSecret(selected.apiName);
-    }
+  function clickAch(index: number) {
+    achState.selectedIdx = achState.selectedIdx === index ? -1 : index;
   }
 
-  let rootEl = $state<HTMLElement | null>(null);
-  let shelvesEl = $state<HTMLElement | null>(null);
-  let popEl = $state<HTMLElement | null>(null);
-  let popPos = $state({ x: 0, y: 0, left: false, ay: 0 });
-  // La tarjeta solo se desliza entre medallones; al abrirse aparece ya en su sitio.
-  let popAnim = $state(false);
+  let listEl = $state<HTMLElement | null>(null);
 
-  // Foco del mando: lleva el medallón al área visible y coloca el popover a su lado.
+  // Foco del mando: la fila enfocada entra en la zona visible de la lista.
   $effect(() => {
     const idx = achState.selectedIdx;
     void filtered;
-    void achState.revealedSecrets;
-    if (idx < 0) {
-      popAnim = false;
-      return;
-    }
-    if (!rootEl || !shelvesEl) return;
-    const el = shelvesEl.querySelector<HTMLElement>(`[data-idx="${idx}"]`);
-    if (!el) return;
-    el.scrollIntoView({ block: 'nearest' });
-    queueMicrotask(() => {
-      if (!rootEl || !popEl) return;
-      const s = rootEl.getBoundingClientRect();
-      const r = el.getBoundingClientRect();
-      const K = s.width / rootEl.offsetWidth || 1;
-      const L = (r.left - s.left) / K;
-      const R = (r.right - s.left) / K;
-      const cy = (r.top + r.height / 2 - s.top) / K;
-      const h = popEl.offsetHeight;
-      const right = R + 18 + 320 <= rootEl.offsetWidth - 22;
-      const y = Math.max(76, Math.min(rootEl.offsetHeight - 70 - h, cy - h / 2));
-      popPos = { x: right ? R + 18 : L - 18 - 320, y, left: !right, ay: cy - y };
-      if (!popAnim) requestAnimationFrame(() => (popAnim = achState.selectedIdx >= 0));
-    });
+    if (idx < 0 || !listEl) return;
+    listEl.querySelector<HTMLElement>(`[data-idx="${idx}"]`)?.scrollIntoView({ block: 'nearest' });
   });
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="root" bind:this={rootEl} onclick={onRootClick}>
+<div class="root">
   <TopBar crumbs={['Inicio', app.platform?.name ?? '', achState.gameTitle || 'Detalles', 'Logros']} />
 
-  <section class="head glass-in">
-    <div class="ring" style="--p:{pct}">
-      <u></u><i></i>
-      <span><b>{pct} %</b></span>
+  <aside class="ac-side glass-in">
+    <div class="ac-cov">
+      {#if achState.coverPath}<Thumb path={achState.coverPath} />{/if}
+      <b>{achState.gameTitle || 'Detalles'}</b>
     </div>
-    <div class="sum">
-      <div class="t">Logros · {achState.gameTitle || 'Detalles'}</div>
-      <div class="s">
-        <b>{unlocked}</b> de {total} logros{#if hasPct}
-          · <b>{rareOwned}</b> por debajo del 12 % de jugadores{/if}
+
+    <div class="ac-sum">
+      {#if complete}
+        <div class="ac-cup"><AchMedal plat size={56} /></div>
+      {:else}
+        <div class="ac-ring" style="--p:{pct}">
+          <u></u><i></i>
+          <span><b>{pct} %</b></span>
+        </div>
+      {/if}
+      <div class="ac-st">
+        <b>{unlocked} de {total}</b>
+        {#if complete}
+          <span class="ac-plat"><AchMedal plat size={14} />Platino</span>
+        {:else}
+          <span class="ac-rank" style="--c:{rank.color}">{rank.name}</span>
+        {/if}
+        {#if hasPct}<small>{rareOwned} por debajo del 12 %</small>{/if}
+        {#if lastAt}<small>Último: {formatUnlockDate(lastAt).toLowerCase()}</small>{/if}
       </div>
     </div>
-    <span class="rank" style="--c:{rank.color}">
-      {@html trophySvg}
-      <b>{rank.name}</b>
-    </span>
 
+    <div class="ac-lv">
+      {#each levels as l (l.ti)}
+        <div class="ac-lrow" style="--c:var(--rar-{l.ti})">
+          <AchMedal level={l.ti} size={18} dim={!l.ok} />
+          <span class="ac-ln">{l.k}</span>
+          <span class="ac-lb"><i style="width:{l.count ? (l.ok / l.count) * 100 : 0}%"></i></span>
+          <span class="ac-lc">{l.ok}/{l.count}</span>
+        </div>
+      {/each}
+    </div>
+
+    {#if easiest}
+      <div class="ac-easy">
+        <div class="ac-ico sm off">
+          {#if easiest.iconGray ?? easiest.icon}<img src={easiest.iconGray ?? easiest.icon} alt="" />{:else}{@html lockSvg}{/if}
+        </div>
+        <div class="ac-et">
+          <small>El más fácil que te falta</small>
+          <b>{easiest.displayName} · {fmtPct(easiest.rarityPct ?? 0)}</b>
+        </div>
+      </div>
+    {/if}
+  </aside>
+
+  <section class="ac-main glass-in">
     <nav class="chips">
       <button class="chip" class:on={achState.tab === 'all'} type="button" onclick={() => setTab('all')}>
         Todos <small>{total}</small>
@@ -200,129 +192,89 @@
       <button class="chip" class:on={achState.tab === 'locked'} type="button" onclick={() => setTab('locked')}>
         Pendientes <small>{total - unlocked}</small>
       </button>
+      <span class="ac-ord">De más raro a más común</span>
     </nav>
-  </section>
 
-  <div class="shelves" bind:this={shelvesEl}>
-    {#if filtered.length === 0}
-      <div class="empty">
-        <svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4"/></svg>
-        {#if achState.loading}
-          <h3>Cargando logros…</h3>
-          <p>Leyendo los logros de este juego.</p>
-        {:else if achState.error}
-          <h3>Sin logros por ahora</h3>
-          <p>{achState.error}.</p>
-        {:else if achState.tab === 'unlocked'}
-          <h3>Aún sin logros</h3>
-          <p>Todavía no has conseguido ningún logro en este juego.</p>
-        {:else if achState.tab === 'locked'}
-          <h3>Todo conseguido</h3>
-          <p>Has completado el 100 % de los logros.</p>
-        {:else}
-          <h3>Sin logros</h3>
-          <p>No se han encontrado logros registrados para este juego.</p>
-        {/if}
-      </div>
-    {:else}
-      {#each groups as g (g.ti)}
-        <div class="shelf glass-in" style="--c:var(--rar-{g.ti})">
-          <div class="lab">
-            <b>{g.k}</b>
-            <small><em>{g.ok}/{g.count}</em> · {g.range}</small>
-          </div>
-          <div class="meds">
-            {#each g.items as { a, i } (a.apiName)}
-              {@const secret = isSecretHidden(a)}
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-              <div
-                class="med"
-                class:f={i === achState.selectedIdx}
-                class:earned={a.earned}
-                class:secret
-                data-idx={i}
-                onmouseenter={() => hoverAch(i)}
-                onmouseleave={leaveAch}
-                onclick={() => clickAch(i)}
-              >
-                {#if a.statMax && !a.earned}
-                  <svg class="arc" viewBox="0 0 66 66" aria-hidden="true">
-                    <rect class="trk" x="2" y="2" width="62" height="62" rx="15" />
-                    <rect class="bar" x="2" y="2" width="62" height="62" rx="15" pathLength="100" stroke-dasharray="{frac(a) * 100} 100" />
-                  </svg>
-                {/if}
-                <div class="ico">
-                  {#if secret}
-                    <b class="qmark">?</b>
-                  {:else if a.icon}
-                    <img src={a.earned ? a.icon : (a.iconGray ?? a.icon)} alt={a.displayName} />
-                  {:else if a.earned}
-                    {@html trophySvg}
-                  {:else}
-                    {@html lockSvg}
-                  {/if}
-                </div>
-              </div>
-            {/each}
-          </div>
-          <span class="rest">{achState.tab === 'unlocked' ? g.ok + (g.ok === 1 ? ' conseguido' : ' conseguidos') : g.ok === g.count ? 'Completo' : g.count - g.ok + ' por conseguir'}</span>
-        </div>
-      {/each}
-    {/if}
-  </div>
-
-  <!-- Detalle del logro enfocado, flotando junto a su medallón -->
-  <div
-    class="pop"
-    class:lft={popPos.left}
-    class:off={!selected}
-    class:mv={popAnim}
-    bind:this={popEl}
-    style="left:{popPos.x}px;top:{popPos.y}px;--ay:{popPos.ay}px"
-  >
-    {#if selected}
-      {@const isSecret = isSecretHidden(selected)}
-      {@const ti = tierOf(selected)}
-      <div class="n">{isSecret ? 'Logro secreto' : selected.displayName}</div>
-      <div class="d">
-        {isSecret
-          ? 'Los detalles de este logro están ocultos para no desvelar partes de la trama.'
-          : selected.description}
-      </div>
-      <div class="m">
-        {#if ti !== NO_DATA}<span class="tag" style="--c:var(--rar-{ti})">{TIERS[ti].k}</span>{/if}
-        {#if typeof selected.rarityPct === 'number'}<span>{fmtPct(selected.rarityPct)}</span>{/if}
-        {#if selected.hidden}<span class="tag sec">Secreto</span>{/if}
-        <span class="r">
-          {#if selected.earned}
-            <span class="ok">{@html checkSvg}</span>{formatUnlockDate(selected.unlockedAt)}
-          {:else if selected.statMax}
-            {selected.statCurrent ?? 0}/{selected.statMax}
+    <div class="ac-list" bind:this={listEl}>
+      {#if filtered.length === 0}
+        <div class="empty">
+          {@html trophySvg}
+          {#if achState.loading}
+            <h3>Cargando logros…</h3>
+            <p>Leyendo los logros de este juego.</p>
+          {:else if achState.error}
+            <h3>Sin logros por ahora</h3>
+            <p>{achState.error}.</p>
+          {:else if achState.tab === 'unlocked'}
+            <h3>Aún sin logros</h3>
+            <p>Todavía no has conseguido ningún logro en este juego.</p>
+          {:else if achState.tab === 'locked'}
+            <h3>Todo conseguido</h3>
+            <p>Has completado el 100 % de los logros.</p>
           {:else}
-            Pendiente
+            <h3>Sin logros</h3>
+            <p>No se han encontrado logros registrados para este juego.</p>
           {/if}
-        </span>
-      </div>
-      <div class="meta">
-        <code>{selected.apiName}</code>
-        {#if selected.source}<span>{selected.source.toUpperCase()}</span>{/if}
-      </div>
-      {#if selected.hidden && !selected.earned}
-        <button class="b-main reveal" type="button" onclick={onToggleSecret}>
-          {isSecret ? 'Revelar logro secreto' : 'Ocultar spoiler'}
-        </button>
+        </div>
+      {:else}
+        {#each groups as g (g.ti)}
+          <div class="ac-grp" style="--c:var(--rar-{g.ti})">
+            <AchMedal level={g.ti} size={16} />
+            <b>{g.k}</b>
+            <span>· {g.ok} de {g.count} · {g.range}</span>
+          </div>
+          {#each g.items as { a, i } (a.apiName)}
+            {@const secret = isSecretHidden(a)}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div
+              class="ac-row"
+              class:f={i === achState.selectedIdx}
+              class:got={a.earned}
+              style="--c:var(--rar-{g.ti})"
+              data-idx={i}
+              onclick={() => clickAch(i)}
+            >
+              <div class="ac-ico" class:off={!a.earned}>
+                {#if secret}
+                  <b class="ac-qmark">?</b>
+                {:else if a.icon}
+                  <img src={a.earned ? a.icon : (a.iconGray ?? a.icon)} alt="" />
+                {:else}
+                  {@html trophySvg}
+                {/if}
+                {#if !a.earned && !secret}<span class="ac-lk">{@html lockSvg}</span>{/if}
+              </div>
+              <div class="ac-tx">
+                <b>{secret ? 'Logro secreto' : a.displayName}</b>
+                <span>{secret ? 'Pulsa X para ver la descripción.' : a.description}</span>
+              </div>
+              <div class="ac-rr">
+                {#if a.statMax && !a.earned}
+                  <div class="ac-rt"><em>Progreso</em>{a.statCurrent ?? 0}/{a.statMax}</div>
+                  <div class="ac-rb prog"><i style="width:{frac(a) * 100}%"></i></div>
+                {:else if typeof a.rarityPct === 'number'}
+                  <div class="ac-rt"><em>{TIERS[g.ti].k}</em>{fmtPct(a.rarityPct)}</div>
+                  <div class="ac-rb"><i style="width:{Math.max(3, a.rarityPct)}%"></i></div>
+                {:else}
+                  <div class="ac-rt"><em class="nd">Sin rareza</em></div>
+                {/if}
+              </div>
+              <div class="ac-dt" class:no={!a.earned}>{a.earned ? formatUnlockDate(a.unlockedAt) : 'Pendiente'}</div>
+            </div>
+          {/each}
+        {/each}
       {/if}
-    {/if}
-  </div>
+    </div>
+  </section>
 
   <div class="hintband"></div>
   <Hints
     list={[
       ...(selected ? [] : ([['A', 'Seleccionar', 'a']] as [string, string, string][])),
-      ['LB/RB', 'Cambiar pestaña', 'lb'],
-      ...(selected?.hidden && !selected.earned ? ([['X', 'Revelar secreto', 'x']] as [string, string, string][]) : []),
-      ['Y', 'Cambiar tarjeta (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? summary?.variant ?? 1] ?? '') + ')', 'y'],
-      ['B', selected ? 'Cerrar tarjeta' : 'Cerrar', 'b'],
+      ['LB/RB', 'Filtro', 'lb'],
+      ...(selected?.hidden && !selected.earned ? ([['X', isSecretHidden(selected) ? 'Revelar secreto' : 'Ocultar secreto', 'x']] as [string, string, string][]) : []),
+      ['Y', 'Tarjeta (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? summary?.variant ?? 1] ?? '') + ')', 'y'],
+      ['B', selected ? 'Quitar selección' : 'Cerrar', 'b'],
     ]}
   />
 </div>
@@ -331,6 +283,8 @@
   .root {
     --hint: 64px;
     --mx: var(--s-5);
+    --top: 80px;
+    --bot: calc(var(--stage-h) - var(--content-end));
 
     position: absolute;
     inset: 0;
@@ -344,363 +298,397 @@
       var(--face);
   }
 
-  /* Cabecera: anillo + resumen + filtros */
-  .head {
+  /* Columna de resumen */
+  .ac-side {
     position: absolute;
     left: var(--mx);
-    right: var(--mx);
-    top: 84px;
-    height: 100px;
+    top: var(--top);
+    bottom: var(--bot);
+    width: 340px;
+    padding: var(--s-3);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+  }
+  .ac-cov {
+    position: relative;
+    height: 118px;
+    flex: none;
+    border-radius: var(--r-m);
+    overflow: hidden;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--g1, var(--acc)) 50%, var(--face)), var(--g2, var(--acc)));
+  }
+  .ac-cov :global(img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ac-cov::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 40%, rgba(15, 20, 30, 0.6));
+  }
+  .ac-cov b {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 10px;
+    z-index: 1;
+    color: #fff;
+    font-size: var(--t-xl);
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  }
+  .ac-sum {
     display: flex;
     align-items: center;
     gap: var(--s-3);
-    padding: 0 var(--s-4) 0 var(--s-3);
   }
-  .head > * {
-    flex: none;
-  }
-  .ring {
-    --sz: 80px;
-    --th: 9px;
+  .ac-ring {
+    --sz: 92px;
+    --th: 10px;
     --mask: radial-gradient(farthest-side, transparent calc(100% - var(--th)), black calc(100% - var(--th) + 1px));
     width: var(--sz);
     height: var(--sz);
+    flex: none;
     position: relative;
     border-radius: 50%;
-    margin-right: var(--s-1);
   }
-  .ring u,
-  .ring i {
+  .ac-ring u,
+  .ac-ring i {
     position: absolute;
     inset: 0;
     border-radius: 50%;
     -webkit-mask: var(--mask);
     mask: var(--mask);
   }
-  .ring u {
+  .ac-ring u {
     background: var(--line);
   }
-  .ring i {
-    background: conic-gradient(
-      var(--rar-4),
-      var(--rar-3),
-      var(--rar-2),
-      var(--rar-1),
-      var(--rar-0) calc(var(--p) * 1%),
-      transparent 0
-    );
+  .ac-ring i {
+    background: conic-gradient(var(--rar-4), var(--rar-3), var(--rar-2), var(--rar-1), var(--rar-0) calc(var(--p) * 1%), transparent 0);
   }
-  .ring span {
+  .ac-ring span {
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
-    line-height: 1;
   }
-  .ring b {
-    font-size: var(--t-l);
-    font-weight: 800;
-  }
-  .sum {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-  .sum .t {
-    font-size: var(--t-2xl);
-    font-weight: 800;
-    line-height: 1.1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .sum .s {
-    margin-top: var(--s-1);
-    font-size: var(--t-m);
-    color: var(--ink-2);
-  }
-  .sum .s b {
-    color: var(--ink);
-    font-weight: 800;
-  }
-  .rank {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-2);
-    height: 32px;
-    padding: 0 var(--s-3);
-    border-radius: var(--r-pill);
-    font-size: var(--t-m);
-    color: color-mix(in srgb, var(--c) 55%, var(--ink));
-    background: color-mix(in srgb, var(--c) 18%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, var(--line));
-  }
-  .rank :global(svg) {
-    width: var(--i-s);
-    height: var(--i-s);
-  }
-
-  /* Selector de pestañas (familia .chip de la guía) */
-  .chips {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-1);
-    padding: var(--s-1);
-    margin-left: auto;
-    border-radius: var(--r-pill);
-    background: var(--glass-chip);
-    box-shadow: inset 0 0 0 1px var(--line);
-  }
-  /* El .chip global (tokens.css), sin fondo propio dentro del grupo */
-  .chips .chip:not(.on) {
-    background: transparent;
-    box-shadow: none;
-  }
-
-  /* Baldas por rareza */
-  .shelves {
-    position: absolute;
-    left: var(--mx);
-    right: var(--mx);
-    top: 192px;
-    bottom: calc(var(--hint) + var(--s-2));
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-2);
-    overflow-y: auto;
-    padding: var(--s-2) 0;
-    scrollbar-width: none;
-  }
-  .shelves::-webkit-scrollbar {
-    display: none;
-  }
-  .shelf {
-    flex: 1 0 auto;
-    min-height: 72px;
-    display: flex;
-    align-items: center;
-    gap: var(--s-4);
-    padding: var(--s-2) var(--s-4) var(--s-2) 0;
-  }
-  .lab {
-    width: 176px;
-    flex: none;
-    align-self: stretch;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    margin: calc(-1 * var(--s-2)) 0;
-    padding: 0 var(--s-4);
-    border-radius: var(--r-m) 0 0 var(--r-m);
-    border-left: 6px solid var(--c);
-    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, transparent), transparent);
-  }
-  .lab b {
-    font-size: var(--t-l);
-    font-weight: 800;
-    color: color-mix(in srgb, var(--c) 75%, var(--ink));
-  }
-  .lab small {
-    font-size: var(--t-s);
-    font-weight: 700;
-    color: var(--ink-2);
-  }
-  .lab em {
-    font-style: normal;
-    color: var(--ink);
-  }
-  .meds {
-    flex: 1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-3);
-    align-items: center;
-    padding: var(--s-1) 0;
-  }
-  .rest {
-    margin-left: auto;
-    align-self: center;
-    font-size: var(--t-s);
-    font-weight: 700;
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
-
-  .med {
-    position: relative;
-    width: 56px;
-    height: 56px;
-    border-radius: var(--r-s);
-    cursor: pointer;
-    transition: transform var(--d-2) var(--e-bounce);
-  }
-  .med .ico {
-    width: 100%;
-    height: 100%;
-    border-radius: var(--r-s);
-    overflow: hidden;
-    display: grid;
-    place-items: center;
-    color: var(--on);
-    background: radial-gradient(
-      120% 100% at 30% 15%,
-      color-mix(in srgb, var(--c) 30%, var(--tint-base)),
-      var(--c) 65%,
-      color-mix(in srgb, var(--c) 75%, black)
-    );
-    box-shadow: 0 0 0 3px var(--glass-chip), var(--sh-1);
-  }
-  .med .ico img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-  .med .ico :global(svg) {
-    width: var(--i-l);
-    height: var(--i-l);
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
-  }
-  .med:not(.earned) .ico {
-    color: var(--ink-3);
-    background: linear-gradient(160deg, var(--face-hi), color-mix(in srgb, var(--ink-3) 35%, var(--face)));
-  }
-  .med:not(.earned) .ico img {
-    filter: grayscale(1);
-    opacity: 0.55;
-  }
-  .qmark {
+  .ac-ring b {
     font-size: var(--t-xl);
     font-weight: 800;
   }
-  .med.f {
-    transform: scale(1.18);
-    z-index: 3;
+  .ac-cup {
+    width: 92px;
+    height: 92px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--arc-azul) 12%, #fff));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--arc-azul) 55%, #fff), 0 6px 18px color-mix(in srgb, var(--arc-azul) 40%, transparent);
   }
-  .med.f .ico {
-    box-shadow: 0 0 0 3px var(--glass-chip), 0 0 0 6px var(--c), 0 6px 18px color-mix(in srgb, var(--c) 50%, transparent);
-  }
-  /* Progreso: rectángulo redondeado alrededor del icono; pathLength=100 hace que el dash sea el porcentaje. */
-  .med .arc {
-    position: absolute;
-    inset: -5px;
-    width: 66px;
-    height: 66px;
-    pointer-events: none;
-    overflow: visible;
-  }
-  .med .arc rect {
-    fill: none;
-    stroke-width: 3;
-  }
-  .med .arc .trk {
-    stroke: var(--line);
-  }
-  .med .arc .bar {
-    stroke: var(--c);
-  }
-
-  /* Ficha flotante del logro (altura flotante) */
-  .pop {
-    position: absolute;
-    z-index: 20;
-    width: 320px;
-    padding: var(--s-3) var(--s-4);
-    border-radius: var(--r-m);
-    background: var(--face-hi);
-    box-shadow: var(--sh-3);
-    -webkit-backdrop-filter: var(--blur-panel);
-    backdrop-filter: var(--blur-panel);
-  }
-  .pop.mv {
-    transition: left var(--d-1) var(--e-soft), top var(--d-1) var(--e-soft);
-  }
-  .pop.off {
-    display: none;
-  }
-  .pop::after {
-    content: '';
-    position: absolute;
-    top: var(--ay, 50%);
-    left: -7px;
-    width: 14px;
-    height: 14px;
-    margin-top: -7px;
-    background: inherit;
-    transform: rotate(45deg);
-    box-shadow: -1px 1px 0 var(--line);
-  }
-  .pop.lft::after {
-    left: auto;
-    right: -7px;
-    box-shadow: 1px -1px 0 var(--line);
-  }
-  .pop .n {
-    font-size: var(--t-l);
-    font-weight: 800;
-    line-height: 1.2;
-  }
-  .pop .d {
-    font-size: var(--t-s);
-    color: var(--ink-2);
-    margin: var(--s-1) 0 var(--s-2);
-  }
-  .pop .m {
+  .ac-st {
+    min-width: 0;
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--s-2);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .ac-st > b {
+    font-size: var(--t-2xl);
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .ac-st small {
     font-size: var(--t-s);
     font-weight: 700;
     color: var(--ink-2);
   }
-  .pop .m .r {
-    margin-left: auto;
+  .ac-rank,
+  .ac-plat {
     display: inline-flex;
     align-items: center;
-    gap: var(--s-1);
-  }
-  .ok {
-    display: inline-flex;
-    color: var(--ok);
-  }
-  .ok :global(svg) {
-    width: var(--i-s);
-    height: var(--i-s);
-  }
-  .tag {
-    display: inline-flex;
-    align-items: center;
+    gap: 4px;
     height: 22px;
-    padding: 0 var(--s-2);
-    border-radius: var(--r-xs);
+    padding: 0 9px;
+    border-radius: var(--r-pill);
     font-size: var(--t-xs);
     font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: color-mix(in srgb, var(--c, var(--ink-3)) 70%, var(--ink));
-    background: color-mix(in srgb, var(--c, var(--ink-3)) 16%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ink-3)) 35%, transparent);
   }
-  .pop .meta {
+  .ac-rank {
+    color: var(--c);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 55%, transparent);
+  }
+  .ac-plat {
+    padding-left: 4px;
+    color: var(--on);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--arc-azul) 55%, #fff), var(--arc-azul));
+  }
+  .ac-lv {
     display: flex;
+    flex-direction: column;
+  }
+  .ac-lrow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 32px;
+    font-size: var(--t-s);
+    font-weight: 800;
+  }
+  .ac-ln {
+    width: 96px;
+  }
+  .ac-lb {
+    flex: 1;
+    height: 7px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--ink-3) 18%, transparent);
+    overflow: hidden;
+  }
+  .ac-lb i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--c);
+  }
+  .ac-lc {
+    width: 40px;
+    text-align: right;
+    color: var(--ink-2);
+  }
+  .ac-easy {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
     gap: var(--s-2);
-    margin-top: var(--s-2);
+    padding: 10px 12px;
+    border-radius: var(--r-m);
+    background: var(--glass-in);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .ac-et {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .ac-et small {
     font-size: var(--t-xs);
     font-weight: 700;
-    color: var(--ink-3);
+    color: var(--ink-2);
   }
-  .pop .meta code {
-    font-family: ui-monospace, Consolas, monospace;
+  .ac-et b {
+    font-size: var(--t-s);
+    font-weight: 800;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .reveal {
-    margin-top: var(--s-3);
+
+  /* Lista */
+  .ac-main {
+    position: absolute;
+    left: calc(var(--mx) + 340px + var(--s-3));
+    right: var(--mx);
+    top: var(--top);
+    bottom: var(--bot);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .chips {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-3) var(--s-3) var(--s-2);
+    flex: none;
+  }
+  .ac-ord {
+    margin-left: auto;
+    font-size: var(--t-s);
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+  .ac-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding: 4px var(--s-3) var(--s-4);
+  }
+  .ac-grp {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 10px 4px 6px;
+    font-size: var(--t-s);
+    font-weight: 800;
+    color: var(--ink-2);
+  }
+  .ac-grp b {
+    color: var(--c);
+  }
+  .ac-grp::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+  .ac-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 66px;
+    margin-bottom: 6px;
+    padding: 0 14px 0 8px;
+    border-radius: var(--r-m);
+    background: var(--glass-in);
+    box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+    cursor: pointer;
+    transition: box-shadow 0.15s;
+  }
+  .ac-row.f {
+    box-shadow: 0 0 0 3px var(--face-hi), 0 0 0 6px var(--f1, var(--acc)), 0 10px 26px color-mix(in srgb, var(--f1, var(--acc)) 30%, transparent);
+    background: var(--face-hi);
+  }
+  .ac-ico {
+    position: relative;
+    width: 50px;
+    height: 50px;
+    flex: none;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--c) 20%, var(--face-hi));
+    color: var(--c);
+  }
+  .ac-ico img {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+  .ac-ico :global(svg) {
+    width: 55%;
+    height: 55%;
+  }
+  .ac-row.got .ac-ico {
+    box-shadow: 0 0 0 3px var(--c), 0 3px 8px rgba(40, 50, 80, 0.18);
+  }
+  .ac-ico.off {
+    background: color-mix(in srgb, var(--ink-3) 22%, var(--face-hi));
+    color: var(--ink-3);
+  }
+  .ac-ico.off img {
+    filter: grayscale(1);
+    opacity: 0.75;
+  }
+  .ac-ico.sm {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+  }
+  .ac-qmark {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--ink-3);
+  }
+  .ac-lk {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--ink-2);
+    color: var(--on);
+    box-shadow: 0 0 0 2px var(--face-hi);
+  }
+  .ac-lk :global(svg) {
+    width: 12px;
+    height: 12px;
+  }
+  .ac-tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ac-tx b {
+    font-size: var(--t-m);
+    font-weight: 800;
+  }
+  .ac-row:not(.got) .ac-tx b {
+    color: var(--ink-2);
+  }
+  .ac-tx span {
+    font-size: var(--t-s);
+    font-weight: 600;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ac-rr {
+    width: 170px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ac-rt {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--t-xs);
+    font-weight: 800;
+  }
+  .ac-rt em {
+    font-style: normal;
+    color: var(--c);
+  }
+  .ac-rt em.nd {
+    color: var(--ink-3);
+  }
+  .ac-rb {
+    height: 6px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--ink-3) 18%, transparent);
+    overflow: hidden;
+  }
+  .ac-rb i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--c);
+  }
+  .ac-rb.prog i {
+    background: var(--f1, var(--acc));
+  }
+  .ac-dt {
+    width: 118px;
+    flex: none;
+    text-align: right;
+    font-size: var(--t-s);
+    font-weight: 800;
+  }
+  .ac-dt.no {
+    color: var(--ink-3);
   }
 
   .empty {
-    margin: auto;
+    margin: 60px auto 0;
   }
 
   .hintband {

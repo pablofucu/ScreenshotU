@@ -18,7 +18,11 @@ Descartadas: A y C enteras para el centro, B y C para la ficha.
 - Rareza: los cinco niveles de siempre (`--rar-0`…`--rar-4`) y «Sin rareza» (`--rar-5`) para logros sin porcentaje; esa medalla solo sale si hay alguno.
 - Los logros con progreso (`statMax`) enseñan su barra de progreso en la fila en lugar de la de rareza mientras no se consigan.
 - Los ocultos siguen ocultos hasta pulsar Y.
-- Mando: en la ficha, arriba/abajo recorre la lista (una columna); LB/RB cambia el filtro; X cambia el orden (rareza ↔ fecha). El modal deja de usar la rejilla de iconos y el globo flotante.
+- Mando: en la ficha, arriba/abajo recorre la lista (una columna) y la desplaza; LB/RB cambia el filtro; X revela u oculta un secreto e Y cambia la tarjeta de la página del juego, como antes. El modal deja de usar la rejilla de iconos y el globo flotante. (El cambio de orden de la maqueta no se hizo: el orden fijo es de más raro a más común.)
+
+## Estado
+
+5-dic: hechos los pasos 1 a 4 (LRE-8, LRE-9, LRE-10), comprobados con `?mock` a 1280×720. Falta verlo en la tele con logros y rarezas reales; después el plan pasa a `docs/archivo/`.
 
 ## Pasos
 
