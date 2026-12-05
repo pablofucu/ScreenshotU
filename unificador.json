@@ -7091,6 +7091,116 @@
           ]
         }
       ]
+    },
+    {
+      "key": "TDP",
+      "name": "Transiciones de pantalla desde cero",
+      "goal": "Entrar y salir de pantallas y menús sin parpadeo en el monitor ni en la tele",
+      "icon": "🎞️",
+      "color": 2,
+      "created": "2026-12-05T16:20:47+01:00",
+      "by": "claude",
+      "next_id": 8,
+      "phases": [
+        {
+          "name": "Diagnóstico",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TDP-1",
+              "title": "Qué hace parpadear las transiciones de ahora",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T16:21:30+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T16:26:08+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Repaso de motion.ts, intro/go, screenOut/modalOut y app.css: el fundido de #screen y de la pantalla que se va rompe el cristal (backdrop root) y lo hace saltar al acabar; el fantasma anima clip-path a pantalla completa (repintado por CPU a 4K); escala+opacidad en cada tarjeta con desenfoque; dos pantallas llenas de cristal a la vez; el velo de los menús difumina con las manchas moviéndose. Reglas del motor nuevo en docs/planes/transiciones.md"
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-05T16:26:08+01:00",
+              "result": "Repaso de motion.ts, intro/go, screenOut/modalOut y app.css: el fundido de #screen y de la pantalla que se va rompe el cristal (backdrop root) y lo hace saltar al acabar; el fantasma anima clip-path a pantalla completa (repintado por CPU a 4K); escala+opacidad en cada tarjeta con desenfoque; dos pantallas llenas de cristal a la vez; el velo de los menús difumina con las manchas moviéndose. Reglas del motor nuevo en docs/planes/transiciones.md"
+            },
+            {
+              "id": "TDP-2",
+              "title": "Elegir la transición nueva",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T16:26:08+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-05T16:26:08+01:00"
+            }
+          ]
+        },
+        {
+          "name": "Motor nuevo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TDP-3",
+              "title": "Transición de pantallas solo con transform y opacidad seguras",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "TDP-4",
+              "title": "Menús y modales con la misma regla",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "TDP-5",
+              "title": "Quitar el fantasma y el ajuste viejo",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "TDP-6",
+              "title": "npm run check y prueba en el navegador",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            }
+          ]
+        },
+        {
+          "name": "Comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TDP-7",
+              "title": "Probar en el monitor y en la tele",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -8095,9 +8205,38 @@
       "answer": null,
       "by": "claude",
       "created": "2026-12-03T15:14:02+01:00"
+    },
+    {
+      "id": "P-28",
+      "kind": "proposal",
+      "title": "Transiciones de pantallas y menús",
+      "text": "",
+      "step": "TDP-2",
+      "branch": "TDP",
+      "options": [
+        {
+          "label": "Acercar",
+          "desc": "lo nuevo crece desde lo que pulsas y lo viejo se aleja; al volver, al revés",
+          "file": ".unificador/propuestas/P-28/1.html"
+        },
+        {
+          "label": "Carril",
+          "desc": "lo nuevo entra por el lado al que avanzas, columna a columna",
+          "file": ".unificador/propuestas/P-28/2.html"
+        },
+        {
+          "label": "Fundido corto",
+          "desc": "lo viejo se apaga y lo nuevo sube un poco; el más tranquilo",
+          "file": ".unificador/propuestas/P-28/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "claude",
+      "created": "2026-12-05T16:26:09+01:00"
     }
   ],
-  "next_ask": 28,
+  "next_ask": 29,
   "next_tweak": 18,
   "tweaks": [
     {
