@@ -79,17 +79,12 @@ body.nocursor,body.nocursor *{cursor:none !important}
 .screen.fwd{animation:scrFade var(--d-2) var(--e-soft) both,enterFwd var(--d-3) var(--e-soft);transform-origin:var(--to,50% 50%)}
 .screen.back{animation:scrFade var(--d-2) var(--e-soft) both,enterBack var(--d-3) var(--e-soft);transform-origin:var(--to,50% 50%)}
 .screen.leaving{pointer-events:none;z-index:0}
-/* Cristal elástico y Burbuja (src/lib/motion.ts): la pantalla nueva no lleva su fundido CSS; la anima el fantasma. */
+/* Acercar (src/lib/motion.ts): la pantalla nueva no lleva su fundido CSS (fundir #screen rompe el cristal); se anima pieza a pieza. */
 .screen[data-mx]{animation:none}
-.mghost{position:absolute;inset:0;pointer-events:none;will-change:clip-path,opacity;
-  background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 38%),linear-gradient(155deg,color-mix(in srgb,var(--c1) 32%,var(--tint-base)) 0%,color-mix(in srgb,var(--c2) 24%,var(--tint-base)) 100%)}
-.mghost.bub{background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--c1) 45%,var(--tint-base)),color-mix(in srgb,var(--c2) 30%,var(--tint-base)))}
-.mwave{position:absolute;z-index:3;border-radius:50%;pointer-events:none;background:radial-gradient(circle,transparent 30%,color-mix(in srgb,var(--c1) 55%,transparent) 60%,transparent 70%)}
-#stage[data-motion=cristal] .glass.f{translate:0 -5px}
-#stage[data-motion=burbuja] .glass.f{animation:jelly 460ms ease-out,ripple 600ms var(--e-soft)}
-@keyframes jelly{0%{scale:1 1}25%{scale:1.1 .92}50%{scale:.95 1.06}75%{scale:1.02 .98}100%{scale:1 1}}
-@keyframes ripple{from{outline:3px solid color-mix(in srgb,var(--f1,var(--acc)) 70%,transparent);outline-offset:0}to{outline:3px solid transparent;outline-offset:18px}}
-@media (prefers-reduced-motion: reduce){#stage[data-motion] .glass.f{translate:none;animation:none}}
+#stage[data-motion] .glass.f{translate:0 -5px}
+/* Los modales los anima motion.ts (crecen desde lo enfocado); la tablet sigue con modalIn y modalOut. */
+#stage[data-motion] .modal,#stage[data-motion] .ov-host.closing .modal{animation:none}
+@media (prefers-reduced-motion: reduce){#stage[data-motion] .glass.f{translate:none}}
 #stage.moving .blob{animation-play-state:paused}
 
 /* top bar */

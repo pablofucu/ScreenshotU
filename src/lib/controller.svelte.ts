@@ -1,4 +1,4 @@
-import { bubbleBump, bubblePress, bubbly, captureOrigin, enter, motionOn } from './motion';
+import { captureOrigin, enter, motionOn } from './motion';
 import { errMessage } from './errtext';
 import { tick } from 'svelte';
 import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_LABEL, TITLES_TABS, validFilter, type MenuItem, type Overlay, type SortMode, type TitleFilter, type View } from './store.svelte';
@@ -317,8 +317,7 @@ export const haptic = {
 
 export function bump(e: Element | null | undefined, dx: number, dy: number) {
   if (!e) return;
-  if (bubbly()) bubbleBump(e as HTMLElement, dx, dy);
-  else try {
+  try {
     (e as HTMLElement).animate(
       { translate: ['0 0', `${dx * 8}px ${dy * 8}px`, '0 0'], offset: [0, 0.4, 1] },
       { duration: 180, easing: 'ease-out' },
@@ -385,7 +384,6 @@ export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /** «Pulsacion» de la tarjeta al confirmar con A o clic. */
 function press(e: Element | null | undefined) {
   if (!e || calm()) return;
-  if (bubbly()) { bubblePress(e as HTMLElement); return; }
   try {
     (e as HTMLElement).animate({ scale: [1, 0.93, 1.02, 1] }, { duration: 130, easing: 'cubic-bezier(.34,1.32,.64,1)' });
   } catch {
@@ -492,8 +490,7 @@ export function openTitle(i: number, fromView: typeof app.detailFrom = 'titles')
   const t = app.platform?.titles[i];
   if (!t) return;
   // La portada enfocada «vuela» hasta su sitio en la ficha (sin vuelo con movimiento reducido).
-  // En Burbuja no vuela: la ficha sale de una burbuja del color de la portada.
-  const from = bubbly() ? null : screenEl()?.querySelector<HTMLElement>('.fx.f .face, .fx.f .fc');
+  const from = screenEl()?.querySelector<HTMLElement>('.fx.f .face, .fx.f .fc');
   morph(from, (vt) => {
     app.detailFrom = fromView;
     app.t = i; app.s = 0; app.albumMode = 'none'; app.sortMode = t.sortMode ?? app.config.shotsOrder;
@@ -1863,7 +1860,7 @@ export type SettingId =
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
   | 'backup' | 'backupmedia' | 'restore' | 'autobackup'
   | 'savesauto' | 'ludusavi' | 'inputmouse' | 'inputkeys' | 'update'
-  | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme' | 'motion'
+  | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
   | 'tabpc' | 'tabstate' | 'tabdisc'
   | ReadingId | ConnId | DevicesId;
 /** Filas de lectura que en la tablet no existen (Anki y atajo de grabación son del PC). */
@@ -1880,7 +1877,7 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
     name: 'Apariencia',
     t: 0.2,
     rows: [
-      'theme', 'motion', 'achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle',
+      'theme', 'achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle',
       'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame',
     ],
   },
@@ -1935,7 +1932,7 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
   },
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'motion', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'achcardvariant', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'achcardvariant', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never));
 /** Zona de foco en Ajustes: el menú de secciones o la lista de opciones. */
 export const setNav = $state({ zone: 'menu' as 'menu' | 'body' });
@@ -2146,7 +2143,6 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'view') toggleTitlesView();
   else if (id === 'shotsview') toggleShotsView();
   else if (id === 'shotsorder') { void patchConfig({ shotsOrder: app.config.shotsOrder === 'oldest' ? 'recent' : 'oldest' }); blip(1320); }
-  else if (id === 'motion') { void patchConfig({ motionStyle: app.config.motionStyle === 'burbuja' ? 'cristal' : 'burbuja' }); blip(1320); }
   else if (id === 'collstyle') { void patchConfig({ collectionsStyle: app.config.collectionsStyle === 'aurora' ? 'multi' : 'aurora' }); blip(1320); }
   else if (id === 'achcardvariant') {
     const cur = app.config.achievementsCardVariant ?? 1;
