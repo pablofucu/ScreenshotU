@@ -22,6 +22,8 @@ Descartadas: A y C enteras para el centro, B y C para la ficha.
 
 ## Estado
 
+5-dic (tarde): copa de platino nueva (dibujo de la persona), medallas con degradado y un emblema por nivel, tick en los niveles completos y en los logros conseguidos, icono de personas junto al porcentaje, barras por nivel en el medallero, tarjeta «Platino conseguido» y contador en la ficha (según su maqueta de AI Studio; sin los botones LB/RB en pantalla).
+
 5-dic: hechos los pasos 1 a 4 (LRE-8, LRE-9, LRE-10), comprobados con `?mock` a 1280×720. Falta verlo en la tele con logros y rarezas reales; después el plan pasa a `docs/archivo/`.
 
 ## Pasos

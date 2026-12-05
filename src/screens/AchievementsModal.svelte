@@ -16,6 +16,7 @@
   import TopBar from '../components/TopBar.svelte';
   import Thumb from '../components/Thumb.svelte';
   import AchMedal from '../components/AchMedal.svelte';
+  import { GLYPH } from '../lib/icons';
 
   // El backend (visor-core) ya envía estos campos; el tipo del frontend aún no los declara.
   type Ach = Achievement & {
@@ -163,19 +164,29 @@
           <AchMedal level={l.ti} size={18} dim={!l.ok} />
           <span class="ac-ln">{l.k}</span>
           <span class="ac-lb"><i style="width:{l.count ? (l.ok / l.count) * 100 : 0}%"></i></span>
-          <span class="ac-lc">{l.ok}/{l.count}</span>
+          <span class="ac-lc" class:done={l.count > 0 && l.ok === l.count}>{#if l.count > 0 && l.ok === l.count}{@html GLYPH.check}{/if}{l.ok}/{l.count}</span>
         </div>
       {/each}
     </div>
 
-    {#if easiest}
-      <div class="ac-easy">
+    {#if complete}
+      <div class="ac-easy ac-done">
+        <AchMedal plat size={42} />
+        <div class="ac-et">
+          <small>Juego completado</small>
+          <b>Platino conseguido</b>
+          <span class="ac-ep">100 % · todos los logros</span>
+        </div>
+      </div>
+    {:else if easiest}
+      <div class="ac-easy" style="--c:var(--rar-{tierOf(easiest)})">
         <div class="ac-ico sm off">
           {#if easiest.iconGray ?? easiest.icon}<img src={easiest.iconGray ?? easiest.icon} alt="" />{:else}{@html lockSvg}{/if}
         </div>
         <div class="ac-et">
           <small>El más fácil que te falta</small>
-          <b>{easiest.displayName} · {fmtPct(easiest.rarityPct ?? 0)}</b>
+          <b>{easiest.displayName}</b>
+          <span class="ac-ep">{@html GLYPH.users}{fmtPct(easiest.rarityPct ?? 0)} de jugadores</span>
         </div>
       </div>
     {/if}
@@ -193,6 +204,7 @@
         Pendientes <small>{total - unlocked}</small>
       </button>
       <span class="ac-ord">De más raro a más común</span>
+      <span class="ac-cnt">{selected ? achState.selectedIdx + 1 : 0}/{filtered.length}</span>
     </nav>
 
     <div class="ac-list" bind:this={listEl}>
@@ -245,7 +257,7 @@
                 {#if !a.earned && !secret}<span class="ac-lk">{@html lockSvg}</span>{/if}
               </div>
               <div class="ac-tx">
-                <b>{secret ? 'Logro secreto' : a.displayName}</b>
+                <b>{secret ? 'Logro secreto' : a.displayName}{#if a.hidden && !a.earned && !secret}<span class="ac-rev">Secreto revelado</span>{/if}</b>
                 <span>{secret ? 'Pulsa X para ver la descripción.' : a.description}</span>
               </div>
               <div class="ac-rr">
@@ -253,13 +265,15 @@
                   <div class="ac-rt"><em>Progreso</em>{a.statCurrent ?? 0}/{a.statMax}</div>
                   <div class="ac-rb prog"><i style="width:{frac(a) * 100}%"></i></div>
                 {:else if typeof a.rarityPct === 'number'}
-                  <div class="ac-rt"><em>{TIERS[g.ti].k}</em>{fmtPct(a.rarityPct)}</div>
+                  <div class="ac-rt"><em>{TIERS[g.ti].k}</em><span class="ac-ppl">{@html GLYPH.users}{fmtPct(a.rarityPct)}</span></div>
                   <div class="ac-rb"><i style="width:{Math.max(3, a.rarityPct)}%"></i></div>
                 {:else}
                   <div class="ac-rt"><em class="nd">Sin rareza</em></div>
                 {/if}
               </div>
-              <div class="ac-dt" class:no={!a.earned}>{a.earned ? formatUnlockDate(a.unlockedAt) : 'Pendiente'}</div>
+              <div class="ac-dt">
+                {#if a.earned}<span class="ac-ok">{@html GLYPH.check}</span>{formatUnlockDate(a.unlockedAt)}{:else}<span class="ac-pend">Pendiente</span>{/if}
+              </div>
             </div>
           {/each}
         {/each}
@@ -462,9 +476,15 @@
     background: var(--c);
   }
   .ac-lc {
-    width: 40px;
-    text-align: right;
+    width: 52px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
     color: var(--ink-2);
+  }
+  .ac-lc.done {
+    color: var(--c);
   }
   .ac-easy {
     margin-top: auto;
@@ -473,8 +493,23 @@
     gap: var(--s-2);
     padding: 10px 12px;
     border-radius: var(--r-m);
-    background: var(--glass-in);
-    box-shadow: inset 0 0 0 1px var(--line);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--ink-3)) 12%, var(--glass-in)), var(--glass-in));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ink-3)) 28%, transparent);
+  }
+  .ac-easy.ac-done {
+    --c: var(--arc-azul);
+  }
+  .ac-done .ac-et small,
+  .ac-done .ac-ep {
+    color: color-mix(in srgb, var(--arc-azul) 75%, var(--ink));
+  }
+  .ac-ep {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--t-xs);
+    font-weight: 800;
+    color: var(--c, var(--ink-2));
   }
   .ac-et {
     min-width: 0;
@@ -517,6 +552,15 @@
     font-size: var(--t-s);
     font-weight: 700;
     color: var(--ink-2);
+  }
+  .ac-cnt {
+    padding: 4px 10px;
+    border-radius: var(--r-pill);
+    font-size: var(--t-s);
+    font-weight: 800;
+    color: var(--ink-2);
+    background: var(--glass-chip);
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   .ac-list {
     flex: 1;
@@ -627,8 +671,19 @@
     gap: 2px;
   }
   .ac-tx b {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: var(--t-m);
     font-weight: 800;
+  }
+  .ac-rev {
+    padding: 1px 8px;
+    border-radius: var(--r-pill);
+    font-size: var(--t-xs);
+    font-weight: 800;
+    color: var(--rar-0);
+    background: color-mix(in srgb, var(--rar-0) 13%, transparent);
   }
   .ac-row:not(.got) .ac-tx b {
     color: var(--ink-2);
@@ -661,6 +716,12 @@
   .ac-rt em.nd {
     color: var(--ink-3);
   }
+  .ac-ppl {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink-2);
+  }
   .ac-rb {
     height: 6px;
     border-radius: var(--r-pill);
@@ -677,14 +738,33 @@
     background: var(--f1, var(--acc));
   }
   .ac-dt {
-    width: 118px;
+    width: 150px;
     flex: none;
-    text-align: right;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
     font-size: var(--t-s);
     font-weight: 800;
   }
-  .ac-dt.no {
+  .ac-ok {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+  }
+  .ac-pend {
+    padding: 3px 10px;
+    border-radius: var(--r-pill);
+    font-size: var(--t-xs);
     color: var(--ink-3);
+    background: color-mix(in srgb, var(--ink-3) 14%, transparent);
   }
 
   .empty {

@@ -2,7 +2,7 @@
   // Vitrina global de logros: resumen de toda la biblioteca desde SQLite, agrupación estricta por categoría,
   // últimos desbloqueos y logros más raros. A abre la vitrina del juego; X abre su ficha.
   import { app } from '../lib/store.svelte';
-  import { ICON } from '../lib/icons';
+  import { ICON, GLYPH } from '../lib/icons';
   import { catIcon } from '../lib/chiptone';
   import { orderedPlatforms, sectionColor } from '../lib/sections';
   import { formatUnlockDate } from '../lib/achievements.svelte';
@@ -112,6 +112,12 @@
     for (const g of ov?.games ?? []) g.levels?.forEach(([got], i) => (out[i] += got));
     return out;
   });
+  /** Logros que existen por nivel de rareza en toda la biblioteca. */
+  const levelTot = $derived.by(() => {
+    const out = [0, 0, 0, 0, 0, 0];
+    for (const g of ov?.games ?? []) g.levels?.forEach(([, tot], i) => (out[i] += tot));
+    return out;
+  });
   /** Porcentaje de cada nivel dentro de lo conseguido de un juego, para la franja de colores bajo la portada. */
   function stripe(g: GameAchOverview): Array<[number, number]> {
     const got = (g.levels ?? []).map(([n]) => n);
@@ -133,20 +139,25 @@
     <div class="face ah-mface">
       <div class="ah-msum">
         <span class="ah-lbl">{@html ICON.trophy}Tu medallero</span>
-        <b class="ah-big">{(ov?.totalUnlocked ?? 0).toLocaleString('es-ES')}<small>de {(ov?.totalAchievements ?? 0).toLocaleString('es-ES')} · {pctTotal} %</small></b>
+        <b class="ah-big">{(ov?.totalUnlocked ?? 0).toLocaleString('es-ES')}<small>de {(ov?.totalAchievements ?? 0).toLocaleString('es-ES')}</small><span class="ah-pct">{pctTotal} %</span></b>
+        <span class="ah-tbar"><i style="width:{pctTotal}%"></i></span>
         <span class="ah-mline">{gamesCount} {gamesCount === 1 ? 'juego' : 'juegos'} con logros</span>
         <span class="ah-mline">
-          {#if ov?.completedGames}<AchMedal plat size={18} />{ov.completedGames} {ov.completedGames === 1 ? 'platino' : 'platinos'} ·{/if}
           {ov?.rareUnlocked ?? 0} muy raros
+          {#if ov?.completedGames}<span class="ah-platn"><AchMedal plat size={17} />{ov.completedGames} {ov.completedGames === 1 ? 'platino' : 'platinos'}</span>{/if}
         </span>
         {#if levelGot[5]}<span class="ah-mline soft">{levelGot[5]} sin dato de rareza</span>{/if}
       </div>
       {#each TIER_PLURAL as name, i (i)}
         <div class="ah-med" style="--c:var(--rar-{i})">
-          <AchMedal level={i} size={54} dim={!levelGot[i]} />
+          <AchMedal level={i} size={38} dim={!levelGot[i]} />
           <b>{levelGot[i].toLocaleString('es-ES')}</b>
           <span>{name}</span>
           <em>{TIER_RANGE[i]}</em>
+          <span class="ah-mp">
+            <span class="ah-mbar"><i style="width:{levelTot[i] ? (levelGot[i] / levelTot[i]) * 100 : 0}%"></i></span>
+            <small class:done={levelTot[i] > 0 && levelGot[i] === levelTot[i]}>{#if levelTot[i] > 0 && levelGot[i] === levelTot[i]}{@html GLYPH.check}{/if}{levelGot[i]}/{levelTot[i]}</small>
+          </span>
         </div>
       {/each}
     </div>
@@ -274,7 +285,7 @@
                     <div class="ah-atitle">
                       <b>{entry.item.displayName}</b>
                       {#if typeof entry.item.pct === 'number'}
-                        <span class="ah-tier" style="--tc:var(--rar-{tier})"><AchMedal level={tier} size={13} />{fmtPct(entry.item.pct)}</span>
+                        <span class="ah-tier" style="--tc:var(--rar-{tier})"><AchMedal level={tier} size={15} />{TIER_NAME[tier]}<span class="ah-ppl">{@html GLYPH.users}{fmtPct(entry.item.pct)}</span></span>
                       {/if}
                     </div>
                     {#if entry.item.description}
@@ -377,15 +388,15 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    padding: 0 6px 10px;
+    padding: 6px 12px 9px;
     background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--c) 16%, transparent));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 24%, transparent);
   }
   .ah-med b {
-    font-size: 34px;
+    font-size: 28px;
     font-weight: 800;
     line-height: 1;
-    margin-top: 4px;
+    margin-top: 1px;
     color: var(--c);
   }
   .ah-med span {
@@ -399,6 +410,70 @@
     font-size: var(--t-xs);
     font-weight: 700;
     color: var(--ink-2);
+  }
+  .ah-pct {
+    margin-left: 10px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    vertical-align: middle;
+    font-size: var(--t-s);
+    font-weight: 800;
+    color: var(--rar-0);
+    background: color-mix(in srgb, var(--rar-0) 14%, transparent);
+  }
+  .ah-tbar,
+  .ah-mbar {
+    display: block;
+    height: 6px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--ink-3) 22%, transparent);
+    overflow: hidden;
+  }
+  .ah-tbar {
+    margin: 2px 0 6px;
+  }
+  .ah-tbar i,
+  .ah-mbar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+  }
+  .ah-tbar i {
+    background: linear-gradient(90deg, var(--rar-0), var(--rar-1), var(--rar-2), var(--rar-3), var(--rar-4));
+  }
+  .ah-mbar i {
+    background: var(--c);
+  }
+  .ah-platn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 4px;
+    padding: 2px 8px 2px 5px;
+    border-radius: 99px;
+    color: color-mix(in srgb, var(--arc-azul) 75%, var(--ink));
+    background: color-mix(in srgb, var(--arc-azul) 13%, transparent);
+  }
+  .ah-mp {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    align-self: stretch;
+    margin-top: 5px;
+  }
+  .ah-mbar {
+    flex: 1;
+  }
+  .ah-mp small {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--t-xs);
+    font-weight: 800;
+    color: var(--ink-2);
+  }
+  .ah-mp small.done {
+    color: var(--c);
   }
   .ah-bar {
     position: absolute;
@@ -659,6 +734,13 @@
     color: var(--tc);
     background: var(--glass-chip);
     box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tc) 45%, transparent);
+  }
+  .ah-ppl {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 4px;
+    color: var(--ink-2);
   }
   .ah-adesc {
     font-size: var(--t-s);

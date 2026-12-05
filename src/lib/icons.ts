@@ -82,6 +82,7 @@ const inl = (d: string, fill = false) =>
 export const GLYPH = {
   close: inl('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
   check: inl('<path d="M5 12.5l4.5 4.5 9.5-10"/>'),
+  users: inl('<circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20c.8-3.2 3.1-5 6.5-5s5.7 1.8 6.5 5M16 4.5a3.2 3.2 0 0 1 0 6.2M17.8 15c1.8.6 3.1 2.1 3.7 5"/>'),
   star: inl('<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.55 1.3 6.55L12 17.25 6.1 20.5l1.3-6.55L2.5 9.4l6.6-.8z"/>', true),
   heart: inl('<path d="M12 21s-8.5-5.2-8.5-11.2A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8.5 2.8C20.5 15.8 12 21 12 21z"/>', true),
   note: inl('<path d="M9.5 18V5.5l9.5-2V16"/><circle cx="7" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
