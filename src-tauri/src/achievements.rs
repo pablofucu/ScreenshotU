@@ -304,6 +304,7 @@ pub async fn achievements_overview(app: AppHandle) -> Result<AchievementsOvervie
         let total_achievements = games.iter().map(|g| g.total).sum();
         let completed_games = games.iter().filter(|g| g.total > 0 && g.unlocked >= g.total).count();
         let rare_unlocked = games.iter().map(|g| g.rare_unlocked).sum();
+        refresh_rarity_many_in_background(&app, games.iter().map(|g| g.app_id.clone()).collect());
 
         let mut recent = Vec::new();
         for u in raw.recent {
@@ -372,60 +373,90 @@ fn now_secs() -> i64 {
 /// aparte (sin bloquear el comando) y la guarda en `ach_rarity`. Sin red o con error se conserva la cache anterior.
 /// Al llegar datos nuevos emite `achievements-rarity-updated` con `{ appId }`.
 fn refresh_rarity_in_background(app: &AppHandle, app_id: &str) {
-    if app_id.is_empty() || !app_id.bytes().all(|b| b.is_ascii_digit()) {
-        return;
-    }
-    let Ok(id) = app_id.parse::<i64>() else { return };
-    let now = now_secs();
-    let state = app.state::<AppState>();
-    if !state.db.with(|c| core::rarity_is_stale(c, id, now)) {
-        return;
-    }
-    if RARITY_FAILED.lock().unwrap().iter().any(|(a, t)| a == app_id && now - *t < RARITY_RETRY_SECS) {
-        return;
-    }
-    {
-        let mut busy = RARITY_BUSY.lock().unwrap();
-        if busy.iter().any(|a| a == app_id) {
-            return;
-        }
-        busy.push(app_id.to_string());
-    }
+    let Some(id) = claim_rarity(app, app_id) else { return };
     let (app, app_id) = (app.clone(), app_id.to_string());
     std::thread::spawn(move || {
-        let outcome = fetch_rarity(&app_id);
-        let state = app.state::<AppState>();
-        match outcome {
-            Ok(entries) => {
-                let saved = state.db.with(|c| core::rarity_store(c, id, &entries, now_secs()));
-                match saved {
-                    Ok(()) if !entries.is_empty() => {
-                        let _ = app.emit("achievements-rarity-updated", serde_json::json!({ "appId": app_id }));
-                    }
-                    Ok(()) => {}
-                    Err(e) => eprintln!("[logros] no se pudo guardar la rareza de {app_id}: {e}"),
-                }
-            }
-            Err(e) => {
-                eprintln!("[logros] rareza de {app_id} no disponible: {e}");
-                let mut failed = RARITY_FAILED.lock().unwrap();
-                failed.retain(|(a, _)| a != &app_id);
-                failed.push((app_id.clone(), now_secs()));
-            }
+        if fetch_and_store_rarity(&app, &app_id, id) {
+            let _ = app.emit("achievements-rarity-updated", serde_json::json!({ "appId": app_id }));
         }
-        RARITY_BUSY.lock().unwrap().retain(|a| a != &app_id);
     });
 }
 
-/// Descarga los porcentajes globales. Un 4xx (juego sin logros o desconocido) cuenta como "sin datos" correcto;
-/// el resto de fallos (sin red, 5xx, JSON roto) se devuelven como error para conservar la cache.
+/// Lo mismo para varios juegos a la vez (el centro de logros): un solo hilo los pide uno tras otro y avisa una
+/// vez al final, con `appId` nulo, si alguno trajo datos.
+fn refresh_rarity_many_in_background(app: &AppHandle, app_ids: Vec<String>) {
+    let claimed: Vec<(String, i64)> =
+        app_ids.into_iter().filter_map(|a| claim_rarity(app, &a).map(|id| (a, id))).collect();
+    if claimed.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut any = false;
+        for (app_id, id) in &claimed {
+            any |= fetch_and_store_rarity(&app, app_id, *id);
+        }
+        if any {
+            let _ = app.emit("achievements-rarity-updated", serde_json::json!({ "appId": null }));
+        }
+    });
+}
+
+/// Si hay que pedir la rareza de este juego (caducada, sin fallo reciente y nadie pidiendola ya), lo marca como
+/// en curso y devuelve su AppID numerico.
+fn claim_rarity(app: &AppHandle, app_id: &str) -> Option<i64> {
+    if app_id.is_empty() || !app_id.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let id = app_id.parse::<i64>().ok()?;
+    let now = now_secs();
+    let state = app.state::<AppState>();
+    if !state.db.with(|c| core::rarity_is_stale(c, id, now)) {
+        return None;
+    }
+    if RARITY_FAILED.lock().unwrap().iter().any(|(a, t)| a == app_id && now - *t < RARITY_RETRY_SECS) {
+        return None;
+    }
+    let mut busy = RARITY_BUSY.lock().unwrap();
+    if busy.iter().any(|a| a == app_id) {
+        return None;
+    }
+    busy.push(app_id.to_string());
+    Some(id)
+}
+
+/// Pide y guarda la rareza de un juego ya reclamado con [`claim_rarity`] y lo suelta. `true` si llegaron datos.
+fn fetch_and_store_rarity(app: &AppHandle, app_id: &str, id: i64) -> bool {
+    let outcome = fetch_rarity(app_id);
+    let state = app.state::<AppState>();
+    let mut got = false;
+    match outcome {
+        Ok(entries) => match state.db.with(|c| core::rarity_store(c, id, &entries, now_secs())) {
+            Ok(()) => got = !entries.is_empty(),
+            Err(e) => eprintln!("[logros] no se pudo guardar la rareza de {app_id}: {e}"),
+        },
+        Err(e) => {
+            eprintln!("[logros] rareza de {app_id} no disponible: {e}");
+            let mut failed = RARITY_FAILED.lock().unwrap();
+            failed.retain(|(a, _)| a != app_id);
+            failed.push((app_id.to_string(), now_secs()));
+        }
+    }
+    RARITY_BUSY.lock().unwrap().retain(|a| a != app_id);
+    got
+}
+
+/// Descarga los porcentajes globales. Steam renombro el metodo en 2026 (`...ForGame` ya da 404 «method not
+/// found»); el nuevo es `...ForApp`, con la misma respuesta. Un 400/403 (juego sin logros o desconocido) cuenta como
+/// "sin datos" correcto; el 404 (metodo desaparecido), el 429 y el resto de fallos (sin red, 5xx, JSON roto) se
+/// devuelven como error para conservar la cache y no marcar el juego como consultado.
 fn fetch_rarity(app_id: &str) -> Result<Vec<(String, f32)>, String> {
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(5))
         .timeout(Duration::from_secs(15))
         .build();
     let url = format!(
-        "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForGame/v2/?gameid={app_id}"
+        "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={app_id}"
     );
     match agent.get(&url).call() {
         Ok(resp) => {
@@ -434,7 +465,7 @@ fn fetch_rarity(app_id: &str) -> Result<Vec<(String, f32)>, String> {
                 .map_err(|e| e.to_string())?;
             core::parse_rarity_json(&body).map_err(|e| e.to_string())
         }
-        Err(ureq::Error::Status(code, _)) if (400..500).contains(&code) && code != 429 => Ok(Vec::new()),
+        Err(ureq::Error::Status(code, _)) if (400..500).contains(&code) && code != 404 && code != 429 => Ok(Vec::new()),
         Err(e) => Err(e.to_string()),
     }
 }

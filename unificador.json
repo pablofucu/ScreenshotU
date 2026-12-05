@@ -7201,6 +7201,154 @@
           ]
         }
       ]
+    },
+    {
+      "key": "LRE",
+      "name": "Logros: rarezas e interfaz",
+      "goal": "Que las rarezas de Steam vuelvan a llegar y la pantalla de logros se vea mejor",
+      "icon": "",
+      "color": 3,
+      "created": "2026-12-05T16:30:43+01:00",
+      "by": "claude",
+      "next_id": 8,
+      "phases": [
+        {
+          "name": "Rarezas de Steam",
+          "icon": "",
+          "steps": [
+            {
+              "id": "LRE-1",
+              "title": "Usar la dirección nueva de Steam",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T16:30:46+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T16:31:10+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "fetch_rarity usa GetGlobalAchievementPercentagesForApp (Steam renombró el método: ForGame da 404 'method not found'); un 404 ya no cuenta como 'sin datos'. Comprobado con curl: ForApp devuelve los porcentajes de Portal 2 con el mismo formato"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-05T16:31:10+01:00",
+              "result": "fetch_rarity usa GetGlobalAchievementPercentagesForApp (Steam renombró el método: ForGame da 404 'method not found'); un 404 ya no cuenta como 'sin datos'. Comprobado con curl: ForApp devuelve los porcentajes de Portal 2 con el mismo formato"
+            },
+            {
+              "id": "LRE-2",
+              "title": "Volver a pedir los juegos que se quedaron sin rareza",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T16:31:10+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T16:33:58+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Migración 21: borra de ach_rarity_fetch los juegos marcados como consultados sin datos (en la base real eran los 2 juegos con logros, 2552440 y 4012810). Prueba migration_21_forgets_empty_rarity_fetches"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-05T16:33:58+01:00",
+              "result": "Migración 21: borra de ach_rarity_fetch los juegos marcados como consultados sin datos (en la base real eran los 2 juegos con logros, 2552440 y 4012810). Prueba migration_21_forgets_empty_rarity_fetches"
+            },
+            {
+              "id": "LRE-3",
+              "title": "Pedir rarezas desde el centro de logros",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T16:33:59+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T16:33:59+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "achievements_overview pide en un solo hilo la rareza caducada de todos los juegos y avisa al final; el controlador relee el resumen si la vitrina sigue abierta (onRarityUpdated)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-05T16:33:59+01:00",
+              "result": "achievements_overview pide en un solo hilo la rareza caducada de todos los juegos y avisa al final; el controlador relee el resumen si la vitrina sigue abierta (onRarityUpdated)"
+            },
+            {
+              "id": "LRE-4",
+              "title": "Probar la caché y la migración",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T16:33:59+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T16:33:59+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "cargo test -p visor-core 358 ok, cargo check sin avisos, npm run check 0 errores; curl a ForApp con los AppID de la biblioteca devuelve porcentajes"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-05T16:33:59+01:00",
+              "result": "cargo test -p visor-core 358 ok, cargo check sin avisos, npm run check 0 errores; curl a ForApp con los AppID de la biblioteca devuelve porcentajes"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-05T16:33:59+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz",
+          "icon": "",
+          "steps": [
+            {
+              "id": "LRE-5",
+              "title": "Revisar la interfaz actual de logros",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "investigar"
+            },
+            {
+              "id": "LRE-6",
+              "title": "Maquetas de la nueva interfaz",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "LRE-7",
+              "title": "Aplicar la maqueta elegida",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -8407,6 +8555,13 @@
       "by": "claude",
       "at": "2026-12-05T02:13:39+01:00",
       "ref": "CDS/Reconocimiento"
+    },
+    {
+      "text": "Logros: rarezas e interfaz: Rarezas de Steam",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-05T16:33:59+01:00",
+      "ref": "LRE/Rarezas de Steam"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

@@ -287,6 +287,9 @@ pub const MIGRATIONS: &[&str] = &[
     "ALTER TABLE devices ADD COLUMN apollo_id TEXT;",
     // 20: capturas del album de Nintendo Switch Online ya traidas (rama ÁDN).
     crate::nintendo::album::SCHEMA,
+    // 21: Steam renombro el metodo de rareza y la app guardo como "consultados sin datos" los juegos que pidio con
+    // la direccion vieja (404). Se olvidan esas marcas vacias para que se vuelvan a pedir con la nueva.
+    "DELETE FROM ach_rarity_fetch WHERE app_id NOT IN (SELECT DISTINCT app_id FROM ach_rarity);",
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -557,6 +560,34 @@ mod tests {
     }
 
     #[test]
+    fn migration_21_forgets_empty_rarity_fetches() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..20]).unwrap();
+            c.execute_batch(
+                "INSERT INTO ach_rarity (app_id, api_name, pct, fetched_at) VALUES (10, 'A', 3.5, 1);
+                 INSERT INTO ach_rarity_fetch (app_id, fetched_at) VALUES (10, 1), (20, 1);",
+            )
+            .unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        db.with(|c| {
+            assert_eq!(latest_version(), 21);
+            let ids: Vec<i64> = c
+                .prepare("SELECT app_id FROM ach_rarity_fetch ORDER BY app_id")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect();
+            assert_eq!(ids, vec![10], "solo se olvida el juego consultado sin datos");
+            assert_eq!(c.query_row::<i64, _, _>("SELECT count(*) FROM ach_rarity", [], |r| r.get(0)).unwrap(), 1);
+        });
+    }
+
+    #[test]
     fn migration_16_adds_devices_keeping_sessions() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("visor.db");
@@ -612,7 +643,7 @@ mod tests {
         let db = Db::open_path(&p).unwrap();
         db.with(|c| {
             assert_eq!(c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0)).unwrap(), latest_version());
-            assert_eq!(latest_version(), 20);
+            assert!(latest_version() >= 20);
             assert_eq!(c.query_row::<i64, _, _>("SELECT count(*) FROM switch_titles", [], |r| r.get(0)).unwrap(), 1);
             assert!(crate::nintendo::album::seen_ids(c).unwrap().is_empty());
         });

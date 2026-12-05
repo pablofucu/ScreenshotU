@@ -125,11 +125,18 @@ export async function setCardVariant(gameId: string, variant: number) {
 // La rareza de Steam llega en segundo plano: cuando el backend la guarda, se vuelve a leer la lista
 // abierta sin tocar la selección.
 let rarityListening = false;
+const rarityHooks: Array<() => void> = [];
+/** Avisa cuando llega rareza nueva de Steam (el centro de logros la usa para releer su resumen). */
+export function onRarityUpdated(cb: () => void) {
+  rarityHooks.push(cb);
+  void listenRarity();
+}
 async function listenRarity() {
   if (rarityListening || !IS_TAURI) return;
   rarityListening = true;
   const { listen } = await import('./ipc');
   void listen('achievements-rarity-updated', async () => {
+    for (const cb of rarityHooks) cb();
     const gameId = achState.gameId;
     if (!gameId || !achState.list.length) return;
     try {

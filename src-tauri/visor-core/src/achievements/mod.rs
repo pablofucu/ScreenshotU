@@ -659,7 +659,7 @@ pub fn rarity_tier_for(pct: f32) -> u8 {
     }
 }
 
-/// Lee la respuesta de `GetGlobalAchievementPercentagesForGame`: pares (nombre API, porcentaje).
+/// Lee la respuesta de `GetGlobalAchievementPercentagesForApp` (antes `...ForGame`): pares (nombre API, porcentaje).
 /// `percent` puede venir como numero o como texto.
 pub fn parse_rarity_json(text: &str) -> Result<Vec<(String, f32)>> {
     let v: serde_json::Value = serde_json::from_str(text).context("JSON de rareza invalido")?;

@@ -15,6 +15,7 @@
 | Estadísticas legibles (EL) | sin plan (rama EL en Unificador) | 4-dic: barras de Semana enteras (chocaba el nombre de clase `.sw`), Terminados con carátulas de un solo tamaño, flechas táctiles de semana y categoría que funcionan | Verlo con la biblioteca real en el PC y en la tablet |
 | Revisión general (RGD) | [planes/revision-general.md](planes/revision-general.md) | 4-dic: revisión por código y en el navegador; arreglados el menú sobre el juego (cerrar, captura, deshacer), visor con captura rota, textos del Catálogo, fechas con año, Terminados sin portada, Tu año y Logros | Segunda tanda hecha el mismo día (cabecera del Catálogo, Terminados, Días, Tu año, hook, Nintendo, tokens). Falta verlo en la tele y archivar el plan |
 | Transiciones desde cero (TDP) | [planes/transiciones.md](planes/transiciones.md) | 5-dic: diagnóstico del parpadeo (fundido de contenedores con cristal, `clip-path` del fantasma, dos pantallas a la vez) y tres maquetas con el motor nuevo en [maquetas/transiciones/](maquetas/transiciones/). Sustituye a «Animaciones nuevas» (Cristal y Burbuja) | Elegir maqueta (P-28, TDP-2), mejor probándolas en la tele; después, el motor nuevo en la app |
+| Logros: rarezas e interfaz (LRE) | sin plan aún (rama LRE en Unificador) | 5-dic: rarezas de Steam arregladas (Steam renombró el método a `GetGlobalAchievementPercentagesForApp`; migración 21 vuelve a pedir los juegos marcados sin datos; el centro de logros pide las que faltan) | Revisar la interfaz de logros y hacer maquetas |
 
 ## Siguiente (empezados, con trabajo pendiente)
 

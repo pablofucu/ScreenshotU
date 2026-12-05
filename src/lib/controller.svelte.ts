@@ -40,7 +40,7 @@ import { libraryCmd, loadLibraryInfo, openLibrary } from './library.svelte';
 import { addCollCmd, collCmd, collFirst, openCollShots, collFormCmd, collKey, collTab, collValid, loadCollections, openAddColl, openCollForm, pickerCmd, resetColl, setCollFocus } from './coleccion.svelte';
 import { makeMoved } from './pointer';
 import { openRelease, rel, releaseCmd } from './release.svelte';
-import { achievementsCmd, cycleCardVariant, openAchievementsModal } from './achievements.svelte';
+import { achievementsCmd, cycleCardVariant, onRarityUpdated, openAchievementsModal } from './achievements.svelte';
 import { autoListConsole, buildBoard, checkStalled, listCmd, listFirst, listHas, listReveal, listTab, onLaunched, togglePin, openStatusBar, resetList, stalledCmd, statusBarCmd } from './milista.svelte';
 
 export const GRID_VIEW_H = 480;
@@ -1329,7 +1329,13 @@ export function openFavs() {
 }
 
 let achOvSeq = 0;
+let achOvRarityHook = false;
 export async function refreshAchievementsOverview() {
+  // El resumen pide en segundo plano la rareza que falta; al llegar se relee si la vitrina sigue abierta.
+  if (!achOvRarityHook) {
+    achOvRarityHook = true;
+    onRarityUpdated(() => { if (app.view === 'achievements') void refreshAchievementsOverview(); });
+  }
   const seq = ++achOvSeq;
   app.achOverviewLoading = true;
   try {
