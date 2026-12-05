@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ajustes · Propuesta B · Con vista previa</title><style>
+:root{--ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.20);--glass-in:rgba(255,255,255,.58);--chip:rgba(255,255,255,.84);
+--r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--round:"M PLUS Rounded 1c","Nunito","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+--eb:cubic-bezier(.34,1.32,.64,1)}
+*{box-sizing:border-box}
+body{margin:0;background:#e9ecf2;font-family:var(--round);color:var(--ink)}
+.page{max-width:1320px;margin:0 auto;padding:24px 16px 48px}
+.page>h1{font-size:28px;font-weight:800;margin:0 0 6px}
+.page>.lead{color:var(--ink-2);margin:0 0 8px;max-width:940px;font-weight:500;line-height:1.45}
+.page>.lead b{color:var(--ink)}
+.shot>h2{font-size:15px;font-weight:800;color:var(--ink-2);margin:26px 0 10px;letter-spacing:.02em}
+.frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(40,50,80,.20)}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;
+ background:radial-gradient(620px 420px at 10% 14%,#f8d9e8 0,transparent 70%),radial-gradient(720px 520px at 90% 8%,#ddd6fb 0,transparent 70%),radial-gradient(820px 520px at 58% 105%,#d4ebfb 0,transparent 70%),#f2f3f8}
+.scrimbg{position:absolute;inset:0;background:rgba(242,243,248,.35);backdrop-filter:blur(2px)}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.80),rgba(255,255,255,.46) 55%,rgba(232,238,248,.38));border-radius:var(--r-l);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.65),0 10px 30px rgba(60,70,100,.14)}
+.gin{background:var(--glass-in);border-radius:var(--r-m);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px var(--line)}
+.top{position:absolute;left:28px;right:28px;top:14px;height:48px;display:flex;align-items:center;gap:14px}
+.ava{width:44px;height:44px;border-radius:12px;background:linear-gradient(160deg,#c9b8f5,#9a86e0);display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.ava svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2}
+.crumb{height:42px;padding:0 20px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.crumb .sep{color:var(--ink-3)} .crumb b{color:var(--a2)}
+.clock{margin-left:auto;font-weight:800;font-size:20px} .clock small{font-size:13px;color:var(--ink-2);margin-right:6px}
+.band{position:absolute;right:24px;bottom:14px;display:flex;gap:10px}
+.hint{height:40px;padding:0 16px 0 7px;border-radius:999px;background:var(--chip);display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;box-shadow:inset 0 0 0 1px var(--line),0 3px 10px rgba(60,70,100,.10)}
+.k{min-width:26px;height:26px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;color:#fff}
+.k.a{background:#27a043}.k.b{background:#e0364c}.k.x{background:#2c8be0}.k.y{background:#e8a800}.k.n{background:#3a414e;border-radius:8px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sq{width:var(--s,32px);height:var(--s,32px);border-radius:calc(var(--s,32px)*.3);display:grid;place-items:center;flex:none;
+ background:linear-gradient(150deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(0,0,0,.10),0 3px 8px rgba(40,50,80,.16)}
+.sq svg.i{width:58%;height:58%;stroke:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+/* Controles */
+.sw{width:48px;height:28px;border-radius:99px;background:rgba(95,110,135,.24);position:relative;flex:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.14)}
+.sw i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.28)}
+.sw.on{background:linear-gradient(135deg,var(--a1),var(--a2))} .sw.on i{left:23px}
+.sw small{position:absolute;right:-34px;top:5px;font-size:13px;font-weight:800;color:var(--ink-2)}
+.step{display:flex;align-items:center;gap:4px;font-weight:700;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.step svg.i{width:18px;height:18px;color:var(--ink-3)}
+.f .step{color:var(--ink)} .f .step svg.i{color:var(--a2);stroke-width:2.6}
+.go{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.go svg.i{width:18px;height:18px;color:var(--ink-3)}
+.act{height:32px;padding:0 14px 0 10px;border-radius:999px;background:var(--chip);display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;color:var(--a2);box-shadow:inset 0 0 0 1px var(--line),0 2px 6px rgba(60,70,100,.08);white-space:nowrap}
+.act svg.i{width:18px;height:18px}
+.act.main{background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;box-shadow:0 3px 10px rgba(60,70,100,.18)}
+.act.danger{color:#d02d44}
+.seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(95,110,135,.12)}
+.seg span{height:28px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:5px;font-weight:800;font-size:14px;color:var(--ink-2)}
+.seg span svg.i{width:16px;height:16px}
+.seg span.on{background:#fff;color:var(--a2);box-shadow:0 2px 6px rgba(60,70,100,.16)}
+.dots{display:flex;gap:5px}.dots i{width:7px;height:7px;border-radius:50%;background:rgba(95,110,135,.25)}.dots i.on{background:var(--a2);width:18px;border-radius:99px}
+.grp{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:14px 6px 6px}
+.grp:after{content:'';flex:1;height:1px;background:var(--line)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(180deg,rgba(246,247,251,0),rgba(246,247,251,.96));pointer-events:none;border-radius:0 0 var(--r-l) var(--r-l)}
+.scroll{position:absolute;right:10px;top:70px;bottom:20px;width:5px;border-radius:99px;background:rgba(95,110,135,.14)}
+.scroll i{position:absolute;left:0;right:0;border-radius:99px;background:linear-gradient(180deg,var(--a1),var(--a2))}
+
+.rail{position:absolute;left:28px;top:76px;bottom:70px;width:104px;padding:12px 8px;display:flex;flex-direction:column;gap:4px}
+.ri{height:64px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:800;color:var(--ink-2)}
+.ri .sq{--s:32px}
+.ri.on{background:rgba(255,255,255,.92);color:var(--ink);box-shadow:inset 0 0 0 2px var(--a2),0 6px 14px rgba(60,70,100,.14)}
+.ri:not(.on) .sq{filter:saturate(.75);opacity:.85}
+.list{position:absolute;left:146px;top:76px;bottom:70px;width:560px;padding:18px 22px 0 18px;overflow:hidden}
+.lh{display:flex;align-items:baseline;gap:10px;margin:0 4px 4px}.lh h3{margin:0;font-size:28px;font-weight:800}.lh small{font-size:15px;font-weight:700;color:var(--ink-2)}
+.row{height:54px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:16px;margin-bottom:2px}
+.row>svg.i{color:var(--ink-3)}
+.row .tx{flex:1;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.f{background:rgba(255,255,255,.95);box-shadow:0 0 0 3px var(--a2),0 10px 24px color-mix(in srgb,var(--a2) 30%,transparent);transform:scale(1.02)}
+.row.f>svg.i{color:var(--a2)}
+.prev{position:absolute;left:720px;right:28px;top:76px;bottom:70px;padding:18px 20px;display:flex;flex-direction:column}
+.pl{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);display:flex;align-items:center;gap:8px}
+.pl i{width:8px;height:8px;border-radius:50%;background:#2fa84a;box-shadow:0 0 0 3px rgba(47,168,74,.2)}
+.stagebox{margin:10px 0 14px;height:262px;border-radius:20px;position:relative;overflow:hidden;
+ background:radial-gradient(260px 180px at 20% 10%,#fbe3ee,transparent 70%),radial-gradient(300px 200px at 90% 100%,#dcecfb,transparent 70%),#f4f5f9;box-shadow:inset 0 0 0 1px var(--line)}
+.pt{font-size:20px;font-weight:800;margin:0 0 6px}
+.pv{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.pv .step{font-size:17px}
+.pd{font-size:15px;font-weight:500;color:var(--ink-2);line-height:1.4;margin:0}
+.pd b{color:var(--ink)}
+.pfoot{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+.tag{height:28px;padding:0 12px;border-radius:999px;background:var(--chip);display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.tag svg.i{width:15px;height:15px}
+/* miniatura de la ficha con la tarjeta de logros */
+.mini{position:absolute;inset:18px;border-radius:14px;background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 6px 18px rgba(60,70,100,.12)}
+.mhero{position:absolute;left:12px;top:12px;width:300px;height:138px;border-radius:12px;background:linear-gradient(170deg,#9ab2b8,#2f3c52);overflow:hidden}
+.mhero b{position:absolute;left:12px;bottom:10px;color:#fff;font-size:17px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.mach{position:absolute;right:12px;top:12px;width:120px;height:138px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:0 0 0 3px #f2b01a,0 8px 20px rgba(242,176,26,.35);display:flex;flex-direction:column;align-items:center;padding:10px 8px 8px}
+.mach small{font-size:11px;font-weight:800;color:var(--ink-2);letter-spacing:.04em}
+.mach .last{margin-top:auto;width:100%;height:30px;border-radius:8px;background:#f6f0ff;display:flex;align-items:center;gap:6px;padding:0 6px;font-size:11px;font-weight:800}
+.mach .last i{width:18px;height:18px;border-radius:5px;background:linear-gradient(150deg,#ff8a98,#d8304a);flex:none}
+.mrowb{position:absolute;left:12px;right:12px;bottom:12px;height:60px;display:flex;gap:8px}
+.mrowb span{flex:1;border-radius:10px;background:rgba(255,255,255,.8);box-shadow:inset 0 0 0 1px var(--line)}
+.mrowb span:first-child{flex:1.6;background:linear-gradient(135deg,#6a8cf0,#3a5ad8)}
+.vrs{position:absolute;left:0;right:0;bottom:-2px;display:flex;justify-content:center;gap:8px}
+.ghost{position:absolute;top:60px;width:70px;height:130px;border-radius:12px;background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px var(--line);opacity:.55}
+</style></head><body><div class="page">
+<h1>Propuesta B · Con vista previa</h1><p class="lead">Tres columnas. A la izquierda, un <b>riel de secciones</b> con icono y nombre. En medio, la lista con los mismos controles que A. A la derecha, una <b>vista previa en vivo</b> del ajuste enfocado: los de aspecto se ven en una miniatura de la pantalla que cambian (al pulsar ‹ › cambia al momento) y los atajos se dibujan sobre el mando. Debajo va la explicación completa. Los ajustes sin nada que enseñar muestran solo la explicación y su estado.</p>
+<section class="shot"><h2>Apariencia, con el foco en «Diseño de logros en la ficha»</h2><div class="frame"><div class="stage" id="s1"></div></div></section><section class="shot"><h2>Mando, con el foco en «Cambiar audio con el mando»</h2><div class="frame"><div class="stage" id="s2"></div></div></section>
+</div><script>
+const P={sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+palette:'M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
+pad:'M6 8h12a4 4 0 0 1 4 4l-1 4a3 3 0 0 1-5 1.5L14.5 16h-5L8 17.5A3 3 0 0 1 3 16l-1-4a4 4 0 0 1 4-4zM7 11v3M5.5 12.5h3M16 11.5h.01M18 13.5h.01',
+wifi:'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',
+folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+console:'M9 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h3zM15 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-3zM9 3h6v18H9M6 8h.01M18 15h.01',
+info:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v6M12 7.5h.01',
+search:'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-4-4',
+chR:'M9 6l6 6-6 6',chL:'M15 6l-6 6 6 6',
+refresh:'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',plus:'M12 5v14M5 12h14',
+eyeoff:'M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6a9.6 9.6 0 0 0 5.4-1.6',
+eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+save:'M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v5h8V3M7 21v-7h10v7',
+shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+vol:'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
+monitor:'M3 5h18v11H3zM8 20h8M12 16v4',image:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 8.5h.01',
+spark:'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+trophy:'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8',
+grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',sort:'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
+sun:'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+moon:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',cloud:'M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1 0 8M12 12v8M9 17l3 3 3-3',
+key:'M4 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 11l9 9M16 16l2-2M18 18l2-2',kbd:'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+mouse:'M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 7v3',camera:'M4 7h3l2-3h6l2 3h3v12H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
+rumble:'M8 4h8v16H8zM4 8v8M20 8v8',clock:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+user:'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c1-4 4-6 8-6s7 2 8 6',check:'M5 12l5 5 9-10',tablet:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2'};
+const I=(k,c='i')=>`<svg viewBox="0 0 24 24" class="${c}"><path d="${P[k]}"/></svg>`;
+const SECS=[{n:'General',c:['#ff8a98','#e8384f'],i:'sliders'},{n:'Apariencia',c:['#ffb46a','#f27a1a'],i:'palette'},{n:'Mando',c:['#ffd56a','#e09a00'],i:'pad'},
+{n:'Conexiones',c:['#86e0a0','#2fa84a'],i:'wifi'},{n:'Biblioteca',c:['#6ad6e2','#1898b0'],i:'folder'},{n:'Mi lista',c:['#86c4ff','#2c7fe0'],i:'list'},
+{n:'Nintendo',c:['#b0a8ff','#6a5ae0'],i:'console'},{n:'Acerca de',c:['#dca8f5','#9a4bd8'],i:'info'}];
+const sq=(s,size)=>`<span class="sq" style="--s:${size||32}px;--c1:${s.c[0]};--c2:${s.c[1]}">${I(s.i)}</span>`;
+const sw=(on)=>`<span class="sw ${on?'on':''}"><i></i></span>`;
+const step=(v)=>`<span class="step">${I('chL')}<span>${v}</span>${I('chR')}</span>`;
+const go=(v)=>`<span class="go">${v?`<span>${v}</span>`:''}${I('chR')}</span>`;
+const act=(l,ic,cls='')=>`<span class="act ${cls}">${ic?I(ic):''}${l}</span>`;
+const seg=(opts,on)=>`<span class="seg">${opts.map((o,k)=>`<span class="${k===on?'on':''}">${o[1]?I(o[1]):''}${o[0]}</span>`).join('')}</span>`;
+const dots=(n,on)=>`<span class="dots">${Array.from({length:n},(_,k)=>`<i class="${k===on?'on':''}"></i>`).join('')}</span>`;
+const hints=(l)=>`<div class="band">${l.map(([k,t,c])=>`<div class="hint"><i class="k ${c||'n'}">${k}</i>${t}</div>`).join('')}</div>`;
+const topBar=(crumbs)=>`<div class="top"><div class="ava">${I('user')}</div><div class="crumb">${crumbs.map((c,k)=>k===crumbs.length-1?`<b>${c}</b>`:`<span>${c}</span><span class="sep">›</span>`).join('')}</div><div class="clock"><small>sáb 05/12</small>19:19</div></div>`;
+const acc=(s)=>`--a1:${s.c[0]};--a2:${s.c[1]}`;
+function fit(){document.querySelectorAll('.frame').forEach(f=>{const st=f.querySelector('.stage');st.style.transform=`scale(${f.clientWidth/1280})`})}
+addEventListener('resize',fit);
+
+const rail=(on)=>`<div class="glass rail">${SECS.map((s,k)=>`<div class="ri ${k===on?'on':''}">${sq(s,32)}<span>${s.n}</span></div>`).join('')}</div>`;
+const row=(r)=>`<div class="row ${r.f?'f':''}">${I(r.i)}<span class="tx">${r.l}</span>${r.c||''}</div>`;
+const list=(sec,n,rows,scroll)=>`<div class="glass list"><div class="lh"><h3>${sec.n}</h3><small>${n} ajustes</small></div>${rows.map(r=>r.g?`<div class="grp">${r.g}</div>`:row(r)).join('')}<div class="fade"></div><div class="scroll" style="top:66px"><i style="top:${scroll[0]}%;height:${scroll[1]}%"></i></div></div>`;
+const band=hints([['LT RT','Sección'],['‹ ›','Cambiar'],['Y','Buscar','y'],['A','Abrir','a'],['B','Cerrar','b']]);
+function ring(p,s,w){const r=(s-w)/2,c=2*Math.PI*r;return `<svg width="${s}" height="${s}" style="transform:rotate(-90deg)"><defs><linearGradient id="rgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd36a"/><stop offset="1" stop-color="#f08a24"/></linearGradient></defs><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="rgba(95,110,135,.16)" stroke-width="${w}"/><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="url(#rgB)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c*p} ${c}"/></svg>`}
+
+const ap=SECS[1];
+const s1=document.getElementById('s1');s1.setAttribute('style',acc(ap));
+s1.innerHTML=topBar(['Inicio','Ajustes'])+rail(1)+list(ap,11,[
+ {g:'Aspecto'},{i:'sun',l:'Tema',c:seg([['Claro','sun'],['Noche','moon']],0)},{i:'spark',l:'Estilo de movimiento',c:step('Cristal elástico')},
+ {g:'Pantallas'},{i:'trophy',l:'Diseño de logros en la ficha',c:step('1 · Anillo'),f:1},{i:'grid',l:'Vista de títulos',c:step('Cuadrícula')},
+ {i:'image',l:'Cuadrícula de capturas',c:step('Continua')},{i:'sort',l:'Orden de las capturas',c:step('Más recientes')},{i:'layers',l:'Estilo de las colecciones',c:step('Aurora')}],[22,50])+
+`<div class="glass prev"><div class="pl"><i></i>Vista previa · ficha de Elden Ring</div>
+<div class="stagebox"><div class="ghost" style="left:-30px"></div><div class="ghost" style="right:-30px"></div>
+ <div class="mini"><div class="mhero"><svg viewBox="0 0 300 138" style="position:absolute;inset:0"><circle cx="230" cy="40" r="16" fill="#fff" opacity=".5"/><path d="M0 138V90l50-40 40 30 60-50 60 46 40-20 50 34v48z" fill="#2f3c52" opacity=".55"/></svg><b>Elden Ring</b></div>
+ <div class="mach"><small>LOGROS</small><div style="position:relative;width:60px;height:60px;margin-top:4px">${ring(.58,60,7)}<b style="position:absolute;inset:0;display:grid;place-items:center;font-size:15px;font-weight:800">14/24</b></div><div class="last"><i></i>Corazón de hueso</div></div>
+ <div class="mrowb"><span></span><span></span><span></span></div></div>
+ <div class="vrs">${dots(6,0)}</div></div>
+<p class="pt">Diseño de logros en la ficha</p>
+<div class="pv">${step('1 · Anillo + último logro')}</div>
+<p class="pd">La tarjeta de logros que sale en la ficha de <b>todos</b> tus juegos. Con ‹ › la cambias aquí y la ves al momento, sin salir de Ajustes.</p>
+<div class="pfoot"><span class="tag">${I('trophy')}6 diseños</span><span class="tag">${I('layers')}Vale para todas las categorías</span></div></div>`+band;
+
+/* Mando: dibujo del mando con los botones del atajo resaltados */
+const mo=SECS[2];
+const s2=document.getElementById('s2');s2.setAttribute('style',acc(mo));
+const pad=`<svg viewBox="0 0 420 230" style="position:absolute;left:50%;top:50%;width:380px;transform:translate(-50%,-50%)">
+<defs><linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e3e7ef"/></linearGradient>
+<filter id="gl"><feGaussianBlur stdDeviation="5"/></filter></defs>
+<rect x="282" y="10" width="86" height="26" rx="13" fill="#e09a00" filter="url(#gl)" opacity=".6"/>
+<rect x="52" y="14" width="86" height="22" rx="11" fill="#dfe3ea" stroke="#c9ced8" stroke-width="2"/>
+<rect x="282" y="12" width="86" height="22" rx="11" fill="#ffd56a" stroke="#e09a00" stroke-width="3"/><text x="325" y="28" text-anchor="middle" font-size="13" font-weight="800" fill="#7a5200" font-family="inherit">RB</text>
+<text x="95" y="30" text-anchor="middle" font-size="13" font-weight="800" fill="#8a92a1" font-family="inherit">LB</text>
+<path d="M110 40h200c50 0 78 30 88 80l14 62c7 34-30 52-56 28l-36-34H100l-36 34c-26 24-63 6-56-28l14-62c10-50 38-80 88-80z" fill="url(#pb)" stroke="#c9ced8" stroke-width="2.5"/>
+<circle cx="120" cy="100" r="26" fill="#eef0f5" stroke="#c9ced8" stroke-width="2"/><circle cx="120" cy="100" r="15" fill="#d7dbe3"/>
+<circle cx="260" cy="150" r="22" fill="#eef0f5" stroke="#c9ced8" stroke-width="2"/><circle cx="260" cy="150" r="12" fill="#d7dbe3"/>
+<path d="M160 136h14v-14h12v14h14v12h-14v14h-12v-14h-14z" fill="#d7dbe3"/>
+<circle cx="320" cy="80" r="11" fill="#e8a800" opacity=".35"/><circle cx="342" cy="102" r="11" fill="#e0364c" opacity=".35"/><circle cx="298" cy="102" r="11" fill="#2c8be0" opacity=".35"/><circle cx="320" cy="124" r="11" fill="#27a043" opacity=".35"/>
+<circle cx="182" cy="92" r="9" fill="#dfe3ea" stroke="#c9ced8" stroke-width="2"/>
+<circle cx="238" cy="92" r="14" fill="#e09a00" filter="url(#gl)" opacity=".6"/><circle cx="238" cy="92" r="10" fill="#ffd56a" stroke="#e09a00" stroke-width="3"/>
+<circle cx="210" cy="64" r="12" fill="#eef0f5" stroke="#c9ced8" stroke-width="2"/>
+<path d="M238 92 L238 190" stroke="#e09a00" stroke-width="2" stroke-dasharray="3 4"/><text x="238" y="210" text-anchor="middle" font-size="14" font-weight="800" fill="#7a5200" font-family="inherit">Menú</text>
+</svg>`;
+s2.innerHTML=topBar(['Inicio','Ajustes'])+rail(2)+list(mo,14,[
+ {g:'Capturas'},{i:'camera',l:'Capturar con el mando',c:go('View + Y')},{i:'kbd',l:'Capturar con el teclado',c:go('Imp Pant')},{i:'vol',l:'Sonido al capturar',c:sw(1)},{i:'rumble',l:'Vibración al capturar',c:sw(0)},
+ {g:'Audio'},{i:'vol',l:'Cambiar audio con el mando',c:go('Menú + RB'),f:1},{i:'kbd',l:'Cambiar audio con el teclado',c:go('Sin asignar')},
+ {g:'Menú sobre el juego'},{i:'pad',l:'Abrir el menú con el mando',c:go('Guía')}],[40,44])+
+`<div class="glass prev"><div class="pl"><i></i>Vista previa · tu mando</div>
+<div class="stagebox">${pad}</div>
+<p class="pt">Cambiar audio con el mando</p>
+<div class="pv">${act('Grabar otro atajo','pad','main')}${act('Quitar','','danger')}</div>
+<p class="pd">Mantén <b>Menú</b> y pulsa <b>RB</b> para pasar a la siguiente salida de audio. Ahora suena por <b>Altavoces (Realtek Audio)</b>.</p>
+<div class="pfoot"><span class="tag">${I('check')}No choca con otros atajos</span><span class="tag">${I('vol')}2 salidas de audio</span></div></div>`+band;
+
+fit();</script></body></html>

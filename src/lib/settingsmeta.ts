@@ -1,0 +1,165 @@
+/* Ajustes: grupo, icono, control y vista previa de cada fila (lógica pura, sin estado de la app).
+ * Lo que hace cada fila sigue en `settingsAct` (controller.svelte.ts); aquí solo se decide cómo se enseña. */
+
+/** Título del grupo de cada fila. Los grupos salen de la fila, no de la sección: así la tablet y el PC cliente,
+ * que tienen menos filas, se quedan con los títulos que les tocan sin listas aparte. */
+const GROUP: Record<string, string> = {};
+const put = (g: string, ids: string[]) => { for (const id of ids) GROUP[id] = g; };
+// General
+put('Interfaz', ['sound', 'fullscreen', 'monitor', 'oncursor']);
+put('Audio', ['audioout', 'audiocombo', 'audiohotkey']);
+// Apariencia
+put('Aspecto', ['theme']);
+put('Pantallas', ['achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle']);
+put('Grafismos · SteamGridDB', ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame']);
+// Mando
+put('Atajo de captura', ['combo', 'mouse', 'hotkey']);
+put('Menú sobre el juego', ['qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause']);
+put('Al capturar', ['capsound', 'cappeek', 'caprumble', 'caponly']);
+put('Juegos escalados (Magpie)', ['magpieexe', 'magpie']);
+// Conexiones
+put('Este PC', ['connname', 'connon']);
+put('Dispositivos', ['conndev', 'connrename', 'connrevoke', 'connadd']);
+put('Avanzado', ['connport', 'connaddrs', 'connapp', 'conncreds', 'conncredsclear', 'conncursor']);
+put('Otros PCs', ['pcuse', 'pcmode', 'pcmoon', 'pcwake', 'pcunpair']);
+// Biblioteca
+put('Carpeta', ['root', 'rescan']);
+put('Juegos', ['addgame', 'hidden', 'showhidden']);
+put('Partidas', ['savesauto', 'ludusavi']);
+put('Estadísticas', ['inputmouse', 'inputkeys']);
+put('Copia de seguridad', ['backup', 'backupmedia', 'restore', 'autobackup']);
+put('Metas diarias', ['goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+put('Traducción · DeepSeek', ['dskey', 'dsmodel']);
+put('Anki', ['ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle']);
+put('Campos de la nota de Anki', ['map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio']);
+put('Lectura', ['rechotkey', 'phrasesreview']);
+// Mi lista
+put('Juegos parados', ['liststalled', 'liststalleddays', 'liststalledact']);
+put('Jugando', ['listautoplay']);
+// Nintendo
+put('Tiempo de juego', ['ntaccount', 'ntmin', 'ntimport']);
+put('Álbum de capturas', ['ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow']);
+// Acerca de
+put('Aplicación', ['update', 'bgtray', 'bgstart', 'quit']);
+put('PC conectado', ['tabpc', 'tabstate', 'tabdisc']);
+
+export const groupOf = (id: string): string => GROUP[id] ?? '';
+
+/** Icono (clave de `SET_ICON` en icons.ts) de cada fila. */
+const ICONS: Record<string, string> = {
+  sound: 'speaker', fullscreen: 'expand', monitor: 'monitor', oncursor: 'cursor',
+  audioout: 'headphones', audiocombo: 'pad', audiohotkey: 'key',
+  theme: 'sun', achcardvariant: 'trophy', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
+  sgdbkey: 'lock', sgdbauto: 'download', sgdbnow: 'reload', sgdbgame: 'image',
+  combo: 'pad', mouse: 'mouse', hotkey: 'key', qmkey: 'key', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'clock', qmpause: 'pause',
+  capsound: 'speaker', cappeek: 'eye', caprumble: 'rumble', caponly: 'camera', magpieexe: 'folder', magpie: 'expand',
+  connname: 'pc', connon: 'wifi', conndev: 'tablet', connrename: 'pencil', connrevoke: 'trash', connadd: 'plus',
+  connport: 'plug', connaddrs: 'wifi', connapp: 'play', conncreds: 'lock', conncredsclear: 'trash', conncursor: 'cursor',
+  pcuse: 'pc', pcmode: 'link', pcmoon: 'play', pcwake: 'power', pcunpair: 'close',
+  root: 'folder', rescan: 'reload', addgame: 'plus', hidden: 'eyeOff', showhidden: 'eye',
+  savesauto: 'save', ludusavi: 'download', inputmouse: 'mouse', inputkeys: 'key',
+  backup: 'shield', backupmedia: 'image', restore: 'history', autobackup: 'clock',
+  goalvn: 'target', goaljvn: 'target', goalpc: 'target', goalswitch: 'target',
+  dskey: 'lock', dsmodel: 'chip', ankiurl: 'link', ankitest: 'checks', ankiauto: 'play', ankiexe: 'folder', ankideck: 'cards',
+  ankicreate: 'plus', ankimodel: 'note', ankistyle: 'palette',
+  rechotkey: 'mic', phrasesreview: 'book',
+  liststalled: 'bell', liststalleddays: 'calendar', liststalledact: 'move', listautoplay: 'play',
+  ntaccount: 'user', ntmin: 'clock', ntimport: 'download', ntalbum: 'album', ntalbumkey: 'lock', ntalbumauto: 'reload', ntalbumnow: 'download',
+  update: 'download', bgtray: 'tray', bgstart: 'power', quit: 'close',
+  tabpc: 'pc', tabstate: 'wifi', tabdisc: 'close',
+};
+export const iconOf = (id: string): string => ICONS[id] ?? (id.startsWith('map_') ? 'note' : 'sliders');
+
+/** Texto del botón de las filas que hacen algo al pulsar A. */
+const ACTION: Record<string, string> = {
+  rescan: 'Escanear', addgame: 'Añadir', backup: 'Crear copia', restore: 'Elegir copia', sgdbnow: 'Buscar', sgdbgame: 'Elegir juego',
+  connadd: 'Añadir', connrename: 'Renombrar', connrevoke: 'Quitar', conncredsclear: 'Olvidar', connapp: 'Crear',
+  pcuse: 'Elegir PC', pcwake: 'Encender', pcunpair: 'Desconectar',
+  ankitest: 'Probar', ankicreate: 'Crear', phrasesreview: 'Repasar',
+  ntimport: 'Importar', ntalbumnow: 'Traer', quit: 'Salir', tabdisc: 'Desconectar',
+};
+/** Acciones que cierran, borran o desconectan: van en rojo. */
+const DANGER = new Set(['quit', 'tabdisc', 'pcunpair', 'connrevoke', 'conncredsclear']);
+/** Filas que solo informan: no tienen nada que abrir. */
+const INFO = new Set(['tabpc', 'tabstate', 'connaddrs', 'pcmode']);
+
+export type Control =
+  | { kind: 'switch'; on: boolean; extra: string }
+  | { kind: 'seg' }
+  | { kind: 'cycle'; v: string }
+  | { kind: 'action'; label: string; v: string; danger: boolean; disabled: boolean }
+  | { kind: 'go'; v: string }
+  | { kind: 'info'; v: string };
+
+const YES_NO = /^(Sí|No)(?: · (.+))?$/;
+
+/** Qué control enseña una fila según su id, su valor de ahora y si cambia con ‹ ›. */
+export function controlOf(id: string, v: string, arrows: boolean): Control {
+  if (id === 'theme') return { kind: 'seg' };
+  const yn = YES_NO.exec(v);
+  if (yn) return { kind: 'switch', on: yn[1] === 'Sí', extra: yn[2] ?? '' };
+  if (arrows) return { kind: 'cycle', v };
+  // «Pulsa otra vez»: la primera A ya armó la acción (desconectar, quitar…).
+  if (v === 'Pulsa otra vez') return { kind: 'action', label: v, v: '', danger: true, disabled: false };
+  if (id === 'restore' && v) return { kind: 'action', label: 'Restaurar', v, danger: true, disabled: false };
+  if (id === 'update') {
+    return /^(Instalar|Buscar ahora|Error)/.test(v)
+      ? { kind: 'action', label: v.replace(' · A para reintentar', ''), v: v.startsWith('Error') ? 'Error' : '', danger: false, disabled: false }
+      : { kind: 'info', v };
+  }
+  if (ACTION[id]) return { kind: 'action', label: ACTION[id], v: v === '—' ? '' : v, danger: DANGER.has(id), disabled: v === '—' };
+  if (INFO.has(id)) return { kind: 'info', v };
+  return { kind: 'go', v };
+}
+
+/** Cómo es la vista previa del panel derecho. */
+export type PreviewKind =
+  | 'theme' | 'achcard' | 'titles' | 'shots' | 'coll'
+  | 'pad' | 'keys' | 'mouse' | 'audio' | 'monitor' | 'goal' | 'plain';
+const PREVIEW: Record<string, PreviewKind> = {
+  theme: 'theme', achcardvariant: 'achcard', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',
+  combo: 'pad', audiocombo: 'pad', qmpad: 'pad',
+  hotkey: 'keys', audiohotkey: 'keys', qmkey: 'keys', rechotkey: 'keys',
+  mouse: 'mouse', qmmouse: 'mouse',
+  audioout: 'audio', monitor: 'monitor',
+  goalvn: 'goal', goaljvn: 'goal', goalpc: 'goal', goalswitch: 'goal',
+};
+export const previewOf = (id: string): PreviewKind => PREVIEW[id] ?? 'plain';
+
+/** Botones de un atajo del mando («start+rb» → ['start', 'rb']); vacío si está desactivado. */
+export const comboButtons = (id: string): string[] => (!id || id === 'off' ? [] : id.split('+').filter(Boolean));
+
+/** Teclas de un atajo de teclado («Ctrl+Shift+S» → ['Ctrl', 'Shift', 'S']); vacío si está desactivado. */
+export const hotkeyKeys = (k: string): string[] => (!k || k === 'Desactivado' ? [] : k.split('+').map((s) => s.trim()).filter(Boolean));
+
+/** «2 de 3» → { cur: 2, n: 3 }; si no se entiende, una sola pantalla. */
+export function monitorPos(label: string): { cur: number; n: number } {
+  const m = /(\d+)\s*de\s*(\d+)/.exec(label);
+  if (!m) return { cur: 1, n: 1 };
+  const n = Math.max(1, Math.min(6, +m[2]));
+  return { cur: Math.max(1, Math.min(n, +m[1])), n };
+}
+
+/** Posición vertical de cada fila con los títulos de grupo intercalados (en px), y la altura total. */
+export function layoutRows(groups: string[], rowH: number, headH: number): { y: number[]; heads: { g: string; y: number }[]; total: number } {
+  const y: number[] = [];
+  const heads: { g: string; y: number }[] = [];
+  let at = 0;
+  let prev: string | null = null;
+  for (const g of groups) {
+    if (g && g !== prev) { heads.push({ g, y: at }); at += headH; }
+    prev = g;
+    y.push(at);
+    at += rowH;
+  }
+  return { y, heads, total: at };
+}
+
+/** Desplazamiento mínimo para que la fila `i` (con su título si es la primera del grupo) quepa en `view` px. */
+export function scrollToRow(off: number, rowY: number, rowH: number, headAbove: number, view: number, total: number): number {
+  let o = off;
+  const top = rowY - headAbove;
+  if (top < o) o = top;
+  else if (rowY + rowH > o + view) o = rowY + rowH - view;
+  return Math.max(0, Math.min(Math.max(0, total - view), o));
+}

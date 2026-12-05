@@ -7646,9 +7646,24 @@
               "id": "AN2-3",
               "title": "Ajustes con la maqueta elegida",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:46:53+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:47:00+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Ajustes en tres columnas: riel de secciones, lista con grupos y controles visibles (interruptor, ‹ valor ›, botón, rojo en peligro) y vista previa en vivo con datos reales (tema, tarjeta de logros, portadas, capturas, colecciones, mando, teclas, audio, pantallas, metas). npm run check limpio, tests/settingsmeta 6/6, recorrido con ?mock en claro, oscuro y tablet."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-05T21:47:00+01:00",
+              "result": "Ajustes en tres columnas: riel de secciones, lista con grupos y controles visibles (interruptor, ‹ valor ›, botón, rojo en peligro) y vista previa en vivo con datos reales (tema, tarjeta de logros, portadas, capturas, colecciones, mando, teclas, audio, pantallas, metas). npm run check limpio, tests/settingsmeta 6/6, recorrido con ?mock en claro, oscuro y tablet."
             },
             {
               "id": "AN2-4",

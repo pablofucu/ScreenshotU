@@ -5,7 +5,7 @@
    estas variables en vez de valores fijos; el color de cada sección / juego llega por --g1 --g2 --grad
    (suaves) y --f1 --f2 --gf --on (rellenos) y --v1 --v2 --gv (vivos, solo gráficos), que App.svelte calcula desde la atmósfera.
    --acc = --f1 para todo lo antiguo. */
-#stage,#app{
+#stage,#app,[data-theme-sample=light]{
   /* Tinta: --ink-3 es solo adorno (3,6:1); el texto que se lee usa --ink o --ink-2 */
   --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
   --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.75);--scrim:rgba(20,26,36,.45);
@@ -57,7 +57,7 @@
   --i-s:16px;--i-m:20px;--i-l:28px;
 }
 /* «Noche ahumada»: modo oscuro oficial (neón). Solo redefine tokens; las reglas no cambian. */
-#stage[data-theme=dark],#app[data-theme=dark]{color-scheme:dark;color:#e6e9f0;background:#14161c;
+#stage[data-theme=dark],#app[data-theme=dark],[data-theme-sample=dark]{color-scheme:dark;color:#e6e9f0;background:#14161c;
   --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
   --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.78);--scrim:rgba(0,0,0,.6);
   --glass-top:rgba(60,66,80,.62);--glass-mid:rgba(36,40,50,.42);--glass-bot:rgba(20,22,28,.38);

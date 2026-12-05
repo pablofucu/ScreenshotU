@@ -5,6 +5,9 @@
   import {
     closeSettings, dropRestore, rowHasArrows, setNav, setSection, settingsAct, SETTING_SECTIONS, type SettingId,
   } from '../lib/controller.svelte';
+  import { ic, SET_ICON } from '../lib/icons';
+  import { controlOf, groupOf, iconOf, layoutRows, scrollToRow } from '../lib/settingsmeta';
+  import SettingPreview from '../components/settings/SettingPreview.svelte';
   import { comboLabel, hotkeyLabel, mouseLabel } from '../lib/learn.svelte';
   import { sg, sgdbKeyLabel } from '../lib/sgdb.svelte';
   import { nt, nintendoInit, nintendoStateLabel, minLabel } from '../lib/nintendo.svelte';
@@ -119,31 +122,43 @@
   // Un «pulsa otra vez» armado se desarma al cambiar de fila o de sección.
   $effect(() => { void app.setRow; void app.setSec; untrack(() => { disarmConnections(); disarmDevices(); }); });
 
-  // Lista con desplazamiento: la fila enfocada siempre queda dentro de las VIS visibles.
-  const VIS = 6, RH = 56;
+  // Cómo se enseña cada fila: grupo, icono y control (settingsmeta.ts).
+  const view = $derived(rows.map((r) => ({ ...r, g: groupOf(r.id), icon: iconOf(r.id), ctl: controlOf(r.id, r.v, rowHasArrows(r.id)) })));
+  const fctl = $derived(view[app.setRow]);
+
+  // Lista con desplazamiento por píxeles: los títulos de grupo miden distinto que las filas.
+  const RH = 56, HH = 36, VIEW = 516;
+  const L = $derived(layoutRows(view.map((r) => r.g), RH, HH));
   let off = $state(0);
-  $effect(() => {
-    const n = rows.length, i = app.setRow;
-    let o = Math.min(off, Math.max(0, n - VIS));
-    if (i < o) o = i;
-    else if (i >= o + VIS) o = i - VIS + 1;
-    if (o !== off) off = o;
-  });
-  const showArrows = (id: SettingId) => rowHasArrows(id);
-  const vars = (t: number) => { const p = pair(t); return Object.entries(variablesCSS(p.h1, p.h2)).map(([k, v]) => `${k}:${v}`).join(';'); };
-  const dark = $derived(app.config.theme === 'dark');
-  const maxOff = () => Math.max(0, rows.length - VIS);
+  const maxOff = () => Math.max(0, L.total - VIEW);
   const setOff = (o: number) => { off = Math.max(0, Math.min(maxOff(), Math.round(o))); };
-  // Rueda: se acumula el desplazamiento y se avanza una fila cada RH px (si no, las ruedas suaves y los
-  // touchpads disparan un paso por cada evento y la lista salta).
+  $effect(() => {
+    const i = app.setRow;
+    const y = L.y[i];
+    if (y === undefined) { if (off) off = 0; return; }
+    const first = i === 0 || view[i - 1]?.g !== view[i]?.g;
+    // 16 px de aire bajo la fila enfocada para que el degradado de abajo no tape su anillo.
+    const o = Math.min(maxOff(), scrollToRow(untrack(() => off), y, RH - 4 + 16, first && view[i].g ? HH : 0, VIEW, L.total + 16));
+    if (o !== untrack(() => off)) off = o;
+  });
+  // Al cambiar de sección la lista empieza arriba.
+  $effect(() => { void app.setSec; untrack(() => { off = 0; }); });
+
+  const vars = (t: number) => { const p = pair(t); return Object.entries(variablesCSS(p.h1, p.h2)).map(([k, v]) => `${k}:${v}`).join(';'); };
+  const SEC_ICON: Record<string, string> = { General: 'sliders', Apariencia: 'palette', Mando: 'pad', Conexiones: 'wifi', Biblioteca: 'folder', 'Mi lista': 'list', Nintendo: 'console', 'Acerca de': 'info' };
+  const I = (k: string) => ic(SET_ICON[k] ?? SET_ICON.sliders);
+  const dark = $derived(app.config.theme === 'dark');
+  const aLabel = $derived(!fctl || setNav.zone === 'menu' ? 'Entrar' : fctl.ctl.kind === 'switch' || fctl.ctl.kind === 'cycle' || fctl.ctl.kind === 'seg' ? 'Cambiar' : fctl.ctl.kind === 'action' ? fctl.ctl.label : 'Abrir');
+
+  // Rueda: se acumula y se avanza de fila en fila (las ruedas suaves y los touchpads disparan muchos eventos).
   let acc = 0;
   function wheel(e: WheelEvent) {
-    if (rows.length <= VIS) return;
+    if (L.total <= VIEW) return;
     e.preventDefault();
-    const px = e.deltaMode === 1 ? e.deltaY * RH : e.deltaMode === 2 ? e.deltaY * RH * VIS : e.deltaY;
+    const px = e.deltaMode === 1 ? e.deltaY * RH : e.deltaMode === 2 ? e.deltaY * VIEW : e.deltaY;
     acc += px;
     const steps = Math.trunc(acc / RH);
-    if (steps) { acc -= steps * RH; setOff(off + steps); }
+    if (steps) { acc -= steps * RH; setOff(off + steps * RH); }
   }
 
   // Arrastre con cualquier puntero (dedo, lápiz o ratón: Artemis entrega los toques de varias maneras). Se sigue con
@@ -162,18 +177,20 @@
     window.addEventListener('pointercancel', up);
   }
 
-  // Arrastrar la lista (un toque sin mover sigue siendo un clic).
+  // Arrastrar la lista (un toque sin mover sigue siendo un clic). El escenario está escalado: se pasa a px del lienzo.
+  const stageScale = (el: HTMLElement) => el.getBoundingClientRect().height / el.offsetHeight || 1;
   let swallow = false;
   function rowsDown(e: PointerEvent) {
-    if (rows.length <= VIS || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (L.total <= VIEW || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const k = stageScale(e.currentTarget as HTMLElement);
     const y0 = e.clientY, off0 = off;
-    let moved = false;
+    let movedPx = false;
     track(e.pointerId, (ev) => {
-      const dy = y0 - ev.clientY;
-      if (!moved && Math.abs(dy) < 8) return;
-      moved = true;
-      setOff(off0 + dy / RH);
-    }, () => { if (moved) { swallow = true; setTimeout(() => (swallow = false), 0); } });
+      const dy = (y0 - ev.clientY) / k;
+      if (!movedPx && Math.abs(dy) < 8) return;
+      movedPx = true;
+      setOff(off0 + dy);
+    }, () => { if (movedPx) { swallow = true; setTimeout(() => (swallow = false), 0); } });
   }
   function rowsClick(e: MouseEvent) { if (swallow) { e.stopPropagation(); e.preventDefault(); } }
 
@@ -181,7 +198,7 @@
   function barSet(el: HTMLElement, y: number) {
     const r = el.getBoundingClientRect();
     const f = Math.max(0, Math.min(1, (y - r.top) / r.height));
-    setOff(f * rows.length - VIS / 2);
+    setOff(f * L.total - VIEW / 2);
   }
   function barDown(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -195,99 +212,154 @@
   function hover(e: MouseEvent, i: number) {
     if (moved(e)) { if (app.setRow !== i) dropRestore(); app.setRow = i; setNav.zone = 'body'; }
   }
+  /** ‹ › con el ratón o el dedo: cambian el valor sin activar la fila. */
+  function arrow(e: MouseEvent, id: SettingId, d: number) { e.stopPropagation(); settingsAct(id, d); }
 </script>
 
 <div class="scrim st-scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeSettings(); }}>
   <div class="st-wrap" style={vars(sec.t)}>
-    <div class="glass st-menu">
+    <div class="glass st-rail">
       <div class="face">
-        <h2>Ajustes</h2>
-        <div class="st-mlist">
-          <span class="st-mslide" class:f={setNav.zone === 'menu'} style="{vars(sec.t)};transform:translateY({app.setSec * 62}px)" aria-hidden="true"></span>
-          {#each SETTING_SECTIONS as s, k (s.name)}
-            <button type="button" class="st-mrow" class:on={app.setSec === k} class:f={app.setSec === k && setNav.zone === 'menu'} style={vars(s.t)} onclick={() => { setSection(k); setNav.zone = 'menu'; }} onmousemove={() => { if (app.setSec !== k) setSection(k); setNav.zone = 'menu'; }}>
-              <i></i><span>{s.name}</span>
-            </button>
-          {/each}
+        <span class="st-mslide" class:f={setNav.zone === 'menu'} style="transform:translateY({app.setSec * 68}px)" aria-hidden="true"></span>
+        {#each SETTING_SECTIONS as s, k (s.name)}
+          <button type="button" class="st-mrow" class:on={app.setSec === k} style={vars(s.t)} onclick={() => { setSection(k); setNav.zone = 'menu'; }}>
+            <span class="st-sq">{@html I(SEC_ICON[s.name] ?? 'sliders')}</span>
+            <span class="st-mn">{s.name}</span>
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="glass st-body">
+      <div class="face">
+        <div class="st-head"><h3>{sec.name}</h3><small>{rows.length} {rows.length === 1 ? 'ajuste' : 'ajustes'}</small></div>
+        <div class="st-rows-wrap">
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="st-rows" style="height:{VIEW}px" onwheel={wheel} onpointerdown={rowsDown} onclickcapture={rowsClick}>
+            <div class="st-track" style="transform:translateY({-off}px)">
+              {#if fctl}
+                <span class="st-rslide" class:on={setNav.zone === 'body'} class:danger={fctl.ctl.kind === 'action' && fctl.ctl.danger && fctl.ctl.label === 'Pulsa otra vez'} style="transform:translateY({L.y[app.setRow]}px)"></span>
+              {/if}
+              {#each L.heads as h (h.y)}<div class="st-grp" style="top:{h.y}px">{h.g}</div>{/each}
+              {#each view as r, i (r.id)}
+                {@const c = r.ctl}
+                <button type="button" class="st-row" class:f={app.setRow === i && setNav.zone === 'body'} class:cur={app.setRow === i} style="top:{L.y[i]}px"
+                  onclick={() => { if (app.setRow !== i) dropRestore(); app.setRow = i; setNav.zone = 'body'; settingsAct(r.id, 0); }} onmousemove={(e) => hover(e, i)}>
+                  <span class="si">{@html I(r.icon)}</span>
+                  <span class="sl">{r.l}</span>
+                  {#if c.kind === 'seg'}
+                    <span class="seg"><span class:on={!dark}>{@html I('sun')}Claro</span><span class:on={dark}>{@html I('moon')}Noche ahumada</span></span>
+                  {:else if c.kind === 'switch'}
+                    {#if c.extra}<span class="sv">{c.extra}</span>{/if}
+                    <span class="sw" class:on={c.on}><i></i></span>
+                  {:else if c.kind === 'cycle'}
+                    <span class="cyc">
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                      <span class="sarr" onclick={(e) => arrow(e, r.id, -1)}>{@html I('chevL')}</span>
+                      <span class="sv">{c.v}</span>
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                      <span class="sarr" onclick={(e) => arrow(e, r.id, 1)}>{@html I('chevR')}</span>
+                    </span>
+                  {:else if c.kind === 'action'}
+                    {#if c.v}<span class="sv">{c.v}</span>{/if}
+                    <span class="act" class:danger={c.danger} class:dis={c.disabled}>{c.label}</span>
+                  {:else if c.kind === 'go'}
+                    {#if c.v}<span class="sv">{c.v}</span>{/if}<span class="chev">{@html I('chevR')}</span>
+                  {:else}
+                    <span class="sv">{c.v}</span>
+                  {/if}
+                </button>
+              {/each}
+              <div style="height:{L.total}px"></div>
+            </div>
+          </div>
+          {#if L.total > VIEW}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="st-scroll" style="height:{VIEW}px" onpointerdown={barDown}><i style="height:{(VIEW / L.total) * 100}%;top:{(off / L.total) * 100}%"></i></div>
+            <div class="st-fade" class:hid={off >= maxOff()}></div>
+          {/if}
         </div>
       </div>
     </div>
-    <div class="glass st-body">
+
+    <div class="glass st-prev">
       <div class="face">
-        <h3>{sec.name}</h3>
-        <div class="st-rows-wrap">
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="st-rows" style="height:{VIS * RH}px" onwheel={wheel} onpointerdown={rowsDown} onclickcapture={rowsClick}>
-        <div class="st-track" style="transform:translateY({-off * RH}px)">
-        <span class="st-rslide" class:on={setNav.zone === 'body'} class:danger={focused?.id === 'quit' || (focused?.id === 'restore' && !!app.restoreReady)} style="transform:translateY({app.setRow * RH}px)" aria-hidden="true"></span>
-        {#each rows as r, i (r.id)}
-          <button type="button" class="st-row" class:f={app.setRow === i && setNav.zone === 'body'} class:cur={app.setRow === i} class:danger={r.id === 'quit' || (r.id === 'restore' && !!app.restoreReady)} data-set={r.id} onmousemove={(e) => hover(e, i)} onclick={() => { app.setRow = i; setNav.zone = 'body'; settingsAct(r.id, 0); }}>
-            <span class="sl">{r.l}</span>
-            {#if r.id === 'theme'}
-              <span class="seg"><span class:on={!dark}>Claro</span><span class:on={dark}>Noche ahumada</span></span>
-            {:else}
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-              {#if showArrows(r.id)}<span class="sarr" class:hid={app.setRow !== i} onclick={(e) => { e.stopPropagation(); settingsAct(r.id, -1); }}>‹</span>{/if}
-              <span class="sv">{r.v}</span>
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-              {#if showArrows(r.id)}<span class="sarr" class:hid={app.setRow !== i} onclick={(e) => { e.stopPropagation(); settingsAct(r.id, 1); }}>›</span>{/if}
-            {/if}
-          </button>
-        {/each}
-        </div>
-        </div>
-        {#if rows.length > VIS}
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="st-scroll" style="height:{VIS * RH}px" onpointerdown={barDown}><i style="height:{(VIS / rows.length) * 100}%;top:{(off / rows.length) * 100}%"></i></div>
+        {#if fctl}
+          <SettingPreview id={fctl.id} label={fctl.l} value={fctl.v} desc={fctl.d} ctl={fctl.ctl} />
         {/if}
-        </div>
-        {#if focused}<div class="st-desc"><b>{focused.l}.</b> {focused.d}</div>{/if}
       </div>
     </div>
   </div>
-  {#if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', 'Seleccionar', 'a'], ['B', setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
+  {#if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', aLabel, 'a'], ['B', setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
   {#if app.learn}<Learn />{/if}
 </div>
 
 <style>
   .st-scrim { background: var(--scrim); }
   .st-wrap { position: absolute; inset: 0; }
-  .st-menu { left: 56px; top: 24px; width: 290px; height: 620px; --r: 36px; cursor: default; }
-  .st-body { left: 366px; top: 24px; width: 858px; height: 620px; --r: 36px; cursor: default; }
-  .st-menu .face, .st-body .face { background: var(--face-hi); color: var(--ink); display: flex; flex-direction: column; padding: 24px 22px; position: relative; }
-  .st-menu h2 { margin: 0 8px 16px; font-size: var(--t-2xl); font-weight: 800; color: var(--ink); }
-  .st-mlist { position: relative; display: flex; flex-direction: column; }
-  .st-mslide { position: absolute; left: 0; right: 0; top: 0; height: 56px; border-radius: var(--r-m); background: var(--gf); pointer-events: none; z-index: 0; transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-1) var(--e-soft); }
+  .st-rail { left: 48px; top: 24px; width: 120px; height: 620px; --r: 32px; cursor: default; }
+  .st-body { left: 184px; top: 24px; width: 568px; height: 620px; --r: 32px; cursor: default; }
+  .st-prev { left: 768px; top: 24px; width: 464px; height: 620px; --r: 32px; cursor: default; }
+  .st-rail .face, .st-body .face, .st-prev .face { background: var(--face-hi); color: var(--ink); display: flex; flex-direction: column; position: relative; }
+  .st-rail .face { padding: 16px 10px; }
+  .st-body .face { padding: 20px 22px 0 18px; }
+  .st-prev .face { padding: 20px 22px; }
+
+  /* Riel de secciones */
+  .st-mslide { position: absolute; left: 10px; right: 10px; top: 16px; height: 64px; border-radius: var(--r-m); background: var(--glass-chip); box-shadow: inset 0 0 0 2px var(--f1); pointer-events: none; transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-1) var(--e-soft); }
   .st-mslide.f { box-shadow: var(--ring); }
-  .st-mrow { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 14px; height: 56px; margin-bottom: 6px; padding: 0 16px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; font-size: var(--t-xl); font-weight: 700; color: var(--ink-2); text-align: left; cursor: pointer; transition: color .15s; }
-  .st-mrow i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 0 2px var(--line); }
-  .st-mrow.on { background: transparent; color: var(--on); }
-  .st-mrow.on i { background: var(--on); box-shadow: none; }
-  .st-mrow.f { box-shadow: none; }
-  .st-body h3 { margin: 0 0 10px; font-size: var(--t-2xl); font-weight: 800; color: var(--ink); }
-  .st-rows { position: relative; overflow: hidden; touch-action: none; flex: none; box-sizing: content-box; margin: -4px -8px 0; padding: 4px 8px 0; }
-  .st-track { position: relative; transition: transform .2s cubic-bezier(.25, 1, .4, 1); }
-  .st-rslide { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-radius: var(--r-m); background: var(--glass-chip); pointer-events: none; z-index: 0; transition: transform var(--d-2) var(--e-bounce), background var(--d-1) var(--e-soft), box-shadow var(--d-1) var(--e-soft); }
-  .st-rslide.on { background: var(--gf); box-shadow: var(--ring); }
-  .st-rslide.on.danger { background: var(--bad); }
-  .st-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; margin-bottom: 4px; padding: 0 20px; border: 0; border-radius: var(--r-m); background: var(--glass-in); font: inherit; font-size: var(--t-l); font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; transition: background .15s, color .15s; }
-  .st-row .sl { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .st-row .sv { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink-2); }
-  .st-row .sarr { flex: none; font-size: var(--t-xl); line-height: 1; padding: 0 4px; opacity: .85; }
-  .st-row .sarr.hid { visibility: hidden; }
-  .st-row.cur { background: transparent; }
-  .st-row.f, .st-row.danger.f { background: transparent; color: var(--on); box-shadow: none; }
-  .st-row.f .sv { color: inherit; opacity: .92; }
-  @media (prefers-reduced-motion: reduce) { .st-mslide, .st-rslide { transition: none; } }
-  .seg { display: flex; padding: 3px; border-radius: var(--r-pill); background: var(--line); }
-  .seg span { padding: 5px 16px; border-radius: var(--r-pill); font-size: var(--t-m); font-weight: 700; color: var(--ink-2); }
+  .st-mrow { position: relative; z-index: 1; flex: none; height: 64px; margin-bottom: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; color: var(--ink-2); cursor: pointer; }
+  .st-sq { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--on); background: var(--gf); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 30%, transparent); transition: scale var(--d-2) var(--e-bounce); }
+  .st-sq :global(svg) { width: var(--i-m); height: var(--i-m); }
+  .st-mrow:not(.on) .st-sq { opacity: .82; }
+  .st-mrow.on .st-sq { scale: 1.1; }
+  .st-mn { font-size: var(--t-s); font-weight: 800; white-space: nowrap; }
+  .st-mrow.on { color: var(--ink); }
+
+  /* Lista */
+  .st-head { display: flex; align-items: baseline; gap: var(--s-2); margin: 0 4px 8px; }
+  .st-head h3 { margin: 0; font-size: var(--t-2xl); font-weight: 800; color: var(--ink); }
+  .st-head small { font-size: var(--t-m); font-weight: 700; color: var(--ink-2); }
+  .st-rows-wrap { position: relative; }
+  .st-rows { position: relative; overflow: hidden; touch-action: none; margin: -6px -10px 0; padding: 6px 10px 0; box-sizing: content-box; }
+  .st-track { position: relative; transition: transform var(--d-2) var(--e-soft); }
+  .st-grp { position: absolute; left: 6px; right: 6px; height: 36px; display: flex; align-items: center; gap: var(--s-2); padding-top: 6px; box-sizing: border-box; font-size: var(--t-s); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+  .st-grp::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .st-rslide { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-radius: var(--r-m); background: var(--glass-chip); pointer-events: none; z-index: 0; transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-1) var(--e-soft); }
+  .st-rslide.on { background: var(--panel); box-shadow: var(--ring), var(--sh-2); }
+  .st-rslide.on.danger { box-shadow: 0 0 0 3px var(--bad), var(--sh-2); }
+  .st-row { position: absolute; left: 0; right: 0; z-index: 1; display: flex; align-items: center; gap: var(--s-3); height: 52px; padding: 0 14px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; font-size: var(--t-l); font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; transition: scale var(--d-2) var(--e-bounce); }
+  .st-row.f { scale: 1.02; }
+  .si { flex: none; display: grid; color: var(--ink-3); transition: color var(--d-1); }
+  .si :global(svg) { width: var(--i-m); height: var(--i-m); }
+  .st-row.f .si { color: var(--f1); }
+  .sl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sv { flex: none; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-m); font-weight: 700; color: var(--ink-2); }
+  .st-row.f .sv { color: var(--ink); }
+  .chev { flex: none; display: grid; color: var(--ink-3); } .chev :global(svg) { width: var(--i-s); height: var(--i-s); }
+
+  /* Controles */
+  .sw { flex: none; position: relative; width: 48px; height: 28px; border-radius: var(--r-pill); background: var(--line-2); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .14); transition: background var(--d-2) var(--e-soft); }
+  .sw i { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--tint-base); box-shadow: 0 1px 4px rgba(0, 0, 0, .28); transition: translate var(--d-2) var(--e-bounce); }
+  .sw.on { background: var(--gf); } .sw.on i { translate: 20px 0; background: var(--on); }
+  .cyc { flex: none; display: flex; align-items: center; gap: 2px; }
+  .sarr { display: grid; place-items: center; width: 26px; height: 32px; border-radius: var(--r-s); color: var(--ink-3); }
+  .sarr :global(svg) { width: 18px; height: 18px; }
+  .st-row.f .sarr { color: var(--f1); }
+  .sarr:hover { background: var(--glass-chip); }
+  .act { flex: none; height: 32px; padding: 0 14px; border-radius: var(--r-pill); display: flex; align-items: center; font-size: var(--t-m); font-weight: 800; color: var(--f1); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+  .st-row.f .act { color: var(--on); background: var(--gf); box-shadow: none; }
+  .act.danger { color: var(--bad-f); } .st-row.f .act.danger { color: var(--on); background: var(--bad); }
+  .act.dis { opacity: .45; }
+  .seg { flex: none; display: flex; gap: 3px; padding: 3px; border-radius: var(--r-pill); background: var(--line); }
+  .seg span { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--t-s); font-weight: 800; color: var(--ink-2); }
+  .seg span :global(svg) { width: var(--i-s); height: var(--i-s); }
   .seg span.on { background: var(--gf); color: var(--on); }
-  .st-row.f .seg { background: var(--glass-in); }
-  .st-rows-wrap { position: relative; }
-  .st-scroll { position: absolute; right: -18px; top: 4px; width: 44px; touch-action: none; cursor: pointer; z-index: 2; }
-  .st-scroll::before { content: ''; position: absolute; right: 18px; top: 0; bottom: 0; width: 5px; border-radius: 3px; background: var(--line); }
-  .st-scroll i { position: absolute; right: 16px; width: 9px; min-height: 28px; border-radius: 5px; background: var(--g2); pointer-events: none; }
-  .st-desc { flex: none; margin: auto 0 0; height: 124px; overflow: hidden; border-radius: var(--r-m); padding: 12px 18px; background: var(--glass-in); font-size: var(--t-s); font-weight: 500; line-height: 1.45; color: var(--ink-2); }
-  .st-rows-wrap { position: relative; }
-  .st-desc b { color: var(--ink); font-weight: 800; }
+
+  .st-scroll { position: absolute; right: -16px; top: 0; width: 20px; touch-action: none; cursor: pointer; z-index: 2; }
+  .st-scroll::before { content: ''; position: absolute; right: 8px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--line); }
+  .st-scroll i { position: absolute; right: 6px; width: 8px; min-height: 28px; border-radius: 4px; background: var(--gv); pointer-events: none; transition: top var(--d-2) var(--e-soft); }
+  .st-fade { position: absolute; left: -18px; right: -22px; bottom: 0; height: 28px; background: linear-gradient(180deg, transparent, var(--face-hi)); pointer-events: none; transition: opacity var(--d-2); z-index: 2; }
+  .st-fade.hid { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .st-mslide, .st-rslide, .st-track { transition: none; } }
 </style>

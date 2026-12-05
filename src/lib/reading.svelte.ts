@@ -80,13 +80,13 @@ const secret = (k: string | undefined) => {
 export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
   switch (id) {
     case 'goalvn':
-      return { l: 'Meta diaria · novelas visuales', v: goalValue('vn'), d: 'Minutos al día de novelas visuales para el anillo azul de Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. ‹ › la cambia.' };
+      return { l: 'Meta diaria · novelas visuales', v: goalValue('vn'), d: 'Minutos al día de novelas visuales para el anillo amarillo de Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. ‹ › la cambia.' };
     case 'goaljvn':
-      return { l: 'Meta diaria · novelas japonesas', v: goalValue('jvn'), d: 'Minutos al día de novelas en japonés para el anillo rosa de Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. ‹ › la cambia.' };
+      return { l: 'Meta diaria · novelas japonesas', v: goalValue('jvn'), d: 'Minutos al día de novelas en japonés para el anillo verde de Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. ‹ › la cambia.' };
     case 'goalpc':
-      return { l: 'Meta diaria · juegos de PC', v: goalValue('pc'), d: 'Minutos al día de juegos de PC para el anillo verde de «Juego de hoy» en Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. Desactivada: sin anillo. ‹ › la cambia.' };
+      return { l: 'Meta diaria · juegos de PC', v: goalValue('pc'), d: 'Minutos al día de juegos de PC para el anillo naranja de «Juego de hoy» en Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. Desactivada: sin anillo. ‹ › la cambia.' };
     case 'goalswitch':
-      return { l: 'Meta diaria · Switch', v: goalValue('switch'), d: 'Minutos al día de Switch para el anillo naranja de «Juego de hoy» en Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. Desactivada: sin anillo. ‹ › la cambia.' };
+      return { l: 'Meta diaria · Switch', v: goalValue('switch'), d: 'Minutos al día de Switch para el anillo rojo de «Juego de hoy» en Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. Desactivada: sin anillo. ‹ › la cambia.' };
     case 'dskey':
       return { l: 'Clave de DeepSeek', v: secret(app.config.deepseekKey), d: 'Clave de API de platform.deepseek.com. Sirve para traducir y explicar frases en la página de lectura, SOLO cuando tú lo pides (traducción tapada, «Estoy perdido»). La clave se queda en la aplicación: la página de lectura nunca la recibe. Pulsa A para escribirla o pegarla con Ctrl+V.' };
     case 'dsmodel':
