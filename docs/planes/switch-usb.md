@@ -22,12 +22,17 @@ y lo anterior se queda en la consola. La persona eligió el cable USB directo (n
 - **Lógica pura en `visor-core`** (leer el nombre del fichero, decidir qué se salta), con pruebas; la app solo lista y copia.
 - **Interfaz:** «Importar por USB» junto a «Traer ahora», con progreso (n de m) y el mismo aviso de resultado.
 
-## Por confirmar con la consola
+## Lo que enseña la consola (visto el 5-dic, CDS-1)
 
-- Carpetas y nombres de fichero que enseña la Switch 2 por MTP (en Switch 1 son carpetas por juego y
-  `AAAAMMDDHHMMSSii-<hash>.jpg|mp4`).
-- Si el juego sale del nombre de la carpeta, del `<hash>` o de los dos, y cómo casa con el `nx_id` del álbum.
-- Precisión de `captured_ms` del álbum frente a la hora del nombre (segundo, zona horaria).
+- En Explorador sale «Nintendo Switch 2» (Cámara digital, `usb#vid_057e&pid_2061`) con una sola carpeta `Album` y
+  dentro una carpeta por juego con su nombre tal cual (con `:`, `–`, tildes); las capturas sin juego van a
+  «Otra carpeta». Ficheros: `AAAAMMDDHHMMSSii_c.jpg|mp4`, sin hash del juego.
+- La hora del nombre es la hora local y casa al segundo con `captured_ms` del álbum: las 99 del álbum estaban
+  todas en la consola. Así que una captura ya traída se reconoce por **carpeta de destino + segundo**, sin `nx_id`.
+- Por MTP el tamaño sale 0 en la lista. Copiar con `Shell.Application.CopyHere` fichero a fichero va (unas 12/s);
+  copiar la carpeta entera de una vez se queda parado sin copiar nada.
+- Primera importación a mano (5-dic, script): 2.113 fotos, 2.014 nuevas, 99 saltadas (las del álbum), 73 vídeos
+  sin copiar. «Otra carpeta» → `Nintendo Switch`.
 
 ## Pasos
 

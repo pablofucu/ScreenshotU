@@ -6964,27 +6964,56 @@
               "id": "CDS-1",
               "title": "Ver cómo enseña la consola sus capturas por USB",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T01:37:19+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T02:13:39+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "La consola sale como MTP: Album/<Juego>/AAAAMMDDHHMMSSii_c.jpg|mp4, hora local, sin hash. Las 99 del álbum casan al segundo. Importadas a mano 2.014 fotos nuevas (99 saltadas) a Capturas/Switch."
                 }
               ],
               "cat": "investigar",
-              "updated": "2026-12-05T01:37:19+01:00"
+              "updated": "2026-12-05T02:13:39+01:00",
+              "result": "La consola sale como MTP: Album/<Juego>/AAAAMMDDHHMMSSii_c.jpg|mp4, hora local, sin hash. Las 99 del álbum casan al segundo. Importadas a mano 2.014 fotos nuevas (99 saltadas) a Capturas/Switch."
             },
             {
               "id": "CDS-2",
               "title": "Cómo casar cada captura con su juego",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "decidir"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T02:13:39+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T02:13:39+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "El juego sale del nombre de la carpeta de la consola (mismo emparejado que el álbum: target_folder con el nombre); repetidas por carpeta de destino + segundo, contando _2, _3."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-05T02:13:39+01:00",
+              "result": "El juego sale del nombre de la carpeta de la consola (mismo emparejado que el álbum: target_folder con el nombre); repetidas por carpeta de destino + segundo, contando _2, _3."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-05T02:13:39+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Núcleo",
@@ -8224,6 +8253,13 @@
       "by": "claude",
       "at": "2026-12-05T01:37:06+01:00",
       "ref": "ÁDN/Pruebas reales"
+    },
+    {
+      "text": "🔌 Capturas de Switch por USB: Reconocimiento",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-05T02:13:39+01:00",
+      "ref": "CDS/Reconocimiento"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
