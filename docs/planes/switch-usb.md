@@ -33,6 +33,16 @@ y lo anterior se queda en la consola. La persona eligió el cable USB directo (n
   copiar la carpeta entera de una vez se queda parado sin copiar nada.
 - Primera importación a mano (5-dic, script): 2.113 fotos, 2.014 nuevas, 99 saltadas (las del álbum), 73 vídeos
   sin copiar. «Otra carpeta» → `Nintendo Switch`.
+- Esa primera vez salieron juegos dobles y demos sueltas, arreglado a mano renombrando carpetas. El importador
+  debe hacerlo solo (CDS-3):
+  - **Quitar « – Nintendo Switch 2 Edition»** del nombre de la consola antes de buscar la ficha: Silksong, Mina the
+    Hollower y Xenoblade X tienen ficha sin ese sufijo y salieron repetidos.
+  - **Demos al juego:** quitar « Demo», « Debut Demo», « Prologue Demo», « (Demo)», « Trial Version»,
+    « versión de prueba»… Con ficha del juego completo van a ella (Yoshi Demo → Yoshi and the Mysterious Book);
+    sin ella, todas las demos de un juego a una carpeta con su nombre base (las dos de Elliot →
+    `The Adventures of Elliot`, quitando también el subtítulo « - The Millennium Tales …»). Elegido por la persona:
+    juntar, no borrar.
+  - Con la ficha encontrada, la carpeta es la de la ficha (`folder` o su nombre saneado), no el nombre de la consola.
 
 ## Pasos
 
