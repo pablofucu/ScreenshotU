@@ -7326,17 +7326,40 @@
               "id": "LRE-5",
               "title": "Revisar la interfaz actual de logros",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "investigar"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T16:34:22+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T16:36:01+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Repaso en el navegador (datos de prueba, 1280x720): centro con pestañas Juegos/Recientes/Más raros y ficha por niveles de rareza. Puntos flojos: rejilla de juegos con mucho hueco, filas de la ficha medio vacías con iconos pequeños y la descripción solo en un globo, listas de Recientes y Más raros iguales entre sí y cortadas abajo, poca presencia de la rareza fuera de la ficha"
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-05T16:36:01+01:00",
+              "result": "Repaso en el navegador (datos de prueba, 1280x720): centro con pestañas Juegos/Recientes/Más raros y ficha por niveles de rareza. Puntos flojos: rejilla de juegos con mucho hueco, filas de la ficha medio vacías con iconos pequeños y la descripción solo en un globo, listas de Recientes y Más raros iguales entre sí y cortadas abajo, poca presencia de la rareza fuera de la ficha"
             },
             {
               "id": "LRE-6",
               "title": "Maquetas de la nueva interfaz",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T19:07:59+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-05T19:07:59+01:00"
             },
             {
               "id": "LRE-7",
@@ -8382,9 +8405,38 @@
       "answer": null,
       "by": "claude",
       "created": "2026-12-05T16:26:09+01:00"
+    },
+    {
+      "id": "P-29",
+      "kind": "proposal",
+      "title": "Nueva interfaz de logros",
+      "text": "",
+      "step": "LRE-6",
+      "branch": "LRE",
+      "options": [
+        {
+          "label": "Vitrina",
+          "desc": "listas con la descripción, rareza y fecha a la vista; resumen y logro más raro arriba",
+          "file": ".unificador/propuestas/P-29/1.html"
+        },
+        {
+          "label": "Medallero",
+          "desc": "medallas por rareza, estantería de portadas y rejilla de logros con panel de detalle",
+          "file": ".unificador/propuestas/P-29/2.html"
+        },
+        {
+          "label": "Escaparate",
+          "desc": "un logro protagonista con su escala de rareza y una tira de logros por grupos",
+          "file": ".unificador/propuestas/P-29/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "claude",
+      "created": "2026-12-05T19:12:02+01:00"
     }
   ],
-  "next_ask": 29,
+  "next_ask": 30,
   "next_tweak": 18,
   "tweaks": [
     {

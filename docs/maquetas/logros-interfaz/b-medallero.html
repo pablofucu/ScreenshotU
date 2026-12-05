@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logros · Propuesta B · Medallero</title><style>
+:root{--ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--glass-in:rgba(255,255,255,.55);--chip:rgba(255,255,255,.82);
+--rar-0:#9A4BD8;--rar-1:#E8384F;--rar-2:#F27A1A;--rar-3:#3BB54A;--rar-4:#00A0D8;--warn:#E9A100;--acc:#8a5cf6;--acc-2:#c06cf0;
+--r-s:12px;--r-m:18px;--r-l:28px;--round:"M PLUS Rounded 1c","Nunito","Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#e9ecf2;font-family:var(--round);color:var(--ink)}
+.page{max-width:1320px;margin:0 auto;padding:24px 16px 48px}
+.page>h1{font-size:28px;font-weight:800;margin:0 0 6px}
+.page>.lead{color:var(--ink-2);margin:0 0 8px;max-width:920px;font-weight:500;line-height:1.45}
+.shot>h2{font-size:15px;font-weight:800;color:var(--ink-2);margin:26px 0 10px;letter-spacing:.02em}
+.frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(40,50,80,.20)}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;
+ background:radial-gradient(620px 420px at 10% 14%,#f8d9e8 0,transparent 70%),radial-gradient(720px 520px at 90% 8%,#ddd6fb 0,transparent 70%),radial-gradient(820px 520px at 58% 105%,#d4ebfb 0,transparent 70%),#f2f3f8}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.42) 55%,rgba(232,238,248,.34));border-radius:var(--r-l);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.65),0 6px 22px rgba(60,70,100,.12)}
+.gin{background:var(--glass-in);border-radius:var(--r-m);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px var(--line)}
+.focus{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--acc),0 12px 30px rgba(138,92,246,.35)!important;position:relative;z-index:2}
+.top{position:absolute;left:28px;right:28px;top:14px;height:48px;display:flex;align-items:center;gap:14px}
+.ava{width:44px;height:44px;border-radius:12px;background:linear-gradient(160deg,#c9b8f5,#9a86e0);display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.ava svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2}
+.crumb{height:42px;padding:0 20px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;border-radius:999px}
+.crumb .sep{color:var(--ink-3)} .crumb b{color:var(--acc)}
+.clock{margin-left:auto;font-weight:800;font-size:20px} .clock small{font-size:14px;color:var(--ink-2)}
+.band{position:absolute;right:24px;bottom:14px;display:flex;gap:10px}
+.hint{height:40px;padding:0 16px 0 7px;border-radius:999px;background:var(--chip);display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;box-shadow:inset 0 0 0 1px var(--line),0 3px 10px rgba(60,70,100,.10)}
+.k{min-width:26px;height:26px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;color:#fff}
+.k.a{background:#27a043}.k.b{background:#e0364c}.k.x{background:#2c8be0}.k.y{background:#e8a800}.k.n{background:#3a414e;border-radius:8px}
+.lbl{font-size:13px;font-weight:800;color:var(--ink-2);letter-spacing:.03em;display:flex;align-items:center;gap:7px}
+.lbl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.chips{display:flex;gap:6px;padding:4px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.chip{height:34px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;color:var(--ink-2)}
+.chip small{font-size:12px;color:var(--ink-3);font-weight:700}
+.chip.on{background:linear-gradient(135deg,var(--acc),var(--acc-2));color:#fff;box-shadow:0 3px 10px rgba(138,92,246,.35)} .chip.on small{color:rgba(255,255,255,.85)}
+.ico{width:var(--s);height:var(--s);border-radius:calc(var(--s)*.26);flex:none;position:relative;display:grid;place-items:center;
+ background:linear-gradient(150deg,var(--h1),var(--h2));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.10),0 3px 8px rgba(40,50,80,.18)}
+.ico .gl{width:58%;height:58%;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
+.ico.off{background:linear-gradient(150deg,#d9dce3,#b6bbc6)} .ico.off .gl{stroke:rgba(255,255,255,.85)}
+.ico .lk{position:absolute;right:-5px;bottom:-5px;width:calc(var(--s)*.42);height:calc(var(--s)*.42);min-width:18px;min-height:18px;border-radius:50%;background:#5f6776;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.ico .lk svg{width:60%;height:60%;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:800;color:#fff;background:var(--c)}
+.cov{position:relative;overflow:hidden;flex:none}
+.cov svg{position:absolute;inset:0;width:100%;height:100%}
+.cov .ct{position:absolute;left:10px;bottom:8px;right:10px;color:#fff;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.45);line-height:1.1}
+.bar{height:8px;border-radius:99px;background:rgba(95,110,135,.16);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--c,linear-gradient(90deg,#f27a1a,#f2b01a))}
+.fade{position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(180deg,transparent,rgba(242,243,248,.95));pointer-events:none;border-radius:0 0 var(--r-l) var(--r-l)}
+.more{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);height:28px;padding:0 12px;border-radius:999px;background:var(--chip);font-size:13px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(60,70,100,.15)}
+.more svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4}
+
+.medals{position:absolute;left:36px;right:36px;top:80px;height:232px;display:flex;padding:18px 18px 18px 26px;gap:12px}
+.ms{width:236px;display:flex;flex-direction:column;justify-content:center}
+.ms h3{margin:8px 0 0;font-size:56px;font-weight:800;line-height:1}.ms h3 small{font-size:18px;color:var(--ink-2);font-weight:700;margin-left:4px}
+.ms p{margin:8px 0 0;font-weight:700;color:var(--ink-2);font-size:15px;line-height:1.5}
+.md{flex:1;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 6px 14px;position:relative;
+ background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--c) 16%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
+.md b{font-size:38px;font-weight:800;line-height:1;margin-top:4px;color:var(--c)}.md span{font-weight:800;font-size:15px;margin-top:2px}.md em{font-style:normal;font-weight:700;font-size:12px;color:var(--ink-2)}
+.shelfh{position:absolute;left:36px;right:36px;top:326px;display:flex;align-items:center;gap:14px}
+.shelfh .r{margin-left:auto;font-weight:700;font-size:14px;color:var(--ink-2)}
+.shelf{position:absolute;left:36px;right:36px;top:378px;display:flex;gap:22px;justify-content:space-between}
+.gc{width:174px;display:flex;flex-direction:column;gap:7px}
+.gc .cv{position:relative;border-radius:20px;box-shadow:0 6px 18px rgba(40,50,80,.2)}
+.gc .cv.focus{transform:translateY(-6px)}
+.gc .rb{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);border-radius:50%;padding:3px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.gc .st{position:absolute;left:0;right:0;bottom:0;height:7px;display:flex}
+.gc .st i{display:block;height:100%}
+.gc b{font-weight:800;font-size:16px;padding:0 4px;display:flex;align-items:center;gap:6px}.gc small{font-weight:700;font-size:13px;color:var(--ink-2);padding:0 4px}
+.plat{height:20px;padding:0 8px;border-radius:99px;font-size:11px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f0b400,#e98a00);display:inline-flex;align-items:center}
+/* ficha */
+.gh{position:absolute;left:36px;right:36px;top:80px;height:96px;padding:12px 18px 12px 12px;display:flex;align-items:center;gap:16px}
+.gh .tt b{display:block;font-size:26px;font-weight:800}.gh .tt small{font-size:14px;font-weight:700;color:var(--ink-2)}
+.gh .tm{display:flex;gap:8px;margin-left:10px}
+.tm span{display:flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 8px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);font-weight:800;font-size:14px}
+.tm span em{font-style:normal;color:var(--ink-3);font-weight:700}
+.gh .chips{margin-left:auto}
+.grid{position:absolute;left:36px;top:190px;width:792px;bottom:70px;display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:106px;gap:10px}
+.tl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;position:relative;overflow:hidden;border-radius:18px}
+.tl.got{background:linear-gradient(180deg,rgba(255,255,255,.75),color-mix(in srgb,var(--c) 14%,rgba(255,255,255,.6)))}
+.tl .pc{font-weight:800;font-size:13.5px;color:var(--c)}.tl.off .pc{color:var(--ink-3)}
+.tl:after{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--c);opacity:.9}.tl.off:after{opacity:.3}
+.det{position:absolute;left:844px;right:36px;top:190px;bottom:70px;padding:16px 22px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.det .aura{padding:9px;border-radius:40px;background:conic-gradient(from 0deg,var(--c),#ff9aa8,var(--c),#ffc0c8,var(--c));box-shadow:0 0 34px color-mix(in srgb,var(--c) 55%,transparent)}
+.det h4{margin:10px 0 2px;font-size:25px;font-weight:800}.det p{margin:0 0 8px;color:var(--ink-2);font-weight:600;font-size:15px}
+.dots{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;width:100%;margin:10px 0 6px}
+.dots i{aspect-ratio:1;border-radius:50%;background:rgba(95,110,135,.18)}.dots i.on{background:var(--c);box-shadow:0 0 6px var(--c)}
+.det .cap{font-weight:800;font-size:15px}.det .cap small{display:block;font-weight:700;color:var(--ink-2);font-size:13px;margin-top:2px}
+.det .facts{margin-top:auto;width:100%;display:flex;flex-direction:column;gap:6px}
+.det .facts div{display:flex;justify-content:space-between;font-size:14px;font-weight:700;padding:7px 12px}.det .facts em{font-style:normal;color:var(--ink-2)}
+</style></head><body><div class="page">
+<h1>Propuesta B · Medallero</h1><p class="lead">La rareza como medallas. Centro: un medallero con cuántos logros tienes de cada rareza y las portadas de los juegos en una estantería, con el anillo de progreso y una franja de colores por rareza. Ficha: rejilla de los 24 logros ordenados por rareza y un panel de detalle con el logro elegido en grande, su descripción y cuántos jugadores de cada 100 lo tienen.</p>
+<section class="shot"><h2>Centro de logros (Inicio › Logros)</h2><div class="frame"><div class="stage" id="s1"></div></div></section>
+<section class="shot"><h2>Ficha de un juego (Elden Ring)</h2><div class="frame"><div class="stage" id="s2"></div></div></section>
+</div><script>
+const TIERS=[{n:'Legendario',pl:'Legendarios',r:'menos del 5 %'},{n:'Ultra raro',pl:'Ultra raros',r:'del 5 al 12 %'},{n:'Raro',pl:'Raros',r:'del 12 al 25 %'},{n:'Poco común',pl:'Poco comunes',r:'del 25 al 50 %'},{n:'Común',pl:'Comunes',r:'50 % o más'}];
+const TC=['#9A4BD8','#E8384F','#F27A1A','#3BB54A','#00A0D8'];
+const tierOf=p=>p<5?0:p<12?1:p<25?2:p<50?3:4;
+const fmt=p=>p.toFixed(1).replace('.',',')+' %';
+const G={crown:'M3 8l4 4 5-7 5 7 4-4-2 11H5z',heart:'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+shield:'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z',bolt:'M13 2L4 14h7l-1 8 9-12h-7z',
+key:'M4 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 11l9 9M16 16l2-2M18 18l2-2',moon:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',
+bell:'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',fish:'M3 12c3-4 7-5 11-5 3 0 5 2 7 5-2 3-4 5-7 5-4 0-8-1-11-5zM3 12L1 8M3 12l-2 4M16 11v.5',
+book:'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z',gem:'M6 4h12l3 5-9 11L3 9zM3 9h18M9 4l3 5 3-5',
+eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',mountain:'M3 19l6-10 4 6 3-4 5 8z',
+feather:'M20 4c-8 0-14 6-14 14v2M6 20l8-8M20 4c0 7-4 12-11 12',map:'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+leaf:'M5 19c0-9 6-14 15-14 0 9-5 15-14 15zM5 19l8-8',compass:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M15.5 8.5l-2 5-5 2 2-5z',
+flame:'M12 3c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-7z',q:'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V14M12 17.5v.5',
+lock:'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z',trophy:'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8',
+user:'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c1-4 4-6 8-6s7 2 8 6',down:'M6 9l6 6 6-6',clock:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2',
+spark:'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',users:'M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M2 21c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5M16 3.5a4 4 0 0 1 0 7.5M18 15.5c2 .6 3.4 2.4 4 5.5'};
+const HUE={crown:['#ffd36a','#f08a24'],heart:['#ff8a98','#d8304a'],shield:['#8cc4ff','#3a6ad8'],bolt:['#a8b6ff','#6a5ae0'],key:['#d8b890','#8a6440'],moon:['#7a7ae8','#2a2a7a'],
+bell:['#ffd56a','#f09020'],fish:['#80dcf2','#2a90c8'],book:['#a8ccff','#5a80d8'],gem:['#6ad6ff','#2060e0'],eye:['#6ae6e2','#1fa0b0'],mountain:['#c0ccd8','#607088'],
+feather:['#ffc8a8','#e07a50'],map:['#a8d8a8','#4a9a6a'],leaf:['#86e6a6','#20a060'],compass:['#ffa878','#e05060'],flame:['#ffb44a','#f05020'],q:['#cfd3dc','#a0a6b4']};
+const svg=(k,c='')=>`<svg viewBox="0 0 24 24" class="${c}"><path d="${G[k]}"/></svg>`;
+function ico(a,s){const k=a.secret&&!a.g?'q':a.i;const h=HUE[k];
+ return `<div class="ico ${a.g?'':'off'}" style="--s:${s}px;--h1:${h[0]};--h2:${h[1]}">${svg(k,'gl')}${a.g||a.secret?'':`<span class="lk">${svg('lock')}</span>`}</div>`}
+function gemSvg(t,s,dim){const c=TC[t];return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" style="flex:none;opacity:${dim?.3:1}"><path d="M12 1.5l9 5.2v10.6l-9 5.2-9-5.2V6.7z" fill="${c}"/><path d="M12 1.5l9 5.2-9 5.3-9-5.3z" fill="#fff" opacity=".35"/><path d="M12 12v10.5l9-5.2V6.7z" fill="#000" opacity=".12"/></svg>`}
+let RID=0;
+function ring(pct,s,w,label,sub){const r=(s-w)/2,c=2*Math.PI*r,id='rg'+(RID++);
+ return `<div style="position:relative;width:${s}px;height:${s}px;flex:none"><svg width="${s}" height="${s}" style="transform:rotate(-90deg)"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a8a"/><stop offset=".35" stop-color="#f2a81a"/><stop offset=".65" stop-color="#3bb54a"/><stop offset="1" stop-color="#2c8be0"/></linearGradient></defs>
+ <circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="rgba(95,110,135,.16)" stroke-width="${w}"/><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="url(#${id})" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c*pct/100} ${c}"/></svg>
+ <div style="position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1"><b style="font-size:${Math.round(s*.24)}px;font-weight:800">${label}</b>${sub?`<small style="font-size:${Math.max(11,Math.round(s*.1))}px;color:var(--ink-2);font-weight:700;margin-top:3px">${sub}</small>`:''}</div></div>`}
+function cover(g,w,h,title,fs){return `<div class="cov" style="width:${w}px;height:${h}px;border-radius:${Math.min(18,h*.14)}px;background:linear-gradient(170deg,${g.art[1]},${g.art[0]})">
+ <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMax slice"><circle cx="118" cy="30" r="12" fill="#fff" opacity=".55"/><path d="M0 100V64l26-24 22 18 30-34 34 30 20-14 28 22v38z" fill="${g.art[0]}" opacity=".55"/><path d="M0 100V78l34-20 26 14 36-24 30 22 34-12v42z" fill="${g.art[0]}" opacity=".9"/></svg>
+ ${title?`<div class="ct" style="font-size:${fs||16}px">${g.n}</div>`:''}</div>`}
+const GAMES=[
+ {n:'Elden Ring',got:14,tot:24,art:['#2f3c52','#9ab2b8'],t:[[1,5],[1,4],[2,3],[4,6],[6,6]],last:'hoy, 15:35'},
+ {n:'Hades II',got:24,tot:24,art:['#21485a','#74c6cc'],t:[[2,2],[3,3],[5,5],[6,6],[8,8]],last:'3 dic',plat:true},
+ {n:'Hades',got:10,tot:24,art:['#3e2f64','#b892de'],t:[[0,3],[1,4],[2,5],[3,6],[4,6]],last:'ayer, 12:48'},
+ {n:'Outer Wilds',got:8,tot:24,art:['#4a2838','#de946e'],t:[[0,2],[1,5],[1,5],[2,6],[4,6]],last:'3 dic'},
+ {n:'Cyberpunk 2077',got:6,tot:24,art:['#33264c','#a07ec2'],t:[[1,4],[0,4],[1,5],[1,5],[3,6]],last:'3 dic'},
+ {n:'Dave the Diver',got:4,tot:24,art:['#4f6e2c','#d6e2a0'],t:[[0,3],[0,4],[1,5],[1,6],[2,6]],last:'2 dic'}];
+const TIER_GOT=[0,1,2,3,4].map(t=>GAMES.reduce((s,g)=>s+g.t[t][0],0));
+const ER=[
+ {n:'Señor del Círculo',d:'Consigue todos los demás logros del juego.',p:1.4,i:'crown'},
+ {n:'Sin una sola herida',d:'Derrota a un semidiós sin recibir daño.',p:2.1,i:'shield'},
+ {n:'Corazón de lumen',d:'Restaura el núcleo del antiguo faro.',p:3.4,i:'heart',g:'Hoy, 15:35'},
+ {n:'Logro oculto',d:'Pulsa Y para ver la descripción.',p:4.2,i:'eye',secret:true},
+ {n:'Logro oculto',d:'Pulsa Y para ver la descripción.',p:4.6,i:'moon',secret:true},
+ {n:'Logro oculto',d:'Pulsa Y para ver la descripción.',p:6.0,i:'flame',secret:true},
+ {n:'Llave del abismo',d:'Abre la puerta sellada de la catedral.',p:7.3,i:'key'},
+ {n:'Tormenta perfecta',d:'Navega en plena tormenta eléctrica sin daños.',p:9.8,i:'bolt',g:'1 dic 2026'},
+ {n:'Cazador de sombras',d:'Derrota a los cinco jinetes nocturnos.',p:10.4,i:'moon'},
+ {n:'Bibliotecario',d:'Reúne los doce tomos de la torre.',p:15.5,i:'book'},
+ {n:'Melodía olvidada',d:'Toca las tres campanas sumergidas.',p:18.0,i:'bell',g:'2 dic 2026'},
+ {n:'Pesca milagrosa',d:'Atrapa una especie legendaria del abismo.',p:22.0,i:'fish',g:'28 nov 2026'},
+ {n:'Coleccionista',d:'Consigue 50 esquirlas de ámbar marino.',p:27.0,i:'gem',g:'25 nov 2026'},
+ {n:'Logro oculto',d:'Pulsa Y para ver la descripción.',p:29.5,i:'compass',secret:true},
+ {n:'Noche en vela',d:'Sobrevive a la tempestad en alta mar.',p:33.0,i:'moon',g:'24 nov 2026'},
+ {n:'Escudo de roble',d:'Mejora un escudo al nivel máximo.',p:38.2,i:'shield',g:'20 nov 2026'},
+ {n:'Cumbre helada',d:'Llega a la cima del monte Gelmir.',p:41.0,i:'mountain'},
+ {n:'Ojo de halcón',d:'Encuentra todas las atalayas de la costa.',p:48.0,i:'eye',g:'18 nov 2026'},
+ {n:'Fuego eterno',d:'Enciende diez lugares de gracia.',p:55.6,i:'flame',g:'8 nov 2026'},
+ {n:'Brújula rota',d:'Repara la brújula del viajero.',p:64.3,i:'compass',g:'6 nov 2026'},
+ {n:'Vida tranquila',d:'Descansa en una aldea pesquera al atardecer.',p:71.0,i:'leaf',g:'5 nov 2026'},
+ {n:'Corazón valiente',d:'Derrota al primer guardián.',p:78.4,i:'heart',g:'3 nov 2026'},
+ {n:'Cartógrafo',d:'Consigue tu primer fragmento de mapa.',p:85.0,i:'map',g:'2 nov 2026'},
+ {n:'Primeros pasos',d:'Sal de la cripta inicial.',p:92.1,i:'feather',g:'2 nov 2026'}];
+ER.forEach(a=>a.t=tierOf(a.p));
+const RECENT=[
+ {n:'Corazón de lumen',game:'Elden Ring',p:3.4,i:'heart',g:'Hoy, 15:35'},{n:'Ojo de halcón',game:'Hades II',p:48.0,i:'eye',g:'Ayer, 16:35'},
+ {n:'Vida tranquila',game:'Hades',p:71.0,i:'leaf',g:'Ayer, 12:48'},{n:'Noche en vela',game:'Outer Wilds',p:33.0,i:'moon',g:'3 dic'},
+ {n:'Leyenda del sur',game:'Cyberpunk 2077',p:0.9,i:'crown',g:'3 dic'},{n:'Melodía olvidada',game:'Dave the Diver',p:18.0,i:'bell',g:'2 dic'}];
+RECENT.forEach(a=>a.t=tierOf(a.p));
+function chrome(crumb,hints){return `<div class="top"><div class="ava">${svg('user')}</div><div class="crumb glass"><span class="sep">‹</span>${crumb}</div><div class="clock">05/12 <small>(sáb)</small> 16:35</div></div>
+ <div class="band">${hints.map(([k,c,t])=>`<span class="hint"><i class="k ${c}">${k}</i>${t}</span>`).join('')}</div>`}
+const CR_HUB='Inicio <span class="sep">›</span> <b>Logros</b>', CR_GAME='Inicio <span class="sep">›</span> Juegos PC <span class="sep">›</span> Elden Ring <span class="sep">›</span> <b>Logros</b>';
+function fit(){document.querySelectorAll('.frame').forEach(f=>{const s=f.querySelector('.stage');s.style.transform=`scale(${f.clientWidth/1280})`})}
+
+const s1=document.getElementById('s1'),s2=document.getElementById('s2');
+function medal(t,s){const c=TC[t];return `<svg viewBox="0 0 64 78" width="${s}" height="${s*78/64}"><path d="M18 2h12l6 22H24z" fill="${c}" opacity=".55"/><path d="M34 2h12l-6 22H28z" fill="${c}" opacity=".8"/>
+ <circle cx="32" cy="48" r="26" fill="${c}"/><circle cx="32" cy="48" r="20" fill="#fff" opacity=".28"/><circle cx="32" cy="48" r="26" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+ <path d="M32 34l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4L32 55.6 23.6 60l1.6-9.4-6.8-6.6 9.4-1.4z" fill="#fff"/><ellipse cx="24" cy="36" rx="9" ry="4" fill="#fff" opacity=".35" transform="rotate(-30 24 36)"/></svg>`}
+s1.innerHTML=chrome(CR_HUB,[['A','a','Ver logros'],['X','x','Ficha del juego'],['LB RB','n','Pestaña'],['B','b','Volver']])+`
+<div class="glass medals"><div class="ms"><div class="lbl">${svg('trophy')}TU MEDALLERO</div><h3>66<small>de 144</small></h3><p>6 juegos con logros<br>1 platino · 10 muy raros</p></div>
+ ${TIER_GOT.map((n,t)=>`<div class="md" style="--c:${TC[t]}">${medal(t,70)}<b>${n}</b><span>${TIERS[t].pl}</span><em>${TIERS[t].r}</em></div>`).join('')}</div>
+<div class="shelfh"><div class="chips"><span class="chip on">Juegos <small>6</small></span><span class="chip">Recientes</span><span class="chip">Más raros</span></div><span class="r">Elden Ring · último logro hoy, 15:35</span></div>
+<div class="shelf">${GAMES.map((g,i)=>{const tt=g.t.reduce((a,x)=>a+x[0],0)||1;return `<div class="gc"><div class="cv ${i==0?'focus':''}">${cover(g,174,186,false)}
+ <div class="rb">${ring(Math.round(g.got/g.tot*100),46,6,Math.round(g.got/g.tot*100)+'')}</div>
+ <div class="st">${g.t.map((x,t)=>`<i style="width:${x[0]/tt*100}%;background:${TC[t]}"></i>`).join('')}</div></div>
+ <b>${g.n}${g.plat?'<span class="plat">Platino</span>':''}</b><small>${g.got} de ${g.tot} logros</small></div>`}).join('')}</div>`;
+
+const sel=2,a=ER[sel],c=TC[a.t];
+const order=[...ER];
+s2.innerHTML=chrome(CR_GAME,[['Y','y','Ver ocultos'],['X','x','Orden'],['LB RB','n','Filtro'],['B','b','Volver']])+`
+<div class="glass gh">${cover(GAMES[0],72,72,false)}<div class="tt"><b>Elden Ring</b><small>14 de 24 logros · 58 %</small></div>
+ <div class="tm">${GAMES[0].t.map((x,t)=>`<span>${gemSvg(t,22)}${x[0]}<em>/${x[1]}</em></span>`).join('')}</div>
+ <div class="chips"><span class="chip on">Todos</span><span class="chip">Conseguidos</span><span class="chip">Pendientes</span></div></div>
+<div class="grid">${order.map((x,i)=>`<div class="gin tl ${x.g?'got':'off'} ${i==sel?'focus':''}" style="--c:${TC[x.t]}">${ico(x,52)}<span class="pc">${fmt(x.p)}</span></div>`).join('')}</div>
+<div class="glass det" style="--c:${c}"><div class="aura">${ico(a,84)}</div><h4>${a.n}</h4><p>${a.d}</p>
+ <span class="pill" style="--c:${c}">${TIERS[a.t].n} · ${TIERS[a.t].r}</span>
+ <div class="dots">${Array.from({length:100},(_,i)=>`<i class="${i<Math.round(a.p)?'on':''}"></i>`).join('')}</div>
+ <div class="cap">Solo 3 de cada 100 jugadores lo tienen<small>${fmt(a.p)} de los jugadores de Steam</small></div>
+ <div class="facts"><div class="gin"><em>Conseguido</em>Hoy, 15:35</div><div class="gin"><em>Puesto en el juego</em>3.º más raro de 24</div></div></div>`;
+
+fit();addEventListener('resize',fit);</script></body></html>
