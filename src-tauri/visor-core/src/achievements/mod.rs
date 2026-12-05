@@ -787,6 +787,18 @@ pub struct AppAchievementStats {
     pub unlocked: usize,
     pub rare_unlocked: usize,
     pub last_unlocked_at: Option<i64>,
+    /// `[conseguidos, total]` por nivel de rareza en el orden de la interfaz: 0 legendario (< 5 %), 1 ultra raro,
+    /// 2 raro, 3 poco comun, 4 comun (50 % o mas) y 5 sin porcentaje. Solo cuenta logros del schema.
+    pub levels: [[usize; 2]; 6],
+}
+
+/// Nivel de la interfaz (0 = legendario … 4 = comun, 5 = sin dato) de un porcentaje global. Es el inverso de
+/// [`rarity_tier_for`], que numera al reves.
+pub fn ui_level_for(pct: Option<f32>) -> usize {
+    match pct {
+        Some(p) => 4 - rarity_tier_for(p) as usize,
+        None => 5,
+    }
 }
 
 /// Logro desbloqueado para la vitrina global (`unlocked_at` en segundos epoch).
@@ -838,6 +850,7 @@ pub fn global_overview(
                     unlocked: 0,
                     rare_unlocked: 0,
                     last_unlocked_at: None,
+                    levels: [[0; 2]; 6],
                 },
             )
         })
@@ -879,11 +892,41 @@ pub fn global_overview(
                 unlocked: 0,
                 rare_unlocked: 0,
                 last_unlocked_at: None,
+                levels: [[0; 2]; 6],
             });
             entry.unlocked = unlocked;
             entry.total = entry.total.max(unlocked);
             entry.rare_unlocked = rare_unlocked;
             entry.last_unlocked_at = last;
+        }
+    }
+
+    // Recuento por nivel de rareza de cada juego (todos los logros del schema, conseguidos o no).
+    {
+        const LEVEL_BASE: &str = "SELECT a.app_id, {PCT}, u.api_name IS NOT NULL
+             FROM achievements a
+             LEFT JOIN achievement_unlocks u ON u.app_id = a.app_id AND u.api_name = a.api_name
+             {JOIN}";
+        let with = LEVEL_BASE.replace("{PCT}", "r.pct").replace(
+            "{JOIN}",
+            "LEFT JOIN ach_rarity r ON r.app_id = CAST(a.app_id AS INTEGER) AND lower(r.api_name) = lower(a.api_name)",
+        );
+        let mut st = match c.prepare(&with) {
+            Ok(st) => st,
+            Err(_) => c.prepare(&LEVEL_BASE.replace("{PCT}", "NULL").replace("{JOIN}", ""))?,
+        };
+        let rows = st.query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<f64>>(1)?, r.get::<_, bool>(2)?))
+        })?;
+        for r in rows {
+            let (app_id, pct, got) = r?;
+            if let Some(entry) = by_app.get_mut(&app_id) {
+                let lv = &mut entry.levels[ui_level_for(pct.map(|p| p as f32))];
+                lv[1] += 1;
+                if got {
+                    lv[0] += 1;
+                }
+            }
         }
     }
 
@@ -1238,6 +1281,7 @@ mod tests {
             ["B", "C", "A"]
         );
         assert!(raw_no_rarity.rarest.is_empty());
+        assert_eq!(raw_no_rarity.apps[1].levels[5], [1, 3], "sin rareza todo cae en el nivel 5");
 
         // Con tabla ach_rarity cuenta raros (< 12%) y ordena rarest por pct ascendente.
         conn.execute_batch(RARITY_SCHEMA).unwrap();
@@ -1249,5 +1293,9 @@ mod tests {
         assert_eq!(raw.apps[1].rare_unlocked, 1); // C = 9.5 < 12 (D no cuenta porque no se ha conseguido)
         assert_eq!(raw.rarest.iter().map(|r| r.api_name.as_str()).collect::<Vec<_>>(), ["A", "C", "B"]);
         assert_eq!(raw.rarest[0].pct, Some(4.2));
+        // Juego 10: A legendario (4,2) conseguido, B comun (65) conseguido.
+        assert_eq!(raw.apps[0].levels, [[1, 1], [0, 0], [0, 0], [0, 0], [1, 1], [0, 0]]);
+        // Juego 20: D legendario sin conseguir, C ultra raro conseguido, E sin dato.
+        assert_eq!(raw.apps[1].levels, [[0, 1], [1, 1], [0, 0], [0, 0], [0, 0], [0, 1]]);
     }
 }

@@ -7394,18 +7394,41 @@
               "id": "LRE-7",
               "title": "Aplicar la maqueta elegida",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:22:09+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-05T21:22:09+01:00"
             },
             {
               "id": "LRE-8",
               "title": "Recuento por rareza de cada juego",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:22:16+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:24:44+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "global_overview devuelve levels [conseguidos,total] x6 por juego (0 legendario…4 común, 5 sin rareza); pasa a GameAchOverview y al mock. Prueba ampliada en global_overview_aggregates_counts_recent_and_rarest; cargo test ok, npm run check 0 errores"
+                }
+              ],
               "cat": "codigo",
-              "by": "claude"
+              "by": "claude",
+              "updated": "2026-12-05T21:24:44+01:00",
+              "result": "global_overview devuelve levels [conseguidos,total] x6 por juego (0 legendario…4 común, 5 sin rareza); pasa a GameAchOverview y al mock. Prueba ampliada en global_overview_aggregates_counts_recent_and_rarest; cargo test ok, npm run check 0 errores"
             },
             {
               "id": "LRE-9",
@@ -7424,6 +7447,71 @@
               "notes": [],
               "cat": "interfaz",
               "by": "claude"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AN2",
+      "name": "Ajustes nuevos",
+      "goal": "Que Ajustes se entienda de un vistazo con el mando: controles visibles, grupos y vista previa",
+      "icon": "⚙",
+      "color": 4,
+      "created": "2026-12-05T21:22:17+01:00",
+      "by": "claude",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Maquetas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AN2-1",
+              "title": "Tres maquetas de Ajustes",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:22:21+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-05T21:22:21+01:00"
+            },
+            {
+              "id": "AN2-2",
+              "title": "Elegir maqueta",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "decidir"
+            }
+          ]
+        },
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AN2-3",
+              "title": "Ajustes con la maqueta elegida",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "AN2-4",
+              "title": "Comprobar con el mando y en la tele",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
             }
           ]
         }

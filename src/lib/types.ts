@@ -332,6 +332,8 @@ export interface GameAchOverview {
   unlocked: number;
   rareUnlocked: number;
   lastUnlockedAt: number | null;
+  /** `[conseguidos, total]` por nivel de rareza: 0 legendario … 4 común, 5 sin rareza. */
+  levels: Array<[number, number]>;
 }
 export interface GlobalAchItem {
   gameId: string;

@@ -468,6 +468,17 @@ export async function mockBackend(): Promise<Backend> {
       }));
     },
     async achievementsOverview(): Promise<AchievementsOverview> {
+      // Reparto creíble por rareza: pocos legendarios, muchos comunes; lo conseguido se llena desde los comunes.
+      const mockLevels = (total: number, unlocked: number): Array<[number, number]> => {
+        const share = [0.12, 0.17, 0.21, 0.25];
+        const tot = share.map((w) => Math.round(total * w));
+        tot.push(Math.max(0, total - tot.reduce((a, b) => a + b, 0)), 0);
+        const got = tot.map(() => 0);
+        let left = unlocked;
+        for (const lv of [4, 3, 2, 1, 0]) { const n = Math.min(tot[lv], Math.ceil(left * (lv === 0 ? 1 : 0.55))); got[lv] = n; left -= n; }
+        for (const lv of [4, 3, 2, 1, 0]) { const n = Math.min(tot[lv] - got[lv], left); got[lv] += n; left -= n; }
+        return tot.map((t, i) => [got[i], t] as [number, number]);
+      };
       const candidates = lib.platforms
         .flatMap((p) => p.titles.map((t) => ({ p, t })))
         .filter(({ t }) => !t.hidden && t.gameId);
@@ -482,6 +493,7 @@ export async function mockBackend(): Promise<Backend> {
           total,
           unlocked,
           rareUnlocked: gi === 0 ? 3 : gi === 1 ? 4 : 1,
+          levels: mockLevels(total, unlocked),
           lastUnlockedAt: earned[gi % earned.length]?.unlockedAt ?? Math.floor(Date.now() / 1000 - 3600 * (gi + 1)),
         };
       });

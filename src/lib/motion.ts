@@ -1,62 +1,60 @@
-/* Movimiento de la interfaz: «Cristal elástico» (por defecto) o «Burbuja» (Ajustes › Apariencia).
- * Maquetas: docs/maquetas/animaciones-nuevas/1-cristal.html y 4-burbuja.html. Plan: docs/planes/animaciones-nuevas.md.
- * Al abrir, un «fantasma» del color de lo pulsado crece desde ello hasta cubrir la pantalla (panel de cristal o burbuja)
- * y los elementos nuevos aparecen encima; al volver, el fantasma se encoge hasta la casilla de la que salió. */
-import { app } from './store.svelte';
+/* Transiciones de pantalla «Acercar». Plan: docs/planes/transiciones.md. Maqueta: docs/maquetas/transiciones/1-acercar.html.
+ * Al abrir, lo nuevo crece desde lo pulsado y lo viejo se aleja hacia ti; al volver, al revés, hacia la casilla de la que saliste.
+ * Reglas: solo se animan translate, scale y opacity, y nunca se funde un elemento que tenga cristal (backdrop-filter) dentro:
+ * un fundido en un contenedor lo vuelve la raíz del fondo de sus cristales, que dejan de ver el fondo y saltan al acabar. */
 import { IS_TABLET } from './backend';
 
-export type MotionStyle = 'cristal' | 'burbuja';
-
-const D3 = 300;
-const ES = 'cubic-bezier(.2,.8,.3,1)';
-const EB = 'cubic-bezier(.34,1.32,.64,1)';
+const BOUNCE = 'cubic-bezier(.34,1.32,.64,1)';
+const SOFT = 'cubic-bezier(.2,.8,.3,1)';
+/** Lo que tarda en irse la pantalla vieja (la salida de Svelte la quita al acabar). */
+export const LEAVE_MS = 150;
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Las transiciones nuevas: no en la tablet (va con las suyas) ni con «reducir movimiento». */
 export const motionOn = () => !IS_TABLET && !reduced();
-export const motionStyle = (): MotionStyle => (app.config.motionStyle === 'burbuja' ? 'burbuja' : 'cristal');
-export const bubbly = () => motionOn() && motionStyle() === 'burbuja';
 
-type Box = { x: number; y: number; w: number; h: number; r: number; c1: string; c2: string };
+type Pt = { cx: number; cy: number };
+type Unit = { e: HTMLElement; cx: number; cy: number };
 
 function stage() {
   const st = document.getElementById('stage');
   if (!st) return null;
   const sb = st.getBoundingClientRect();
-  const W = st.offsetWidth || 1280, H = st.offsetHeight || 720;
-  return { st, sb, W, H, k: sb.width / W || 1 };
+  return { sb, k: sb.width / (st.offsetWidth || 1280) || 1, W: st.offsetWidth || 1280, H: st.offsetHeight || 720 };
 }
 
-/** Rectángulo (en px del escenario de 1280×720), radio y colores de un elemento. */
-function boxOf(el: Element | null | undefined): Box | null {
+/** Centro de un elemento en px del escenario de 1280×720. */
+function centerOf(el: Element | null | undefined): Pt | null {
   const s = stage();
   if (!el || !s) return null;
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return null;
-  const cs = getComputedStyle(el);
-  const c1 = cs.getPropertyValue('--f1').trim() || cs.getPropertyValue('--acc').trim() || '#5aa9ff';
-  const c2 = cs.getPropertyValue('--f2').trim() || c1;
-  return { x: (r.left - s.sb.left) / s.k, y: (r.top - s.sb.top) / s.k, w: r.width / s.k, h: r.height / s.k, r: parseFloat(cs.borderTopLeftRadius) || 24, c1, c2 };
+  return { cx: ((r.left + r.right) / 2 - s.sb.left) / s.k, cy: ((r.top + r.bottom) / 2 - s.sb.top) / s.k };
 }
 
-function centerBox(W: number, H: number): Box {
-  const c = getComputedStyle(document.getElementById('stage')!).getPropertyValue('--acc').trim() || '#5aa9ff';
-  return { x: W / 2 - 60, y: H / 2 - 60, w: 120, h: 120, r: 28, c1: c, c2: c };
-}
-
-const insetOf = (b: Box, W: number, H: number) =>
-  `inset(${b.y.toFixed(1)}px ${(W - b.x - b.w).toFixed(1)}px ${(H - b.y - b.h).toFixed(1)}px ${b.x.toFixed(1)}px round ${b.r}px)`;
-const FULL = 'inset(0px 0px 0px 0px round 0px)';
-const circle = (r: number, b: Box) => `circle(${r.toFixed(0)}px at ${(b.x + b.w / 2).toFixed(1)}px ${(b.y + b.h / 2).toFixed(1)}px)`;
-
-function ghost(b: Box, z: number, bub: boolean, st: HTMLElement) {
-  const g = document.createElement('div');
-  g.className = bub ? 'mghost bub' : 'mghost';
-  g.style.setProperty('--c1', b.c1);
-  g.style.setProperty('--c2', b.c2);
-  g.style.zIndex = String(z);
-  st.appendChild(g);
-  return g;
+/** Piezas que se animan: cada cristal entero (él solo) y cada bloque sin cristal dentro, si se ven. */
+function units(root: HTMLElement): Unit[] {
+  const s = stage();
+  if (!s) return [];
+  const all = root.querySelectorAll<HTMLElement>('*');
+  const glass = new Set<Element>();
+  for (const e of all) if (getComputedStyle(e).backdropFilter !== 'none') glass.add(e);
+  // Antepasados de un cristal: no se pueden fundir, se baja a sus hijos.
+  const holds = new Set<Element>();
+  for (const g of glass) for (let p = g.parentElement; p && p !== root; p = p.parentElement) { if (holds.has(p)) break; holds.add(p); }
+  const out: Unit[] = [];
+  const walk = (n: Element) => {
+    for (const c of n.children) {
+      if (!(c instanceof HTMLElement)) continue;
+      if (glass.has(c) || !holds.has(c)) {
+        const r = c.getBoundingClientRect();
+        if (!r.width || !r.height || r.bottom < s.sb.top || r.top > s.sb.bottom || r.right < s.sb.left || r.left > s.sb.right) continue;
+        out.push({ e: c, cx: ((r.left + r.right) / 2 - s.sb.left) / s.k, cy: ((r.top + r.bottom) / 2 - s.sb.top) / s.k });
+      } else walk(c);
+    }
+  };
+  walk(root);
+  return out;
 }
 
 function safe(fn: () => void) {
@@ -67,112 +65,83 @@ function safe(fn: () => void) {
   }
 }
 
-/* ---------- origen de la pantalla que se abre ---------- */
-let origin: Box | null = null;
-/** Antes de cambiar de pantalla: guarda lo enfocado en la actual, de donde crecerá la nueva. */
+/* ---------- origen: lo pulsado en la pantalla que se deja ---------- */
+let origin: Pt | null = null;
+let leaveFrom: Pt | null = null;
+/** Antes de cambiar de pantalla: guarda el centro de lo enfocado, de donde crecerá la nueva. */
 export function captureOrigin(anim: string) {
-  origin = anim === 'fwd' && motionOn() ? boxOf(document.querySelector('#screen .fx.f')) : null;
+  origin = anim && motionOn() ? centerOf(document.querySelector('#screen .fx.f')) : null;
+  leaveFrom = origin;
 }
+const mid = (): Pt => { const s = stage(); return { cx: (s?.W ?? 1280) / 2, cy: (s?.H ?? 720) / 2 }; };
 
-/** Cuánto aguanta la pantalla que se va, para que el fantasma la tape antes de quitarla. */
-export function leaveMs(anim: string) {
-  if (anim === 'fwd') return motionStyle() === 'burbuja' ? 340 : 300;
-  return 110;
-}
-
-function visible(root: HTMLElement) {
-  const sr = root.getBoundingClientRect();
-  return [...root.querySelectorAll<HTMLElement>('.glass.fx')]
-    .map((e) => ({ e, r: e.getBoundingClientRect() }))
-    .filter(({ r }) => r.bottom > sr.top && r.top < sr.bottom && r.right > sr.left && r.left < sr.right)
-    .sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left);
-}
-
-/** La pantalla nueva entra (acción de #screen). */
+/** La pantalla nueva entra (acción de #screen). Un solo fotograma clave: el final es el estilo de siempre
+ *  (así el foco, que también usa translate y scale, no salta al acabar). */
 export function enter(root: HTMLElement, dir: 'fwd' | 'back') {
-  const s = stage();
-  if (!s) return;
-  const bub = motionStyle() === 'burbuja';
   root.dataset.mx = '';
-  if (dir === 'fwd') {
-    const b = origin ?? centerBox(s.W, s.H);
-    origin = null;
-    const g = ghost(b, 1, bub, s.st);
-    const cx = (b.x + b.w / 2) * s.k + s.sb.left, cy = (b.y + b.h / 2) * s.k + s.sb.top;
-    safe(() => {
-      if (bub) g.animate({ clipPath: [circle(0, b), circle(Math.hypot(s.W, s.H), b)] }, { duration: D3 + 160, easing: ES, fill: 'both' });
-      else g.animate({ clipPath: [insetOf(b, s.W, s.H), FULL] }, { duration: 420, easing: EB, fill: 'both' });
-      const show = bub ? 260 : 200;
-      root.animate({ opacity: [0, 1] }, { duration: 160, delay: show, easing: ES, fill: 'backwards' });
-      visible(root).forEach(({ e, r }, k) => {
-        if (bub) {
-          const d = Math.min(Math.hypot((r.left + r.right) / 2 - cx, (r.top + r.bottom) / 2 - cy) / s.k, 1300) * 0.2;
-          e.animate(
-            [{ opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1.08, offset: 0.6 }, { scale: 0.97, offset: 0.8 }, { opacity: 1, scale: 1 }],
-            { duration: D3 + 160, delay: show - 60 + d, easing: ES, fill: 'backwards' },
-          );
-        } else {
-          e.animate(
-            [{ opacity: 0, translate: '0 14px', scale: 0.9 }, { opacity: 1, translate: '0 0', scale: 1 }],
-            { duration: D3 + 60, delay: show + Math.min(k, 10) * 22, easing: EB, fill: 'backwards' },
-          );
-        }
-      });
-      g.animate({ opacity: [1, 0] }, { duration: bub ? 260 : 220, delay: bub ? 420 : 330, easing: ES, fill: 'forwards' }).finished.finally(() => g.remove());
-    });
-    setTimeout(() => g.remove(), 1200);
-    return;
-  }
-  // Volver: el fantasma tapa lo que se va y se encoge hasta la casilla enfocada de la pantalla a la que se vuelve.
-  const t = root.querySelector<HTMLElement>('.fx.f');
-  const b = boxOf(t) ?? centerBox(s.W, s.H);
-  const g = ghost(b, 3, bub, s.st);
+  const o = dir === 'fwd' ? origin ?? mid() : centerOf(root.querySelector('.fx.f')) ?? mid();
+  origin = null;
   safe(() => {
-    g.animate({ opacity: [0, 1] }, { duration: 100, easing: ES, fill: 'backwards' });
-    const shrink = bub
-      ? g.animate({ clipPath: [circle(Math.hypot(s.W, s.H), b), circle(0, b)] }, { duration: D3 + 80, delay: 100, easing: ES, fill: 'both' })
-      : g.animate({ clipPath: [FULL, insetOf(b, s.W, s.H)] }, { duration: D3 + 40, delay: 100, easing: ES, fill: 'both' });
-    shrink.finished.then(() => {
-      if (bub) g.remove();
-      else g.animate({ opacity: [1, 0] }, { duration: 120, easing: ES, fill: 'forwards' }).finished.finally(() => g.remove());
-      if (t) land(t, bub);
-    }, () => g.remove());
-  });
-  setTimeout(() => g.remove(), 1200);
-}
-
-/** La casilla recibe al fantasma: rebote (Cristal) o gelatina (Burbuja). */
-function land(el: HTMLElement, bub: boolean) {
-  safe(() => {
-    if (bub) jelly(el, 1.3);
-    else el.animate({ scale: [1.12, 1] }, { duration: D3, easing: EB });
+    for (const { e, cx, cy } of units(root)) {
+      const dx = (o.cx - cx) * 0.22, dy = (o.cy - cy) * 0.22;
+      const from = dir === 'fwd'
+        ? { opacity: 0, translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: '0.86' }
+        : { opacity: 0, translate: `${(-dx / 2).toFixed(1)}px ${(-dy / 2).toFixed(1)}px`, scale: '1.08' };
+      const delay = 40 + Math.min(Math.hypot(cx - o.cx, cy - o.cy) * 0.1, 90);
+      e.animate([{ ...from, offset: 0 }], { duration: 300, delay, easing: BOUNCE, fill: 'backwards' });
+    }
   });
 }
 
-export function jelly(el: HTMLElement, k = 1) {
-  el.animate(
-    { scale: ['1 1', `${1 + 0.13 * k} ${1 - 0.1 * k}`, `${1 - 0.06 * k} ${1 + 0.08 * k}`, `${1 + 0.03 * k} ${1 - 0.03 * k}`, '1 1'] },
-    { duration: 460, easing: 'ease-out' },
-  );
+/** La pantalla vieja se va (salida de #screen): al abrir se aleja hacia ti desde lo pulsado; al volver se encoge. */
+export function leave(root: HTMLElement, dir: string) {
+  const o = (dir === 'fwd' ? leaveFrom : null) ?? mid();
+  safe(() => {
+    for (const { e, cx, cy } of units(root)) {
+      const dx = (cx - o.cx) * 0.12, dy = (cy - o.cy) * 0.12;
+      const to = dir === 'fwd'
+        ? { opacity: 0, translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: '1.08' }
+        : { opacity: 0, translate: `${(-dx).toFixed(1)}px ${(-dy).toFixed(1)}px`, scale: '0.9' };
+      e.animate([{ ...to, offset: 1 }], { duration: LEAVE_MS, easing: SOFT, fill: 'forwards' });
+    }
+  });
 }
 
-/** Burbuja: al pulsar, la casilla se aplasta y lanza un anillo de su color. */
-export function bubblePress(el: HTMLElement) {
-  const s = stage(), b = boxOf(el);
-  safe(() => el.animate({ scale: [1, 0.9, 1.06, 1] }, { duration: D3, easing: ES }));
-  if (!s || !b) return;
-  const size = Math.max(b.w, b.h) * 2, w = document.createElement('div');
-  w.className = 'mwave';
-  w.style.cssText = `left:${b.x + b.w / 2 - size / 2}px;top:${b.y + b.h / 2 - size / 2}px;width:${size}px;height:${size}px;--c1:${b.c1}`;
-  s.st.appendChild(w);
-  safe(() => { w.animate({ scale: [0.2, 1], opacity: [1, 0] }, { duration: D3 + 200, easing: ES }).finished.finally(() => w.remove()); });
-  setTimeout(() => w.remove(), 900);
-}
-
-/** Burbuja: en el borde, la casilla se aplasta contra la pared invisible. */
-export function bubbleBump(el: HTMLElement, dx: number, dy: number) {
-  safe(() => el.animate(
-    { scale: ['1 1', dx ? '.9 1.06' : '1.06 .9', '1 1'], translate: ['0 0', `${dx * 8}px ${dy * 8}px`, '0 0'] },
-    { duration: D3, easing: EB },
+/** Menús y modales: crecen desde lo enfocado de la pantalla y vuelven a ello al cerrarse. */
+let menuFrom: Pt | null = null;
+export function menuIn(panel: HTMLElement) {
+  if (!motionOn()) return;
+  const o = centerOf(document.querySelector('#screen .fx.f')) ?? mid();
+  menuFrom = o;
+  const c = centerOf(panel) ?? mid();
+  safe(() => panel.animate(
+    [{ opacity: 0, translate: `${((o.cx - c.cx) * 0.3).toFixed(1)}px ${((o.cy - c.cy) * 0.3).toFixed(1)}px`, scale: '0.8', offset: 0 }],
+    { duration: 300, easing: BOUNCE, fill: 'backwards' },
   ));
+}
+export function menuOut(panel: HTMLElement, ms: number) {
+  if (!motionOn()) return;
+  const o = menuFrom ?? mid();
+  const c = centerOf(panel) ?? mid();
+  safe(() => panel.animate(
+    [{ opacity: 0, translate: `${((o.cx - c.cx) * 0.3).toFixed(1)}px ${((o.cy - c.cy) * 0.3).toFixed(1)}px`, scale: '0.85', offset: 1 }],
+    { duration: ms, easing: SOFT, fill: 'forwards' },
+  ));
+}
+
+/** El fondo se para mientras dura una transición (menos desenfoques que recalcular). */
+let movingT: ReturnType<typeof setTimeout> | undefined;
+export function hold(ms: number) {
+  const st = document.getElementById('stage');
+  if (!st) return;
+  st.classList.add('moving');
+  clearTimeout(movingT);
+  movingT = setTimeout(() => st.classList.remove('moving'), ms);
+}
+
+/** Cierre de un panel superpuesto: cada pieza se apaga por su cuenta (nunca el contenedor, que tiene cristal dentro). */
+export function fadeOut(root: HTMLElement, ms: number, skip?: Element | null) {
+  safe(() => {
+    for (const { e } of units(root)) if (e !== skip) e.animate([{ opacity: 0, offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
+  });
 }

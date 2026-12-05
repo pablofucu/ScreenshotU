@@ -7,7 +7,7 @@
   import { buildBackground } from './lib/bg';
   import { lerpH, rbGrad, variablesCSS } from './lib/atmos';
   import { parallaxFor } from './lib/juice';
-  import { leaveMs, motionOn } from './lib/motion';
+  import { LEAVE_MS, fadeOut, hold, leave, menuIn, menuOut, motionOn } from './lib/motion';
   import { IS_TABLET } from './lib/backend';
   import { lastSyncLabel, remoteStatus } from './lib/remote/status.svelte';
   const RBY = rbGrad('180deg');
@@ -178,12 +178,24 @@
     node.removeAttribute('id');
     node.classList.add('leaving');
     if (!app.anim || IS_TABLET || calm()) return { duration: 0 };
-    // Cristal y Burbuja: la que se va se queda entera hasta que el fantasma la tapa (al volver, se apaga enseguida).
-    if (motionOn()) return app.anim === 'fwd' ? { duration: leaveMs('fwd') } : { duration: leaveMs('back'), css: (t) => `opacity:${t.toFixed(3)}` };
+    // Acercar: cada pieza se va por su cuenta (sin fundir contenedores con cristal) y la pantalla se quita al acabar.
+    if (motionOn()) { leave(node as HTMLElement, app.anim); return { duration: LEAVE_MS }; }
     return { duration: 220, css: (t) => `opacity:${Math.min(1, t / 0.6).toFixed(3)}` };
   }
-  function modalOut(_node: Element): TransitionConfig {
+  // Los modales (.modal) crecen desde lo enfocado de la pantalla; los paneles laterales llevan su animación CSS.
+  function modalIn(node: HTMLElement) {
+    const panel = node.querySelector<HTMLElement>('.modal');
+    if (panel && motionOn()) { menuIn(panel); hold(360); }
+  }
+  function modalOut(node: Element): TransitionConfig {
     if (calm()) return { duration: 0 };
+    const panel = node.querySelector<HTMLElement>('.modal');
+    if (motionOn()) {
+      if (panel) menuOut(panel, 130);
+      fadeOut(node as HTMLElement, 130, panel);
+      hold(200);
+      return { duration: 130, css: () => 'pointer-events:none' };
+    }
     return { duration: 130, easing: (t) => 1 - (1 - t) ** 2, css: (t) => `opacity:${t};pointer-events:none` };
   }
 
@@ -222,7 +234,7 @@
 <svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={onKeyDown} onkeyup={learnKeydown} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : app.config.motionStyle ?? 'cristal'} style="transform:translate({ox}px,{oy}px) scale({sc});{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
+<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : 'acercar'} style="transform:translate({ox}px,{oy}px) scale({sc});{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
   <div class="bg">
     {@html bg.blobs}
     <div class="bg-layer bg-ghosts" style="transform:translate3d({bgPar.gx}px,{bgPar.gy}px,0)">{@html bg.ghosts}</div>
@@ -246,7 +258,7 @@
     {/key}
     {#if app.overlay}
       {#key app.overlay}
-        <div class="ov-host" out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}>
+        <div class="ov-host" use:modalIn out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}>
           {#if app.overlay === 'settings'}<Settings />
           {:else if app.overlay === 'form'}<GameForm />
           {:else if app.overlay === 'menu'}<ActionMenu />
@@ -273,10 +285,10 @@
       {/key}
     {/if}
     {#if app.audioMenu}
-      <div class="ov-host ov-top" out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}><AudioMenu /></div>
+      <div class="ov-host ov-top" use:modalIn out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}><AudioMenu /></div>
     {/if}
     {#if app.osk.open}
-      <div class="ov-host ov-top" out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}><Osk /></div>
+      <div class="ov-host ov-top" use:modalIn out:modalOut onoutrostart={(e) => e.currentTarget.classList.add('closing')}><Osk /></div>
     {/if}
   {/if}
   {#if error}<div class="note pill" style="left:50%;top:330px">No se pudo iniciar: {error}</div>{/if}

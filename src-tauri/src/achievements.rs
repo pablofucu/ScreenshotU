@@ -217,6 +217,8 @@ pub struct GameAchOverview {
     pub unlocked: usize,
     pub rare_unlocked: usize,
     pub last_unlocked_at: Option<i64>,
+    /// `[conseguidos, total]` por nivel: 0 legendario … 4 comun, 5 sin rareza.
+    pub levels: [[usize; 2]; 6],
 }
 
 /// Logro individual dentro de las listas recientes o más raros de la vitrina global.
@@ -274,6 +276,7 @@ pub async fn achievements_overview(app: AppHandle) -> Result<AchievementsOvervie
                 unlocked: a.unlocked,
                 rare_unlocked: a.rare_unlocked,
                 last_unlocked_at: a.last_unlocked_at,
+                levels: a.levels,
             };
             match by_game.get_mut(&game_id) {
                 Some(prev) => {
