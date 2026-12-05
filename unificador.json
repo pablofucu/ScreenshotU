@@ -3375,9 +3375,24 @@
               "id": "ÁDN-11",
               "title": "Probar con la Switch 2 real",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-05T01:37:06+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T01:37:06+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Probado en real el 5-dic con la 2.14.1: trajo 99 capturas (el álbum guarda 100). Antes fallaba /f por incompatible_client; arreglado en 662954b."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-05T01:37:06+01:00",
+              "result": "Probado en real el 5-dic con la 2.14.1: trajo 99 capturas (el álbum guarda 100). Antes fallaba /f por incompatible_client; arreglado en 662954b."
             },
             {
               "id": "ÁDN-12",
@@ -3405,7 +3420,14 @@
                 "813f21c55659c06c856a89483c4e778fc51af63d"
               ]
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-05T01:37:06+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -6923,6 +6945,115 @@
           }
         }
       ]
+    },
+    {
+      "key": "CDS",
+      "name": "Capturas de Switch por USB",
+      "goal": "Traer todas las capturas de la consola por cable, sin repetir las del álbum",
+      "icon": "🔌",
+      "color": 1,
+      "created": "2026-12-05T01:36:52+01:00",
+      "by": "claude",
+      "next_id": 9,
+      "phases": [
+        {
+          "name": "Reconocimiento",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CDS-1",
+              "title": "Ver cómo enseña la consola sus capturas por USB",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T01:37:19+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-05T01:37:19+01:00"
+            },
+            {
+              "id": "CDS-2",
+              "title": "Cómo casar cada captura con su juego",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "decidir"
+            }
+          ]
+        },
+        {
+          "name": "Núcleo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CDS-3",
+              "title": "Leer fecha y juego del nombre del fichero",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "CDS-4",
+              "title": "Saltar las ya traídas por el álbum o por USB",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "CDS-5",
+              "title": "Pruebas de repetidas",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            }
+          ]
+        },
+        {
+          "name": "Lectura USB",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CDS-6",
+              "title": "Listar y copiar desde la consola",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "CDS-7",
+              "title": "Botón Importar por USB con progreso",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            }
+          ]
+        },
+        {
+          "name": "Comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CDS-8",
+              "title": "Importar con la consola real",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
@@ -8086,7 +8217,15 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🖼️ Álbum de Nintendo: Pruebas reales",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-05T01:37:06+01:00",
+      "ref": "ÁDN/Pruebas reales"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
