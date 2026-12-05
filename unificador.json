@@ -7434,10 +7434,18 @@
               "id": "LRE-9",
               "title": "Centro de logros: medallero y estantería",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-05T21:25:17+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
               "cat": "interfaz",
-              "by": "claude"
+              "by": "claude",
+              "updated": "2026-12-05T21:25:17+01:00"
             },
             {
               "id": "LRE-10",
@@ -7470,17 +7478,24 @@
               "id": "AN2-1",
               "title": "Tres maquetas de Ajustes",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T21:22:21+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-05T21:26:53+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Tres maquetas en docs/maquetas/ajustes (A lista ordenada, B vista previa, C mosaico); revisadas en el navegador a 1280 y en móvil"
                 }
               ],
               "cat": "interfaz",
-              "updated": "2026-12-05T21:22:21+01:00"
+              "updated": "2026-12-05T21:26:53+01:00",
+              "result": "Tres maquetas en docs/maquetas/ajustes (A lista ordenada, B vista previa, C mosaico); revisadas en el navegador a 1280 y en móvil"
             },
             {
               "id": "AN2-2",
@@ -8590,9 +8605,38 @@
       },
       "by": "claude",
       "created": "2026-12-05T19:12:02+01:00"
+    },
+    {
+      "id": "P-30",
+      "kind": "proposal",
+      "title": "¿Cómo quieres Ajustes?",
+      "text": "",
+      "step": "AN2-2",
+      "branch": "AN2",
+      "options": [
+        {
+          "label": "A · Lista ordenada",
+          "desc": "la de hoy con iconos, grupos, controles visibles y búsqueda con Y",
+          "file": ".unificador/propuestas/P-30/1.html"
+        },
+        {
+          "label": "B · Con vista previa",
+          "desc": "tres columnas; el ajuste enfocado se ve en vivo a la derecha",
+          "file": ".unificador/propuestas/P-30/2.html"
+        },
+        {
+          "label": "C · Mosaico",
+          "desc": "ocho teselas con el resumen de cada sección y tarjetas por tema dentro",
+          "file": ".unificador/propuestas/P-30/3.html"
+        }
+      ],
+      "recommend": 2,
+      "answer": null,
+      "by": "claude",
+      "created": "2026-12-05T21:26:52+01:00"
     }
   ],
-  "next_ask": 30,
+  "next_ask": 31,
   "next_tweak": 18,
   "tweaks": [
     {

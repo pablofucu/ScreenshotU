@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ajustes · Propuesta A · Lista ordenada</title><style>
+:root{--ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.20);--glass-in:rgba(255,255,255,.58);--chip:rgba(255,255,255,.84);
+--r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--round:"M PLUS Rounded 1c","Nunito","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+--eb:cubic-bezier(.34,1.32,.64,1)}
+*{box-sizing:border-box}
+body{margin:0;background:#e9ecf2;font-family:var(--round);color:var(--ink)}
+.page{max-width:1320px;margin:0 auto;padding:24px 16px 48px}
+.page>h1{font-size:28px;font-weight:800;margin:0 0 6px}
+.page>.lead{color:var(--ink-2);margin:0 0 8px;max-width:940px;font-weight:500;line-height:1.45}
+.page>.lead b{color:var(--ink)}
+.shot>h2{font-size:15px;font-weight:800;color:var(--ink-2);margin:26px 0 10px;letter-spacing:.02em}
+.frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(40,50,80,.20)}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;
+ background:radial-gradient(620px 420px at 10% 14%,#f8d9e8 0,transparent 70%),radial-gradient(720px 520px at 90% 8%,#ddd6fb 0,transparent 70%),radial-gradient(820px 520px at 58% 105%,#d4ebfb 0,transparent 70%),#f2f3f8}
+.scrimbg{position:absolute;inset:0;background:rgba(242,243,248,.35);backdrop-filter:blur(2px)}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.80),rgba(255,255,255,.46) 55%,rgba(232,238,248,.38));border-radius:var(--r-l);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.65),0 10px 30px rgba(60,70,100,.14)}
+.gin{background:var(--glass-in);border-radius:var(--r-m);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px var(--line)}
+.top{position:absolute;left:28px;right:28px;top:14px;height:48px;display:flex;align-items:center;gap:14px}
+.ava{width:44px;height:44px;border-radius:12px;background:linear-gradient(160deg,#c9b8f5,#9a86e0);display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.ava svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2}
+.crumb{height:42px;padding:0 20px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.crumb .sep{color:var(--ink-3)} .crumb b{color:var(--a2)}
+.clock{margin-left:auto;font-weight:800;font-size:20px} .clock small{font-size:13px;color:var(--ink-2);margin-right:6px}
+.band{position:absolute;right:24px;bottom:14px;display:flex;gap:10px}
+.hint{height:40px;padding:0 16px 0 7px;border-radius:999px;background:var(--chip);display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;box-shadow:inset 0 0 0 1px var(--line),0 3px 10px rgba(60,70,100,.10)}
+.k{min-width:26px;height:26px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;color:#fff}
+.k.a{background:#27a043}.k.b{background:#e0364c}.k.x{background:#2c8be0}.k.y{background:#e8a800}.k.n{background:#3a414e;border-radius:8px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sq{width:var(--s,32px);height:var(--s,32px);border-radius:calc(var(--s,32px)*.3);display:grid;place-items:center;flex:none;
+ background:linear-gradient(150deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(0,0,0,.10),0 3px 8px rgba(40,50,80,.16)}
+.sq svg.i{width:58%;height:58%;stroke:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+/* Controles */
+.sw{width:48px;height:28px;border-radius:99px;background:rgba(95,110,135,.24);position:relative;flex:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.14)}
+.sw i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.28)}
+.sw.on{background:linear-gradient(135deg,var(--a1),var(--a2))} .sw.on i{left:23px}
+.sw small{position:absolute;right:-34px;top:5px;font-size:13px;font-weight:800;color:var(--ink-2)}
+.step{display:flex;align-items:center;gap:4px;font-weight:700;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.step svg.i{width:18px;height:18px;color:var(--ink-3)}
+.f .step{color:var(--ink)} .f .step svg.i{color:var(--a2);stroke-width:2.6}
+.go{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.go svg.i{width:18px;height:18px;color:var(--ink-3)}
+.act{height:32px;padding:0 14px 0 10px;border-radius:999px;background:var(--chip);display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;color:var(--a2);box-shadow:inset 0 0 0 1px var(--line),0 2px 6px rgba(60,70,100,.08);white-space:nowrap}
+.act svg.i{width:18px;height:18px}
+.act.main{background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;box-shadow:0 3px 10px rgba(60,70,100,.18)}
+.act.danger{color:#d02d44}
+.seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(95,110,135,.12)}
+.seg span{height:28px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:5px;font-weight:800;font-size:14px;color:var(--ink-2)}
+.seg span svg.i{width:16px;height:16px}
+.seg span.on{background:#fff;color:var(--a2);box-shadow:0 2px 6px rgba(60,70,100,.16)}
+.dots{display:flex;gap:5px}.dots i{width:7px;height:7px;border-radius:50%;background:rgba(95,110,135,.25)}.dots i.on{background:var(--a2);width:18px;border-radius:99px}
+.grp{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:14px 6px 6px}
+.grp:after{content:'';flex:1;height:1px;background:var(--line)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(180deg,rgba(246,247,251,0),rgba(246,247,251,.96));pointer-events:none;border-radius:0 0 var(--r-l) var(--r-l)}
+.scroll{position:absolute;right:10px;top:70px;bottom:20px;width:5px;border-radius:99px;background:rgba(95,110,135,.14)}
+.scroll i{position:absolute;left:0;right:0;border-radius:99px;background:linear-gradient(180deg,var(--a1),var(--a2))}
+
+.menu{position:absolute;left:28px;top:76px;bottom:70px;width:262px;padding:18px 14px}
+.menu h3{margin:2px 10px 12px;font-size:28px;font-weight:800}
+.mrow{height:54px;border-radius:18px;display:flex;align-items:center;gap:12px;padding:0 10px;font-weight:800;font-size:17px;color:var(--ink-2);margin-bottom:4px}
+.mrow.on{background:rgba(255,255,255,.92);color:var(--ink);box-shadow:inset 0 0 0 2px var(--a2),0 6px 16px rgba(60,70,100,.14)}
+.mrow .n{margin-left:auto;font-size:13px;color:var(--ink-3)}
+.body{position:absolute;left:304px;right:28px;top:76px;bottom:70px;padding:18px 26px 0 22px;overflow:hidden}
+.bh{display:flex;align-items:center;gap:12px;margin:0 0 2px}
+.bh h3{margin:0;font-size:28px;font-weight:800}.bh small{font-size:15px;font-weight:700;color:var(--ink-2)}
+.bh .srch{margin-left:auto;height:38px;padding:0 16px 0 8px;border-radius:999px;background:var(--chip);display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.card{padding:2px 0}
+.row{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;position:relative}
+.row+.row:before{content:'';position:absolute;left:48px;right:16px;top:0;height:1px;background:var(--line)}
+.row>svg.i{color:var(--ink-3)}
+.row .tx{flex:1;min-width:0}.row .tx b{display:block;font-size:17px;font-weight:700}
+.row .tx span{display:block;font-size:13px;font-weight:500;color:var(--ink-2);line-height:1.35;margin-top:2px}
+.row.f{min-height:74px;background:rgba(255,255,255,.95);border-radius:16px;box-shadow:0 0 0 3px var(--a2),0 10px 26px color-mix(in srgb,var(--a2) 30%,transparent);transform:scale(1.015);z-index:2}
+.row.f:before,.row.f+.row:before{display:none}
+.row.f>svg.i{color:var(--a2)}
+.row.danger .tx b{color:#d02d44}
+.res .where{font-size:13px;font-weight:800;color:var(--ink-3);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.res .where i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.big{height:52px;margin:10px 0 4px;border-radius:999px;background:#fff;display:flex;align-items:center;gap:10px;padding:0 18px;font-size:20px;font-weight:700;box-shadow:0 0 0 3px var(--a2),0 8px 20px rgba(60,70,100,.12)}
+.big svg.i{color:var(--a2);width:24px;height:24px}.big .cur{width:2px;height:26px;background:var(--a2);margin-left:-8px}
+.big small{margin-left:auto;font-size:14px;color:var(--ink-2);font-weight:700}
+mark{background:color-mix(in srgb,var(--a1) 45%,transparent);color:inherit;border-radius:4px;padding:0 1px}
+</style></head><body><div class="page">
+<h1>Propuesta A · Lista ordenada</h1><p class="lead">La pantalla de hoy, puesta en orden. El menú lleva <b>iconos</b> y el número de ajustes de cada sección. Dentro, los ajustes van en <b>grupos con título</b> y cada fila enseña su <b>control de verdad</b>: interruptor para sí o no, ‹ valor › siempre visible para elegir, botón para las acciones. La ayuda sale <b>debajo de la fila enfocada</b> en una o dos líneas, así que el recuadro grande de abajo desaparece y caben más filas. Con <b>Y</b> se busca en todos los Ajustes (la búsqueda es igual en las tres propuestas).</p>
+<section class="shot"><h2>Apariencia, con el foco en «Estilo de movimiento»</h2><div class="frame"><div class="stage" id="s1"></div></div></section><section class="shot"><h2>Biblioteca: grupos, acciones e interruptores</h2><div class="frame"><div class="stage" id="s2"></div></div></section><section class="shot"><h2>Buscar con Y: «captur»</h2><div class="frame"><div class="stage" id="s3"></div></div></section>
+</div><script>
+const P={sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+palette:'M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
+pad:'M6 8h12a4 4 0 0 1 4 4l-1 4a3 3 0 0 1-5 1.5L14.5 16h-5L8 17.5A3 3 0 0 1 3 16l-1-4a4 4 0 0 1 4-4zM7 11v3M5.5 12.5h3M16 11.5h.01M18 13.5h.01',
+wifi:'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',
+folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+console:'M9 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h3zM15 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-3zM9 3h6v18H9M6 8h.01M18 15h.01',
+info:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v6M12 7.5h.01',
+search:'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-4-4',
+chR:'M9 6l6 6-6 6',chL:'M15 6l-6 6 6 6',
+refresh:'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',plus:'M12 5v14M5 12h14',
+eyeoff:'M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6a9.6 9.6 0 0 0 5.4-1.6',
+eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+save:'M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v5h8V3M7 21v-7h10v7',
+shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+vol:'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
+monitor:'M3 5h18v11H3zM8 20h8M12 16v4',image:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 8.5h.01',
+spark:'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+trophy:'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8',
+grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',sort:'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
+sun:'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+moon:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',cloud:'M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1 0 8M12 12v8M9 17l3 3 3-3',
+key:'M4 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 11l9 9M16 16l2-2M18 18l2-2',kbd:'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+mouse:'M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 7v3',camera:'M4 7h3l2-3h6l2 3h3v12H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
+rumble:'M8 4h8v16H8zM4 8v8M20 8v8',clock:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+user:'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c1-4 4-6 8-6s7 2 8 6',check:'M5 12l5 5 9-10',tablet:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2'};
+const I=(k,c='i')=>`<svg viewBox="0 0 24 24" class="${c}"><path d="${P[k]}"/></svg>`;
+const SECS=[{n:'General',c:['#ff8a98','#e8384f'],i:'sliders'},{n:'Apariencia',c:['#ffb46a','#f27a1a'],i:'palette'},{n:'Mando',c:['#ffd56a','#e09a00'],i:'pad'},
+{n:'Conexiones',c:['#86e0a0','#2fa84a'],i:'wifi'},{n:'Biblioteca',c:['#6ad6e2','#1898b0'],i:'folder'},{n:'Mi lista',c:['#86c4ff','#2c7fe0'],i:'list'},
+{n:'Nintendo',c:['#b0a8ff','#6a5ae0'],i:'console'},{n:'Acerca de',c:['#dca8f5','#9a4bd8'],i:'info'}];
+const sq=(s,size)=>`<span class="sq" style="--s:${size||32}px;--c1:${s.c[0]};--c2:${s.c[1]}">${I(s.i)}</span>`;
+const sw=(on)=>`<span class="sw ${on?'on':''}"><i></i></span>`;
+const step=(v)=>`<span class="step">${I('chL')}<span>${v}</span>${I('chR')}</span>`;
+const go=(v)=>`<span class="go">${v?`<span>${v}</span>`:''}${I('chR')}</span>`;
+const act=(l,ic,cls='')=>`<span class="act ${cls}">${ic?I(ic):''}${l}</span>`;
+const seg=(opts,on)=>`<span class="seg">${opts.map((o,k)=>`<span class="${k===on?'on':''}">${o[1]?I(o[1]):''}${o[0]}</span>`).join('')}</span>`;
+const dots=(n,on)=>`<span class="dots">${Array.from({length:n},(_,k)=>`<i class="${k===on?'on':''}"></i>`).join('')}</span>`;
+const hints=(l)=>`<div class="band">${l.map(([k,t,c])=>`<div class="hint"><i class="k ${c||'n'}">${k}</i>${t}</div>`).join('')}</div>`;
+const topBar=(crumbs)=>`<div class="top"><div class="ava">${I('user')}</div><div class="crumb">${crumbs.map((c,k)=>k===crumbs.length-1?`<b>${c}</b>`:`<span>${c}</span><span class="sep">›</span>`).join('')}</div><div class="clock"><small>sáb 05/12</small>19:19</div></div>`;
+const acc=(s)=>`--a1:${s.c[0]};--a2:${s.c[1]}`;
+function fit(){document.querySelectorAll('.frame').forEach(f=>{const st=f.querySelector('.stage');st.style.transform=`scale(${f.clientWidth/1280})`})}
+addEventListener('resize',fit);
+
+function menu(on,counts){return `<div class="glass menu"><h3>Ajustes</h3>${SECS.map((s,k)=>`<div class="mrow ${k===on?'on':''}">${sq(s,34)}<span>${s.n}</span><span class="n">${counts[k]}</span></div>`).join('')}</div>`}
+const COUNTS=[7,11,14,5,9,4,3,4];
+function row(r){return `<div class="row ${r.f?'f':''} ${r.danger?'danger':''}">${I(r.i)}<div class="tx"><b>${r.l}</b>${r.f&&r.d?`<span>${r.d}</span>`:''}</div>${r.c||''}</div>`}
+const group=(t,rows)=>`<div class="grp">${t}</div><div class="gin card">${rows.map(row).join('')}</div>`;
+function body(sec,content,scroll){return `<div class="glass body"><div class="bh"><h3>${sec.n}</h3><small>${COUNTS[SECS.indexOf(sec)]} ajustes</small><div class="srch"><i class="k y">Y</i>Buscar en Ajustes</div></div>${content}<div class="fade"></div>${scroll?`<div class="scroll"><i style="top:${scroll[0]}%;height:${scroll[1]}%"></i></div>`:''}</div>`}
+const HINTS=[['LB','RB'],[]];
+const band=hints([['LT RT','Sección'],['Y','Buscar','y'],['A','Cambiar','a'],['B','Cerrar','b']]);
+
+const ap=SECS[1];
+document.getElementById('s1').setAttribute('style',acc(ap));
+document.getElementById('s1').innerHTML=topBar(['Inicio','Ajustes'])+menu(1,COUNTS)+body(ap,
+ group('Aspecto',[
+  {i:'sun',l:'Tema',c:seg([['Claro','sun'],['Noche ahumada','moon']],0)},
+  {i:'spark',l:'Estilo de movimiento',c:step('Cristal elástico'),f:1,d:'Cómo entran y salen las pantallas. Cristal elástico: se acercan con un rebote suave.'}])+
+ group('Pantallas',[
+  {i:'grid',l:'Vista de títulos',c:step('Cuadrícula')},
+  {i:'image',l:'Cuadrícula de capturas',c:step('Continua')},
+  {i:'sort',l:'Orden de las capturas',c:step('Más recientes primero')},
+  {i:'trophy',l:'Diseño de logros en la ficha',c:step('1 · Anillo + último logro')},
+  {i:'layers',l:'Estilo de las colecciones',c:step('Aurora')}])+
+ group('Grafismos · SteamGridDB',[{i:'key',l:'Clave de API',c:go('Guardada')}]),[4,46])+band;
+
+const bi=SECS[4];
+document.getElementById('s2').setAttribute('style',acc(bi));
+document.getElementById('s2').innerHTML=topBar(['Inicio','Ajustes'])+menu(4,COUNTS)+body(bi,
+ group('Carpeta',[
+  {i:'folder',l:'Carpeta de la biblioteca',c:go('D:/Visor de capturas')},
+  {i:'refresh',l:'Volver a escanear la biblioteca',c:act('Escanear','refresh')}])+
+ group('Juegos',[
+  {i:'plus',l:'Añadir juego',c:act('Añadir','plus')},
+  {i:'eyeoff',l:'Juegos ocultos',c:go('Ninguno')},
+  {i:'eye',l:'Mostrar ocultos (atenuados)',c:sw(0)}])+
+ group('Partidas',[
+  {i:'save',l:'Copiar partidas al cerrar el juego',c:sw(1),f:1,d:'Al cerrar un juego se copia su partida a la carpeta Partidas. Sirve para volver atrás si algo se estropea.'},
+  {i:'cloud',l:'Base de partidas de Ludusavi',c:go('Al día')}])+
+ group('Copia de seguridad',[{i:'shield',l:'Copia automática',c:sw(1)}]),[38,46])+band;
+
+const mo=SECS[2];
+const RES=[[2,'camera','Capturar con el mando','Mando',go('View + Y')],[2,'mouse','Capturar con el ratón','Mando',go('Sin asignar')],[2,'kbd','Capturar con el teclado','Mando',go('Imp Pant')],
+[2,'pad','Capturar solo en juegos','Mando',sw(1)],[2,'vol','Sonido al capturar','Mando',sw(1)],[2,'rumble','Vibración al capturar','Mando',sw(0)],[1,'image','Cuadrícula de capturas','Apariencia',step('Continua')]];
+const hl=t=>t.replace(/(captur)/i,'<mark>$1</mark>');
+document.getElementById('s3').setAttribute('style',acc(mo));
+document.getElementById('s3').innerHTML=topBar(['Inicio','Ajustes','Buscar'])+menu(-1,COUNTS)+`<div class="glass body res"><div class="bh"><h3>Buscar</h3><small>10 resultados en 2 secciones</small></div>
+<div class="big">${I('search')}captur<span class="cur"></span><small>Escribe con el teclado o el mando</small></div>
+<div class="gin card" style="margin-top:12px">${RES.map((r,k)=>`<div class="row ${k===0?'f':''}">${I(r[1])}<div class="tx"><b>${hl(r[2])}</b>${k===0?'<span>Con A se abre en su sección, con el foco en este ajuste.</span>':''}</div><span class="where" style="--c:${SECS[r[0]].c[1]}"><i></i>${r[3]}</span>${r[4]}</div>`).join('')}</div><div class="fade"></div></div>`+
+ hints([['A','Ir al ajuste','a'],['X','Borrar','x'],['B','Cerrar búsqueda','b']]);
+
+fit();</script></body></html>
