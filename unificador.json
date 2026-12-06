@@ -7866,6 +7866,247 @@
           }
         }
       ]
+    },
+    {
+      "key": "AES",
+      "name": "App en silencio durante la partida",
+      "goal": "Con un juego abierto la app no consume casi nada de CPU, RAM, VRAM ni disco",
+      "icon": "🔇",
+      "color": 6,
+      "created": "2026-12-06T04:14:45+01:00",
+      "by": "claude",
+      "next_id": 10,
+      "phases": [
+        {
+          "name": "Medición",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AES-1",
+              "title": "Inventario de lo que corre en partida",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:15:16+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:15:16+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Inventario por código (buscador) con lo que corre en partida, apuntado en docs/planes/juego-primero.md; comprobado a mano el vigilante de 250 ms, la ventana principal visible detrás del juego y el rAF permanente del mando"
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-06T04:15:16+01:00",
+              "result": "Inventario por código (buscador) con lo que corre en partida, apuntado en docs/planes/juego-primero.md; comprobado a mano el vigilante de 250 ms, la ventana principal visible detrás del juego y el rAF permanente del mando"
+            },
+            {
+              "id": "AES-2",
+              "title": "Script de medida de la app y el juego",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            },
+            {
+              "id": "AES-3",
+              "title": "Medir la app como está hoy",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            }
+          ]
+        },
+        {
+          "name": "Silencio",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AES-4",
+              "title": "Puerta de partida y tareas aplazadas",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "AES-5",
+              "title": "Dormir las ventanas web en partida",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "AES-6",
+              "title": "Prioridad baja sin romper el atajo",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "AES-7",
+              "title": "Sondeos al mínimo",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "AES-8",
+              "title": "Frontend quieto en partida",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz",
+              "together": true
+            }
+          ]
+        },
+        {
+          "name": "Comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AES-9",
+              "title": "Medir de nuevo contra la app cerrada",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "MP",
+      "name": "Modo partida",
+      "goal": "Al empezar una partida el PC se vuelca en el juego (CPU, RAM y VRAM) y al acabar todo vuelve a como estaba",
+      "icon": "🎮",
+      "color": 7,
+      "created": "2026-12-06T04:15:15+01:00",
+      "by": "claude",
+      "next_id": 11,
+      "phases": [
+        {
+          "name": "Investigación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MP-1",
+              "title": "Qué consume RAM y VRAM durante una partida",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "investigar"
+            },
+            {
+              "id": "MP-2",
+              "title": "Qué técnicas ayudan de verdad, medidas",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "investigar"
+            },
+            {
+              "id": "MP-3",
+              "title": "Niveles, intocables y administrador",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "decidir"
+            }
+          ],
+          "after": [
+            {
+              "branch": "AES",
+              "phase": "Medición"
+            }
+          ]
+        },
+        {
+          "name": "Motor",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MP-4",
+              "title": "Clasificar procesos y plan de acciones en el núcleo",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "MP-5",
+              "title": "Pruebas del plan y de la restauración",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            },
+            {
+              "id": "MP-6",
+              "title": "Aplicar y deshacer en Windows",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "MP-7",
+              "title": "Prioridad del juego",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            }
+          ]
+        },
+        {
+          "name": "Ajustes",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MP-8",
+              "title": "Maquetas de Modo partida",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "MP-9",
+              "title": "Sección en Ajustes y línea en el menú del juego",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            }
+          ]
+        },
+        {
+          "name": "Verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MP-10",
+              "title": "Medir con juegos reales",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            }
+          ]
+        }
+      ]
     }
   ],
   "asks": [
