@@ -36,7 +36,7 @@ equipos; aquí se confirman con `scripts/medir-partida.ps1` (AES-3, AES-9 y MP-2
 
 | Técnica | Qué se gana (fuentes) | Permisos | Riesgo | Veredicto |
 | --- | --- | --- | --- | --- |
-| Detener Wallpaper Engine (`-control stop`) | 0,6 GB de RAM y 0,6 GB de VRAM aquí | Usuario | Ninguno: es su propia orden | **Sí, lo primero** |
+| Detener Wallpaper Engine (`-control stop`) | Medido el 6-dic: 543 → 22 MB de RAM, 600 MB menos de VRAM en la tarjeta | Usuario | Ninguno: es su propia orden | **Sí, lo primero** |
 | Cerrar programas marcados (cierre amable `WM_CLOSE`) | Toda su RAM y VRAM | Usuario | Perder trabajo sin guardar si se mata; con `WM_CLOSE` el programa pregunta | Sí, solo los marcados |
 | Pausar procesos (suspenderlos) | CPU a 0; con recorte, su RAM queda libre para el juego | Usuario (mismo usuario) | Conexiones que caducan (chats, voz), bloqueos si el pausado tiene algo que otro espera | Solo una lista de programas probados; nunca voz ni audio |
 | Recortar memoria (`EmptyWorkingSet`) a los pausados o bajados | Libera RAM física al momento | Usuario | Si el programa sigue activo, la vuelve a pedir (fallos de página, más disco) | Solo **junto con pausar**; por sí solo, casi placebo |

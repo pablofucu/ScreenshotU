@@ -138,6 +138,7 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
         device,
     });
     crate::quiet::game_started();
+    crate::partida::game_started(&st.config_dir);
     let _ = app.emit("game-started", GameEvent { id: game.id.clone(), name: game.name.clone(), seconds: 0 });
     crate::quickmenu::prewarm(app);
     crate::perf::start(app.clone());
@@ -430,6 +431,7 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     crate::display::restore_primary(&st.config_dir);
     // La interfaz se despierta antes de traerla delante (con la pantalla ya devuelta).
     crate::quiet::game_ended(&app);
+    crate::partida::game_ended(&st.config_dir);
     if let Some(w) = app.get_webview_window("main").filter(|_| !crate::tray::is_hidden()) {
         allow_foreground();
         let _ = w.unminimize();

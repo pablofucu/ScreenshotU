@@ -129,7 +129,10 @@ y es candidato a «cerrar».
 ### Lo que se hará (en orden de riesgo)
 
 0. **Wallpaper Engine:** `wallpaper64.exe -control stop` al empezar y `-control play` al acabar, solo si estaba en
-   marcha. Va antes que el resto porque es lo que más gana con menos riesgo.
+   marcha. Va antes que el resto porque es lo que más gana con menos riesgo. **Hecho el 6-dic (MP-11,
+   `src-tauri/src/partida.rs`):** se apunta en `partida-restaurar.txt` antes de detenerlo y se deshace al arrancar
+   si la app se cerró a media partida. Medido a mano: 543 → 22 MB de RAM y 600 MB menos de VRAM en la tarjeta;
+   cada orden tarda ~1 s. Falta: probarlo dentro de una partida y un interruptor en Ajustes (fase «Ajustes»).
 1. **Dar prioridad al juego:** clase de prioridad `ABOVE_NORMAL` (no `HIGH`, y nunca tiempo real) y sin EcoQoS.
    La prioridad de GPU alta (`D3DKMTSetProcessSchedulingPriorityClass`) solo como experimento medido: la
    programación de GPU por hardware está activada y no hay datos publicados.

@@ -28,6 +28,7 @@ mod perf;
 mod platform;
 mod quickmenu;
 mod quiet;
+mod partida;
 mod reader;
 mod remote;
 mod remote_call;
@@ -1132,6 +1133,8 @@ pub fn run() {
                 (app.path().app_config_dir()?, app.path().app_cache_dir()?)
             };
             // Donde estan los datos: la biblioteca, lo de antes (asistente pendiente) o una biblioteca que no se encuentra.
+            // Lo que el modo partida dejase aplicado (Wallpaper Engine detenido) si la app se cerro a media partida.
+            partida::recover(&config_dir);
             let (lib_mode, lib_dir) = library::resolve(&config_dir);
             let early = library::early_paths(&lib_mode, &lib_dir, &config_dir, &cache_dir);
             let mut notices: Vec<backup::Notice> = Vec::new();
