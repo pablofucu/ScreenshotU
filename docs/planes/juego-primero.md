@@ -100,6 +100,25 @@ Lo más caro, por orden de sospecha:
 6. **Frontend quieto:** al recibir «partida» se paran intervalos, animaciones infinitas y vídeos de fondo, por si
    la suspensión no llega a hacerse (Windows no la garantiza).
 
+### Hecho el 6-dic, sin medir (commit c4695a3, AES-4 a AES-8)
+
+- `src-tauri/src/quiet.rs`: `in_game()`; con el juego delante 4 s la WebView2 de la ventana principal se oculta y se
+  suspende (la ventana nativa sigue en su sitio); despierta al tomar el foco (alt-tab, «Ir al visor») o al acabar la
+  partida, y se vuelve a pedir la suspensión cada 60 s por si un evento la despertó. Proceso en `BELOW_NORMAL` durante
+  la partida y `NORMAL` con el menú abierto; hilos del mando, del ratón y bucle principal en `THREAD_PRIORITY_HIGHEST`.
+- Vigilante: solo los PID conocidos cada 250 ms (`OpenProcess`); enumeración completa cada 2 s, al morir uno o al
+  pedir el cierre. Logros: lista de ficheros cada 10 s y lectura solo si cambian fecha o tamaño.
+- Aplazados en partida: huellas del catálogo (se cortan), copia automática, álbum de Nintendo automático (reintenta
+  en 5 min) y el reescaneo de la biblioteca al volver al visor.
+- Interfaz: `html.quieto` pausa las animaciones con partida y sin foco; el sondeo del mando baja a 4 Hz sin foco.
+- No se ha tocado: el doble sondeo de XInput (12 y 15 ms; XInput con mandos conectados es barato) ni `perf.rs`.
+  Si la medición los señala, van después.
+
+**Falta probarlo con un juego** (AES-3 y AES-9): que la ventana vuelva bien al hacer alt-tab, al cerrar el juego, con
+el visor en la bandeja y con streaming, que el menú sobre el juego se abra igual de rápido, y medir cuánto libera.
+Para comparar, «hoy» es la versión instalada (anterior a c4695a3) y «cambios» la compilada después. Si algo falla,
+la ventana dormida se desactiva quitando la llamada a `quiet::tick` en `launcher.rs`.
+
 ## Parte B: modo partida
 
 ### Lo que se hará (en orden de riesgo)
