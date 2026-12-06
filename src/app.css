@@ -1066,3 +1066,5 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .tablet .ccover:not(.f){transform:none}
 .tablet .scrim{background-color:rgba(20,26,36,.55)}
 .tablet #stage[data-theme=dark] .scrim{background-color:rgba(0,0,0,.68)}
+/* Partida en marcha y visor sin foco (detrás del juego): animaciones quietas (controller.svelte.ts, syncQuiet). */
+html.quieto *,html.quieto *::before,html.quieto *::after{animation-play-state:paused!important}

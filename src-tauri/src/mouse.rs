@@ -52,6 +52,7 @@ pub fn spawn(app: AppHandle) {
     let (tx, rx) = channel::<u8>();
     let _ = TX.set(Mutex::new(tx));
     std::thread::spawn(move || {
+        crate::quiet::keep_responsive();
         for b in rx {
             let st = app.state::<crate::state::AppState>();
             let (want, menu) = (st.mouse_button.load(Ordering::Relaxed), st.overlay_mouse.load(Ordering::Relaxed));
@@ -71,6 +72,7 @@ pub fn spawn(app: AppHandle) {
         }
     });
     std::thread::spawn(move || unsafe {
+        crate::quiet::keep_responsive();
         let module = GetModuleHandleW(None).ok();
         let h = match SetWindowsHookExW(WH_MOUSE_LL, Some(hook), module.map(|m| m.into()), 0) {
             Ok(h) => h,

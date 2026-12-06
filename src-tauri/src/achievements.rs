@@ -724,6 +724,11 @@ pub fn on_launch(app: AppHandle, game: Game) {
 
     // Loop de comprobacion cada 2 segundos mientras el juego este activo
     std::thread::spawn(move || {
+        // Durante la partida no se relee nada que no haya cambiado: la lista de ficheros se busca cada 10 s y cada
+        // fichero solo se lee cuando cambian su fecha o su tamano.
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        let mut stamps: HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, u64)> = HashMap::new();
+        let mut round: u32 = 0;
         while r_clone.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_millis(2000));
             let is_alive = app_clone
@@ -740,8 +745,18 @@ pub fn on_launch(app: AppHandle, game: Game) {
             }
 
             // Comprobar runtime files
-            let runtimes = find_runtime_files(&app_id, &dir_owned);
-            for rf in runtimes {
+            if round % 5 == 0 {
+                files = find_runtime_files(&app_id, &dir_owned);
+            }
+            round = round.wrapping_add(1);
+            for rf in files.clone() {
+                let stamp = std::fs::metadata(&rf).ok().map(|m| (m.modified().ok(), m.len()));
+                if let Some(s) = stamp {
+                    if stamps.get(&rf) == Some(&s) {
+                        continue;
+                    }
+                    stamps.insert(rf.clone(), s);
+                }
                 if let Ok(content) = std::fs::read_to_string(&rf) {
                     if let Ok(map) = parse_runtime_json(&content) {
                         for (api_name, (earned, time_opt)) in map {

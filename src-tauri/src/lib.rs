@@ -27,6 +27,7 @@ mod peek;
 mod perf;
 mod platform;
 mod quickmenu;
+mod quiet;
 mod reader;
 mod remote;
 mod remote_call;
@@ -327,7 +328,8 @@ fn start_hasher(db: Arc<Db>, root: PathBuf, busy: Arc<std::sync::atomic::AtomicB
         return;
     }
     std::thread::spawn(move || {
-        let r = catalog::hash_pending(&db, &root, || false);
+        // Lee capturas del disco: se corta si empieza una partida y sigue en la proxima tanda.
+        let r = catalog::hash_pending(&db, &root, crate::quiet::in_game);
         busy.store(false, Ordering::SeqCst);
         match r {
             Ok(0) => {}
@@ -1257,6 +1259,10 @@ pub fn run() {
             // Copia automatica de la base (cada 7 dias, se conservan 5), en segundo plano para no retrasar el arranque.
             if auto_backup {
                 std::thread::spawn(move || {
+                    // Nunca durante una partida: espera a que termine.
+                    while quiet::in_game() {
+                        std::thread::sleep(std::time::Duration::from_secs(30));
+                    }
                     state::log_db_err("copia automatica", visor_core::backup::auto_backup_today(&db_for_backup, &dir_for_backup).map(|_| ()));
                 });
             }
@@ -1303,6 +1309,8 @@ pub fn run() {
             novel::init(app.handle());
             pad::spawn(app.handle().clone());
             mouse::spawn(app.handle().clone());
+            // El bucle principal atiende el atajo de teclado y las ventanas: a la par del juego aunque el proceso baje.
+            quiet::keep_responsive();
             Ok(())
         })
         .on_window_event(|w, e| {
@@ -1319,6 +1327,8 @@ pub fn run() {
                 // Cerrar "main" (Alt+F4, barra de tareas...) no sale de la app por si sola: hay otras
                 // ventanas (overlay, menu rapido...) que la mantendrian viva sin icono visible. Se decide
                 // aqui si se va a la bandeja o se sale del todo.
+                // Volver al visor durante la partida despierta su interfaz al momento.
+                tauri::WindowEvent::Focused(true) => quiet::main_focused(w.app_handle()),
                 tauri::WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     tray::close_main(w.app_handle());

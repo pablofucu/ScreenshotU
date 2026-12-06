@@ -137,6 +137,7 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
         pids: pids.clone(),
         device,
     });
+    crate::quiet::game_started();
     let _ = app.emit("game-started", GameEvent { id: game.id.clone(), name: game.name.clone(), seconds: 0 });
     crate::quickmenu::prewarm(app);
     crate::perf::start(app.clone());
@@ -251,6 +252,9 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     let mut last_tick = Instant::now();
     let mut active_ms: i64 = 0;
     let mut last_lap = Instant::now();
+    // PIDs del juego en la vuelta anterior y numero de vuelta (para la vuelta completa cada 2 s).
+    let mut known: Vec<u32> = Vec::new();
+    let mut lap_n: u32 = 0;
     loop {
         let lap = last_lap.elapsed();
         if lap > Duration::from_secs(1) {
@@ -258,37 +262,48 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
         }
         last_lap = Instant::now();
         std::thread::sleep(Duration::from_millis(250));
-        sys.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
-        );
+        lap_n = lap_n.wrapping_add(1);
+        // Via rapida: si todos los procesos conocidos del juego siguen vivos no se enumera el sistema entero. Una vuelta
+        // completa cada 2 s busca hijos nuevos; si alguno muere, no se puede comprobar o se pidio cerrar, completa ya.
+        let quick = !known.is_empty()
+            && lap_n % 8 != 0
+            && !crate::quickmenu::force_requested()
+            && known.iter().all(|p| crate::quiet::pid_alive(*p) == Some(true));
         let mut found: Vec<u32> = Vec::new();
-        if let Some(d) = dir.as_deref() {
-            for (pid, p) in sys.processes() {
-                if pid.as_u32() == own {
-                    continue;
-                }
-                if p.exe().map(|e| games::path_inside(&e.to_string_lossy(), d)).unwrap_or(false) {
-                    found.push(pid.as_u32());
-                }
-            }
-        }
-        if let Some(c) = child.as_mut() {
-            if matches!(c.try_wait(), Ok(None)) && !found.contains(&c.id()) {
-                found.push(c.id());
-            }
-        }
-        loop {
-            let before = found.len();
-            for (pid, p) in sys.processes() {
-                let id = pid.as_u32();
-                if id != own && !found.contains(&id) && p.parent().map(|pp| found.contains(&pp.as_u32())).unwrap_or(false) {
-                    found.push(id);
+        if quick {
+            found = known.clone();
+        } else {
+            sys.refresh_processes_specifics(
+                ProcessesToUpdate::All,
+                true,
+                ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
+            );
+            if let Some(d) = dir.as_deref() {
+                for (pid, p) in sys.processes() {
+                    if pid.as_u32() == own {
+                        continue;
+                    }
+                    if p.exe().map(|e| games::path_inside(&e.to_string_lossy(), d)).unwrap_or(false) {
+                        found.push(pid.as_u32());
+                    }
                 }
             }
-            if found.len() == before {
-                break;
+            if let Some(c) = child.as_mut() {
+                if matches!(c.try_wait(), Ok(None)) && !found.contains(&c.id()) {
+                    found.push(c.id());
+                }
+            }
+            loop {
+                let before = found.len();
+                for (pid, p) in sys.processes() {
+                    let id = pid.as_u32();
+                    if id != own && !found.contains(&id) && p.parent().map(|pp| found.contains(&pp.as_u32())).unwrap_or(false) {
+                        found.push(id);
+                    }
+                }
+                if found.len() == before {
+                    break;
+                }
             }
         }
         if crate::quickmenu::force_requested() {
@@ -338,6 +353,7 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
             continue;
         }
         if found.is_empty() {
+            known.clear();
             if first_seen.is_some() {
                 misses += 1;
                 if misses >= 3 {
@@ -360,7 +376,9 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
                 if front && recent_input(&tele) && !crate::quickmenu::is_open() {
                     active_ms += dt;
                 }
+                crate::quiet::tick(&app, front);
             }
+            known = found.clone();
             *pids.lock().unwrap() = found;
         }
     }
@@ -410,6 +428,8 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     // Primero se devuelve el monitor principal y despues se trae el visor: cambiar la pantalla con la ventana ya
     // delante deja la webview en negro y sin responder.
     crate::display::restore_primary(&st.config_dir);
+    // La interfaz se despierta antes de traerla delante (con la pantalla ya devuelta).
+    crate::quiet::game_ended(&app);
     if let Some(w) = app.get_webview_window("main").filter(|_| !crate::tray::is_hidden()) {
         allow_foreground();
         let _ = w.unminimize();

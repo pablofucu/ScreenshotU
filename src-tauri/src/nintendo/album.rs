@@ -210,6 +210,11 @@ pub fn spawn(app: AppHandle) {
             };
             while rx.try_recv().is_ok() {}
             wait = CHECK_EVERY;
+            // La descarga automatica escribe en el disco de la biblioteca: con una partida en marcha se reintenta en 5 min.
+            if !manual && crate::quiet::in_game() {
+                wait = Duration::from_secs(300);
+                continue;
+            }
             let state = app.state::<AppState>();
             let auto = state.config.lock().unwrap().nintendo_album_auto;
             let last_try = state.db.with(|c| dbd::meta_get(c, "album.last_try_ms")).ok().flatten().and_then(|s| s.parse::<i64>().ok());

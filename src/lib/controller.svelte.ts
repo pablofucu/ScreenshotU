@@ -2461,6 +2461,7 @@ function onBackendEvent(e: BackendEvent) {
     onLearnKey(e.key);
   } else if (e.type === 'game-started') {
     if (app.playing?.id !== e.id) app.playing = { id: e.id, since: Date.now() };
+    syncQuiet();
     scheduleGoalNotice(e.id);
     pushQuickmenuContext(e.id);
   } else if (e.type === 'shots-trashed') {
@@ -2474,6 +2475,7 @@ function onBackendEvent(e: BackendEvent) {
     }
   } else if (e.type === 'game-exited') {
     app.playing = null;
+    syncQuiet();
     const t = e.seconds >= 60 ? app.lib.platforms.flatMap((p) => p.titles).find((t) => t.gameId === e.id) : undefined;
     app.gain = t ? { id: e.id, seconds: e.seconds, secs: t.playSeconds, week: [...t.week], day: new Date().toDateString(), at: Date.now() } : null;
     toast(e.seconds >= 60 ? `Has jugado ${fmtDur(e.seconds)} a ${e.name}` : `${e.name} se ha cerrado`, 3200);
@@ -3048,7 +3050,9 @@ function poll(t: number) {
   const dt = Math.min(64, t - lastPoll);
   lastPoll = t;
   // Se programa el siguiente fotograma antes de nada: un error en un comando no debe parar el mando para siempre.
-  requestAnimationFrame(poll);
+  // Sin foco (con el juego delante, por ejemplo) no se atiende el mando: basta con mirar cuatro veces por segundo.
+  if (typeof document === 'undefined' || document.hasFocus()) requestAnimationFrame(poll);
+  else setTimeout(() => requestAnimationFrame(poll), 250);
   let pads: Gamepad[] = [];
   try {
     const raw = navigator.getGamepads ? navigator.getGamepads() : null;
@@ -3094,8 +3098,17 @@ function poll(t: number) {
   }
 }
 
+/** Con una partida en marcha y el visor sin foco (detrás del juego) se paran las animaciones: no hay nadie mirando y
+ *  cada fotograma pintado le quita GPU al juego. Al volver al visor siguen donde estaban. */
+function syncQuiet() {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('quieto', !!app.playing && !document.hasFocus());
+}
+
 export function startGamepad() {
   requestAnimationFrame(poll);
+  window.addEventListener('focus', syncQuiet);
+  window.addEventListener('blur', syncQuiet);
   window.addEventListener('gamepadconnected', () => toast('Mando conectado'));
   window.addEventListener('gamepaddisconnected', () => toast('Mando desconectado'));
   window.addEventListener('blur', () => {
@@ -3107,7 +3120,8 @@ export function startGamepad() {
   // Al volver a la ventana se reescanea, pero como mucho una vez por minuto (la biblioteca puede tener miles de capturas en disco duro).
   let lastFocusScan = 0;
   window.addEventListener('focus', () => {
-    if (app.scanning || Date.now() - lastFocusScan < 60_000) return;
+    // Durante una partida no se lee la biblioteca (está en un disco duro y competiría con el juego): al acabar ya se refresca.
+    if (app.playing || app.scanning || Date.now() - lastFocusScan < 60_000) return;
     lastFocusScan = Date.now();
     pendingRefresh = true; flushRefresh();
   });

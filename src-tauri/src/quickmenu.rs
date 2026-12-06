@@ -397,6 +397,8 @@ fn build(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 /// y disparaban llamadas COM sincronas reentrantes a WebView2).
 /// Devuelve `true` solo si el hilo principal de verdad llego a mostrarla dentro de los 800 ms de margen.
 fn show_window(app: &AppHandle, pid: Option<u32>, gen: u64) -> bool {
+    // Con el menu abierto el juego esta en pausa: la app recupera su prioridad para responder al instante.
+    crate::quiet::set_low(false);
     let Some(win) = ensure_window(app) else {
         log("no se pudo obtener ni crear la ventana del menu");
         return false;
@@ -636,6 +638,9 @@ fn close_now(app: &AppHandle) {
 fn teardown(app: &AppHandle) -> bool {
     if !IS_OPEN.swap(false, Ordering::SeqCst) {
         return false;
+    }
+    if crate::quiet::in_game() {
+        crate::quiet::set_low(true);
     }
     keyboard::stop();
     resume_all(app);

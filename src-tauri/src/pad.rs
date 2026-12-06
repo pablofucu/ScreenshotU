@@ -191,7 +191,10 @@ mod dualsense {
                             let hv = h.0 as usize;
                             slot += 1;
                             let s = slot;
-                            std::thread::spawn(move || read_loop(p, HANDLE(hv as *mut _), s));
+                            std::thread::spawn(move || {
+                                crate::quiet::keep_responsive();
+                                read_loop(p, HANDLE(hv as *mut _), s)
+                            });
                         }
                     }
                 }
@@ -355,6 +358,7 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
     const REPEAT_NEXT: Duration = Duration::from_millis(90);
 
     let spawned = std::thread::Builder::new().name("qm-pad".into()).spawn(move || {
+        crate::quiet::keep_responsive();
         let reader = xinput::Reader::new();
         let mut connected = [true; 4];
         let mut last_rescan = Instant::now();
@@ -452,6 +456,7 @@ pub fn spawn(app: AppHandle) {
 
     dualsense::spawn();
     std::thread::spawn(move || {
+        crate::quiet::keep_responsive();
         let reader = xinput::Reader::new();
         let t0 = Instant::now();
         let mut det = ComboDetector::new(0, 1200);
