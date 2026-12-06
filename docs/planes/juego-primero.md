@@ -62,8 +62,14 @@ Lo más caro, por orden de sospecha:
   memoria privada y VRAM dedicada **de todo el árbol de procesos de la app** (el ejecutable y sus
   `msedgewebview2` hijos, por PID padre), filtrando la VRAM por el LUID de la RTX 3070; escribe un CSV y un
   resumen (media, p95, máximo).
-- **Fluidez del juego:** tiempos de fotograma con PresentMon (herramienta de Intel, de código abierto; se pide
-  permiso antes de descargarla). Métrica: media de FPS y 1 % bajos.
+- **Fluidez del juego:** tiempos de fotograma con PresentMon 2.6.1 (versión de consola, firmada por Intel,
+  descargada el 6-dic con permiso en `%LOCALAPPDATA%\Programs\PresentMon\`). Funciona sin administrador para
+  procesos del usuario. Métrica: FPS medio, 1 % y 0,1 % bajos, fotograma p99 y tirones de más de 50 ms.
+- **Uso** (hecho en AES-2, el 6-dic), con el juego abierto y en el punto de prueba:
+  `.\scripts\medir-partida.ps1 -Juego eden.exe -Escenario hoy` (5 min por defecto, `-Segundos` para cambiarlo);
+  después `.\scripts\medir-partida.ps1 -Comparar` pone todas las tandas en fila. Cada tanda queda en
+  `%LOCALAPPDATA%\VisorMedidas\<fecha>-<juego>-<escenario>\` (muestras, fotogramas y resumen).
+  En la prueba con Eden quedaban 2,6 GB de RAM libre: Eden solo usa 8,3 GB de memoria privada.
 - **Escenarios**, cada uno 5 min con el mismo juego y el mismo punto: (1) app cerrada, (2) app como hoy,
   (3) app con los cambios. Tres juegos: uno pesado de PC (VRAM), Eden (CPU) y una novela visual (lo habitual).
 - **Meta:** la app ≤ 0,5 % de CPU media, sin VRAM dedicada propia mientras la ventana está oculta, y los 1 % bajos

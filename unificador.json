@@ -7908,9 +7908,24 @@
               "id": "AES-2",
               "title": "Script de medida de la app y el juego",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:21:32+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:21:32+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "scripts/medir-partida.ps1: CPU, RAM y VRAM del árbol de la app y del juego cada 2 s, más PresentMon 2.6.1 (descargado y firmado por Intel). Probado con Eden y con el árbol de Antigravity (25-28 procesos); arreglado el contador de RAM, que va traducido en Windows en español"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-06T04:21:32+01:00",
+              "result": "scripts/medir-partida.ps1: CPU, RAM y VRAM del árbol de la app y del juego cada 2 s, más PresentMon 2.6.1 (descargado y firmado por Intel). Probado con Eden y con el árbol de Antigravity (25-28 procesos); arreglado el contador de RAM, que va traducido en Windows en español"
             },
             {
               "id": "AES-3",
