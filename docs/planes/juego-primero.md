@@ -121,18 +121,26 @@ la ventana dormida se desactiva quitando la llamada a `quiet::tick` en `launcher
 
 ## Parte B: modo partida
 
+Investigación previa (6-dic, sin jugar): `docs/referencia/estudio-modo-partida.md`. Lo que más se nota es
+liberar memoria (parar o cerrar a quien la ocupa), no la prioridad. Wallpaper Engine va primero: su orden
+`-control stop` suelta 0,6 GB de RAM y 0,6 GB de VRAM sin riesgo. En este PC, el emulador de Android ocupa 4,5 GB
+y es candidato a «cerrar».
+
 ### Lo que se hará (en orden de riesgo)
 
-1. **Dar prioridad al juego:** clase de prioridad `ABOVE_NORMAL` o `HIGH` (nunca tiempo real), sin EcoQoS, y
-   prioridad de GPU alta (`D3DKMTSetProcessSchedulingPriorityClass`; investigar si sirve con la programación de
-   GPU acelerada por hardware).
+0. **Wallpaper Engine:** `wallpaper64.exe -control stop` al empezar y `-control play` al acabar, solo si estaba en
+   marcha. Va antes que el resto porque es lo que más gana con menos riesgo.
+1. **Dar prioridad al juego:** clase de prioridad `ABOVE_NORMAL` (no `HIGH`, y nunca tiempo real) y sin EcoQoS.
+   La prioridad de GPU alta (`D3DKMTSetProcessSchedulingPriorityClass`) solo como experimento medido: la
+   programación de GPU por hardware está activada y no hay datos publicados.
 2. **Apartar lo que estorba, por niveles** y siempre reversible:
    - **Bajar:** prioridad baja y EcoQoS a los procesos de fondo de una lista (navegadores, lanzadores, sincronización).
-   - **Pausar:** suspender procesos de la lista (o su propio «pausar», como Wallpaper Engine con
-     `wallpaper64 -control pause`) y reanudarlos al terminar.
+   - **Pausar:** suspender procesos de una lista de programas probados (chats sin llamada, navegadores sin
+     audio) y reanudarlos al terminar. Nunca nada con voz, audio o streaming.
    - **Cerrar:** solo los que la persona marque, con cierre amable (`WM_CLOSE`, nunca matar), y volver a abrirlos
      al terminar si estaban abiertos.
-3. **RAM:** recortar la memoria de los procesos apartados (`EmptyWorkingSet`) para que el juego tenga sitio.
+3. **RAM:** recortar la memoria de los procesos **pausados** (`EmptyWorkingSet`) para que el juego tenga sitio;
+   a un programa que sigue activo no, porque la vuelve a pedir enseguida.
    Vaciar la lista «standby» de Windows necesita administrador y su beneficio es discutido: solo si la medición lo
    justifica.
 4. **VRAM:** no se puede quitar VRAM a otro proceso; se libera cerrando o pausando a quien la usa (Wallpaper Engine,
