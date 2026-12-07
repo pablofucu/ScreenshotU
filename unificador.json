@@ -10318,99 +10318,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "✨ Parpadeo en menús y tele 4K: Diagnóstico",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-06T04:25:53+01:00",
-      "ref": "PEM/Diagnóstico"
-    },
-    {
-      "text": "✨ Parpadeo en menús y tele 4K: Composición y menús",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-06T04:28:32+01:00",
-      "ref": "PEM/Composición y menús"
-    },
-    {
-      "text": "✨ Parpadeo en menús y tele 4K: Verificación",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-06T04:34:30+01:00",
-      "ref": "PEM/Verificación"
-    },
-    {
-      "text": "🔇 App en silencio durante la partida: Silencio",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-06T04:49:45+01:00",
-      "ref": "AES/Silencio"
-    },
-    {
-      "text": "📸 Captura sin doble sonido ni parpadeo: Sonido y disparo",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T04:15:46+01:00",
-      "ref": "CSD/Sonido y disparo"
-    },
-    {
-      "text": "📸 Captura sin doble sonido ni parpadeo: Miniatura sin parpadeo",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T04:16:10+01:00",
-      "ref": "CSD/Miniatura sin parpadeo"
-    },
-    {
-      "text": "📸 Captura sin doble sonido ni parpadeo: Verificación",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T04:17:50+01:00",
-      "ref": "CSD/Verificación"
-    },
-    {
-      "text": "🎮 Modo partida: Motor",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T04:33:20+01:00",
-      "ref": "MP/Motor"
-    },
-    {
-      "text": "🎮 Modo partida: Ajustes",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T04:33:20+01:00",
-      "ref": "MP/Ajustes"
-    },
-    {
-      "text": "Frame Generation y HUD nativo: Cimientos y escáner",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T15:16:53+01:00",
-      "ref": "FGY/Cimientos y escáner"
-    },
-    {
-      "text": "Frame Generation y HUD nativo: Lossless Scaling",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T15:43:38+01:00",
-      "ref": "FGY/Lossless Scaling"
-    },
-    {
-      "text": "Frame Generation y HUD nativo: OptiScaler y ajustes",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T16:03:59+01:00",
-      "ref": "FGY/OptiScaler y ajustes"
-    },
-    {
-      "text": "Frame Generation y HUD nativo: Telemetría y HUD",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-07T16:29:11+01:00",
-      "ref": "FGY/Telemetría y HUD"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -11095,6 +11003,106 @@
       ],
       "sha": "138cbbbd894ecdac8500e4acf4a93ad94e654536",
       "tag": "v2.16.0"
+    },
+    {
+      "version": "2.17.0",
+      "at": "2026-12-07T16:32:47+01:00",
+      "by": "antigravity",
+      "news": [
+        {
+          "text": "✨ Parpadeo en menús y tele 4K: Diagnóstico",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-06T04:25:53+01:00",
+          "ref": "PEM/Diagnóstico"
+        },
+        {
+          "text": "✨ Parpadeo en menús y tele 4K: Composición y menús",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-06T04:28:32+01:00",
+          "ref": "PEM/Composición y menús"
+        },
+        {
+          "text": "✨ Parpadeo en menús y tele 4K: Verificación",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-06T04:34:30+01:00",
+          "ref": "PEM/Verificación"
+        },
+        {
+          "text": "🔇 App en silencio durante la partida: Silencio",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-06T04:49:45+01:00",
+          "ref": "AES/Silencio"
+        },
+        {
+          "text": "📸 Captura sin doble sonido ni parpadeo: Sonido y disparo",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T04:15:46+01:00",
+          "ref": "CSD/Sonido y disparo"
+        },
+        {
+          "text": "📸 Captura sin doble sonido ni parpadeo: Miniatura sin parpadeo",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T04:16:10+01:00",
+          "ref": "CSD/Miniatura sin parpadeo"
+        },
+        {
+          "text": "📸 Captura sin doble sonido ni parpadeo: Verificación",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T04:17:50+01:00",
+          "ref": "CSD/Verificación"
+        },
+        {
+          "text": "🎮 Modo partida: Motor",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T04:33:20+01:00",
+          "ref": "MP/Motor"
+        },
+        {
+          "text": "🎮 Modo partida: Ajustes",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T04:33:20+01:00",
+          "ref": "MP/Ajustes"
+        },
+        {
+          "text": "Frame Generation y HUD nativo: Cimientos y escáner",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T15:16:53+01:00",
+          "ref": "FGY/Cimientos y escáner"
+        },
+        {
+          "text": "Frame Generation y HUD nativo: Lossless Scaling",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T15:43:38+01:00",
+          "ref": "FGY/Lossless Scaling"
+        },
+        {
+          "text": "Frame Generation y HUD nativo: OptiScaler y ajustes",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T16:03:59+01:00",
+          "ref": "FGY/OptiScaler y ajustes"
+        },
+        {
+          "text": "Frame Generation y HUD nativo: Telemetría y HUD",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-07T16:29:11+01:00",
+          "ref": "FGY/Telemetría y HUD"
+        }
+      ],
+      "sha": "9668ae24bc666f4db5deb4ad504507f4ba89329f",
+      "tag": "v2.17.0"
     }
   ]
 }
