@@ -182,16 +182,71 @@ unsafe fn suspend(c: &Controller) -> windows::core::Result<()> {
     w3.TrySuspend(&handler)
 }
 
-/// Prioridad del proceso: baja durante la partida, normal fuera de ella o con el menu sobre el juego abierto.
+/// Prioridad del proceso y de sus WebView2 hijas: baja (y EcoQoS en WebView2) durante la partida,
+/// normal fuera de ella o con el menu sobre el juego abierto.
 pub fn set_low(low: bool) {
     #[cfg(windows)]
-    unsafe {
-        use windows::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS};
-        let class = if low { BELOW_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS };
-        let _ = SetPriorityClass(GetCurrentProcess(), class);
+    {
+        unsafe {
+            use windows::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS};
+            let class = if low { BELOW_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS };
+            let _ = SetPriorityClass(GetCurrentProcess(), class);
+        }
+        // Las hijas WebView2 se ajustan en un hilo aparte para no frenar el atajo ni la apertura del menu.
+        std::thread::spawn(move || set_children_low(low));
     }
     #[cfg(not(windows))]
     let _ = low;
+}
+
+#[cfg(windows)]
+fn set_children_low(low: bool) {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_SET_INFORMATION,
+    };
+
+    let own = std::process::id();
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+
+    // Recoge todo el arbol de hijos propios (msedgewebview2 y sus subprocesos GPU/renderer).
+    let mut tree = vec![own];
+    loop {
+        let before = tree.len();
+        for (pid, p) in sys.processes() {
+            let id = pid.as_u32();
+            if !tree.contains(&id) && p.parent().map(|pp| tree.contains(&pp.as_u32())).unwrap_or(false) {
+                tree.push(id);
+            }
+        }
+        if tree.len() == before {
+            break;
+        }
+    }
+
+    let class = if low { BELOW_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS };
+    let throttling = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: if low { PROCESS_POWER_THROTTLING_EXECUTION_SPEED } else { 0 },
+    };
+
+    for pid in tree.into_iter().skip(1) {
+        unsafe {
+            let Ok(h) = OpenProcess(PROCESS_SET_INFORMATION, false, pid) else { continue };
+            let _ = SetPriorityClass(h, class);
+            let _ = SetProcessInformation(
+                h,
+                ProcessPowerThrottling,
+                (&raw const throttling).cast(),
+                std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+            );
+            let _ = CloseHandle(h);
+        }
+    }
 }
 
 /// Al empezar un hilo que debe responder al instante (atajo del menu, ganchos): por encima de los demas del

@@ -8,24 +8,30 @@ mod autostart;
 mod backup;
 mod client;
 mod display;
+mod fg;
 mod glossary;
+mod hud;
+mod hw;
 mod input;
 mod installs;
 mod launcher;
 mod learnkey;
 mod library;
+mod lossless;
 mod magpie;
 mod mixer;
 mod mouse;
 #[cfg(windows)]
 mod nintendo;
 mod novel;
+mod nvapi;
 mod outputs;
 mod overlay;
 mod pad;
 mod peek;
 mod perf;
 mod platform;
+mod preflight;
 mod quickmenu;
 mod quiet;
 mod partida;
@@ -1080,15 +1086,27 @@ pub fn run() {
                         }
                         return;
                     }
-                    if event.state() == ShortcutState::Pressed {
-                        // El atajo de grabacion empieza/para el audio del juego, el de audio cambia de salida;
-                        // cualquier otro captura la pantalla.
-                        if is(&rec) {
+                    // El atajo de grabacion empieza/para el audio del juego, el de audio cambia de salida;
+                    // cualquier otro captura la pantalla (ignorando repeticiones del teclado mientras se mantiene pulsado).
+                    if is(&rec) {
+                        if event.state() == ShortcutState::Pressed {
                             audio::toggle(app, None);
-                        } else if is(&out) {
+                        }
+                    } else if is(&out) {
+                        if event.state() == ShortcutState::Pressed {
                             outputs::cycle_with_feedback(app, 0);
-                        } else {
-                            snap::trigger(app);
+                        }
+                    } else {
+                        static CAPTURE_HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                        match event.state() {
+                            ShortcutState::Pressed => {
+                                if !CAPTURE_HELD.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                                    snap::trigger(app);
+                                }
+                            }
+                            ShortcutState::Released => {
+                                CAPTURE_HELD.store(false, std::sync::atomic::Ordering::SeqCst);
+                            }
                         }
                     }
                 })
@@ -1135,6 +1153,7 @@ pub fn run() {
             // Donde estan los datos: la biblioteca, lo de antes (asistente pendiente) o una biblioteca que no se encuentra.
             // Lo que el modo partida dejase aplicado (Wallpaper Engine detenido) si la app se cerro a media partida.
             partida::recover(&config_dir);
+            fg::recover_on_startup(&config_dir);
             let (lib_mode, lib_dir) = library::resolve(&config_dir);
             let early = library::early_paths(&lib_mode, &lib_dir, &config_dir, &cache_dir);
             let mut notices: Vec<backup::Notice> = Vec::new();
@@ -1449,6 +1468,27 @@ pub fn run() {
             client::client_copy_game,
             client::client_copy_cancel,
             magpie_status,
+            fg::fg_hardware_info,
+            fg::fg_scan_game,
+            fg::fg_game_overview,
+            fg::fg_set_pref,
+            fg::fg_lossless_status,
+            fg::fg_preflight_check,
+            fg::fg_lossless_restore_backup,
+            fg::fg_session_status,
+            fg::fg_lossless_toggle,
+            fg::fg_lossless_retry,
+            fg::fg_create_ls_task,
+            fg::fg_opti_packages_status,
+            fg::fg_opti_download_packages,
+            fg::fg_opti_sync_compat,
+            fg::fg_opti_remove_packages,
+            fg::fg_opti_install,
+            fg::fg_opti_repair,
+            fg::fg_opti_uninstall,
+            fg::fg_hud_status,
+            fg::fg_hud_set_pinned,
+            fg::fg_hud_set_prefs,
             stream_app_status,
             stream_app_install,
             get_collections,
@@ -1476,6 +1516,10 @@ pub fn run() {
             quickmenu::quickmenu_close_game,
             quickmenu::quickmenu_painted,
             quickmenu::quickmenu_set_context,
+            partida::partida_candidates,
+            partida::partida_status,
+            partida::windows_game_info,
+            partida::open_windows_setting,
             quickmenu::quickmenu_capture,
             quickmenu::quickmenu_trash,
             quickmenu::quickmenu_rumble,

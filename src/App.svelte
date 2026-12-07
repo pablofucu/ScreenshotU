@@ -5,7 +5,7 @@
   import { learnKeydown } from './lib/learn.svelte';
   import { boot, onKeyDown, onScreenClick, onScreenDblClick, onScreenMove, startGamepad, startMouse, hideToast, cmd, intro, calm } from './lib/controller.svelte';
   import { buildBackground } from './lib/bg';
-  import { lerpH, rbGrad, variablesCSS } from './lib/atmos';
+  import { bl, lerpH, rbGrad, variablesCSS } from './lib/atmos';
   import { parallaxFor } from './lib/juice';
   import { LEAVE_MS, cancelAnims, fadeOut, hold, leave, menuIn, menuOut, motionOn } from './lib/motion';
   import { IS_TABLET } from './lib/backend';
@@ -68,27 +68,40 @@
   const sc = $derived(Math.max(0.1, Math.floor(Math.min(w / 1280, h / SH) * dpr * 16)) / 16 / dpr);
   const ox = $derived(Math.round(((w - 1280 * sc) / 2) * dpr) / dpr);
   const oy = $derived(Math.round(((h - SH * sc) / 2) * dpr) / dpr);
+  // En la tele 4K a 300 % (1280×720 CSS) la escala es 1:1 y sin desplazamiento: omitir `transform` evita forzar
+  // una capa raíz compuesta de 3840×2160 píxeles físicos en WebView2.
+  const stageTransform = $derived(ox === 0 && oy === 0 && sc === 1 ? '' : `transform:translate(${ox}px,${oy}px) scale(${sc});`);
   const bg = buildBackground();
   let error = $state('');
 
   let curAtmos: { h1: number; h2: number } | null = null;
   let atmosRaf = 0;
-  // Al cambiar de pantalla el color se degrada en 240 ms (700 ms repintaba todo el escenario durante toda la
-  // entrada de la pantalla nueva; saltar de golpe se veía como un destello).
+  // Al cambiar de pantalla el color del fondo se degrada en 240 ms (saltar de golpe se veía como un destello).
   let atmosKey = -1;
 
-  // Las variables van en el propio atributo style del escenario: con setProperty se perdían cada vez que
-  // Svelte reescribía el style (al cambiar el tamaño de la ventana).
+  // Los acentos de la interfaz (--g1..--on) se aplican de una vez en #stage (reescribir 13 variables heredadas
+  // en #stage a 60 fps durante 700 ms forzaba a repintar textos, iconos y cristales en 4K en cada fotograma).
+  // El fundido suave de color corre solo en .bg (--b1..--b3), que no contiene textos ni menús.
   let atmosCss = $state('');
-  function applyAtmos(vars: Record<string, string>) {
-    atmosCss = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
+  let bgAtmosCss = $state('');
+  function applyUiAtmos(h1: number, h2: number) {
+    const vars = variablesCSS(h1, h2);
+    atmosCss = Object.entries(vars)
+      .filter(([k]) => k !== '--b1' && k !== '--b2' && k !== '--b3')
+      .map(([k, v]) => `${k}:${v}`)
+      .join(';');
+  }
+  function applyBgAtmos(h1: number, h2: number, ghostH1: number, ghostH2: number) {
+    const mid = lerpH(h1, h2, 0.5);
+    bgAtmosCss = `--b1:${bl(h1)};--b2:${bl(h2)};--b3:${bl(mid)};--bg1:${bl(ghostH1)};--bg2:${bl(ghostH2)}`;
   }
 
   $effect(() => {
     const target = app.atmosTarget;
+    applyUiAtmos(target.h1, target.h2);
     if (!curAtmos) {
       curAtmos = { ...target };
-      applyAtmos(variablesCSS(curAtmos.h1, curAtmos.h2));
+      applyBgAtmos(curAtmos.h1, curAtmos.h2, target.h1, target.h2);
       return;
     }
     cancelAnimationFrame(atmosRaf);
@@ -96,17 +109,16 @@
     const key = untrack(() => app.animKey);
     const jump = key !== atmosKey;
     atmosKey = key;
-    // En la tablet el fundido de 700 ms repinta todo el cristal en cada fotograma: se salta.
-    if (reduced || IS_TABLET) {
+    const behindOverlay = untrack(() => !!(app.overlay || app.audioMenu || app.osk.open));
+    // En la tablet o detrás de un velo abierto no hace falta animar el fondo fotograma a fotograma.
+    if (reduced || IS_TABLET || behindOverlay) {
       curAtmos = { ...target };
-      applyAtmos(variablesCSS(curAtmos.h1, curAtmos.h2));
+      applyBgAtmos(curAtmos.h1, curAtmos.h2, target.h1, target.h2);
       return;
     }
     const from = { ...curAtmos };
     if (from.h1 === target.h1 && from.h2 === target.h2) return;
     const t0 = performance.now();
-    // Con cambio de pantalla, corto y a la par que el fundido entre pantallas (antes saltaba de golpe y se veía
-    // el salto de color a través de la pantalla que entraba); al mover el foco, el fundido lento de siempre.
     const dur = jump ? 240 : 700;
     const step = (now: number) => {
       const p = Math.min(1, (now - t0) / dur);
@@ -114,7 +126,7 @@
       const h1 = lerpH(from.h1, target.h1, e);
       const h2 = lerpH(from.h2, target.h2, e);
       curAtmos = { h1, h2 };
-      applyAtmos(variablesCSS(h1, h2));
+      applyBgAtmos(h1, h2, target.h1, target.h2);
       if (p < 1) {
         atmosRaf = requestAnimationFrame(step);
       }
@@ -149,7 +161,8 @@
     // Los elementos clicables son divs: se marcan como botones para los lectores de pantalla.
     const stage = document.getElementById('stage');
     curAtmos = { ...app.atmosTarget };
-    applyAtmos(variablesCSS(curAtmos.h1, curAtmos.h2));
+    applyUiAtmos(curAtmos.h1, curAtmos.h2);
+    applyBgAtmos(curAtmos.h1, curAtmos.h2, curAtmos.h1, curAtmos.h2);
     const tagNode = (el: HTMLElement) => {
       if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
     };
@@ -184,8 +197,10 @@
   }
   // Los modales (.modal) crecen desde lo enfocado de la pantalla; los paneles laterales llevan su animación CSS.
   function modalIn(node: HTMLElement) {
+    if (!motionOn()) return;
     const panel = node.querySelector<HTMLElement>('.modal');
-    if (panel && motionOn()) { menuIn(panel); hold(360); }
+    if (panel) menuIn(panel);
+    hold(360);
   }
   function modalOut(node: Element): TransitionConfig {
     if (calm()) return { duration: 0 };
@@ -212,6 +227,7 @@
       bgPar = { gx: 0, gy: 0, bx: 0, by: 0 };
       return;
     }
+    if (app.overlay || app.audioMenu || app.osk.open) return;
     const scrollY = app.goff;
     const raf = requestAnimationFrame(() => {
       const stage = document.getElementById('stage');
@@ -234,8 +250,8 @@
 <svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={onKeyDown} onkeyup={learnKeydown} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : 'acercar'} style="transform:translate({ox}px,{oy}px) scale({sc});{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
-  <div class="bg">
+<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : 'acercar'} style="{stageTransform}{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
+  <div class="bg" style={bgAtmosCss}>
     {@html bg.blobs}
     <div class="bg-layer bg-ghosts" style="transform:translate3d({bgPar.gx}px,{bgPar.gy}px,0)">{@html bg.ghosts}</div>
     <div class="bg-layer bg-bokeh" style="transform:translate3d({bgPar.bx}px,{bgPar.by}px,0)">{@html bg.bokeh}</div>

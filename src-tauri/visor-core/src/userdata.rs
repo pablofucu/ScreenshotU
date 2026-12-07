@@ -78,6 +78,9 @@ pub struct TitlePref {
     /// Fecha de lanzamiento del juego (puesta a mano o sacada de SteamGridDB).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release: Option<ReleaseDate>,
+    /// Frame Generation (Lossless Scaling / OptiScaler). Excluyente con Magpie.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub framegen: Option<crate::framegen::FrameGenPref>,
 }
 
 /// Fecha de lanzamiento de un juego: el año siempre; mes y dia solo si se conocen (SteamGridDB solo da el año
@@ -157,7 +160,17 @@ impl MagpiePref {
 pub type TitlePrefs = BTreeMap<String, TitlePref>;
 
 fn prune(p: &mut TitlePrefs, id: &str) {
-    if p.get(id).map(|x| x.accent.is_none() && x.sort.is_none() && x.magpie.is_none() && x.status.is_none() && x.release.is_none()).unwrap_or(false) {
+    if p.get(id)
+        .map(|x| {
+            x.accent.is_none()
+                && x.sort.is_none()
+                && x.magpie.is_none()
+                && x.status.is_none()
+                && x.release.is_none()
+                && x.framegen.is_none()
+        })
+        .unwrap_or(false)
+    {
         p.remove(id);
     }
 }
@@ -311,6 +324,7 @@ pub fn set_release_auto(p: &mut TitlePrefs, id: &str, year: i32) -> Option<Relea
 }
 
 /// Cambia el modo de Magpie de un titulo. Lo medido se conserva para no tener que volver a medir.
+/// Exclusion mutua estricta: activar Magpie desactiva Frame Generation (sin borrar su preset guardado).
 pub fn set_magpie_mode(p: &mut TitlePrefs, id: &str, mode: &str) -> Result<(), String> {
     if !crate::magpie::MODES.contains(&mode) {
         return Err(format!("Modo de Magpie desconocido: {mode}"));
@@ -321,8 +335,36 @@ pub fn set_magpie_mode(p: &mut TitlePrefs, id: &str, mode: &str) -> Result<(), S
         None if mode == "off" => {}
         None => e.magpie = Some(MagpiePref { mode: mode.to_string(), ..Default::default() }),
     }
+    if mode != "off" {
+        if let Some(fg) = e.framegen.as_mut() {
+            fg.engine = crate::framegen::FgEngine::Off;
+        }
+    }
     prune(p, id);
     Ok(())
+}
+
+/// Guarda las preferencias de Frame Generation de un titulo.
+/// Exclusion mutua estricta: activar Frame Generation desactiva Magpie (sin borrar las medidas guardadas).
+pub fn set_framegen(p: &mut TitlePrefs, id: &str, pref: Option<crate::framegen::FrameGenPref>) {
+    match pref {
+        Some(fg) => {
+            let enabled = fg.enabled();
+            let e = p.entry(id.to_string()).or_default();
+            if enabled {
+                if let Some(m) = e.magpie.as_mut() {
+                    m.mode = "off".to_string();
+                }
+            }
+            e.framegen = Some(fg);
+        }
+        None => {
+            if let Some(e) = p.get_mut(id) {
+                e.framegen = None;
+            }
+        }
+    }
+    prune(p, id);
 }
 
 #[cfg(test)]
@@ -486,5 +528,34 @@ mod tests {
         q.get_mut("manual:1").unwrap().magpie.as_mut().unwrap().native = None;
         db.with(|c| crate::db::data::pref_save(c, "manual:1", q.get("manual:1"))).unwrap();
         assert_eq!(db.with(crate::db::data::prefs_load).unwrap(), q);
+    }
+
+    #[test]
+    fn magpie_and_framegen_are_mutually_exclusive() {
+        use crate::framegen::*;
+        let db = crate::db::Db::open_memory().unwrap();
+        let mut p = TitlePrefs::new();
+
+        // Activar Magpie y guardar medidas.
+        set_magpie_mode(&mut p, "manual:1", "2x").unwrap();
+        p.get_mut("manual:1").unwrap().magpie.as_mut().unwrap().native = Some((1280, 720));
+
+        // Activar Frame Generation -> apaga Magpie pero conserva las medidas.
+        let fg = FrameGenPref { engine: FgEngine::LosslessScaling, mode: FgMode::Rescue4k, ..Default::default() };
+        set_framegen(&mut p, "manual:1", Some(fg.clone()));
+        assert!(!p["manual:1"].magpie.as_ref().unwrap().enabled());
+        assert_eq!(p["manual:1"].magpie.as_ref().unwrap().native, Some((1280, 720)));
+        assert!(p["manual:1"].framegen.as_ref().unwrap().enabled());
+        db.with(|c| crate::db::data::pref_save(c, "manual:1", p.get("manual:1"))).unwrap();
+        assert_eq!(db.with(crate::db::data::prefs_load).unwrap(), p);
+
+        // Reactivar Magpie -> apaga Frame Generation pero conserva el modo guardado (Rescue4k).
+        set_magpie_mode(&mut p, "manual:1", "auto").unwrap();
+        assert!(p["manual:1"].magpie.as_ref().unwrap().enabled());
+        let saved_fg = p["manual:1"].framegen.as_ref().unwrap();
+        assert!(!saved_fg.enabled());
+        assert_eq!(saved_fg.mode, FgMode::Rescue4k);
+        db.with(|c| crate::db::data::pref_save(c, "manual:1", p.get("manual:1"))).unwrap();
+        assert_eq!(db.with(crate::db::data::prefs_load).unwrap(), p);
     }
 }

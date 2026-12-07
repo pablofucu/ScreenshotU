@@ -125,6 +125,336 @@ export interface Config {
   inputMouse: boolean;
   /** Contar pulsaciones de teclado (solo cuántas, nunca cuáles). Desactivado por defecto. */
   inputKeys: boolean;
+  /** Modo partida: apartar programas de fondo, detener Wallpaper Engine y dar prioridad al juego. */
+  gameMode: GameModeConfig;
+  /** Ruta manual de LosslessScaling.exe ("" = detección automática vía Steam AppID 993090). */
+  losslessExe?: string;
+  /** Ruta manual de PresentMon CLI ("" = detección automática). */
+  presentmonExe?: string;
+  /** Esquina y densidad recordadas del HUD nativo fijable. */
+  hudPrefs?: HudPrefs;
+}
+
+export type ActionLevel = 'ignore' | 'lower' | 'pause' | 'close';
+
+export interface GameModeConfig {
+  enabled: boolean;
+  stopWallpaper: boolean;
+  boostGame: boolean;
+  relaunchClosed: boolean;
+  rules: Record<string, ActionLevel>;
+  disabledGames: string[];
+}
+
+export interface AppCandidate {
+  key: string;
+  label: string;
+  instances: number;
+  memoryBytes: number;
+  action: ActionLevel;
+  custom: boolean;
+  suggestClose: boolean;
+}
+
+export interface PartidaStatus {
+  active: boolean;
+  wallpaperStopped: boolean;
+  gameBoosted: boolean;
+  loweredApps: number;
+  pausedApps: number;
+  closedApps: number;
+  freedMb: number;
+}
+
+export interface WindowsGameInfo {
+  gameModeEnabled: boolean | null;
+  quietNotifications: boolean;
+  wallpaperRunning: boolean;
+}
+
+/* ---------- Frame Generation (Lossless Scaling + OptiScaler) ---------- */
+
+export type FgEngine = 'off' | 'auto' | 'optiScaler' | 'losslessScaling';
+export type FgMode = 'fg2x' | 'rescue4k' | 'adaptive' | 'unlock30_60';
+export type PerfModePref = 'auto' | 'on' | 'off';
+export type FpsCapPref = { kind: 'auto' } | { kind: 'off' } | { kind: 'manual'; fps: number };
+export type LsCaptureApi = 'auto' | 'dxgi' | 'wgc';
+export type OptiDllChoice = 'auto' | 'dxgi' | 'winmm' | 'version';
+export type OptiFgType = 'auto' | 'optiFg' | 'nukems' | 'noFg';
+export type FgHealthStatus = 'healthy' | 'warning' | 'failed';
+export type FgIssueCode =
+  | 'f1LsNotActivated'
+  | 'f2FgNotEngaged'
+  | 'f3OverlayConflict'
+  | 'f4GpuSaturated'
+  | 'f5VramSpillover'
+  | 'f6OptiInactiveOrHookFailed'
+  | 'f7VsyncOrCapBypassed';
+export type HudCorner = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
+export type HudDensity = 'compact' | 'full';
+export interface HudPrefs { corner: HudCorner; density: HudDensity }
+export interface HudState { pinned: boolean; corner: HudCorner; density: HudDensity }
+export type LsSessionPhase =
+  | 'idle'
+  | 'waitingFocus'
+  | 'pausedQuickMenu'
+  | 'blockedFse'
+  | 'blockedUipi'
+  | 'triggering'
+  | 'active'
+  | 'failed'
+  | 'stopping';
+
+export interface FgAdvanced {
+  lsDelaySecs: number;
+  lsFlowScale?: number | null;
+  lsCaptureApi: LsCaptureApi;
+  lsQueueTarget?: number | null;
+  lsUnlockMultiplier: number;
+  lsDrawFps: boolean;
+  lsDualGpuId?: number | null;
+  lsForceBorderless: boolean;
+  optiDll: OptiDllChoice;
+  optiFgType: OptiFgType;
+  optiHudfix?: boolean | null;
+  optiPatcher: boolean;
+  optiDisableFlipMetering: boolean;
+  onlineMultiplayer: boolean;
+  healthMonitor: boolean;
+}
+
+export interface FrameGenPref {
+  engine: FgEngine;
+  mode: FgMode;
+  performanceMode: PerfModePref;
+  fpsCap: FpsCapPref;
+  advanced: FgAdvanced;
+}
+
+export type GpuVendor = 'nvidia' | 'amd' | 'intel' | 'other';
+export interface GpuInfo {
+  index: number;
+  name: string;
+  vendor: GpuVendor;
+  vendorId: number;
+  dedicatedVramBytes: number;
+  luidLow: number;
+  luidHigh: number;
+}
+export interface MonitorInfo {
+  device: string;
+  width: number;
+  height: number;
+  refreshHz: number;
+  hdrActive: boolean;
+  vrrSupported: boolean;
+  primary: boolean;
+}
+export interface HardwareSummary {
+  windowsBuild: number;
+  hagsEnabled: boolean | null;
+  monitorCount: number;
+  targetMonitor: MonitorInfo;
+  primaryGpu: GpuInfo | null;
+  gpus: GpuInfo[];
+  dualGpuCapable: boolean;
+}
+
+export interface AntiCheatHit { kind: string; matchedPath: string }
+export interface GameScanReport {
+  installDir: string;
+  realExePath?: string | null;
+  injectionDir?: string | null;
+  engine: 'unrealEngine' | 'unity' | 'generic';
+  isGamePass: boolean;
+  dx12Hint: boolean;
+  upscalers: string[];
+  antiCheat: AntiCheatHit[];
+  existingDxgiDll: boolean;
+}
+
+export type LsScalingChoice = { kind: 'off' } | { kind: 'ls1'; sharpness: number };
+export type LsFgMode = { kind: 'fixed'; multiplier: number } | { kind: 'adaptive'; targetFps: number };
+export type LsCaptureChoice = 'dxgi' | 'wgc';
+
+export interface LosslessPlan {
+  scaling: LsScalingChoice;
+  fgMode: LsFgMode;
+  flowScale: number;
+  performanceMode: boolean;
+  queueTarget: number;
+  captureApi: LsCaptureChoice;
+  gsyncSupport: boolean;
+  hdrSupport: boolean;
+  multiDisplay: boolean;
+  drawFps: boolean;
+  preferredGpuId: number;
+  dualGpuActive: boolean;
+  delaySecs: number;
+  forceBorderless: boolean;
+  fpsCapBase: number | null;
+  capHint: string | null;
+  warnings: string[];
+}
+
+export interface OptiScalerPlan {
+  injectionDir: string | null;
+  dllName: string;
+  fgType: OptiFgType;
+  hudfix: boolean;
+  loadAsiPlugins: boolean;
+  spoofHags: boolean;
+  forceReflex: number;
+  disableFlipMetering: boolean;
+  framerateLimitFinal: number | null;
+  warnings: string[];
+}
+
+export type RoutedPlan =
+  | { backend: 'disabled' }
+  | ({ backend: 'optiScaler' } & OptiScalerPlan)
+  | ({ backend: 'losslessScaling' } & LosslessPlan);
+
+export interface OptiScalerFileEntry { relativePath: string; sha256: string }
+export interface OptiScalerBackupEntry { relativePath: string; backupPath: string }
+export interface OptiScalerManifest {
+  targetDir: string;
+  optiscalerVersion: string;
+  optipatcherVersion?: string | null;
+  injectionDllName: string;
+  launchArgsAdded: string[];
+  files: OptiScalerFileEntry[];
+  originalBackups: OptiScalerBackupEntry[];
+  installedMs: number;
+}
+
+export type OptiInstallState = 'healthy' | 'iniModified' | 'needsRepair' | 'missing';
+export interface OptiInstallHealth {
+  state: OptiInstallState;
+  missingFiles: string[];
+  modifiedFiles: string[];
+  iniModified: boolean;
+  iniIssues: string[];
+}
+
+export type CompatStatus = 'verified' | 'knownIssues' | 'incompatible' | 'unknown';
+export interface OptiCompatAdvice {
+  status: CompatStatus;
+  matchedRule?: string | null;
+  recommendedDll: OptiDllChoice;
+  recommendedFgType: OptiFgType;
+  hudfix: boolean;
+  needsOptipatcher: boolean;
+  notes: string;
+  fromCache: boolean;
+}
+
+export interface InstalledPackage {
+  version: string;
+  sha256: string;
+  assetName: string;
+  dir: string;
+  installedMs: number;
+  sizeBytes: number;
+}
+
+export interface OptiPackagesStatus {
+  optiscaler: InstalledPackage | null;
+  optipatcher: InstalledPackage | null;
+  compatUpdatedMs: number | null;
+  compatEntries: number;
+  packagesDir: string;
+}
+
+export interface OptiDeployOutcome {
+  manifest: OptiScalerManifest;
+  iniVerified: boolean;
+  warnings: string[];
+}
+
+export interface UninstallReport {
+  removedFiles: string[];
+  restoredBackups: string[];
+  warnings: string[];
+}
+
+export interface FgSessionHealth {
+  status: FgHealthStatus;
+  engineUsed: FgEngine;
+  issues: FgIssueCode[];
+  summary?: string | null;
+  avgGameFps?: number | null;
+  avgOutputFps?: number | null;
+  low1pctFps?: number | null;
+  peakVramMb?: number | null;
+  recordedMs: number;
+}
+
+export interface GameFgOverview {
+  pref: FrameGenPref;
+  scan: GameScanReport | null;
+  plan: RoutedPlan;
+  manifest: OptiScalerManifest | null;
+  installHealth: OptiInstallHealth | null;
+  compat: OptiCompatAdvice;
+  packages: OptiPackagesStatus;
+  hw: HardwareSummary;
+  lastHealth: FgSessionHealth | null;
+  isEmulator: boolean;
+}
+
+export interface LosslessInstall {
+  exePath: string;
+  source: 'manual' | 'steam' | 'fallback';
+  steamAppId?: string | null;
+}
+
+export interface CorruptedBackupInfo {
+  present: boolean;
+  path: string;
+  modifiedMs?: number | null;
+  sizeBytes: number;
+}
+
+export interface LosslessStatus {
+  installed: boolean;
+  install?: LosslessInstall | null;
+  settingsPath?: string | null;
+  settingsExists: boolean;
+  running: boolean;
+  overlayActive: boolean;
+  visorElevated: boolean;
+  lsElevated: boolean;
+  uipiBlocked: boolean;
+  elevatedTaskInstalled: boolean;
+  dirtyTransaction: boolean;
+  hasRestorableBackup: boolean;
+  corruptedBackup?: CorruptedBackupInfo | null;
+  hotkeyDisplay?: string | null;
+}
+
+export interface OverlayConflict {
+  id: string;
+  name: string;
+  process: string;
+  severity: 'warning' | 'info';
+  advice: string;
+}
+
+export interface PreFlightReport {
+  lossless: LosslessStatus;
+  nvapiAvailable: boolean;
+  limiterBackend: string;
+  pendingNvapiRestore: boolean;
+  overlayConflicts: OverlayConflict[];
+  warnings: string[];
+}
+
+export interface RestoreOutcome {
+  restored: boolean;
+  fromBackup: string;
+  corruptedBackupDetected: boolean;
+  message: string;
 }
 /** Orden de la lista de juegos: última partida, A–Z o por color de la portada. */
 export type TitleOrder = 'last' | 'az' | 'color';
@@ -462,6 +792,40 @@ export interface Backend {
   /** «Dejarlo» ante el aviso de juegos parados: no se vuelve a preguntar hasta que se jueguen otra vez. */
   snoozeStalled(ids: string[]): Promise<void>;
   magpieStatus(): Promise<MagpieStatus>;
+  /** Modo partida: lista de programas abiertos (sin intocables) con su RAM y acción efectiva. */
+  partidaCandidates(): Promise<AppCandidate[]>;
+  /** Estado resumido del Modo partida activo. */
+  partidaStatus(): Promise<PartidaStatus>;
+  /** Estado de solo lectura de ajustes de Windows relevantes para jugar. */
+  windowsGameInfo(): Promise<WindowsGameInfo>;
+  /** Abre una página concreta de Configuración de Windows (`ms-settings:...`). */
+  openWindowsSetting(uri: string): Promise<void>;
+  /** Frame Generation: hardware del monitor objetivo, GPUs, HAGS, VRR y HDR. */
+  fgHardwareInfo(): Promise<HardwareSummary>;
+  /** Frame Generation: resumen completo por juego (preferencia, escáner, plan, manifiesto, compatibilidad y salud). */
+  fgGameOverview(id: string): Promise<GameFgOverview>;
+  /** Frame Generation: guarda la preferencia de un juego (excluyente con Magpie). */
+  fgSetPref(id: string, pref: FrameGenPref): Promise<void>;
+  /** Frame Generation: diagnóstico completo de pre-vuelo (Lossless Scaling, NVAPI, overlays). */
+  fgPreflightCheck(): Promise<PreFlightReport>;
+  /** Frame Generation: restaura el backup original de Settings.xml de Lossless Scaling. */
+  fgLosslessRestoreBackup(): Promise<RestoreOutcome>;
+  /** Frame Generation: crea la tarea programada elevada de Lossless Scaling. */
+  fgCreateLsTask(): Promise<void>;
+  /** OptiScaler: estado de paquetes descargados y caché de compatibilidad. */
+  fgOptiPackagesStatus(): Promise<OptiPackagesStatus>;
+  /** OptiScaler: descarga desde GitHub la última versión oficial (+ OptiPatcher opcional). */
+  fgOptiDownloadPackages(includePatcher?: boolean): Promise<OptiPackagesStatus>;
+  /** OptiScaler: sincroniza la caché local de compatibilidad. */
+  fgOptiSyncCompat(): Promise<OptiPackagesStatus>;
+  /** OptiScaler: borra la caché local de paquetes descargados. */
+  fgOptiRemovePackages(): Promise<OptiPackagesStatus>;
+  /** OptiScaler: instala el paquete y parchea OptiScaler.ini en el juego. */
+  fgOptiInstall(id: string): Promise<OptiDeployOutcome>;
+  /** OptiScaler: repara DLLs e INI de OptiScaler en el juego. */
+  fgOptiRepair(id: string): Promise<OptiDeployOutcome>;
+  /** OptiScaler: desinstalación 1-clic con restauración de DLLs originales. */
+  fgOptiUninstall(id: string): Promise<UninstallReport>;
   /** App «Juego actual» en Apollo: si se encuentra, si está creada y si está al día. */
   streamAppStatus(): Promise<StreamAppStatus>;
   /** Crea o actualiza «Juego actual» en Apollo y reinicia su servicio (pide permisos de administrador). */

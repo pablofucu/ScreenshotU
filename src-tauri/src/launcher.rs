@@ -114,9 +114,18 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
         }
     }
     allow_foreground();
+    let fg_launch = crate::fg::before_game_launch(
+        app,
+        &game,
+        std::path::Path::new(&exe),
+        target.as_ref().map(|t| t.device.as_str()),
+    );
     let child: Option<Child> = match spawn_exe(&exe, &args, game.launch.workdir()) {
         Ok(c) => Some(c),
         Err(e) => {
+            if let Some(fg) = fg_launch {
+                crate::fg::abort_launch(fg);
+            }
             crate::display::restore_primary(&st.config_dir);
             return Err(e);
         }
@@ -138,10 +147,32 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
         device,
     });
     crate::quiet::game_started();
-    crate::partida::game_started(&st.config_dir);
+    {
+        let gm_cfg = st.config.lock().unwrap().game_mode.clone();
+        let initial_pids = pids.lock().unwrap().clone();
+        crate::partida::game_started(&st.config_dir, &game.id, initial_pids, gm_cfg);
+    }
     let _ = app.emit("game-started", GameEvent { id: game.id.clone(), name: game.name.clone(), seconds: 0 });
     crate::quickmenu::prewarm(app);
-    crate::perf::start(app.clone());
+    crate::hud::reset_for_new_game();
+    {
+        let presentmon_exe = st.config.lock().unwrap().presentmon_exe.clone();
+        let game_exe_name = std::path::Path::new(&exe)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        crate::perf::start(
+            app.clone(),
+            crate::perf::PerfSessionContext {
+                game_id: game.id.clone(),
+                game_exe_name,
+                pids: pids.clone(),
+                presentmon_exe,
+                fg: fg_launch.as_ref().map(|f| f.telemetry.clone()),
+            },
+        );
+    }
     // El visor se queda abierto justo detras del juego (sin minimizar).
     {
         let (app2, id2, pids2) = (app.clone(), game.id.clone(), pids.clone());
@@ -153,8 +184,20 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
     }
     let monitor = target.map(|t| t.size());
     let magpie_target = if streaming { visor_core::magpie::Target::Tablet } else { visor_core::magpie::Target::Pc };
-    let (app2, game2, pids2) = (app.clone(), game.clone(), pids.clone());
-    std::thread::spawn(move || crate::magpie::on_launch(app2, game2, pids2, monitor, magpie_target));
+    let skip_magpie = {
+        let prefs = st.prefs.lock().unwrap();
+        let tp = prefs.get(&game.id);
+        let fg_on = tp.and_then(|p| p.framegen.as_ref()).is_some_and(|fg| fg.enabled());
+        let magpie_managed = tp.and_then(|p| p.magpie.as_ref()).is_some_and(|m| m.managed);
+        fg_on && !magpie_managed
+    };
+    if !skip_magpie {
+        let (app2, game2, pids2) = (app.clone(), game.clone(), pids.clone());
+        std::thread::spawn(move || crate::magpie::on_launch(app2, game2, pids2, monitor, magpie_target));
+    }
+    if let Some(fg) = fg_launch {
+        crate::fg::after_game_spawned(app.clone(), pids.clone(), fg);
+    }
     if game.platform == visor_core::config::NOVELS_PLATFORM {
         let (app2, game2, pids2) = (app.clone(), game.clone(), pids.clone());
         std::thread::spawn(move || crate::novel::on_launch(app2, game2, pids2));
@@ -379,6 +422,13 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
                 }
                 crate::quiet::tick(&app, front);
             }
+            if found != known {
+                let extra: Vec<u32> = found.iter().copied().filter(|p| !known.contains(p)).collect();
+                if !extra.is_empty() {
+                    let st = app.state::<AppState>();
+                    crate::partida::boost_game_pids(&st.config_dir, extra);
+                }
+            }
             known = found.clone();
             *pids.lock().unwrap() = found;
         }
@@ -387,6 +437,7 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
         crate::quickmenu::log("vigilante: la partida termino por si sola");
     }
     crate::quickmenu::destroy(&app);
+    crate::hud::reset_for_new_game();
     // En un hilo propio: nada del menu puede impedir guardar la sesion.
     let _ = std::thread::Builder::new().name("perf-stop".into()).spawn(crate::perf::stop);
     tele.stop.store(true, Ordering::Relaxed);
@@ -432,6 +483,7 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     // La interfaz se despierta antes de traerla delante (con la pantalla ya devuelta).
     crate::quiet::game_ended(&app);
     crate::partida::game_ended(&st.config_dir);
+    crate::fg::on_game_exited();
     if let Some(w) = app.get_webview_window("main").filter(|_| !crate::tray::is_hidden()) {
         allow_foreground();
         let _ = w.unminimize();

@@ -180,6 +180,18 @@ pub struct Config {
     pub input_mouse: bool,
     /// Lo mismo con las pulsaciones de teclado. Solo se cuentan, nunca se guarda que tecla; desactivado por defecto.
     pub input_keys: bool,
+    /// Modo partida: aparta programas de fondo, detiene Wallpaper Engine y da prioridad al juego.
+    #[serde(default)]
+    pub game_mode: crate::game_mode::GameModeConfig,
+    /// Ruta manual de `LosslessScaling.exe` ("" = deteccion automatica via Steam AppID 993090).
+    #[serde(default)]
+    pub lossless_exe: String,
+    /// Ruta manual de `PresentMon` CLI ("" = deteccion automatica en `%LOCALAPPDATA%\Programs\PresentMon`).
+    #[serde(default)]
+    pub presentmon_exe: String,
+    /// Esquina y densidad del HUD nativo fijable (el estado fijado se reinicia a apagado en cada partida).
+    #[serde(default)]
+    pub hud_prefs: crate::framegen::HudPrefs,
 }
 
 pub fn default_platforms() -> Vec<PlatformCfg> {
@@ -286,6 +298,10 @@ impl Default for Config {
             list_auto_play: true,
             input_mouse: true,
             input_keys: false,
+            game_mode: crate::game_mode::GameModeConfig::default(),
+            lossless_exe: String::new(),
+            presentmon_exe: String::new(),
+            hud_prefs: crate::framegen::HudPrefs::default(),
         }
     }
 }

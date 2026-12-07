@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { app, LIST_COLOR, STATUS_LABEL, type MenuItem } from '../lib/store.svelte';
   import { ICON } from '../lib/icons';
   import { fmtDur } from '../lib/format';
@@ -7,6 +8,9 @@
     copying, cycleMagpie, gameSetAct, gameSetListAct, gameTabItems,
     otherPlatforms, selectTab, TAB_HELP, visibleTabs,
   } from '../lib/gameset.svelte';
+  import {
+    cycleGameFgEngine, fgGame, fgGameRows, fgGameRowSummary, fgHealthBadge, type FgGameRowId,
+  } from '../lib/framegen.svelte';
   import { platformCollections } from '../lib/coleccion.svelte';
   import { fmtRelease } from '../lib/release.svelte';
   import Hints from '../components/Hints.svelte';
@@ -23,6 +27,36 @@
     void app.magpieTick;
     const m = t?.magpieMode ?? 'off';
     return { mode: m, label: MAGPIE_LABEL[m], detail: m !== 'off' ? (t?.magpieSummary ?? 'Se configura al lanzarlo') : 'Sin escalado adicional' };
+  });
+  const fgSummary = $derived.by(() => {
+    void fgGame.tick;
+    void fgGame.loading;
+    return fgGameRowSummary();
+  });
+  const fgRows = $derived.by(() => {
+    void fgGame.tick;
+    void fgGame.advOpen;
+    void fgGame.busy;
+    return fgGameRows();
+  });
+  const fgOv = $derived(fgGame.overview);
+  const fgHealth = $derived(fgHealthBadge(fgOv?.lastHealth));
+  const fgBanner = $derived.by(() => {
+    const ov = fgOv;
+    if (!ov) return null;
+    const m = ov.hw.targetMonitor;
+    const hwTxt = `${m.width}×${m.height} · ${m.refreshHz} Hz${m.vrrSupported ? ' VRR' : ''}`;
+    let planTxt = 'Desactivado';
+    if (ov.plan.backend === 'optiScaler') {
+      planTxt = `OptiScaler (${ov.plan.dllName})${ov.plan.framerateLimitFinal ? ` · Cap ${ov.plan.framerateLimitFinal} FPS` : ''}`;
+    } else if (ov.plan.backend === 'losslessScaling') {
+      const mode = ov.plan.fgMode.kind === 'adaptive' ? `AFG ${ov.plan.fgMode.targetFps}` : `LSFG ${ov.plan.fgMode.multiplier}×`;
+      planTxt = `${mode} · Flow ${ov.plan.flowScale} %${ov.plan.fpsCapBase ? ` · Cap ${ov.plan.fpsCapBase}` : ''}`;
+    }
+    const ac = ov.scan?.antiCheat.length
+      ? `Anti-Cheat (${ov.scan.antiCheat.map((a) => a.kind).join(', ')}): OptiScaler bloqueado`
+      : null;
+    return { hwTxt, planTxt, ac };
   });
   const inColls = $derived(t?.id ? platformCollections().filter((c) => c.members.includes(t.id!)).length : 0);
   const curStatus = $derived(t?.status ?? 'none');
@@ -76,6 +110,13 @@
       case 'closegame': return g.confirm
         ? { l: closePrompt.force ? 'Pulsa A otra vez para forzar' : 'Pulsa A otra vez para cerrar', danger: true, help: 'Cierra el proceso del juego abierto actualmente.' }
         : { l: 'Cerrar juego', s: 'Termina la partida en el PC principal', help: 'Detiene la partida en curso desde el visor.' };
+      case 'framegen': return {
+        l: 'Frame Generation',
+        s: fgSummary.detail,
+        v: fgSummary.value,
+        kind: 'cycle',
+        help: 'Pulsa ‹ › para elegir motor al instante, o A para abrir modos, OptiScaler, FPS Cap y Avanzado. Excluyente con Magpie.',
+      };
       case 'magpie': return {
         l: 'Escalado con Magpie',
         s: magpie.detail,
@@ -154,6 +195,7 @@
     accent: ICON.palette,
     reload: ICON.reload,
     closegame: ICON.power,
+    framegen: ICON.fg,
     magpie: ICON.scale,
     setexe: ICON.folder,
     setdir: ICON.folder,
@@ -181,19 +223,73 @@
   const listItems = $derived(g.list === 'magpie'
     ? MAGPIE_ORDER.map((m) => ({ l: MAGPIE_LABEL[m], s: MAGPIE_DESC[m] ?? '', on: m === magpie.mode }))
     : otherPlatforms().map((p) => ({ l: `Mover a ${p.name}`, s: 'Conserva partidas, capturas y estado', on: false })));
-  const listTitle = $derived(g.list === 'magpie' ? 'Escalado con Magpie' : 'Mover a otra categoría');
+  const listTitle = $derived(
+    g.list === 'framegen' ? 'Frame Generation' : g.list === 'magpie' ? 'Escalado con Magpie' : 'Mover a otra categoría',
+  );
 
+  function fgRowIcon(id: FgGameRowId): string {
+    if (id === 'opti_uninstall') return ICON.trash;
+    if (id === 'opti_install') return ICON.import;
+    if (id === 'opti_repair') return ICON.reload;
+    if (id === 'switch_ls') return ICON.scale;
+    if (id === 'adv_toggle') return ICON.sliders;
+    return ICON.fg;
+  }
+
+  // Desplazamiento vertical suave dentro de la subvista Frame Generation (filas de 64 px).
+  const FG_ROW_H = 64;
+  let fgViewport = $state<HTMLDivElement | null>(null);
+  let fgViewH = $state(256);
+  let fgOff = $state(0);
+  const fgTotalH = $derived(fgRows.length * FG_ROW_H);
+  const fgMaxOff = $derived(Math.max(0, fgTotalH - fgViewH));
+
+  $effect(() => {
+    const el = fgViewport;
+    if (!el || g.list !== 'framegen') return;
+    const measure = () => { fgViewH = Math.max(128, el.clientHeight); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+
+  $effect(() => {
+    if (g.list !== 'framegen') { fgOff = 0; return; }
+    const i = g.lrow;
+    const top = i * FG_ROW_H;
+    const bot = top + 58 + 8;
+    let cur = untrack(() => fgOff);
+    if (top < cur) cur = top;
+    else if (bot > cur + fgViewH) cur = bot - fgViewH;
+    const next = Math.max(0, Math.min(fgMaxOff, cur));
+    if (next !== untrack(() => fgOff)) fgOff = next;
+  });
+
+  function fgWheel(e: WheelEvent) {
+    if (fgMaxOff <= 0) return;
+    e.preventDefault();
+    fgOff = Math.max(0, Math.min(fgMaxOff, Math.round(fgOff + e.deltaY * 0.6)));
+  }
+
+  const focusedFgRow = $derived(g.list === 'framegen' ? fgRows[g.lrow] : null);
   const focusedItem = $derived(rows[g.row]);
   const focusedInfo = $derived(focusedItem ? info(focusedItem) : null);
   const focusedDanger = $derived(
-    !g.list && (focusedItem === 'remove' || (focusedItem === 'closegame' && g.confirm)),
+    g.list === 'framegen'
+      ? !!focusedFgRow?.danger
+      : !g.list && (focusedItem === 'remove' || (focusedItem === 'closegame' && g.confirm)),
   );
   const hintsList = $derived<Array<[string, string, string?]>>(
-    g.list
-      ? [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']]
-      : focusedItem === 'magpie'
-        ? [['←→', 'Modo'], ['LB/RB', 'Pestaña', 'rb'], ['A', 'Opciones', 'a'], ['B', 'Cerrar', 'b']]
-        : [['LB/RB', 'Pestaña', 'rb'], ['A', g.confirm ? 'Confirmar' : 'Elegir', 'a'], ['B', 'Cerrar', 'b']],
+    g.list === 'framegen'
+      ? (focusedFgRow?.kind === 'cycle'
+          ? [['←→', 'Cambiar'], ['A', 'Siguiente', 'a'], ['B', 'Volver', 'b']]
+          : [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']])
+      : g.list
+        ? [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']]
+        : focusedItem === 'magpie' || focusedItem === 'framegen'
+          ? [['←→', 'Cambiar'], ['LB/RB', 'Pestaña', 'rb'], ['A', 'Opciones', 'a'], ['B', 'Cerrar', 'b']]
+          : [['LB/RB', 'Pestaña', 'rb'], ['A', g.confirm ? 'Confirmar' : 'Elegir', 'a'], ['B', 'Cerrar', 'b']],
   );
 
   const moved = makeMoved();
@@ -207,6 +303,7 @@
 
 <div class="scrim gs-scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeOverlay(); }}>
   <div class="glass gs-sheet">
+    <div class="gs-blur" aria-hidden="true"></div>
     <div class="face">
       <div class="gs-head">
         {#if t}
@@ -225,36 +322,102 @@
         {/if}
       </div>
 
-      {#if g.list}
+      {#if g.list === 'framegen'}
+        <div class="gs-subbar">
+          <button type="button" class="gs-back" onclick={() => { g.list = ''; }}>
+            {@html ICON.chevL}<span>{tabName}</span>
+          </button>
+          <h3 class="gs-subtit">{listTitle}</h3>
+        </div>
+        {#if fgBanner}
+          <div class="gs-fg-card glass-in">
+            <div class="gs-fg-top">
+              <span class="gs-fg-plan">{fgBanner.planTxt}</span>
+              <span class="gs-fg-hw">{fgBanner.hwTxt}</span>
+            </div>
+            {#if fgBanner.ac}
+              <div class="gs-fg-warn">{fgBanner.ac}</div>
+            {/if}
+            {#if fgHealth}
+              <div class="gs-fg-health" data-tone={fgHealth.tone}>
+                <span class="gs-fg-dot"></span>
+                <b>{fgHealth.label}</b>
+                <span class="gs-fg-hdet">{fgHealth.detail}</span>
+              </div>
+            {/if}
+          </div>
+        {/if}
+        <div class="gs-rows gs-fg-view" bind:this={fgViewport} onwheel={fgWheel}>
+          <div class="gs-fg-track" style="transform:translateY({-fgOff}px)">
+            {#if fgRows.length}
+              <span class="gs-rslide" class:danger={focusedDanger} style="transform:translateY({g.lrow * FG_ROW_H}px)" aria-hidden="true"></span>
+            {/if}
+            <div class="gs-rlist">
+              {#each fgRows as it, i (it.id)}
+                <button type="button" class="gs-row glass-in" class:f={g.lrow === i} class:danger={!!it.danger} class:dis={!!it.disabled}
+                  onmousemove={(e) => hoverList(e, i)} onclick={() => { g.lrow = i; gameSetListAct(i, 0); }}>
+                  <span class="gs-ico">{@html fgRowIcon(it.id)}</span>
+                  <span class="gs-txt">
+                    <span class="gs-lbl">{it.l}</span>
+                    {#if it.s}<span class="gs-sub">{it.s}</span>{/if}
+                  </span>
+                  {#if it.kind === 'cycle'}
+                    <span class="gs-val">
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                      <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, -1); }}>‹</span>
+                      <span>{it.v}</span>
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                      <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, 1); }}>›</span>
+                    </span>
+                  {:else if it.kind === 'action'}
+                    <span class="gs-val">
+                      <span class="gs-pill" class:danger={!!it.danger}>{it.v}</span>
+                    </span>
+                  {:else}
+                    <span class="gs-val">
+                      <span>{it.v}</span>
+                      <span class="gs-chev">{@html ICON.chevR}</span>
+                    </span>
+                  {/if}
+                </button>
+              {/each}
+            </div>
+          </div>
+        </div>
+      {:else if g.list}
         <button type="button" class="gs-back" onclick={() => { g.list = ''; }}>
           {@html ICON.chevL}<span>{tabName}</span>
         </button>
         <h3 class="gs-subtit">{listTitle}</h3>
         <div class="gs-rows">
           <span class="gs-rslide" style="transform:translateY({g.lrow * 64}px)" aria-hidden="true"></span>
-          {#each listItems as it, i}
-            <button type="button" class="gs-row glass-in" class:f={g.lrow === i}
-              onmousemove={(e) => hoverList(e, i)} onclick={() => { g.lrow = i; gameSetListAct(i); }}>
-              <span class="gs-ico">{@html it.on ? ICON.check : (g.list === 'magpie' ? ICON.scale : ICON.move)}</span>
-              <span class="gs-txt">
-                <span class="gs-lbl">{it.l}</span>
-                {#if it.s}<span class="gs-sub">{it.s}</span>{/if}
-              </span>
-              {#if g.list === 'category'}<span class="gs-chev">{@html ICON.chevR}</span>{/if}
-            </button>
-          {/each}
+          <div class="gs-rlist">
+            {#each listItems as it, i}
+              <button type="button" class="gs-row glass-in" class:f={g.lrow === i}
+                onmousemove={(e) => hoverList(e, i)} onclick={() => { g.lrow = i; gameSetListAct(i); }}>
+                <span class="gs-ico">{@html it.on ? ICON.check : (g.list === 'magpie' ? ICON.scale : ICON.move)}</span>
+                <span class="gs-txt">
+                  <span class="gs-lbl">{it.l}</span>
+                  {#if it.s}<span class="gs-sub">{it.s}</span>{/if}
+                </span>
+                {#if g.list === 'category'}<span class="gs-chev">{@html ICON.chevR}</span>{/if}
+              </button>
+            {/each}
+          </div>
         </div>
       {:else}
         {#if tabs.length > 1}
           <div class="gs-tabs" style="--n:{tabs.length};--ti:{tabIdx}">
             <span class="gs-tslide" aria-hidden="true"></span>
-            {#each tabs as tb (tb.k)}
-              <button type="button" class="gs-tab" class:on={g.tab === tb.k}
-                onclick={() => selectTab(tb.k)}>
-                <span class="gs-tico">{@html tb.ico}</span>
-                <span>{tb.name}</span>
-              </button>
-            {/each}
+            <div class="gs-tlist">
+              {#each tabs as tb (tb.k)}
+                <button type="button" class="gs-tab" class:on={g.tab === tb.k}
+                  onclick={() => selectTab(tb.k)}>
+                  <span class="gs-tico">{@html tb.ico}</span>
+                  <span>{tb.name}</span>
+                </button>
+              {/each}
+            </div>
           </div>
         {/if}
 
@@ -262,49 +425,51 @@
           {#if rows.length}
             <span class="gs-rslide" class:danger={focusedDanger} style="transform:translateY({g.row * 64}px)" aria-hidden="true"></span>
           {/if}
-          {#each rows as it, i (it)}
-            {@const d = info(it)}
-            <button type="button" class="gs-row glass-in" class:f={g.row === i} class:danger={!!d.danger} data-item={it}
-              onmousemove={(e) => hoverRow(e, i)} onclick={() => { g.row = i; gameSetAct(it); }}>
-              <span class="gs-ico">{@html icon(it)}</span>
-              <span class="gs-txt">
-                <span class="gs-lbl">{d.l}</span>
-                {#if d.s}<span class="gs-sub">{d.s}</span>{/if}
-              </span>
-              {#if d.kind === 'cycle'}
-                <span class="gs-val">
-                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                  <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; cycleMagpie(-1); }}>‹</span>
-                  <span>{d.v}</span>
-                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                  <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; cycleMagpie(1); }}>›</span>
+          <div class="gs-rlist">
+            {#each rows as it, i (it)}
+              {@const d = info(it)}
+              <button type="button" class="gs-row glass-in" class:f={g.row === i} class:danger={!!d.danger} data-item={it}
+                onmousemove={(e) => hoverRow(e, i)} onclick={() => { g.row = i; gameSetAct(it); }}>
+                <span class="gs-ico">{@html icon(it)}</span>
+                <span class="gs-txt">
+                  <span class="gs-lbl">{d.l}</span>
+                  {#if d.s}<span class="gs-sub">{d.s}</span>{/if}
                 </span>
-              {:else if d.kind === 'status'}
-                <span class="gs-val">
-                  <span class="gs-stdot" style="background:{LIST_COLOR[curStatus].c}"></span>
-                  <span>{d.v}</span>
-                  <span class="gs-chev">{@html ICON.chevR}</span>
-                </span>
-              {:else if d.kind === 'accent'}
-                <span class="gs-val">
-                  <span class="gs-swatch"></span>
-                  <span>{d.v}</span>
-                  <span class="gs-chev">{@html ICON.chevR}</span>
-                </span>
-              {:else if d.kind === 'chev'}
-                <span class="gs-val">
-                  {#if d.v}<span>{d.v}</span>{/if}
-                  <span class="gs-chev">{@html ICON.chevR}</span>
-                </span>
-              {/if}
-            </button>
-          {/each}
+                {#if d.kind === 'cycle'}
+                  <span class="gs-val">
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; if (it === 'framegen') cycleGameFgEngine(t, -1); else cycleMagpie(-1); }}>‹</span>
+                    <span>{d.v}</span>
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; if (it === 'framegen') cycleGameFgEngine(t, 1); else cycleMagpie(1); }}>›</span>
+                  </span>
+                {:else if d.kind === 'status'}
+                  <span class="gs-val">
+                    <span class="gs-stdot" style="background:{LIST_COLOR[curStatus].c}"></span>
+                    <span>{d.v}</span>
+                    <span class="gs-chev">{@html ICON.chevR}</span>
+                  </span>
+                {:else if d.kind === 'accent'}
+                  <span class="gs-val">
+                    <span class="gs-swatch"></span>
+                    <span>{d.v}</span>
+                    <span class="gs-chev">{@html ICON.chevR}</span>
+                  </span>
+                {:else if d.kind === 'chev'}
+                  <span class="gs-val">
+                    {#if d.v}<span>{d.v}</span>{/if}
+                    <span class="gs-chev">{@html ICON.chevR}</span>
+                  </span>
+                {/if}
+              </button>
+            {/each}
+          </div>
         </div>
       {/if}
 
       <div class="gs-ctx glass-in">
-        <b>{g.list ? listTitle : (focusedInfo ? `${tabName} · ${focusedInfo.l.replace('…', '')}` : tabName)}</b>
-        <p>{g.list ? (g.list === 'magpie' ? 'Pulsa A para aplicar el modo o B para volver sin cambios.' : 'El juego y sus capturas pasarán a la categoría elegida.') : (focusedInfo?.help ?? TAB_HELP[g.tab])}</p>
+        <b>{g.list === 'framegen' ? (focusedFgRow ? `Frame Generation · ${focusedFgRow.l}` : listTitle) : g.list ? listTitle : (focusedInfo ? `${tabName} · ${focusedInfo.l.replace('…', '')}` : tabName)}</b>
+        <p>{g.list === 'framegen' ? (focusedFgRow?.help ?? 'Configura OptiScaler o Lossless Scaling para este juego.') : g.list ? (g.list === 'magpie' ? 'Pulsa A para aplicar el modo o B para volver sin cambios.' : 'El juego y sus capturas pasarán a la categoría elegida.') : (focusedInfo?.help ?? TAB_HELP[g.tab])}</p>
       </div>
     </div>
   </div>
@@ -326,8 +491,23 @@
     --r: var(--r-l);
     --bw: var(--s-3);
     cursor: default;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring), inset 0 -10px 14px -8px var(--hl-bot), inset 0 -1.5px 0 var(--line), var(--sh-3);
     animation: gsSheetIn var(--d-3) var(--e-soft);
+  }
+  /* Desenfoque aislado en hermano de .face: mover el deslizador no invalida la capa de backdrop-filter ni hace parpadear textos/iconos. */
+  .gs-blur {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    -webkit-backdrop-filter: var(--blur-panel);
+    backdrop-filter: var(--blur-panel);
+    pointer-events: none;
+    z-index: 0;
+  }
+  :global(.tablet) .gs-blur {
+    display: none;
   }
   @keyframes gsSheetIn {
     from { opacity: 0; transform: translateX(var(--s-6)); }
@@ -407,13 +587,18 @@
   /* Pestañas segmentadas */
   .gs-tabs {
     position: relative;
-    display: grid;
-    grid-template-columns: repeat(var(--n), 1fr);
     padding: var(--s-1);
     border-radius: var(--r-m);
     background: var(--glass-in);
     box-shadow: inset 0 0 0 1px var(--line);
     flex: none;
+  }
+  .gs-tlist {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--n), 1fr);
+    transform: translateZ(0);
   }
   .gs-tslide {
     position: absolute;
@@ -424,6 +609,7 @@
     border-radius: var(--r-s);
     background: var(--gf);
     box-shadow: inset 0 1px 0 var(--hl-ring), var(--sh-1);
+    will-change: transform;
     transform: translateX(calc(var(--ti) * 100%));
     transition: transform var(--d-2) var(--e-bounce);
     pointer-events: none;
@@ -497,6 +683,13 @@
     flex: 1;
     min-height: 0;
   }
+  .gs-rlist {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    transform: translateZ(0);
+  }
   .gs-rslide {
     position: absolute;
     left: 0;
@@ -508,6 +701,7 @@
     box-shadow: inset 0 1.5px 0 var(--hl-ring), var(--ring);
     pointer-events: none;
     z-index: 0;
+    will-change: transform;
     transition: transform var(--d-2) var(--e-bounce), background var(--d-1) var(--e-soft);
   }
   .gs-rslide.danger {
@@ -652,5 +846,106 @@
     margin: 0;
     font: 500 var(--t-s)/1.35 var(--round);
     color: var(--ink-2);
+  }
+
+  /* Subvista Frame Generation: cabecera, tarjeta de estado/salud y lista desplazable */
+  .gs-subbar {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    flex: none;
+  }
+  .gs-fg-card {
+    padding: var(--s-2) var(--s-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    flex: none;
+  }
+  .gs-fg-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-2);
+    font: 700 var(--t-s)/1.25 var(--round);
+  }
+  .gs-fg-plan {
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gs-fg-hw {
+    color: var(--ink-2);
+    flex: none;
+    font-weight: 600;
+  }
+  .gs-fg-warn {
+    padding: 4px var(--s-2);
+    border-radius: var(--r-s);
+    background: var(--warn);
+    color: var(--ink);
+    font: 700 var(--t-xs)/1.3 var(--round);
+  }
+  .gs-fg-health {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    font: 600 var(--t-xs)/1.3 var(--round);
+    color: var(--ink-2);
+    min-width: 0;
+  }
+  .gs-fg-health b {
+    color: var(--ink);
+    flex: none;
+  }
+  .gs-fg-hdet {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gs-fg-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--r-pill);
+    flex: none;
+    background: var(--ok);
+  }
+  .gs-fg-health[data-tone="warn"] .gs-fg-dot {
+    background: var(--warn);
+  }
+  .gs-fg-health[data-tone="bad"] .gs-fg-dot {
+    background: var(--bad);
+  }
+  .gs-fg-view {
+    overflow: hidden;
+    padding: 3px;
+    margin: -3px;
+  }
+  .gs-fg-track {
+    position: relative;
+    will-change: transform;
+    transition: transform var(--d-2) var(--e-soft);
+  }
+  .gs-row.dis {
+    opacity: 0.52;
+  }
+  .gs-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 var(--s-3);
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--f1) 14%, var(--tint-base));
+    color: var(--f1);
+    font: 700 var(--t-xs)/1 var(--round);
+  }
+  .gs-pill.danger {
+    background: color-mix(in srgb, var(--bad) 15%, var(--tint-base));
+    color: var(--bad);
+  }
+  .gs-row.f .gs-pill {
+    background: color-mix(in srgb, var(--on) 22%, transparent);
+    color: var(--on);
   }
 </style>

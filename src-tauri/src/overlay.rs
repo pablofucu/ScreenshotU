@@ -360,13 +360,24 @@ pub(crate) fn restore_foreground(prev: isize) {
 pub(crate) fn restore_foreground(_prev: isize) {}
 
 /// Lo pone el primero de las ventanas «siempre encima», sin activarlo ni moverlo.
+/// Si ya es la topmost mas alta no llama a `SetWindowPos`, evitando reordenar DWM cada 250 ms sobre juegos en 4K.
 #[cfg(windows)]
 pub(crate) fn to_top(w: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOOWNERZORDER};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindow, GetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GW_HWNDPREV, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOOWNERZORDER, SWP_NOSIZE, WS_EX_TOPMOST,
+    };
     if let Ok(h) = w.hwnd() {
+        let hwnd = HWND(h.0);
         unsafe {
-            let _ = SetWindowPos(HWND(h.0), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            let already_top = match GetWindow(hwnd, GW_HWNDPREV) {
+                Ok(prev) if !prev.0.is_null() => (GetWindowLongPtrW(prev, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0) == 0,
+                _ => true,
+            };
+            if !already_top {
+                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
         }
     }
 }

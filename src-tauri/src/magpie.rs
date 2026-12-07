@@ -127,6 +127,10 @@ fn pref_of(st: &AppState, id: &str) -> Option<MagpiePref> {
     st.prefs.lock().unwrap().get(id).and_then(|p| p.magpie.clone())
 }
 
+fn fg_enabled(st: &AppState, id: &str) -> bool {
+    st.prefs.lock().unwrap().get(id).and_then(|p| p.framegen.as_ref()).is_some_and(|fg| fg.enabled())
+}
+
 fn store_pref(st: &AppState, id: &str, f: impl FnOnce(&mut MagpiePref)) {
     let mut p = st.prefs.lock().unwrap();
     if let Some(m) = p.get_mut(id).and_then(|t| t.magpie.as_mut()) {
@@ -139,14 +143,15 @@ fn store_pref(st: &AppState, id: &str, f: impl FnOnce(&mut MagpiePref)) {
 /// `ensure_running`, tambien lo abre si estaba cerrado.
 fn sync(st: &AppState, game: &Game, ensure_running: bool, target: magpie::Target) -> Result<Outcome, String> {
     let Some(pref) = pref_of(st, &game.id) else { return Ok(Outcome::Unchanged) };
-    if !pref.enabled() && !pref.managed {
+    // Exclusion mutua estricta: con Frame Generation activo, Magpie nunca se habilita.
+    let enabled = pref.enabled() && !fg_enabled(st, &game.id);
+    if !enabled && !pref.managed {
         return Ok(Outcome::Unchanged);
     }
     let configured = st.config.lock().unwrap().magpie_exe.clone();
     let exe = find_exe(&configured).ok_or("No se encuentra Magpie.exe: indica su ruta en Ajustes")?;
     let cfg_path = config_path(&exe).ok_or("No se encuentra la configuracion de Magpie: abrelo una vez a mano")?;
     let mut cfg = magpie::load(&cfg_path).map_err(|e| e.to_string())?;
-    let enabled = pref.enabled();
     let (changed, summary) = if enabled {
         let (Some(native), Some(monitor), Some(class), Some(wexe)) = (pref.native, pref.monitor, pref.class.clone(), pref.exe.clone()) else {
             return Ok(Outcome::Unchanged); // aun sin medir: se mide cuando aparezca la ventana
@@ -207,6 +212,13 @@ fn measure(pids: &Arc<Mutex<Vec<u32>>>, timeout: Duration) -> Option<GameWindow>
 pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>, monitor: Option<(u32, u32)>, target: magpie::Target) {
     let st = app.state::<AppState>();
     let Some(mut pref) = pref_of(&st, &game.id) else { return };
+    // Guarda de exclusion mutua: si el juego usa Frame Generation, solo limpiamos un perfil residual si existia.
+    if fg_enabled(&st, &game.id) {
+        if pref.managed {
+            let _ = sync(&st, &game, false, target);
+        }
+        return;
+    }
     if !pref.enabled() && !pref.managed {
         return;
     }

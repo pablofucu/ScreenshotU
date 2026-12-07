@@ -7945,44 +7945,132 @@
               "id": "AES-4",
               "title": "Puerta de partida y tareas aplazadas",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:49:42+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:49:42+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Puerta in_game en quiet.rs; aplazados huellas del catálogo, copia automática y álbum de Nintendo, y el reescaneo al volver al visor en partida. cargo check y npm run check limpios (commit c4695a3)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-06T04:49:42+01:00",
+              "result": "Puerta in_game en quiet.rs; aplazados huellas del catálogo, copia automática y álbum de Nintendo, y el reescaneo al volver al visor en partida. cargo check y npm run check limpios (commit c4695a3)"
             },
             {
               "id": "AES-5",
               "title": "Dormir las ventanas web en partida",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:49:42+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:49:43+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "WebView2 de main oculta y suspendida (TrySuspend) tras 4 s con el juego delante; despierta al tomar el foco o al acabar, re-suspensión cada 60 s. Compila; sin probar con un juego real (commit c4695a3)"
+                },
+                {
+                  "at": "2026-12-06T04:49:45+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "Sin probar con un juego: falta ver que la ventana vuelve bien (alt-tab a mitad de partida, al cerrar el juego, con el visor en la bandeja y con streaming) y medir cuánta RAM y VRAM libera. Si algo falla, se desactiva quitando la llamada a quiet::tick en launcher.rs."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-06T04:49:45+01:00",
+              "result": "WebView2 de main oculta y suspendida (TrySuspend) tras 4 s con el juego delante; despierta al tomar el foco o al acabar, re-suspensión cada 60 s. Compila; sin probar con un juego real (commit c4695a3)"
             },
             {
               "id": "AES-6",
               "title": "Prioridad baja sin romper el atajo",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:49:43+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:49:43+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "BELOW_NORMAL en partida y NORMAL con el menú abierto; hilos de mando, ratón y bucle principal en THREAD_PRIORITY_HIGHEST. Sin recortar memoria propia. Sin probar en real (commit c4695a3)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-06T04:49:43+01:00",
+              "result": "BELOW_NORMAL en partida y NORMAL con el menú abierto; hilos de mando, ratón y bucle principal en THREAD_PRIORITY_HIGHEST. Sin recortar memoria propia. Sin probar en real (commit c4695a3)"
             },
             {
               "id": "AES-7",
               "title": "Sondeos al mínimo",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:49:44+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:49:44+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Vigilante: PIDs conocidos con OpenProcess cada 250 ms y enumeración completa cada 2 s o al morir uno; logros por fecha y tamaño del fichero. El sondeo del mando se deja igual (XInput es barato) (commit c4695a3)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-06T04:49:44+01:00",
+              "result": "Vigilante: PIDs conocidos con OpenProcess cada 250 ms y enumeración completa cada 2 s o al morir uno; logros por fecha y tamaño del fichero. El sondeo del mando se deja igual (XInput es barato) (commit c4695a3)"
             },
             {
               "id": "AES-8",
               "title": "Frontend quieto en partida",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:49:44+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:49:45+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Clase .quieto pausa animaciones con partida y sin foco; el sondeo del mando del frontend baja a 4 Hz sin foco. 104 pruebas del frontend en verde (commit c4695a3)"
+                }
+              ],
               "cat": "interfaz",
-              "together": true
+              "together": true,
+              "updated": "2026-12-06T04:49:45+01:00",
+              "result": "Clase .quieto pausa animaciones con partida y sin foco; el sondeo del mando del frontend baja a 4 Hz sin foco. 104 pruebas del frontend en verde (commit c4695a3)"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-06T04:49:45+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Comprobación",
@@ -8008,7 +8096,7 @@
       "color": 7,
       "created": "2026-12-06T04:15:15+01:00",
       "by": "claude",
-      "next_id": 11,
+      "next_id": 12,
       "phases": [
         {
           "name": "Investigación",
@@ -8019,24 +8107,55 @@
               "title": "Qué consume RAM y VRAM durante una partida",
               "desc": "",
               "state": "pending",
-              "notes": [],
-              "cat": "investigar"
+              "notes": [
+                {
+                  "at": "2026-12-06T13:59:08+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "Adelantado el 6-dic sin jugar (docs/referencia/estudio-modo-partida.md): sin juego ya solo quedan 2,5 GB libres; emulador de Android 4,5 GB, Claude 3,1, Brave 1,7, Wallpaper Engine 0,6 GB RAM + 0,6 GB VRAM. Falta medirlo con el juego abierto."
+                },
+                {
+                  "at": "2026-12-06T14:18:42+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "Estudio completo del PC (6-dic, solo local, fuera de git por ser el repo público: docs/referencia/estudio-pc-juegos.md): C: con 7 GB libres, 36,8 de 43,8 GB comprometidos sin jugar, herramientas de desarrollo >10 GB, gráfica a PCIe x8, juegos 3D en HDD."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-06T14:18:42+01:00"
             },
             {
               "id": "MP-2",
               "title": "Qué técnicas ayudan de verdad, medidas",
               "desc": "",
               "state": "pending",
-              "notes": [],
-              "cat": "investigar"
+              "notes": [
+                {
+                  "at": "2026-12-06T13:59:09+01:00",
+                  "by": "claude",
+                  "kind": "note",
+                  "text": "Estudio publicado adelantado: lo que gana es liberar memoria (Wallpaper Engine -control stop primero; pausar+recortar; cerrar marcados), prioridad ABOVE_NORMAL, GPU alta solo experimento, standby no, Modo Juego proponer. Falta medirlo."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-06T13:59:09+01:00"
             },
             {
               "id": "MP-3",
               "title": "Niveles, intocables y administrador",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "decidir"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:33:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Niveles Ignorar/Bajar/Pausar/Cerrar, intocables inmutables en el núcleo y sin permisos de administrador."
+                }
+              ],
+              "cat": "decidir",
+              "result": "Niveles Ignorar/Bajar/Pausar/Cerrar, intocables inmutables en el núcleo y sin permisos de administrador.",
+              "updated": "2026-12-07T04:33:19+01:00"
             }
           ],
           "after": [
@@ -8054,36 +8173,103 @@
               "id": "MP-4",
               "title": "Clasificar procesos y plan de acciones en el núcleo",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:33:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "visor-core/src/game_mode.rs y GameModeConfig en config.rs: clasificación, protección de árboles del visor y del juego, plan de acciones, plan inverso y estado serializable."
+                }
+              ],
+              "cat": "codigo",
+              "result": "visor-core/src/game_mode.rs y GameModeConfig en config.rs: clasificación, protección de árboles del visor y del juego, plan de acciones, plan inverso y estado serializable.",
+              "updated": "2026-12-07T04:33:19+01:00"
             },
             {
               "id": "MP-5",
               "title": "Pruebas del plan y de la restauración",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:33:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "7 pruebas unitarias en visor-core::game_mode (intocables, defaults sin cerrar, árboles protegidos, PID reciclados, reapertura y JSON); cargo test -p visor-core: 368/368 en verde."
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "result": "7 pruebas unitarias en visor-core::game_mode (intocables, defaults sin cerrar, árboles protegidos, PID reciclados, reapertura y JSON); cargo test -p visor-core: 368/368 en verde.",
+              "updated": "2026-12-07T04:33:19+01:00"
             },
             {
               "id": "MP-6",
               "title": "Aplicar y deshacer en Windows",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:33:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "src-tauri/src/partida.rs: ejecuta y restaura Wallpaper Engine, bajar+EcoQoS, pausar+EmptyWorkingSet y cierre amable WM_CLOSE con estado atómico en partida-restaurar.json (PID + fecha de creación) y recuperación al arrancar."
+                }
+              ],
+              "cat": "codigo",
+              "result": "src-tauri/src/partida.rs: ejecuta y restaura Wallpaper Engine, bajar+EcoQoS, pausar+EmptyWorkingSet y cierre amable WM_CLOSE con estado atómico en partida-restaurar.json (PID + fecha de creación) y recuperación al arrancar.",
+              "updated": "2026-12-07T04:33:20+01:00"
             },
             {
               "id": "MP-7",
               "title": "Prioridad del juego",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:33:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Prioridad ABOVE_NORMAL sin EcoQoS para los procesos del juego al iniciar y para hijos nuevos detectados por launcher::watch; restaurada al salir."
+                }
+              ],
+              "cat": "codigo",
+              "result": "Prioridad ABOVE_NORMAL sin EcoQoS para los procesos del juego al iniciar y para hijos nuevos detectados por launcher::watch; restaurada al salir.",
+              "updated": "2026-12-07T04:33:20+01:00"
+            },
+            {
+              "id": "MP-11",
+              "title": "Detener Wallpaper Engine durante la partida",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T14:01:56+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T14:04:25+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "partida.rs: detiene Wallpaper Engine (-control stop) al empezar la partida y lo reanuda (-control play) al acabar, en un hilo propio y en orden; lo apuntado en partida-restaurar.txt se deshace al arrancar tras un cierre a medias. cargo check y clippy limpios; órdenes medidas a mano: 543 -> 22 MB RAM, -600 MB VRAM, ~1 s cada una. Sin probar dentro de una partida."
+                }
+              ],
+              "cat": "codigo",
+              "by": "claude",
+              "updated": "2026-12-06T14:04:25+01:00",
+              "result": "partida.rs: detiene Wallpaper Engine (-control stop) al empezar la partida y lo reanuda (-control play) al acabar, en un hilo propio y en orden; lo apuntado en partida-restaurar.txt se deshace al arrancar tras un cierre a medias. cargo check y clippy limpios; órdenes medidas a mano: 543 -> 22 MB RAM, -600 MB VRAM, ~1 s cada una. Sin probar dentro de una partida."
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T04:33:20+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Ajustes",
@@ -8093,19 +8279,44 @@
               "id": "MP-8",
               "title": "Maquetas de Modo partida",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:33:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Integrado directamente con el diseño de Ajustes (AN2) y la guía de diseño, sin maqueta aparte."
+                }
+              ],
+              "cat": "interfaz",
+              "result": "Integrado directamente con el diseño de Ajustes (AN2) y la guía de diseño, sin maqueta aparte.",
+              "updated": "2026-12-07T04:33:20+01:00"
             },
             {
               "id": "MP-9",
               "title": "Sección en Ajustes y línea en el menú del juego",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:33:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Sección «Modo partida» en Ajustes (src/lib/gamemode.svelte.ts, lista viva por RAM, enlaces a Modo Juego y Notificaciones de Windows) y línea de estado en TilePerf.svelte."
+                }
+              ],
+              "cat": "interfaz",
+              "result": "Sección «Modo partida» en Ajustes (src/lib/gamemode.svelte.ts, lista viva por RAM, enlaces a Modo Juego y Notificaciones de Windows) y línea de estado en TilePerf.svelte.",
+              "updated": "2026-12-07T04:33:20+01:00"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T04:33:20+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Verificación",
@@ -8120,6 +8331,705 @@
               "cat": "pruebas"
             }
           ]
+        }
+      ]
+    },
+    {
+      "key": "PEM",
+      "name": "Parpadeo en menús y tele 4K",
+      "goal": "Evitar que menús, textos e iconos parpadeen o desaparezcan al mover el foco, sobre todo en 4K, sin empeorar el aspecto",
+      "icon": "✨",
+      "color": 0,
+      "created": "2026-12-06T04:25:44+01:00",
+      "by": "antigravity",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Diagnóstico",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PEM-1",
+              "title": "Localizar causas de composición y desenfoques en 4K",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:25:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:25:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Detectadas las causas en WebView2/4K: backdrop-filter anidado dentro de .scrim, manchas .blob animando a 60 fps detrás del velo, #stage con transform 1:1 y reescritura de 13 variables CSS cada fotograma durante 700 ms al mover el foco, tarjetas repetidas de Logros/Estadísticas con blur, y promoción/democión dinámica de capas sobre deslizadores en Ajustes, Menú de acciones y Ajustes del juego."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-06T04:25:53+01:00",
+              "result": "Detectadas las causas en WebView2/4K: backdrop-filter anidado dentro de .scrim, manchas .blob animando a 60 fps detrás del velo, #stage con transform 1:1 y reescritura de 13 variables CSS cada fotograma durante 700 ms al mover el foco, tarjetas repetidas de Logros/Estadísticas con blur, y promoción/democión dinámica de capas sobre deslizadores en Ajustes, Menú de acciones y Ajustes del juego."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-06T04:25:53+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Composición y menús",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PEM-2",
+              "title": "Escenario sin transform 1:1, atmósfera en .bg y fuera desenfoques anidados",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:25:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:26:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Omitido transform en #stage a escala 1:1 (4K 300 %), acentos de interfaz aplicados una sola vez y fundido de fondo aislado en .bg, pausado .blob con cualquier velo abierto, y quitados backdrop-filter anidados en .scrim y en tarjetas repetidas de Logros/Estadísticas."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-06T04:26:49+01:00",
+              "result": "Omitido transform en #stage a escala 1:1 (4K 300 %), acentos de interfaz aplicados una sola vez y fundido de fondo aislado en .bg, pausado .blob con cualquier velo abierto, y quitados backdrop-filter anidados en .scrim y en tarjetas repetidas de Logros/Estadísticas."
+            },
+            {
+              "id": "PEM-3",
+              "title": "Estabilizar capas de menús con deslizador y tarjetas repetidas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:26:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:28:32+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aislado backdrop-filter de GameSettings en un hermano (.gs-blur) y estabilizadas las capas de deslizadores y listas en Ajustes, ActionMenu, GameSettings, pestañas de Títulos y Estadísticas."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-06T04:28:32+01:00",
+              "result": "Aislado backdrop-filter de GameSettings en un hermano (.gs-blur) y estabilizadas las capas de deslizadores y listas en Ajustes, ActionMenu, GameSettings, pestañas de Títulos y Estadísticas."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-06T04:28:32+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PEM-4",
+              "title": "Pasar npm run check, tests y repaso visual en claro y oscuro",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-06T04:28:32+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-06T04:34:30+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "npm run check sin errores ni avisos, 104/104 tests en verde y repaso visual en el navegador (Inicio, Ajustes claro/oscuro, ActionMenu y GameSettings) con .bokeh restaurado y deslizadores alineados."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-06T04:34:30+01:00",
+              "result": "npm run check sin errores ni avisos, 104/104 tests en verde y repaso visual en el navegador (Inicio, Ajustes claro/oscuro, ActionMenu y GameSettings) con .bokeh restaurado y deslizadores alineados."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-06T04:34:30+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "CSD",
+      "name": "Captura sin doble sonido ni parpadeo",
+      "goal": "Eliminar el sonido doble y el parpadeo de la notificación al hacer capturas",
+      "icon": "📸",
+      "color": 1,
+      "created": "2026-12-07T04:14:43+01:00",
+      "by": "antigravity",
+      "next_id": 4,
+      "phases": [
+        {
+          "name": "Sonido y disparo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CSD-1",
+              "title": "Quitar aviso de Windows duplicado y filtrar repeticiones al capturar",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:15:07+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T04:15:46+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Quitado el toast de Windows en capturas normales (evita el segundo sonido del sistema tras play_shutter), añadido debounce de 450 ms en snap.rs y bloqueo de repetición de tecla mientras se mantiene pulsado el atajo en lib.rs."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T04:15:46+01:00",
+              "result": "Quitado el toast de Windows en capturas normales (evita el segundo sonido del sistema tras play_shutter), añadido debounce de 450 ms en snap.rs y bloqueo de repetición de tecla mientras se mantiene pulsado el atajo en lib.rs."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T04:15:46+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Miniatura sin parpadeo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CSD-2",
+              "title": "Evitar saltos de posición, fotograma viejo y filtro en la miniatura",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:15:46+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T04:16:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "En peek.rs, place() evita saltar a la esquina superior izquierda si ya está en el mismo monitor y omite set_size/set_position sin cambios; SHOW_MS ampliado a 1850 ms (+350 ms primera carga) para cerrar siempre en opacity:0; overlay::to_top solo llama a SetWindowPos si otra topmost se coló encima; src/peek/main.ts decodifica el JPEG antes de animar y quita filter:brightness."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T04:16:10+01:00",
+              "result": "En peek.rs, place() evita saltar a la esquina superior izquierda si ya está en el mismo monitor y omite set_size/set_position sin cambios; SHOW_MS ampliado a 1850 ms (+350 ms primera carga) para cerrar siempre en opacity:0; overlay::to_top solo llama a SetWindowPos si otra topmost se coló encima; src/peek/main.ts decodifica el JPEG antes de animar y quita filter:brightness."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T04:16:10+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CSD-3",
+              "title": "Comprobar cargo check, visor-core y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T04:16:11+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T04:17:50+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "cargo check sin errores ni avisos, cargo test -p visor-core (361 passed, 0 failed) y npm run check (0 errores, 0 avisos)."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-07T04:17:50+01:00",
+              "result": "cargo check sin errores ni avisos, cargo test -p visor-core (361 passed, 0 failed) y npm run check (0 errores, 0 avisos)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T04:17:50+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "FGY",
+      "name": "Frame Generation y HUD nativo",
+      "goal": "Integrar Lossless Scaling y OptiScaler con pre-flight nativo, control en overlay y HUD fijable sin RTSS",
+      "icon": "",
+      "color": 2,
+      "created": "2026-12-07T15:07:52+01:00",
+      "by": "antigravity",
+      "next_id": 17,
+      "phases": [
+        {
+          "name": "Cimientos y escáner",
+          "icon": "",
+          "steps": [
+            {
+              "id": "FGY-1",
+              "title": "Esquema BD y tipos de Frame Gen",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:08:06+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:13:02+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creados tipos de Frame Generation, migracion #22 (title_framegen, optiscaler_manifests, fg_session_health), persistencia en db/data.rs, exclusion mutua en userdata.rs y campos en Config"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T15:13:02+01:00",
+              "result": "Creados tipos de Frame Generation, migracion #22 (title_framegen, optiscaler_manifests, fg_session_health), persistencia en db/data.rs, exclusion mutua en userdata.rs y campos en Config"
+            },
+            {
+              "id": "FGY-2",
+              "title": "Escáner de juegos, Anti-Cheat y router FG",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:13:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:14:03+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Implementados AntiCheatDetector, GameEngineScanner, FrameGenRouter (visor-core/src/framegen) y guarda de exclusion mutua con Magpie en magpie.rs y launcher.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T15:14:03+01:00",
+              "result": "Implementados AntiCheatDetector, GameEngineScanner, FrameGenRouter (visor-core/src/framegen) y guarda de exclusion mutua con Magpie en magpie.rs y launcher.rs"
+            },
+            {
+              "id": "FGY-3",
+              "title": "Inspector de hardware en Windows",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:14:03+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:15:33+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Implementado HardwareInspector en src-tauri/src/hw.rs (DPI/Hz reales, DXGI GPUs/Dual GPU, HDR Win11 24H2+ anti-ACM, VRR, HAGS) y comandos IPC iniciales en src-tauri/src/fg.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T15:15:33+01:00",
+              "result": "Implementado HardwareInspector en src-tauri/src/hw.rs (DPI/Hz reales, DXGI GPUs/Dual GPU, HDR Win11 24H2+ anti-ACM, VRR, HAGS) y comandos IPC iniciales en src-tauri/src/fg.rs"
+            },
+            {
+              "id": "FGY-4",
+              "title": "Pruebas del núcleo de Frame Gen y migración BD",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:15:33+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:16:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "374 pruebas en verde en visor-core (migracion #22, exclusion Magpie/FG, escaner Anti-Cheat/UE5/GamePass, router y formulas VRR) y cargo check limpio sin warnings en src-tauri"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-07T15:16:53+01:00",
+              "result": "374 pruebas en verde en visor-core (migracion #22, exclusion Magpie/FG, escaner Anti-Cheat/UE5/GamePass, router y formulas VRR) y cargo check limpio sin warnings en src-tauri"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T15:16:53+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Lossless Scaling",
+          "icon": "",
+          "steps": [
+            {
+              "id": "FGY-5",
+              "title": "Localizador y gestor transaccional de Settings.xml",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:29:57+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:32:56+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Localizador Steam AppID 993090, parcheador quirurgico y gestor transaccional de Settings.xml con backup/dirty/atomico y maquina de estados en visor-core::framegen; cargo check -p visor-core limpio"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T15:32:56+01:00",
+              "result": "Localizador Steam AppID 993090, parcheador quirurgico y gestor transaccional de Settings.xml con backup/dirty/atomico y maquina de estados en visor-core::framegen; cargo check -p visor-core limpio"
+            },
+            {
+              "id": "FGY-6",
+              "title": "Orquestador de proceso, foco y disparo seguro",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:32:56+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:36:01+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Orquestador de Lossless Scaling en src-tauri/src/lossless.rs: cierre limpio WM_CLOSE, -StartMinimized, comprobacion UAC/UIPI y tarea elevada, monitor de foco/overlay/FSE, SendInput seguro y corredor de sesion coordinado con quickmenu::is_open(); cargo check OK"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T15:36:01+01:00",
+              "result": "Orquestador de Lossless Scaling en src-tauri/src/lossless.rs: cierre limpio WM_CLOSE, -StartMinimized, comprobacion UAC/UIPI y tarea elevada, monitor de foco/overlay/FSE, SendInput seguro y corredor de sesion coordinado con quickmenu::is_open(); cargo check OK"
+            },
+            {
+              "id": "FGY-7",
+              "title": "Pre-flight nativo con NVAPI y diagnóstico",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:36:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:39:39+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Pre-flight nativo NVAPI DRS (src-tauri/src/nvapi.rs), FpsLimiterAdapter y detector de overlays conflictivos (src-tauri/src/preflight.rs) integrados en fg.rs, launcher.rs y lib.rs con recuperacion al arranque; cargo check sin avisos"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T15:39:39+01:00",
+              "result": "Pre-flight nativo NVAPI DRS (src-tauri/src/nvapi.rs), FpsLimiterAdapter y detector de overlays conflictivos (src-tauri/src/preflight.rs) integrados en fg.rs, launcher.rs y lib.rs con recuperacion al arranque; cargo check sin avisos"
+            },
+            {
+              "id": "FGY-8",
+              "title": "Pruebas de XML, máquina de estados y fórmulas FPS",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:39:39+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:43:38+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Pruebas unitarias de parcheo quirurgico y transaccion/crash-recovery de Settings.xml, localizador Steam 993090, maquina de estados, formulas FPS VRR/fijo y sonda ABI NVAPI DRS en vivo; comprobado con cargo test -p visor-core (383 ok), cargo test --lib nvapi (1 ok) y npm run check (0 errores)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-07T15:43:38+01:00",
+              "result": "Pruebas unitarias de parcheo quirurgico y transaccion/crash-recovery de Settings.xml, localizador Steam 993090, maquina de estados, formulas FPS VRR/fijo y sonda ABI NVAPI DRS en vivo; comprobado con cargo test -p visor-core (383 ok), cargo test --lib nvapi (1 ok) y npm run check (0 errores)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T15:43:38+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "OptiScaler y ajustes",
+          "icon": "",
+          "steps": [
+            {
+              "id": "FGY-9",
+              "title": "Gestor de paquetes, compatibilidad y despliegue OptiScaler",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:46:51+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T15:53:50+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "OptiScalerPackageManager (GitHub Releases + SHA-256 + descompresion segura), OptiScalerCompatibilityService (cache local sincronizable + reglas base), parcheo/verificacion de OptiScaler.ini y OptiScalerDeployer (manifiesto JSON, backups .visor-bak, reparacion y desinstalacion 1-clic) en visor-core y fg.rs. Comprobado con cargo test -p visor-core y cargo check."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T15:53:50+01:00",
+              "result": "OptiScalerPackageManager (GitHub Releases + SHA-256 + descompresion segura), OptiScalerCompatibilityService (cache local sincronizable + reglas base), parcheo/verificacion de OptiScaler.ini y OptiScalerDeployer (manifiesto JSON, backups .visor-bak, reparacion y desinstalacion 1-clic) en visor-core y fg.rs. Comprobado con cargo test -p visor-core y cargo check."
+            },
+            {
+              "id": "FGY-10",
+              "title": "Frame Gen e instalación OptiScaler en Ajustes del juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T15:53:50+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T16:00:15+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Integrado Frame Generation en Ajustes del juego (pestaña Jugar y subvista dedicada en GameSettings.svelte, gameset.svelte.ts y framegen.svelte.ts) con selector de motor, 4 modos, Performance Mode, FPS Cap, Instalar/Reparar/Desinstalar OptiScaler, cambio 1-clic a Lossless Scaling, Avanzado colapsado, resumen de salud y exclusion mutua con Magpie."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-07T16:00:15+01:00",
+              "result": "Integrado Frame Generation en Ajustes del juego (pestaña Jugar y subvista dedicada en GameSettings.svelte, gameset.svelte.ts y framegen.svelte.ts) con selector de motor, 4 modos, Performance Mode, FPS Cap, Instalar/Reparar/Desinstalar OptiScaler, cambio 1-clic a Lossless Scaling, Avanzado colapsado, resumen de salud y exclusion mutua con Magpie."
+            },
+            {
+              "id": "FGY-11",
+              "title": "Estado de hardware y paquetes en Ajustes generales",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T16:00:15+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T16:01:59+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Seccion Frame Gen en Ajustes generales (Settings.svelte, settingsmeta.ts, controller.svelte.ts, framegen.svelte.ts): estado de GPU/VRAM, monitor objetivo (Hz/VRR/HDR), HAGS, limitador NVAPI/overlays, Lossless Scaling (ruta manual/auto, tarea elevada, restauracion de backup de Settings.xml) y descarga/actualizacion/limpieza de paquetes OptiScaler y OptiPatcher + cache de compatibilidad. Comprobado con npm run check."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-07T16:01:59+01:00",
+              "result": "Seccion Frame Gen en Ajustes generales (Settings.svelte, settingsmeta.ts, controller.svelte.ts, framegen.svelte.ts): estado de GPU/VRAM, monitor objetivo (Hz/VRR/HDR), HAGS, limitador NVAPI/overlays, Lossless Scaling (ruta manual/auto, tarea elevada, restauracion de backup de Settings.xml) y descarga/actualizacion/limpieza de paquetes OptiScaler y OptiPatcher + cache de compatibilidad. Comprobado con npm run check."
+            },
+            {
+              "id": "FGY-12",
+              "title": "Pruebas de manifiesto, INI y limpieza de OptiScaler",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T16:01:59+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T16:03:59+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "7 pruebas unitarias en visor-core::framegen::optiscaler (GitHub releases y SHA-256, path traversal, parcheo/verificacion e idempotencia de OptiScaler.ini, despliegue con backups .visor-bak, sync pre-arranque, reparacion cambiando DLL, desinstalacion 1-clic limpia, bloqueo Anti-Cheat, cache de compatibilidad y contrato serde camelCase) + tests/settingsmeta.test.ts. Verificado: 390/390 cargo test, cargo check, svelte-check 0 errores y settingsmeta 6/6."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-07T16:03:59+01:00",
+              "result": "7 pruebas unitarias en visor-core::framegen::optiscaler (GitHub releases y SHA-256, path traversal, parcheo/verificacion e idempotencia de OptiScaler.ini, despliegue con backups .visor-bak, sync pre-arranque, reparacion cambiando DLL, desinstalacion 1-clic limpia, bloqueo Anti-Cheat, cache de compatibilidad y contrato serde camelCase) + tests/settingsmeta.test.ts. Verificado: 390/390 cargo test, cargo check, svelte-check 0 errores y settingsmeta 6/6."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T16:03:59+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Telemetría y HUD",
+          "icon": "",
+          "steps": [
+            {
+              "id": "FGY-13",
+              "title": "Telemetría FPS sin inyección y monitor de salud F1-F7",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T16:15:30+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T16:29:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Telemetria FPS sin inyeccion en perf.rs (ETW nativo DXGI/D3D9 + fallback PresentMon CLI --output_stdout, DXGI IDXGIAdapter3 VRAM budget, lectura incremental de OptiScaler.log y activacion solo durante los 30s iniciales con FG, menu abierto o HUD fijado) + logica pura FpsWindow/PresentMonCsvParser/OptiLogState/FrameGenHealthMonitor F1-F7 en visor-core::framegen::health con persistencia post-sesion en fg_session_health y 7 tests unitarios."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T16:29:09+01:00",
+              "result": "Telemetria FPS sin inyeccion en perf.rs (ETW nativo DXGI/D3D9 + fallback PresentMon CLI --output_stdout, DXGI IDXGIAdapter3 VRAM budget, lectura incremental de OptiScaler.log y activacion solo durante los 30s iniciales con FG, menu abierto o HUD fijado) + logica pura FpsWindow/PresentMonCsvParser/OptiLogState/FrameGenHealthMonitor F1-F7 en visor-core::framegen::health con persistencia post-sesion en fg_session_health y 7 tests unitarios."
+            },
+            {
+              "id": "FGY-14",
+              "title": "FPS, estado FG y control en el overlay del juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T16:29:10+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T16:29:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "FPS (base -> gen), 1 % bajos, frametime, VRAM/budget, estado FG en vivo, controles Conmutar/Reintentar Lossless Scaling y panel del HUD nativo fijado (compacto/completo y 4 esquinas) en TilePerf.svelte, QuickMenu.svelte, data.ts y quickmenu.css, mas comandos Tauri fg_hud_status/fg_hud_set_pinned/fg_hud_set_prefs."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-07T16:29:10+01:00",
+              "result": "FPS (base -> gen), 1 % bajos, frametime, VRAM/budget, estado FG en vivo, controles Conmutar/Reintentar Lossless Scaling y panel del HUD nativo fijado (compacto/completo y 4 esquinas) en TilePerf.svelte, QuickMenu.svelte, data.ts y quickmenu.css, mas comandos Tauri fg_hud_status/fg_hud_set_pinned/fg_hud_set_prefs."
+            },
+            {
+              "id": "FGY-15",
+              "title": "HUD nativo fijado en esquina (compacto y completo)",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T16:29:10+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T16:29:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "HUD nativo ligero en src-tauri/src/hud.rs: ventana Win32 layered 32bpp premultiplicada (UpdateLayeredWindow, ~0 MB VRAM), click-through, WS_EX_NOACTIVATE, siempre encima incluso sobre Lossless Scaling, WDA_EXCLUDEFROMCAPTURE en local (visible en streaming), DPI-aware en 4 esquinas (compacto/completo) y reiniciado a desactivado en cada partida nueva."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T16:29:10+01:00",
+              "result": "HUD nativo ligero en src-tauri/src/hud.rs: ventana Win32 layered 32bpp premultiplicada (UpdateLayeredWindow, ~0 MB VRAM), click-through, WS_EX_NOACTIVATE, siempre encima incluso sobre Lossless Scaling, WDA_EXCLUDEFROMCAPTURE en local (visible en streaming), DPI-aware en 4 esquinas (compacto/completo) y reiniciado a desactivado en cada partida nueva."
+            },
+            {
+              "id": "FGY-16",
+              "title": "Verificación final de compilación y pruebas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T16:29:11+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T16:29:11+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Verificacion completa en verde: cargo test -p visor-core (397/397), cargo test --lib hud/perf (2/2), cargo check src-tauri (0 errores, 0 avisos), npm run check svelte-check (0 errores, 0 avisos) y node --test tests/*.test.ts (104/104). docs/ESTADO.md actualizado."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-07T16:29:11+01:00",
+              "result": "Verificacion completa en verde: cargo test -p visor-core (397/397), cargo test --lib hud/perf (2/2), cargo check src-tauri (0 errores, 0 avisos), npm run check svelte-check (0 errores, 0 avisos) y node --test tests/*.test.ts (104/104). docs/ESTADO.md actualizado."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-07T16:29:11+01:00",
+            "seen": true
+          }
         }
       ]
     }
@@ -9408,7 +10318,99 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "✨ Parpadeo en menús y tele 4K: Diagnóstico",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-06T04:25:53+01:00",
+      "ref": "PEM/Diagnóstico"
+    },
+    {
+      "text": "✨ Parpadeo en menús y tele 4K: Composición y menús",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-06T04:28:32+01:00",
+      "ref": "PEM/Composición y menús"
+    },
+    {
+      "text": "✨ Parpadeo en menús y tele 4K: Verificación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-06T04:34:30+01:00",
+      "ref": "PEM/Verificación"
+    },
+    {
+      "text": "🔇 App en silencio durante la partida: Silencio",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-06T04:49:45+01:00",
+      "ref": "AES/Silencio"
+    },
+    {
+      "text": "📸 Captura sin doble sonido ni parpadeo: Sonido y disparo",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T04:15:46+01:00",
+      "ref": "CSD/Sonido y disparo"
+    },
+    {
+      "text": "📸 Captura sin doble sonido ni parpadeo: Miniatura sin parpadeo",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T04:16:10+01:00",
+      "ref": "CSD/Miniatura sin parpadeo"
+    },
+    {
+      "text": "📸 Captura sin doble sonido ni parpadeo: Verificación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T04:17:50+01:00",
+      "ref": "CSD/Verificación"
+    },
+    {
+      "text": "🎮 Modo partida: Motor",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T04:33:20+01:00",
+      "ref": "MP/Motor"
+    },
+    {
+      "text": "🎮 Modo partida: Ajustes",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T04:33:20+01:00",
+      "ref": "MP/Ajustes"
+    },
+    {
+      "text": "Frame Generation y HUD nativo: Cimientos y escáner",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T15:16:53+01:00",
+      "ref": "FGY/Cimientos y escáner"
+    },
+    {
+      "text": "Frame Generation y HUD nativo: Lossless Scaling",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T15:43:38+01:00",
+      "ref": "FGY/Lossless Scaling"
+    },
+    {
+      "text": "Frame Generation y HUD nativo: OptiScaler y ajustes",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T16:03:59+01:00",
+      "ref": "FGY/OptiScaler y ajustes"
+    },
+    {
+      "text": "Frame Generation y HUD nativo: Telemetría y HUD",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-07T16:29:11+01:00",
+      "ref": "FGY/Telemetría y HUD"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

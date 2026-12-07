@@ -30,6 +30,8 @@ import { READING_CYCLE, READING_ROWS, isReadingId, readingAct, type ReadingId } 
 import { checkUpdate, updateAct } from './updater.svelte';
 import { CONN_CYCLE, CONN_ROWS, connAct, disarmConnections, isConnId, refreshConnections, wizardCmd, type ConnId } from './connections.svelte';
 import { DEVICES_CYCLE, devicesAct, devicesRows, isDevicesId, refreshDevices, type DevicesId } from './devices.svelte';
+import { gameModeAct, gameModeHasArrows, gameModeRows, isGameModeId, refreshGameMode, type GameModeId } from './gamemode.svelte';
+import { fgGame, fgSettingAct, fgSettingHasArrows, fgSettingsRows, isFgSettingId, loadGameFg, refreshFgGlobal, type FgSettingId } from './framegen.svelte';
 import { clientMode } from './ipc';
 import { catRank } from './chiptone';
 import { openPhrases, phrasesCmd } from './phrases.svelte';
@@ -729,6 +731,7 @@ export async function setMagpie(t: Title, next: MagpieMode) {
     await backend.setMagpieMode(t.gameId!, next);
     t.magpieMode = next;
     app.magpieTick++;
+    if (next !== 'off' && fgGame.gameId === t.gameId) void loadGameFg(t.gameId, true);
     blip(1320);
     if (next !== 'off' && !t.magpieSummary) toast('Al lanzarlo se mide la ventana y Magpie se configura solo (pedirá permiso una vez)', 3600);
   } catch (e) { toastErr('No se pudo cambiar el modo de Magpie', e, 3200); }
@@ -1893,7 +1896,7 @@ export type SettingId =
   | 'savesauto' | 'ludusavi' | 'inputmouse' | 'inputkeys' | 'update'
   | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
   | 'tabpc' | 'tabstate' | 'tabdisc'
-  | ReadingId | ConnId | DevicesId;
+  | ReadingId | ConnId | DevicesId | GameModeId | FgSettingId;
 /** Filas de lectura que en la tablet no existen (Anki y atajo de grabación son del PC). */
 const TABLET_HIDDEN_READING = new Set<string>(['ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey']);
 /** Secciones de Ajustes (LB/RB las recorren). `t` es la posición en el arcoíris (0..1) que da su color. */
@@ -1928,6 +1931,10 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
         ];
     },
   },
+  // Solo en el PC: Modo partida (apartar programas de fondo, Wallpaper Engine y prioridad del juego).
+  ...(IS_TABLET ? [] : [{ name: 'Modo partida', t: 0.45, get rows(): SettingId[] { return gameModeRows(); } }]),
+  // Solo en el PC: Frame Generation (GPU/HAGS/VRR, Lossless Scaling y paquetes OptiScaler).
+  ...(IS_TABLET ? [] : [{ name: 'Frame Gen', t: 0.48, get rows(): SettingId[] { return fgSettingsRows(); } }]),
   // Solo en el PC: dispositivos emparejados y servidor (PC principal) o con qué PC está conectado (modo cliente).
   ...(IS_TABLET ? [] : [{ name: 'Conexiones', t: 0.5, get rows(): SettingId[] { return clientMode ? devicesRows() : [...CONN_ROWS, ...devicesRows()]; } }]),
   {
@@ -1964,7 +1971,7 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
 export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'achcardvariant', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
-export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never));
+export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
 /** Zona de foco en Ajustes: el menú de secciones o la lista de opciones. */
 export const setNav = $state({ zone: 'menu' as 'menu' | 'body' });
 const secRows = () => SETTING_SECTIONS[app.setSec]?.rows ?? [];
@@ -2108,6 +2115,8 @@ export function openSettings() {
   void loadLibraryInfo();
   void refreshMagpieStatus();
   void refreshSavesStatus();
+  if (!IS_TABLET) void refreshGameMode();
+  if (!IS_TABLET) void refreshFgGlobal();
   void refreshMonitor();
   void refreshAudio();
   if (!IS_TABLET) { void refreshDevices(); void refreshConnections(); }
@@ -2250,6 +2259,8 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id && isReadingId(id)) readingAct(id, dir);
   else if (id && isConnId(id)) connAct(id, dir);
   else if (id && isDevicesId(id)) devicesAct(id, dir);
+  else if (id && isGameModeId(id)) gameModeAct(id, dir);
+  else if (id && isFgSettingId(id)) void fgSettingAct(id, dir);
 }
 
 function overlayCmd(c: string) {

@@ -1,4 +1,4 @@
-import type { Achievement, AchievementSummary, AchievementsOverview, WeekAch, GameDetection, AddReport, AudioOutput, Backend, BackupResult, GameStatsDb, GameStatus, RestorePreview, StartupNotice, BackendEvent, Config, DirScan, HiddenEntry, ImportReport, Library, MagpieMode, MagpieStatus, StreamAppStatus, MoveReport, TrashReport, RemoteInfo, PairedDevice, PairRequestInfo, PairTicketInfo, ApolloWebInfo, NewGame, Collection, SortMode } from './types';
+import type { Achievement, AchievementSummary, AchievementsOverview, WeekAch, GameDetection, AddReport, AudioOutput, Backend, BackupResult, GameStatsDb, GameStatus, RestorePreview, StartupNotice, BackendEvent, Config, DirScan, HiddenEntry, ImportReport, Library, MagpieMode, MagpieStatus, StreamAppStatus, MoveReport, TrashReport, RemoteInfo, PairedDevice, PairRequestInfo, PairTicketInfo, ApolloWebInfo, NewGame, Collection, SortMode, AppCandidate, PartidaStatus, WindowsGameInfo, HardwareSummary, GameFgOverview, FrameGenPref, PreFlightReport, RestoreOutcome, OptiPackagesStatus, OptiDeployOutcome, UninstallReport } from './types';
 
 export const IS_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 /** La UI de escritorio corre dentro del APK de la tablet (el arranque de `mobile/` lo marca antes de cargarla): habla con el PC por HTTP. */
@@ -168,6 +168,23 @@ async function tauriBackend(): Promise<Backend> {
     setPendingOrder: (ids: string[]) => invoke('set_pending_order', { ids }),
     snoozeStalled: (ids: string[]) => invoke('snooze_stalled', { ids }),
     magpieStatus: () => invoke<MagpieStatus>('magpie_status'),
+    partidaCandidates: () => invoke<AppCandidate[]>('partida_candidates'),
+    partidaStatus: () => invoke<PartidaStatus>('partida_status'),
+    windowsGameInfo: () => invoke<WindowsGameInfo>('windows_game_info'),
+    openWindowsSetting: (uri: string) => invoke<void>('open_windows_setting', { uri }),
+    fgHardwareInfo: () => invoke<HardwareSummary>('fg_hardware_info'),
+    fgGameOverview: (id: string) => invoke<GameFgOverview>('fg_game_overview', { id }),
+    fgSetPref: (id: string, pref: FrameGenPref) => invoke<void>('fg_set_pref', { id, pref }),
+    fgPreflightCheck: () => invoke<PreFlightReport>('fg_preflight_check'),
+    fgLosslessRestoreBackup: () => invoke<RestoreOutcome>('fg_lossless_restore_backup'),
+    fgCreateLsTask: () => invoke<void>('fg_create_ls_task'),
+    fgOptiPackagesStatus: () => invoke<OptiPackagesStatus>('fg_opti_packages_status'),
+    fgOptiDownloadPackages: (includePatcher = false) => invoke<OptiPackagesStatus>('fg_opti_download_packages', { includePatcher }),
+    fgOptiSyncCompat: () => invoke<OptiPackagesStatus>('fg_opti_sync_compat'),
+    fgOptiRemovePackages: () => invoke<OptiPackagesStatus>('fg_opti_remove_packages'),
+    fgOptiInstall: (id: string) => invoke<OptiDeployOutcome>('fg_opti_install', { id }),
+    fgOptiRepair: (id: string) => invoke<OptiDeployOutcome>('fg_opti_repair', { id }),
+    fgOptiUninstall: (id: string) => invoke<UninstallReport>('fg_opti_uninstall', { id }),
     streamAppStatus: () => invoke<StreamAppStatus>('stream_app_status'),
     streamAppInstall: () => invoke<StreamAppStatus>('stream_app_install'),
     remoteInfo: () => invoke<RemoteInfo>('remote_info'),

@@ -15,6 +15,7 @@ const SECTIONS: Record<string, string[]> = {
   apariencia: ['theme', 'achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame'],
   mando: ['combo', 'mouse', 'hotkey', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'capsound', 'cappeek', 'caprumble', 'caponly', 'magpieexe', 'magpie'],
   mandoTablet: ['capsound', 'cappeek', 'caprumble', 'caponly', 'magpie'],
+  framegen: ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_lsexe', 'fg_lstask', 'fg_lsrestore', 'fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove', 'fg_refresh'],
   conexiones: ['connname', 'connon', 'conndev', 'connrename', 'connrevoke', 'connadd', 'connport', 'connaddrs', 'connapp', 'conncreds', 'conncredsclear', 'conncursor', 'pcuse'],
   conexionesCliente: ['pcmode', 'pcmoon', 'pcwake', 'pcunpair'],
   biblioteca: ['root', 'rescan', 'addgame', 'hidden', 'showhidden', 'savesauto', 'ludusavi', 'inputmouse', 'inputkeys', 'backup', 'backupmedia', 'restore', 'autobackup', ...READING],
@@ -71,6 +72,11 @@ test('acciones, peligro y confirmación', () => {
   assert.deepEqual(controlOf('connapp', 'Apollo no encontrado', false), { kind: 'action', label: 'Crear', v: 'Apollo no encontrado', danger: false, disabled: true });
   assert.deepEqual(controlOf('connapp', 'Crear', false), { kind: 'action', label: 'Crear', v: '', danger: false, disabled: false });
   assert.deepEqual(controlOf('connapp', 'Actualizar', false), { kind: 'action', label: 'Actualizar', v: '', danger: false, disabled: false });
+  assert.deepEqual(controlOf('fg_gpu', 'RTX 3070 · 8,0 GB', false), { kind: 'info', v: 'RTX 3070 · 8,0 GB' });
+  assert.deepEqual(controlOf('fg_optipkg', 'No descargado', false), { kind: 'action', label: 'Descargar', v: 'No descargado', danger: false, disabled: false });
+  assert.deepEqual(controlOf('fg_optipkg', 'v0.7.9 · 4,8 MB', false), { kind: 'action', label: 'Actualizar', v: 'v0.7.9 · 4,8 MB', danger: false, disabled: false });
+  assert.deepEqual(controlOf('fg_optiremove', '', false), { kind: 'action', label: 'Limpiar', v: '', danger: true, disabled: false });
+  assert.deepEqual(controlOf('fg_lsrestore', '—', false), { kind: 'action', label: 'Restaurar', v: '', danger: false, disabled: true });
 });
 
 test('vistas previas y atajos', () => {

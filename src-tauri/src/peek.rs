@@ -11,7 +11,11 @@ const LABEL: &str = "shotpeek";
 const W: f64 = 112.0;
 const MARGIN: i32 = 18;
 const GAP: i32 = 8;
-const SHOW_MS: u64 = 1700;
+/// Algo mas larga que TOTAL (1700 ms en peek/main.ts) para que el fundido a opacity:0 termine antes de ocultar la ventana
+/// y no quede un fotograma viejo congelado al volver a mostrarla.
+const SHOW_MS: u64 = 1850;
+/// Margen extra la primera vez que se crea la webview, mientras carga `peek.html`.
+const FIRST_EXTRA_MS: u64 = 350;
 /// Ancho del JPEG que se manda (algo mas que `W` para pantallas con escalado).
 pub const THUMB_W: u32 = 240;
 
@@ -32,25 +36,30 @@ pub fn show(app: &AppHandle, jpeg: &[u8], width: u32, height: u32, pid: Option<u
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let app = app.clone();
     let _ = std::thread::Builder::new().name("shot-peek".into()).spawn(move || {
+        let is_first = app.get_webview_window(LABEL).is_none();
         let a = app.clone();
         let _ = app.run_on_main_thread(move || {
-            let win = match a.get_webview_window(LABEL) {
-                Some(w) => {
-                    let _ = w.eval(format!("window.__peek&&window.__peek('{url}')"));
-                    w
-                }
+            let (win, is_new) = match a.get_webview_window(LABEL) {
+                Some(w) => (w, false),
                 // La primera vez la imagen va en el fragmento: la pagina aun no ha cargado para recibir `eval`.
                 None => match build(&a, &url) {
-                    Some(w) => w,
+                    Some(w) => (w, true),
                     None => return,
                 },
             };
             place(&win, h, pid);
-            overlay::show_quiet(&win);
+            if !is_new {
+                let _ = win.eval(format!("window.__peek&&window.__peek('{url}')"));
+            }
+            if !win.is_visible().unwrap_or(false) {
+                overlay::show_quiet(&win);
+            } else {
+                overlay::to_top(&win);
+            }
         });
 
         // Se mantiene encima (al hacer clic en el juego Windows lo bajaria) y se oculta al acabar.
-        let mut left = SHOW_MS;
+        let mut left = SHOW_MS + if is_first { FIRST_EXTRA_MS } else { 0 };
         while left > 0 {
             let step = left.min(250);
             std::thread::sleep(Duration::from_millis(step));
@@ -95,11 +104,27 @@ fn build(app: &AppHandle, data_url: &str) -> Option<tauri::WebviewWindow> {
 /// Esquina superior derecha del monitor del juego, debajo del indicador REC si se ve.
 fn place(win: &tauri::WebviewWindow, h: f64, pid: Option<u32>) {
     let m = crate::reader::monitor::game_monitor(pid);
-    // Primero en el monitor, para que el factor de escala sea el suyo; luego en la esquina.
-    let _ = win.set_position(tauri::PhysicalPosition::new(m.x + 10, m.y + 10));
+    // Solo se mueve antes a la esquina superior izquierda si la ventana viene de otro monitor (para tomar su escala);
+    // si ya esta en este monitor, saltar y volver la hacia parpadear cuando ya estaba visible.
+    let in_mon = win
+        .outer_position()
+        .map(|p| p.x >= m.x && p.x < m.x + m.w as i32 && p.y >= m.y && p.y < m.y + m.h as i32)
+        .unwrap_or(false);
+    if !in_mon {
+        let _ = win.set_position(tauri::PhysicalPosition::new(m.x + 10, m.y + 10));
+    }
     let scale = win.scale_factor().unwrap_or(1.0);
-    let _ = win.set_size(tauri::LogicalSize::new(W, h));
-    let wpx = (W * scale) as i32;
+    let wpx = (W * scale).round() as u32;
+    let hpx = (h * scale).round() as u32;
+    let same_size = win.inner_size().map(|s| s.width.abs_diff(wpx) <= 1 && s.height.abs_diff(hpx) <= 1).unwrap_or(false);
+    if !same_size {
+        let _ = win.set_size(tauri::LogicalSize::new(W, h));
+    }
     let top = if overlay::is_visible() { overlay::corner_height(scale) + GAP } else { MARGIN };
-    let _ = win.set_position(tauri::PhysicalPosition::new(m.x + m.w as i32 - wpx - MARGIN, m.y + top));
+    let tx = m.x + m.w as i32 - wpx as i32 - MARGIN;
+    let ty = m.y + top;
+    let same_pos = win.outer_position().map(|p| p.x == tx && p.y == ty).unwrap_or(false);
+    if !same_pos {
+        let _ = win.set_position(tauri::PhysicalPosition::new(tx, ty));
+    }
 }

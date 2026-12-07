@@ -24,6 +24,7 @@ function track(el: Element, frames: [number, Keyframe][]): Animation {
 
 let running: Animation[] = [];
 let startedAt = -Infinity;
+let seq = 0;
 
 function play() {
   const reentry = performance.now() - startedAt < TOTAL;
@@ -33,19 +34,26 @@ function play() {
     track(f, [[0, { opacity: 0, transform: 'scale(1.06)' }], [50, { opacity: 1, transform: 'scale(1.06)', easing: OUT }], [340, { opacity: 1, transform: S1 }], [1380, { opacity: 1, transform: S1, easing: IN }], [1700, { opacity: 0, transform: 'scale(.96)' }]]),
     track(q('.blade.t'), [[0, { transform: 'translateY(0%)' }], [70, { transform: 'translateY(0%)', easing: SHUTTER }], [280, { transform: 'translateY(-101%)' }]]),
     track(q('.blade.b'), [[0, { transform: 'translateY(0%)' }], [70, { transform: 'translateY(0%)', easing: SHUTTER }], [280, { transform: 'translateY(101%)' }]]),
-    track(q('.flash'), [[0, { opacity: 0 }], [70, { opacity: 0.95, easing: 'ease-out' }], [420, { opacity: 0 }]]),
-    track(img, [[0, { filter: 'brightness(1.9) contrast(.85)' }], [90, { filter: 'brightness(1.9) contrast(.85)', easing: OUT }], [520, { filter: 'brightness(1) contrast(1)' }]]),
+    track(q('.flash'), [[0, { opacity: 0 }], [70, { opacity: 0.9, easing: 'ease-out' }], [400, { opacity: 0 }]]),
     track(q('i'), [[0, { transform: SC, opacity: 0 }], [380, { transform: SC, opacity: 0, easing: BACK }], [560, { transform: S1, opacity: 1 }]]),
   ];
   if (reentry) running.forEach((a) => (a.currentTime = REENTRY_SKIP));
   startedAt = performance.now() - (reentry ? REENTRY_SKIP : 0);
 }
 
-function set(src: string) {
+/** Decodifica el JPEG antes de lanzar el obturador para que nunca parpadee el fondo vacio ni la captura anterior. */
+async function set(src: string) {
+  const my = ++seq;
   img.src = src;
+  try {
+    await img.decode();
+  } catch {
+    /* mostrar igualmente si el navegador no soporta decode() */
+  }
+  if (my !== seq) return;
   play();
 }
 
 (window as unknown as { __peek: typeof set }).__peek = set;
 const first = location.hash.slice(1);
-if (first) set(first);
+if (first) void set(first);

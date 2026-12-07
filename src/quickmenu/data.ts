@@ -1,6 +1,16 @@
 // Puente de datos y comandos del menú sobre el juego (Tauri y modo navegador).
 import { listen } from '../lib/ipc';
-import type { Achievement } from '../lib/types';
+import type {
+  Achievement,
+  FgEngine,
+  FgHealthStatus,
+  FgIssueCode,
+  HudCorner,
+  HudDensity,
+  HudState,
+  LsSessionPhase,
+  PartidaStatus,
+} from '../lib/types';
 import { localDay, dayStart, type GoalKey } from '../lib/readgoals';
 
 export interface QuickMenuState {
@@ -28,6 +38,8 @@ export interface QuickMenuState {
   shots: { path: string; thumb: string; at: number }[];
   audio: AudioState | null;
   perf: PerfState | null;
+  hud?: HudState | null;
+  partida?: PartidaStatus | null;
   pads: number;
   gen?: number;
 }
@@ -41,6 +53,20 @@ export interface AudioState {
   apps: { pid: number; name: string; volume: number; mute: boolean; isGame: boolean }[];
 }
 
+export interface FgRuntimeState {
+  engine: FgEngine;
+  engineLabel: string;
+  modeLabel: string;
+  active: boolean;
+  phase?: LsSessionPhase | null;
+  statusText: string;
+  canToggle: boolean;
+  canRetry: boolean;
+  healthStatus?: FgHealthStatus | null;
+  healthIssues: FgIssueCode[];
+  healthSummary?: string | null;
+}
+
 export interface PerfState {
   cpuName: string;
   cpuThreads: number;
@@ -49,8 +75,18 @@ export interface PerfState {
   gpu: number[];
   vramUsed: number | null;
   vramTotal: number | null;
+  vramBudget?: number | null;
   gpuTemp: number | null;
+  fpsGame?: number | null;
+  fpsOutput?: number | null;
+  fpsLow1pct?: number | null;
+  frametimeMs?: number | null;
+  fpsHistory?: number[];
+  telemetrySource?: string | null;
+  fg?: FgRuntimeState | null;
 }
+
+export type { HudState };
 
 export const isTauri = (): boolean =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -133,6 +169,8 @@ let mockShots: { path: string; thumb: string; at: number }[] = [
 
 let mockPerfHistoryCpu: number[] = Array.from({ length: 60 }, () => Math.round(35 + Math.random() * 15));
 let mockPerfHistoryGpu: number[] = Array.from({ length: 60 }, () => Math.round(75 + Math.random() * 15));
+let mockHud: HudState = { pinned: false, corner: 'topLeft', density: 'compact' };
+let mockFgActive = true;
 
 export function buildMockState(): QuickMenuState {
   const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -146,9 +184,28 @@ export function buildMockState(): QuickMenuState {
     gpuName: 'NVIDIA GeForce RTX 3070',
     cpu: [...mockPerfHistoryCpu],
     gpu: [...mockPerfHistoryGpu],
-    vramUsed: 6.1,
-    vramTotal: 8.0,
+    vramUsed: 6.1 * 1024 * 1024 * 1024,
+    vramTotal: 8.0 * 1024 * 1024 * 1024,
+    vramBudget: 7.4 * 1024 * 1024 * 1024,
     gpuTemp: 71,
+    fpsGame: 58,
+    fpsOutput: mockFgActive ? 116 : 58,
+    fpsLow1pct: 52,
+    frametimeMs: 17.2,
+    telemetrySource: 'presentmon',
+    fg: {
+      engine: 'losslessScaling',
+      engineLabel: 'LSFG 3.1',
+      modeLabel: '2×',
+      active: mockFgActive,
+      phase: mockFgActive ? 'active' : 'idle',
+      statusText: mockFgActive ? 'Activo · 2×' : 'En espera',
+      canToggle: true,
+      canRetry: !mockFgActive,
+      healthStatus: 'healthy',
+      healthIssues: [],
+      healthSummary: null,
+    },
   };
 
   if (caso === 'c') {
@@ -191,6 +248,7 @@ export function buildMockState(): QuickMenuState {
       shots: [...mockShots],
       audio: { ...mockAudio },
       perf,
+      hud: { ...mockHud },
       pads: 1,
     };
   }
@@ -235,6 +293,7 @@ export function buildMockState(): QuickMenuState {
       shots: [...mockShots],
       audio: { ...mockAudio },
       perf,
+      hud: { ...mockHud },
       pads: 1,
     };
   }
@@ -284,6 +343,7 @@ export function buildMockState(): QuickMenuState {
       shots: [...mockShots],
       audio: { ...mockAudio },
       perf,
+      hud: { ...mockHud },
       pads: 1,
     };
   }
@@ -335,6 +395,7 @@ export function buildMockState(): QuickMenuState {
     shots: [...mockShots],
     audio: { ...mockAudio },
     perf,
+    hud: { ...mockHud },
     pads: 1,
   };
 }
@@ -389,6 +450,42 @@ export async function quickmenuRumble(port: number): Promise<void> {
     const { invoke } = await import('../lib/ipc');
     await invoke('quickmenu_rumble', { port });
   }
+}
+
+export async function quickmenuHudSetPinned(pinned: boolean): Promise<HudState> {
+  if (isTauri()) {
+    const { invoke } = await import('../lib/ipc');
+    return invoke<HudState>('fg_hud_set_pinned', { pinned });
+  }
+  mockHud = { ...mockHud, pinned };
+  return { ...mockHud };
+}
+
+export async function quickmenuHudSetPrefs(corner: HudCorner, density: HudDensity): Promise<HudState> {
+  if (isTauri()) {
+    const { invoke } = await import('../lib/ipc');
+    return invoke<HudState>('fg_hud_set_prefs', { corner, density });
+  }
+  mockHud = { ...mockHud, corner, density };
+  return { ...mockHud };
+}
+
+export async function quickmenuFgToggle(): Promise<boolean> {
+  if (isTauri()) {
+    const { invoke } = await import('../lib/ipc');
+    return invoke<boolean>('fg_lossless_toggle');
+  }
+  mockFgActive = !mockFgActive;
+  return true;
+}
+
+export async function quickmenuFgRetry(): Promise<boolean> {
+  if (isTauri()) {
+    const { invoke } = await import('../lib/ipc');
+    return invoke<boolean>('fg_lossless_retry');
+  }
+  mockFgActive = true;
+  return true;
 }
 
 export async function getGameAchievements(gameId: string): Promise<Achievement[]> {

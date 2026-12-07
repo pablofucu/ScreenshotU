@@ -42,8 +42,17 @@ put('Álbum de capturas', ['ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow']
 // Acerca de
 put('Aplicación', ['update', 'bgtray', 'bgstart', 'quit']);
 put('PC conectado', ['tabpc', 'tabstate', 'tabdisc']);
+// Modo partida
+put('Modo partida', ['gmenabled', 'gmwallpaper', 'gmboost', 'gmrelaunch']);
+put('Windows', ['gmwinmode', 'gmwinquiet']);
+put('Programas abiertos', ['gmrefresh']);
+// Frame Generation
+put('Hardware y pantalla', ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter']);
+put('Lossless Scaling', ['fg_lsexe', 'fg_lstask', 'fg_lsrestore']);
+put('OptiScaler', ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove']);
+put('Diagnóstico', ['fg_refresh']);
 
-export const groupOf = (id: string): string => GROUP[id] ?? '';
+export const groupOf = (id: string): string => GROUP[id] ?? (id.startsWith('gmapp:') ? 'Programas abiertos' : '');
 
 /** Icono (clave de `SET_ICON` en icons.ts) de cada fila. */
 const ICONS: Record<string, string> = {
@@ -67,8 +76,14 @@ const ICONS: Record<string, string> = {
   ntaccount: 'user', ntmin: 'clock', ntimport: 'download', ntalbum: 'album', ntalbumkey: 'lock', ntalbumauto: 'reload', ntalbumnow: 'download',
   update: 'download', bgtray: 'tray', bgstart: 'power', quit: 'close',
   tabpc: 'pc', tabstate: 'wifi', tabdisc: 'close',
+  gmenabled: 'chip', gmwallpaper: 'image', gmboost: 'power', gmrelaunch: 'history',
+  gmwinmode: 'sliders', gmwinquiet: 'bell', gmrefresh: 'reload',
+  fg_gpu: 'chip', fg_monitor: 'monitor', fg_hags: 'sliders', fg_limiter: 'shield',
+  fg_lsexe: 'folder', fg_lstask: 'lock', fg_lsrestore: 'history',
+  fg_optipkg: 'download', fg_optipatcher: 'download', fg_opticompat: 'reload', fg_optiremove: 'trash',
+  fg_refresh: 'reload',
 };
-export const iconOf = (id: string): string => ICONS[id] ?? (id.startsWith('map_') ? 'note' : 'sliders');
+export const iconOf = (id: string): string => ICONS[id] ?? (id.startsWith('map_') ? 'note' : id.startsWith('gmapp:') ? 'layers' : 'sliders');
 
 /** Texto del botón de las filas que hacen algo al pulsar A. */
 const ACTION: Record<string, string> = {
@@ -77,11 +92,14 @@ const ACTION: Record<string, string> = {
   pcuse: 'Elegir PC', pcwake: 'Encender', pcunpair: 'Desconectar',
   ankitest: 'Probar', ankicreate: 'Crear', phrasesreview: 'Repasar',
   ntimport: 'Importar', ntalbumnow: 'Traer', quit: 'Salir', tabdisc: 'Desconectar',
+  gmrefresh: 'Actualizar', gmwinmode: 'Abrir', gmwinquiet: 'Abrir',
+  fg_lstask: 'Crear tarea', fg_lsrestore: 'Restaurar', fg_optipkg: 'Descargar', fg_optipatcher: 'Descargar',
+  fg_opticompat: 'Sincronizar', fg_optiremove: 'Limpiar', fg_refresh: 'Actualizar',
 };
 /** Acciones que cierran, borran o desconectan: van en rojo. */
-const DANGER = new Set(['quit', 'tabdisc', 'pcunpair', 'connrevoke', 'conncredsclear']);
+const DANGER = new Set(['quit', 'tabdisc', 'pcunpair', 'connrevoke', 'conncredsclear', 'fg_optiremove']);
 /** Filas que solo informan: no tienen nada que abrir. */
-const INFO = new Set(['tabpc', 'tabstate', 'connaddrs', 'pcmode']);
+const INFO = new Set(['tabpc', 'tabstate', 'connaddrs', 'pcmode', 'fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter']);
 
 export type Control =
   | { kind: 'switch'; on: boolean; extra: string }
@@ -111,6 +129,9 @@ export function controlOf(id: string, v: string, arrows: boolean): Control {
   if (id === 'connapp') {
     if (v === 'Apollo no encontrado') return { kind: 'action', label: 'Crear', v, danger: false, disabled: true };
     if (v === 'Crear' || v === 'Actualizar') return { kind: 'action', label: v, v: '', danger: false, disabled: false };
+  }
+  if ((id === 'fg_optipkg' || id === 'fg_optipatcher') && /^v?\d/.test(v)) {
+    return { kind: 'action', label: 'Actualizar', v, danger: false, disabled: false };
   }
   if (ACTION[id]) return { kind: 'action', label: ACTION[id], v: v === '—' ? '' : v, danger: DANGER.has(id), disabled: v === '—' };
   if (INFO.has(id)) return { kind: 'info', v };

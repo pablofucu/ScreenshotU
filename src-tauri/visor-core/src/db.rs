@@ -290,6 +290,8 @@ pub const MIGRATIONS: &[&str] = &[
     // 21: Steam renombro el metodo de rareza y la app guardo como "consultados sin datos" los juegos que pidio con
     // la direccion vieja (404). Se olvidan esas marcas vacias para que se vuelvan a pedir con la nueva.
     "DELETE FROM ach_rarity_fetch WHERE app_id NOT IN (SELECT DISTINCT app_id FROM ach_rarity);",
+    // 22: Frame Generation (Lossless Scaling + OptiScaler): preferencias por juego, manifiestos y resumen de salud.
+    crate::framegen::SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -470,7 +472,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let c = open_connection(&d.path().join("sub/visor.db")).unwrap();
         let t = tables(&c);
-        for want in ["favorites", "games", "play_stats", "sessions", "hidden", "title_prefs", "title_magpie", "sagas", "saga_members", "sgdb", "novel_prefs", "known_words", "phrases", "phrase_tags", "title_status", "save_paths", "meta", "achievements", "achievement_unlocks", "title_achievements_pref", "switch_titles", "switch_daily", "switch_players", "devices"] {
+        for want in ["favorites", "games", "play_stats", "sessions", "hidden", "title_prefs", "title_magpie", "sagas", "saga_members", "sgdb", "novel_prefs", "known_words", "phrases", "phrase_tags", "title_status", "save_paths", "meta", "achievements", "achievement_unlocks", "title_achievements_pref", "switch_titles", "switch_daily", "switch_players", "devices", "title_framegen", "optiscaler_manifests", "fg_session_health"] {
             assert!(t.iter().any(|x| x == want), "falta la tabla {want}: {t:?}");
         }
         let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
@@ -574,7 +576,7 @@ mod tests {
         }
         let db = Db::open_path(&p).unwrap();
         db.with(|c| {
-            assert_eq!(latest_version(), 21);
+            assert!(latest_version() >= 21);
             let ids: Vec<i64> = c
                 .prepare("SELECT app_id FROM ach_rarity_fetch ORDER BY app_id")
                 .unwrap()
@@ -584,6 +586,62 @@ mod tests {
                 .collect();
             assert_eq!(ids, vec![10], "solo se olvida el juego consultado sin datos");
             assert_eq!(c.query_row::<i64, _, _>("SELECT count(*) FROM ach_rarity", [], |r| r.get(0)).unwrap(), 1);
+        });
+    }
+
+    #[test]
+    fn migration_22_adds_framegen_tables() {
+        use crate::framegen::*;
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..21]).unwrap();
+            c.execute("INSERT INTO title_prefs (title_id, accent) VALUES ('manual:1', '#112233')", []).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        db.with(|c| {
+            assert_eq!(c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0)).unwrap(), latest_version());
+            let fg = FrameGenPref {
+                engine: FgEngine::Auto,
+                mode: FgMode::Rescue4k,
+                performance_mode: PerfModePref::On,
+                fps_cap: FpsCapPref::Manual(58),
+                ..Default::default()
+            };
+            framegen_save(c, "manual:1", Some(&fg), 1234).unwrap();
+            let loaded = prefs_load(c).unwrap();
+            assert_eq!(loaded["manual:1"].accent.as_deref(), Some("#112233"));
+            assert_eq!(loaded["manual:1"].framegen.as_ref(), Some(&fg));
+
+            let man = OptiScalerManifest {
+                target_dir: "C:\\Games\\Test\\Binaries\\Win64".into(),
+                optiscaler_version: "0.9.5".into(),
+                optipatcher_version: None,
+                injection_dll_name: "dxgi.dll".into(),
+                launch_args_added: vec!["-dx12".into()],
+                files: vec![OptiScalerFileEntry { relative_path: "dxgi.dll".into(), sha256: "abc".into() }],
+                original_backups: vec![],
+                installed_ms: 5000,
+            };
+            optiscaler_manifest_save(c, "manual:1", &man).unwrap();
+            assert_eq!(optiscaler_manifest_load(c, "manual:1").unwrap().as_ref(), Some(&man));
+            assert!(optiscaler_manifest_delete(c, "manual:1").unwrap());
+            assert!(optiscaler_manifest_load(c, "manual:1").unwrap().is_none());
+
+            let health = FgSessionHealth {
+                status: FgHealthStatus::Healthy,
+                engine_used: FgEngine::LosslessScaling,
+                issues: vec![],
+                summary: Some("LSFG 3.1 activo".into()),
+                avg_game_fps: Some(58.0),
+                avg_output_fps: Some(116.0),
+                low_1pct_fps: Some(54.2),
+                peak_vram_mb: Some(6400),
+                recorded_ms: 9000,
+            };
+            fg_health_save(c, "manual:1", &health).unwrap();
+            assert_eq!(fg_health_load(c, "manual:1").unwrap().as_ref(), Some(&health));
         });
     }
 

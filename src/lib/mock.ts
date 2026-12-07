@@ -1,7 +1,7 @@
 // Biblioteca simulada para desarrollo en navegador (sin Tauri). El arte procede del mockup aprobado.
 import { hash, rng } from './rng';
 import type {
-  Achievement, AchievementSummary, AchievementsOverview, ConsoleTime, GameDetection, AccentInfo, AudioOutput, Backend, BackendEvent, Config, GameSource, HiddenEntry, Library, PairedDevice, Platform, Collection, ReleaseDate, Shot, SortMode, Swatch, Title,
+  Achievement, AchievementSummary, AchievementsOverview, ConsoleTime, GameDetection, AccentInfo, AudioOutput, Backend, BackendEvent, Config, FrameGenPref, GameFgOverview, GameSource, HardwareSummary, HiddenEntry, Library, OptiPackagesStatus, PairedDevice, Platform, PreFlightReport, Collection, ReleaseDate, Shot, SortMode, Swatch, Title,
 } from './types';
 import { normalizeHex } from './oklch';
 
@@ -347,7 +347,7 @@ export async function mockBackend(): Promise<Backend> {
     platforms: MOCK_PLATS.map((p) => ({ id: p.id, name: p.name, folder: p.folder, accent: p.accent, icon: p.icon })),
     captureHotkey: 'F12', captureCombo: 'back+rb', captureMouse: '', captureMagpie: 'scaled', captureSound: true, capturePeek: true, captureOnlyGames: true, captureRumble: true, magpieExe: '', showHidden: false,
     sgdbKey: q.has('sgdb') ? 'mock' : '', sgdbAuto: true, deepseekKey: '', deepseekModel: 'deepseek-chat',
-    ankiUrl: 'http://127.0.0.1:8765', ankiDeck: 'Japonés::Novelas', ankiModel: '', ankiStyle: 'limpio', ankiAutostart: true, ankiExe: '', recordHotkey: 'F9', audioCombo: 'start+rb', audioHotkey: '', overlayHotkey: 'F24', overlayCombo: 'off', overlayMouse: '', overlayHoldForce: true, overlayHoldMs: 1500, overlayPause: true, autoBackup: true, openOnCursor: false, keepInTray: false, savesAuto: true, savesDir: '', goalVn: 60, goalJvn: 30, goalPc: 60, goalSwitch: 30, goalHist: {}, remoteEnabled: true, remotePort: 8787, remoteToken: '', remoteId: '', startWithWindows: false, streamHideCursor: true, titlesOrder: {}, titlesZoom: 0, collectionsStyle: 'aurora', motionStyle: 'cristal', listStalled: true, listStalledDays: 30, nintendoMinMinutes: 60, nintendoAlbumAuto: false, nintendoAlbumAck: false, listStalledAction: 'ask', listAutoPlay: true, inputMouse: true, inputKeys: false, ankiMap: { word: 'Word', reading: 'WordReading', meaning: 'PrimaryDefinition', sentence: 'Sentence', translation: 'SentenceTranslation', shot: 'Picture', audio: 'SentenceAudio' } };
+    ankiUrl: 'http://127.0.0.1:8765', ankiDeck: 'Japonés::Novelas', ankiModel: '', ankiStyle: 'limpio', ankiAutostart: true, ankiExe: '', recordHotkey: 'F9', audioCombo: 'start+rb', audioHotkey: '', overlayHotkey: 'F24', overlayCombo: 'off', overlayMouse: '', overlayHoldForce: true, overlayHoldMs: 1500, overlayPause: true, autoBackup: true, openOnCursor: false, keepInTray: false, savesAuto: true, savesDir: '', goalVn: 60, goalJvn: 30, goalPc: 60, goalSwitch: 30, goalHist: {}, remoteEnabled: true, remotePort: 8787, remoteToken: '', remoteId: '', startWithWindows: false, streamHideCursor: true, titlesOrder: {}, titlesZoom: 0, collectionsStyle: 'aurora', motionStyle: 'cristal', listStalled: true, listStalledDays: 30, nintendoMinMinutes: 60, nintendoAlbumAuto: false, nintendoAlbumAck: false, listStalledAction: 'ask', listAutoPlay: true, inputMouse: true, inputKeys: false, gameMode: { enabled: true, stopWallpaper: true, boostGame: true, relaunchClosed: true, rules: {}, disabledGames: [] }, ankiMap: { word: 'Word', reading: 'WordReading', meaning: 'PrimaryDefinition', sentence: 'Sentence', translation: 'SentenceTranslation', shot: 'Picture', audio: 'SentenceAudio' } };
   let cfg: Config = base;
   let mockDeviceName = 'Sobremesa de Pablo';
   const mockRemoteInfo = () => {
@@ -366,6 +366,42 @@ export async function mockBackend(): Promise<Backend> {
   if (q.get('style') === 'multi' || q.get('style') === 'aurora') cfg = { ...cfg, collectionsStyle: q.get('style') as Config['collectionsStyle'] };
   if (q.get('motion') === 'burbuja') cfg = { ...cfg, motionStyle: 'burbuja' };
   const lib = buildLibrary();
+  const mockFgPrefs: Record<string, FrameGenPref> = {};
+  const mockOptiManifests: Record<string, GameFgOverview['manifest']> = {};
+  let mockOptiPackages: OptiPackagesStatus = { optiscaler: null, optipatcher: null, compatUpdatedMs: null, compatEntries: 7, packagesDir: 'C:\\Mock\\packages' };
+  const mockHw = (): HardwareSummary => ({
+    windowsBuild: 26100,
+    hagsEnabled: false,
+    monitorCount: 2,
+    targetMonitor: { device: '\\\\.\\DISPLAY1', width: 3840, height: 2160, refreshHz: 120, hdrActive: true, vrrSupported: true, primary: true },
+    primaryGpu: { index: 0, name: 'NVIDIA GeForce RTX 3070', vendor: 'nvidia', vendorId: 0x10DE, dedicatedVramBytes: 8 * 1024 * 1024 * 1024, luidLow: 1, luidHigh: 0 },
+    gpus: [{ index: 0, name: 'NVIDIA GeForce RTX 3070', vendor: 'nvidia', vendorId: 0x10DE, dedicatedVramBytes: 8 * 1024 * 1024 * 1024, luidLow: 1, luidHigh: 0 }],
+    dualGpuCapable: false,
+  });
+  const mockDownloadOpti = (includePatcher = false): OptiPackagesStatus => {
+    mockOptiPackages = {
+      ...mockOptiPackages,
+      optiscaler: { version: 'v0.7.9', sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', assetName: 'OptiScaler_v0.7.9.zip', dir: 'C:\\Mock\\packages\\optiscaler\\v0.7.9', installedMs: Date.now(), sizeBytes: 4_800_000 },
+      optipatcher: includePatcher ? { version: 'v0.3.2', sha256: 'a1b2c3d4', assetName: 'OptiPatcher_v0.3.2.zip', dir: 'C:\\Mock\\packages\\optipatcher\\v0.3.2', installedMs: Date.now(), sizeBytes: 420_000 } : mockOptiPackages.optipatcher,
+      compatUpdatedMs: Date.now(),
+    };
+    return mockOptiPackages;
+  };
+  const mockInstallOpti = (id: string) => {
+    if (!mockOptiPackages.optiscaler) mockDownloadOpti(false);
+    const manifest = {
+      targetDir: 'C:\\Games\\Mock\\Binaries\\Win64',
+      optiscalerVersion: mockOptiPackages.optiscaler!.version,
+      optipatcherVersion: null,
+      injectionDllName: 'dxgi.dll',
+      launchArgsAdded: [],
+      files: [{ relativePath: 'dxgi.dll', sha256: 'abc' }, { relativePath: 'OptiScaler.ini', sha256: 'def' }],
+      originalBackups: [],
+      installedMs: Date.now(),
+    };
+    mockOptiManifests[id] = manifest;
+    return { manifest, iniVerified: true, warnings: [] };
+  };
   let mockOuts: AudioOutput[] = [{ id: "a", name: "Altavoces (Realtek Audio)", short: "Altavoces", default: true }, { id: "b", name: "Auriculares (USB Headset)", short: "Auriculares", default: false }, { id: "c", name: "LG ULTRAGEAR (NVIDIA)", short: "LG ULTRAGEAR", default: false }];
   let emit: ((e: BackendEvent) => void) | undefined;
   const cache = new Map<string, string>();
@@ -699,6 +735,133 @@ export async function mockBackend(): Promise<Backend> {
     async streamAppStatus() { return { found: true, path: 'C:\Program Files\Apollo\config\apps.json', installed: false, outdated: false }; },
     async streamAppInstall() { return { found: true, path: 'C:\Program Files\Apollo\config\apps.json', installed: true, outdated: false }; },
     async magpieStatus() { return { exe: 'C:\\Magpie\\Magpie.exe (simulado)', running: true, cunny: true }; },
+    async partidaCandidates() {
+      return [
+        { key: 'qemu-system-x86_64.exe', label: 'Emulador de Android', instances: 1, memoryBytes: 4500 * 1024 * 1024, action: 'lower', custom: false, suggestClose: true },
+        { key: 'brave.exe', label: 'Brave', instances: 12, memoryBytes: 1700 * 1024 * 1024, action: 'lower', custom: false, suggestClose: false },
+        { key: 'telegram.exe', label: 'Telegram', instances: 1, memoryBytes: 580 * 1024 * 1024, action: 'pause', custom: false, suggestClose: false },
+      ];
+    },
+    async partidaStatus() { return { active: false, wallpaperStopped: false, gameBoosted: false, loweredApps: 0, pausedApps: 0, closedApps: 0, freedMb: 0 }; },
+    async windowsGameInfo() { return { gameModeEnabled: false, quietNotifications: false, wallpaperRunning: true }; },
+    async openWindowsSetting() {},
+    async fgHardwareInfo(): Promise<HardwareSummary> { return mockHw(); },
+    async fgGameOverview(id: string): Promise<GameFgOverview> {
+      const stored = mockFgPrefs[id];
+      const pref: FrameGenPref = stored ?? {
+        engine: 'off',
+        mode: 'fg2x',
+        performanceMode: 'auto',
+        fpsCap: { kind: 'auto' },
+        advanced: {
+          lsDelaySecs: 5, lsFlowScale: null, lsCaptureApi: 'auto', lsQueueTarget: null,
+          lsUnlockMultiplier: 2, lsDrawFps: false, lsDualGpuId: null, lsForceBorderless: false,
+          optiDll: 'auto', optiFgType: 'auto', optiHudfix: null, optiPatcher: false,
+          optiDisableFlipMetering: false, onlineMultiplayer: false, healthMonitor: true,
+        },
+      };
+      const hw = mockHw();
+      const manifest = mockOptiManifests[id] ?? null;
+      const plan: GameFgOverview['plan'] = pref.engine === 'off'
+        ? { backend: 'disabled' }
+        : pref.engine === 'losslessScaling' || pref.mode !== 'fg2x'
+          ? {
+              backend: 'losslessScaling',
+              scaling: pref.mode === 'rescue4k' ? { kind: 'ls1', sharpness: 2 } : { kind: 'off' },
+              fgMode: pref.mode === 'adaptive' ? { kind: 'adaptive', targetFps: 117 } : { kind: 'fixed', multiplier: pref.mode === 'unlock30_60' ? pref.advanced.lsUnlockMultiplier : 2 },
+              flowScale: pref.advanced.lsFlowScale ?? 50,
+              performanceMode: pref.performanceMode === 'on' || (pref.performanceMode === 'auto'),
+              queueTarget: pref.advanced.lsQueueTarget ?? (pref.mode === 'adaptive' ? 2 : 1),
+              captureApi: pref.advanced.lsCaptureApi === 'wgc' ? 'wgc' : 'dxgi',
+              gsyncSupport: true, hdrSupport: true, multiDisplay: true, drawFps: pref.advanced.lsDrawFps,
+              preferredGpuId: 0, dualGpuActive: false, delaySecs: pref.advanced.lsDelaySecs,
+              forceBorderless: pref.advanced.lsForceBorderless,
+              fpsCapBase: pref.fpsCap.kind === 'off' ? null : pref.fpsCap.kind === 'manual' ? pref.fpsCap.fps : (pref.mode === 'adaptive' || pref.mode === 'unlock30_60' ? null : 58),
+              capHint: 'Monitor 120 Hz (VRR): limita el juego a 58 FPS para mantener headroom.',
+              warnings: [],
+            }
+          : {
+              backend: 'optiScaler',
+              injectionDir: 'C:\\Games\\Mock\\Binaries\\Win64',
+              dllName: pref.advanced.optiDll === 'auto' ? 'dxgi.dll' : `${pref.advanced.optiDll}.dll`,
+              fgType: pref.advanced.optiFgType === 'auto' ? 'optiFg' : pref.advanced.optiFgType,
+              hudfix: pref.advanced.optiHudfix ?? true,
+              loadAsiPlugins: pref.advanced.optiPatcher,
+              spoofHags: true, forceReflex: 2,
+              disableFlipMetering: pref.advanced.optiDisableFlipMetering,
+              framerateLimitFinal: pref.fpsCap.kind === 'off' ? null : pref.fpsCap.kind === 'manual' ? pref.fpsCap.fps : 116,
+              warnings: [],
+            };
+      return {
+        pref,
+        scan: {
+          installDir: 'C:\\Games\\Mock',
+          realExePath: 'C:\\Games\\Mock\\Binaries\\Win64\\Mock-Win64-Shipping.exe',
+          injectionDir: 'C:\\Games\\Mock\\Binaries\\Win64',
+          engine: 'unrealEngine', isGamePass: false, dx12Hint: true,
+          upscalers: ['dlss'], antiCheat: [], existingDxgiDll: false,
+        },
+        plan,
+        manifest,
+        installHealth: manifest ? { state: 'healthy', missingFiles: [], modifiedFiles: [], iniModified: false, iniIssues: [] } : null,
+        compat: {
+          status: 'verified', matchedRule: null, recommendedDll: 'dxgi', recommendedFgType: 'optiFg',
+          hudfix: true, needsOptipatcher: false,
+          notes: 'Compatible por escáner local (DX12 + DLSS, DLL recomendada: dxgi.dll).',
+          fromCache: true,
+        },
+        packages: mockOptiPackages,
+        hw,
+        lastHealth: null,
+        isEmulator: false,
+      };
+    },
+    async fgSetPref(id: string, pref: FrameGenPref) {
+      mockFgPrefs[id] = pref;
+      if (pref.engine !== 'off') {
+        const t = lib.platforms.flatMap((p) => p.titles).find((x) => x.gameId === id || x.id === id);
+        if (t) t.magpieMode = 'off';
+      }
+    },
+    async fgPreflightCheck(): Promise<PreFlightReport> {
+      return {
+        lossless: {
+          installed: true,
+          install: { exePath: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Lossless Scaling\\LosslessScaling.exe', source: 'steam', steamAppId: '993090' },
+          settingsPath: 'C:\\Users\\Mock\\AppData\\Local\\Lossless Scaling\\Settings.xml',
+          settingsExists: true, running: false, overlayActive: false, visorElevated: false, lsElevated: false,
+          uipiBlocked: false, elevatedTaskInstalled: false, dirtyTransaction: false, hasRestorableBackup: true,
+          corruptedBackup: null, hotkeyDisplay: 'Shift+U',
+        },
+        nvapiAvailable: true,
+        limiterBackend: 'NVAPI DRS',
+        pendingNvapiRestore: false,
+        overlayConflicts: [],
+        warnings: [],
+      };
+    },
+    async fgLosslessRestoreBackup() {
+      return { restored: true, fromBackup: 'Settings.xml.visor-last-backup', corruptedBackupDetected: false, message: 'Settings.xml restaurado correctamente desde el respaldo.' };
+    },
+    async fgCreateLsTask() {},
+    async fgOptiPackagesStatus(): Promise<OptiPackagesStatus> { return mockOptiPackages; },
+    async fgOptiDownloadPackages(includePatcher = false): Promise<OptiPackagesStatus> {
+      return mockDownloadOpti(includePatcher);
+    },
+    async fgOptiSyncCompat(): Promise<OptiPackagesStatus> {
+      mockOptiPackages = { ...mockOptiPackages, compatUpdatedMs: Date.now(), compatEntries: 7 };
+      return mockOptiPackages;
+    },
+    async fgOptiRemovePackages(): Promise<OptiPackagesStatus> {
+      mockOptiPackages = { ...mockOptiPackages, optiscaler: null, optipatcher: null };
+      return mockOptiPackages;
+    },
+    async fgOptiInstall(id: string) { return mockInstallOpti(id); },
+    async fgOptiRepair(id: string) { return mockInstallOpti(id); },
+    async fgOptiUninstall(id: string) {
+      delete mockOptiManifests[id];
+      return { removedFiles: ['dxgi.dll', 'OptiScaler.ini'], restoredBackups: [], warnings: [] };
+    },
     async getCollections() { return load<Collection[]>('visor.mock.colls', seedCollections(lib)); },
     async saveCollections(list) {
       const clean = list.filter((c) => c.name.trim() && c.members.length).map((c) => ({ ...c, name: c.name.trim(), color: c.color !== null && c.color >= 0 && c.color < 7 ? c.color : null }));

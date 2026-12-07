@@ -4,7 +4,7 @@
   import { GLYPH } from '../lib/icons';
   // Raíz del menú sobre el juego: cuadrícula de baldosas, hojas de detalle, navegación por halo y atajos.
   import { onMount, onDestroy, tick } from 'svelte';
-  import type { Achievement } from '../lib/types';
+  import type { Achievement, HudCorner, HudDensity } from '../lib/types';
   import { isTauri,
     fetchQuickmenuState,
     setupQuickMenuListeners,
@@ -14,6 +14,10 @@
     quickmenuCapture,
     quickmenuTrash,
     quickmenuRumble,
+    quickmenuHudSetPinned,
+    quickmenuHudSetPrefs,
+    quickmenuFgToggle,
+    quickmenuFgRetry,
     getGameAchievements,
     quickmenuSetMute,
     quickmenuSetMicMute,
@@ -220,6 +224,43 @@
   function goBack() {
     flushPendingTrash();
     nat()?.back();
+  }
+
+  async function handleToggleHud() {
+    if (!qmState) return;
+    const nextPinned = !(qmState.hud?.pinned ?? false);
+    try {
+      qmState.hud = await quickmenuHudSetPinned(nextPinned);
+    } catch {
+      notify('No se pudo cambiar el HUD');
+    }
+  }
+
+  async function handleChangeHudPrefs(corner: HudCorner, density: HudDensity) {
+    if (!qmState) return;
+    try {
+      qmState.hud = await quickmenuHudSetPrefs(corner, density);
+    } catch {
+      notify('No se pudieron guardar los ajustes del HUD');
+    }
+  }
+
+  async function handleFgToggle() {
+    try {
+      const ok = await quickmenuFgToggle();
+      notify(ok ? 'Lossless Scaling se conmutará al volver al juego' : 'No hay sesión de Lossless Scaling activa');
+    } catch {
+      notify('No se pudo conmutar Lossless Scaling');
+    }
+  }
+
+  async function handleFgRetry() {
+    try {
+      const ok = await quickmenuFgRetry();
+      notify(ok ? 'Se reintentará Lossless Scaling al volver al juego' : 'No hay sesión de Lossless Scaling activa');
+    } catch {
+      notify('No se pudo reintentar Lossless Scaling');
+    }
   }
 
   async function exitGame() {
@@ -460,7 +501,14 @@
   }
 
   let cleanupListeners: (() => void) | null = null;
-  let clockTimer: ReturnType<typeof setInterval> | null = null;
+
+  // El reloj solo corre cuando el menú está abierto: precargado oculto no despierta el WebView cada segundo.
+  $effect(() => {
+    if (!qmState?.open) return;
+    updateClock();
+    const id = setInterval(updateClock, 1000);
+    return () => clearInterval(id);
+  });
 
   function syncIfOpen() {
     // Solo si es otra apertura (otro gen): al recuperar el foco no se cierra la hoja ni se pierde el deshacer.
@@ -475,7 +523,6 @@
   onMount(() => {
     fitStage();
     updateClock();
-    clockTimer = setInterval(updateClock, 1000);
     window.addEventListener('resize', fitStage);
     if (TABLET) {
       // El servicio llama a esto cada vez que enseña el menú (el WebView se queda cargado entre aperturas).
@@ -506,7 +553,6 @@
   });
 
   onDestroy(() => {
-    if (clockTimer) clearInterval(clockTimer);
     if (cleanupListeners) cleanupListeners();
     flushPendingTrash();
     if (typeof window !== 'undefined') {
@@ -623,6 +669,8 @@
         {#if !TABLET}
         <TilePerf
           perf={qmState?.perf ?? null}
+          hud={qmState?.hud ?? null}
+          partida={qmState?.partida ?? null}
           paused={qmState?.paused ?? false}
           view="tile"
           onOpenSheet={() => openSheet('rendimiento')}
@@ -771,8 +819,14 @@
           {#if sheet === 'rendimiento'}
             <TilePerf
               perf={qmState?.perf ?? null}
+              hud={qmState?.hud ?? null}
+              partida={qmState?.partida ?? null}
               paused={qmState?.paused ?? false}
               view="sheet"
+              onToggleHud={handleToggleHud}
+              onChangeHudPrefs={handleChangeHudPrefs}
+              onFgToggle={handleFgToggle}
+              onFgRetry={handleFgRetry}
             />
           {:else if sheet === 'tiempo'}
             <TileTime

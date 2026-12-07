@@ -499,6 +499,7 @@ fn open(app: &AppHandle) {
     let magpie = crate::platform::magpie_scaling();
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     IS_OPEN.store(true, Ordering::SeqCst);
+    crate::perf::wake();
 
     // Si Magpie NO escala, pausamos antes de mostrar: un emulador a pantalla completa debe quedar ya congelado al
     // perder el foco. Si Magpie SI escala, la pausa se decide mas abajo, solo si se confirma que el menu se ve.
@@ -646,6 +647,7 @@ fn teardown(app: &AppHandle) -> bool {
     resume_all(app);
     *lock(&FROZEN) = None;
     *lock(&BACKGROUND) = None;
+    crate::perf::wake();
     true
 }
 
@@ -1014,6 +1016,8 @@ fn state(app: &AppHandle) -> Value {
         "shots": lock(&SHOTS).clone(),
         "audio": crate::mixer::state(active_pids(app).unwrap_or_default().as_slice()).ok(),
         "perf": crate::perf::snapshot(),
+        "hud": crate::hud::state(app),
+        "partida": crate::partida::status(),
         "pads": crate::pad::connected_mask(),
     })
 }

@@ -13,7 +13,7 @@ export function buildBackground(): { blobs: string; ghosts: string; bokeh: strin
   }
   for (let i = 0; i < 9; i++) {
     const sc = 0.6 + r() * 0.8;
-    const g = i % 2 === 0 ? 'var(--b1)' : 'var(--b2)';
+    const g = i % 2 === 0 ? 'var(--bg1,var(--b1))' : 'var(--bg2,var(--b2))';
     ghosts += `<div class="ghost" style="left:${r() * 1200 - 40}px;top:${r() * 660 - 40}px;opacity:${(0.18 + r() * 0.22).toFixed(2)};transform:scale(${sc.toFixed(2)}) rotate(${(r() * 16 - 8).toFixed(1)}deg);--g:${g}"><i></i></div>`;
   }
   for (let i = 0; i < 14; i++) {

@@ -19,6 +19,9 @@ pub struct Saved {
 }
 
 static BUSY: AtomicBool = AtomicBool::new(false);
+/// Tiempo minimo entre disparos de captura (evita dobles por rebote del raton o mando + atajo a la vez).
+const DEBOUNCE_MS: u64 = 450;
+static LAST_TRIGGER: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 /// Libera el indicador de «captura en curso» pase lo que pase.
 struct Busy;
@@ -36,8 +39,15 @@ pub fn trigger(app: &AppHandle) {
 
 /// Como [`trigger`], pero desde el mando: `pads` son los puertos XInput que hicieron la combinacion (vibran al capturar).
 pub fn trigger_from_pad(app: &AppHandle, pads: u8) {
-    if BUSY.swap(true, Ordering::SeqCst) {
-        return;
+    {
+        let mut last = LAST_TRIGGER.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(DEBOUNCE_MS)) {
+            return;
+        }
+        if BUSY.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
     }
     let app = app.clone();
     std::thread::spawn(move || {
@@ -196,7 +206,8 @@ fn save_grabbed(app: &AppHandle, cfg: &visor_core::config::Config, active: Optio
         // Se guarda una copia por si falla y hay que intentarlo en la carpeta de emergencia.
         match capture::save_rgba_png(&path, width, height, rgba.clone()) {
             Ok(()) => {
-                let _ = app.notification().builder().title("Visor de capturas").body(format!("Captura guardada: {display}")).show();
+                // Sin notificacion del sistema en capturas normales: ya avisan el obturador, la vibracion, la miniatura
+                // en la esquina y el cartel interno; el toast de Windows metia un segundo sonido y podia hacer parpadear el juego.
                 let shown = path.to_string_lossy().into_owned();
                 remember(&shown);
                 return Ok(Saved { path: shown, name: display, platform_id: plat_id, folder });

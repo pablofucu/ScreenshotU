@@ -8,6 +8,7 @@ import { ICON } from './icons';
 import { canResume, closeGamePanel, closeOverlay, fmtBytes, hideToast, MAGPIE_ORDER, menuAct, pushOverlay, setMagpie, softRefresh, toast, toastErr } from './controller.svelte';
 import { copyCancel, copyGame, copyInfo, installedHere, isClient, type CopyProgress } from './clientgames';
 import { listen } from './ipc';
+import { cycleGameFgEngine, fgGame, fgGameAct, fgGameRows, loadGameFg } from './framegen.svelte';
 import type { Title } from './types';
 
 export const GAME_TABS: Array<[GameTab, string, string]> = [
@@ -36,6 +37,7 @@ export function gameTabItems(t: Title | undefined, tab: GameTab): MenuItem[] {
     items.push('sgdb', 'accent');
   } else if (tab === 'jug') {
     if (canResume(t.gameId)) items.push('closegame');
+    if (t.launchable && !!t.gameId && !t.members && !IS_TABLET) items.push('framegen');
     if (manualExe) items.push('magpie');
     if (manualExe && !IS_TABLET) items.push('setexe', 'setdir');
     if (isClient() && !IS_TABLET && t.id && t.gameId && !t.members && (!installedHere(t) || copying.id === t.id)) items.push('copyhere');
@@ -65,6 +67,7 @@ export function openGameSettings() {
   if (!t) return;
   const tab = visibleTabs(t)[0]?.[0] ?? 'fic';
   app.gameSet = { title: app.t, tab, inRows: true, row: 0, list: '', lrow: 0, confirm: false };
+  if (t.launchable && t.gameId && !t.members && !IS_TABLET) void loadGameFg(t.gameId, true);
   pushOverlay('gameset');
   blip(1320);
 }
@@ -103,7 +106,13 @@ export function gameSetAct(item: MenuItem) {
   const g = app.gameSet;
   const t = curTitle();
   if (!t) return;
-  if (item === 'magpie') {
+  if (item === 'framegen') {
+    g.list = 'framegen';
+    g.lrow = 0;
+    fgGame.advOpen = false;
+    void loadGameFg(t.gameId, true);
+    blip(1320);
+  } else if (item === 'magpie') {
     g.list = 'magpie';
     g.lrow = Math.max(0, MAGPIE_ORDER.indexOf(t.magpieMode ?? 'off'));
     blip(1320);
@@ -173,11 +182,19 @@ async function copyHereInner(id: string, name: string) {
 /** Otras categorías a las que se puede mover el juego. */
 export const otherPlatforms = () => app.config.platforms.filter((p) => p.id !== app.platform?.id);
 
-export function gameSetListAct(i: number) {
+export function gameSetListAct(i: number, dir = 0) {
   const g = app.gameSet;
   const t = curTitle();
   if (!t) return;
-  if (g.list === 'magpie') {
+  if (g.list === 'framegen') {
+    const rows = fgGameRows();
+    const row = rows[i];
+    if (!row || row.disabled) return;
+    void fgGameAct(t, row.id, dir).then(() => {
+      const nextLen = fgGameRows().length;
+      if (g.lrow >= nextLen) g.lrow = Math.max(0, nextLen - 1);
+    });
+  } else if (g.list === 'magpie') {
     void setMagpie(t, MAGPIE_ORDER[i]);
     g.list = '';
   } else if (g.list === 'category') {
@@ -189,6 +206,24 @@ export function gameSetListAct(i: number) {
 export function gameSetCmd(c: string) {
   const g = app.gameSet;
   if (c === 'menu') { closeOverlay(); blip(520); return; }
+  if (g.list === 'framegen') {
+    const rows = fgGameRows();
+    const n = rows.length;
+    const cur = rows[g.lrow];
+    if (c === 'up') { g.lrow = Math.max(0, g.lrow - 1); blip(880); }
+    else if (c === 'down') { g.lrow = Math.min(Math.max(0, n - 1), g.lrow + 1); blip(880); }
+    else if (c === 'left' || c === 'right') {
+      const dir = c === 'left' ? -1 : 1;
+      if (cur?.kind === 'cycle') gameSetListAct(g.lrow, dir);
+      else if (cur?.kind === 'toggle') {
+        if ((dir > 0 && !fgGame.advOpen) || (dir < 0 && fgGame.advOpen)) gameSetListAct(g.lrow, 0);
+        else if (dir < 0) { g.list = ''; blip(520); }
+      } else if (c === 'left') { g.list = ''; blip(520); }
+    }
+    else if (c === 'a') gameSetListAct(g.lrow, 0);
+    else if (c === 'b') { g.list = ''; blip(520); }
+    return;
+  }
   if (g.list) {
     const n = g.list === 'magpie' ? MAGPIE_ORDER.length : otherPlatforms().length;
     if (c === 'up') { g.lrow = Math.max(0, g.lrow - 1); blip(880); }
@@ -205,6 +240,7 @@ export function gameSetCmd(c: string) {
   else if (c === 'left' || c === 'right') {
     const dir = c === 'left' ? -1 : 1;
     if (rows[g.row] === 'magpie') cycleMagpie(dir);
+    else if (rows[g.row] === 'framegen') cycleGameFgEngine(curTitle(), dir);
     else stepTab(dir);
   }
   else if (c === 'a') { if (rows[g.row]) gameSetAct(rows[g.row]); }

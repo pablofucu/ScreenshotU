@@ -478,6 +478,16 @@ pub fn prefs_load(c: &Connection) -> Result<TitlePrefs> {
             out.entry(id).or_default().release = Some(d);
         }
     }
+    {
+        let mut st = c.prepare("SELECT title_id, config_json FROM title_framegen")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        for row in rows {
+            let (id, json) = row?;
+            if let Ok(fg) = serde_json::from_str::<crate::framegen::FrameGenPref>(&json) {
+                out.entry(id).or_default().framegen = Some(fg);
+            }
+        }
+    }
     Ok(out)
 }
 
@@ -503,6 +513,7 @@ pub fn pref_save(c: &Connection, id: &str, p: Option<&TitlePref>) -> Result<()> 
     atomic(c, || {
         let Some(p) = p else {
             c.execute("DELETE FROM title_prefs WHERE title_id = ?1", [id])?;
+            c.execute("DELETE FROM title_framegen WHERE title_id = ?1", [id])?;
             return Ok(());
         };
         c.execute(
@@ -534,6 +545,19 @@ pub fn pref_save(c: &Connection, id: &str, p: Option<&TitlePref>) -> Result<()> 
             }
             None => {
                 c.execute("DELETE FROM title_magpie WHERE title_id = ?1", [id])?;
+            }
+        }
+        match &p.framegen {
+            Some(fg) => {
+                let json = serde_json::to_string(fg)?;
+                c.execute(
+                    "INSERT INTO title_framegen(title_id, config_json, updated_ms) VALUES (?1, ?2, 0)
+                     ON CONFLICT(title_id) DO UPDATE SET config_json = excluded.config_json",
+                    params![id, json],
+                )?;
+            }
+            None => {
+                c.execute("DELETE FROM title_framegen WHERE title_id = ?1", [id])?;
             }
         }
         Ok(())
@@ -885,4 +909,75 @@ pub fn phrases_due_count(c: &Connection, game_id: Option<&str>, now: i64) -> Res
         None => c.query_row("SELECT count(*) FROM phrases WHERE due_ms <= ?1", [now], |r| r.get(0))?,
     };
     Ok(n as usize)
+}
+
+/* ------------------------------------------------------------------ */
+/* Frame Generation (preferencias, manifiestos OptiScaler y salud)     */
+/* ------------------------------------------------------------------ */
+
+/// Guarda (o quita, con `None`) las preferencias de Frame Generation de un titulo.
+pub fn framegen_save(c: &Connection, id: &str, fg: Option<&crate::framegen::FrameGenPref>, now_ms: i64) -> Result<()> {
+    match fg {
+        Some(fg) => {
+            let json = serde_json::to_string(fg)?;
+            c.execute(
+                "INSERT INTO title_framegen(title_id, config_json, updated_ms) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(title_id) DO UPDATE SET config_json = excluded.config_json, updated_ms = excluded.updated_ms",
+                params![id, json, now_ms],
+            )?;
+        }
+        None => {
+            c.execute("DELETE FROM title_framegen WHERE title_id = ?1", [id])?;
+        }
+    }
+    Ok(())
+}
+
+/// Carga el manifiesto de instalacion de OptiScaler para un titulo, si existe.
+pub fn optiscaler_manifest_load(c: &Connection, id: &str) -> Result<Option<crate::framegen::OptiScalerManifest>> {
+    let raw: Option<String> = c
+        .query_row("SELECT manifest_json FROM optiscaler_manifests WHERE title_id = ?1", [id], |r| r.get(0))
+        .optional()?;
+    match raw {
+        Some(json) => Ok(Some(serde_json::from_str(&json)?)),
+        None => Ok(None),
+    }
+}
+
+/// Guarda el manifiesto de instalacion de OptiScaler para un titulo.
+pub fn optiscaler_manifest_save(c: &Connection, id: &str, m: &crate::framegen::OptiScalerManifest) -> Result<()> {
+    let json = serde_json::to_string(m)?;
+    c.execute(
+        "INSERT INTO optiscaler_manifests(title_id, manifest_json, installed_ms) VALUES (?1, ?2, ?3)
+         ON CONFLICT(title_id) DO UPDATE SET manifest_json = excluded.manifest_json, installed_ms = excluded.installed_ms",
+        params![id, json, m.installed_ms],
+    )?;
+    Ok(())
+}
+
+/// Borra el manifiesto de OptiScaler de un titulo tras desinstalarlo.
+pub fn optiscaler_manifest_delete(c: &Connection, id: &str) -> Result<bool> {
+    Ok(c.execute("DELETE FROM optiscaler_manifests WHERE title_id = ?1", [id])? > 0)
+}
+
+/// Carga el resumen de salud de la ultima sesion de Frame Generation de un titulo.
+pub fn fg_health_load(c: &Connection, id: &str) -> Result<Option<crate::framegen::FgSessionHealth>> {
+    let raw: Option<String> = c
+        .query_row("SELECT health_json FROM fg_session_health WHERE title_id = ?1", [id], |r| r.get(0))
+        .optional()?;
+    match raw {
+        Some(json) => Ok(Some(serde_json::from_str(&json)?)),
+        None => Ok(None),
+    }
+}
+
+/// Guarda el resumen de salud de la ultima sesion de Frame Generation de un titulo.
+pub fn fg_health_save(c: &Connection, id: &str, h: &crate::framegen::FgSessionHealth) -> Result<()> {
+    let json = serde_json::to_string(h)?;
+    c.execute(
+        "INSERT INTO fg_session_health(title_id, health_json, recorded_ms) VALUES (?1, ?2, ?3)
+         ON CONFLICT(title_id) DO UPDATE SET health_json = excluded.health_json, recorded_ms = excluded.recorded_ms",
+        params![id, json, h.recorded_ms],
+    )?;
+    Ok(())
 }
