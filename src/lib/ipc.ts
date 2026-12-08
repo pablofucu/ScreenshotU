@@ -13,7 +13,7 @@ interface Mod {
 
 /** Siempre en este equipo, también en modo cliente. */
 const LOCAL = new Set([
-  'window_monitor', 'next_monitor', 'exit_app', 'close_main', 'hotkey_suspend', 'learn_key', 'learn_pad',
+  'window_monitor', 'next_monitor', 'exit_app', 'close_main', 'minimize_main', 'hotkey_suspend', 'learn_key', 'learn_pad',
   'open_folder', 'reveal_in_explorer', 'startup_notices',
 ]);
 const isLocal = (cmd: string) => LOCAL.has(cmd) || cmd.startsWith('client_') || cmd.startsWith('quickmenu_');

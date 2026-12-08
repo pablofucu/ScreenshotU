@@ -132,6 +132,7 @@ export const SET_ICON: Record<string, string> = {
   link: '<path d="M10 14a4 4 0 0 0 5.5 0l3.5-3.5a4 4 0 0 0-5.5-5.5L12 6.5M14 10a4 4 0 0 0-5.5 0L5 13.5a4 4 0 0 0 5.5 5.5l1.5-1.5"/>',
   power: '<path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  minimize: '<path d="M5 18.5h14"/>',
   save: '<path d="M5 3.5h11l3.5 3.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5zM7.5 3.5V8h8V3.5M7.5 20.5V14h9v6.5"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4.5V9h4.5M12 8v4.5l3 2"/>',

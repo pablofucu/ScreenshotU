@@ -40,7 +40,7 @@ put('Jugando', ['listautoplay']);
 put('Tiempo de juego', ['ntaccount', 'ntmin', 'ntimport']);
 put('Álbum de capturas', ['ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow']);
 // Acerca de
-put('Aplicación', ['update', 'bgtray', 'bgstart', 'quit']);
+put('Aplicación', ['update', 'bgtray', 'bgstart', 'minimize', 'quit']);
 put('PC conectado', ['tabpc', 'tabstate', 'tabdisc']);
 // Modo partida
 put('Modo partida', ['gmenabled', 'gmwallpaper', 'gmboost', 'gmrelaunch']);
@@ -74,7 +74,7 @@ const ICONS: Record<string, string> = {
   rechotkey: 'mic', phrasesreview: 'book',
   liststalled: 'bell', liststalleddays: 'calendar', liststalledact: 'move', listautoplay: 'play',
   ntaccount: 'user', ntmin: 'clock', ntimport: 'download', ntalbum: 'album', ntalbumkey: 'lock', ntalbumauto: 'reload', ntalbumnow: 'download',
-  update: 'download', bgtray: 'tray', bgstart: 'power', quit: 'close',
+  update: 'download', bgtray: 'tray', bgstart: 'power', minimize: 'minimize', quit: 'close',
   tabpc: 'pc', tabstate: 'wifi', tabdisc: 'close',
   gmenabled: 'chip', gmwallpaper: 'image', gmboost: 'power', gmrelaunch: 'history',
   gmwinmode: 'sliders', gmwinquiet: 'bell', gmrefresh: 'reload',
@@ -91,7 +91,7 @@ const ACTION: Record<string, string> = {
   connadd: 'Añadir', connrename: 'Renombrar', connrevoke: 'Quitar', conncredsclear: 'Olvidar', connapp: 'Crear',
   pcuse: 'Elegir PC', pcwake: 'Encender', pcunpair: 'Desconectar',
   ankitest: 'Probar', ankicreate: 'Crear', phrasesreview: 'Repasar',
-  ntimport: 'Importar', ntalbumnow: 'Traer', quit: 'Salir', tabdisc: 'Desconectar',
+  ntimport: 'Importar', ntalbumnow: 'Traer', minimize: 'Minimizar', quit: 'Salir', tabdisc: 'Desconectar',
   gmrefresh: 'Actualizar', gmwinmode: 'Abrir', gmwinquiet: 'Abrir',
   fg_lstask: 'Crear tarea', fg_lsrestore: 'Restaurar', fg_optipkg: 'Descargar', fg_optipatcher: 'Descargar',
   fg_opticompat: 'Sincronizar', fg_optiremove: 'Limpiar', fg_refresh: 'Actualizar',

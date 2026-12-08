@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Baldosa y hoja de rendimiento: FPS (base → gen), 1 % bajos, frametime, estado/control de Frame Generation,
-  // HUD nativo fijado en esquina y gráficas en vivo de CPU y GPU.
+  // Baldosa y hoja de rendimiento: FPS (base → generados), 1 % bajos, frametime, CPU, GPU, VRAM y RAM,
+  // estado/control de Frame Generation y control del HUD nativo (fijar, densidad, esquina).
+  // Un color por métrica: FPS verde, CPU azul, GPU violeta, RAM naranja.
   import type { HudCorner, HudDensity, HudState, PartidaStatus } from '../lib/types';
   import type { PerfState } from './data';
 
@@ -28,12 +29,22 @@
     onFgRetry?: () => void;
   } = $props();
 
-  const CORNERS: Array<{ id: HudCorner; label: string }> = [
-    { id: 'topLeft', label: 'Arriba izq.' },
-    { id: 'topRight', label: 'Arriba der.' },
-    { id: 'bottomLeft', label: 'Abajo izq.' },
-    { id: 'bottomRight', label: 'Abajo der.' },
+  const CORNERS: Array<{ id: HudCorner; label: string; right: boolean }> = [
+    { id: 'topLeft', label: 'Arriba izq.', right: false },
+    { id: 'topRight', label: 'Arriba der.', right: true },
+    { id: 'bottomLeft', label: 'Abajo izq.', right: false },
+    { id: 'bottomRight', label: 'Abajo der.', right: true },
   ];
+
+  const fmtDec = (v: number, digits = 1) => v.toFixed(digits).replace('.', ',');
+  const toGb = (v: number) => (v > 1024 ? v / 1_073_741_824 : v);
+  const lastVal = (arr: number[]) => (arr.length > 0 ? Math.round(arr[arr.length - 1]) : 0);
+  const avgVal = (arr: number[]) => (arr.length > 0 ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0);
+  const maxVal = (arr: number[]) => (arr.length > 0 ? Math.round(Math.max(...arr)) : 0);
+
+  const gbPartida = $derived(
+    partida?.active && partida.freedMb >= 1024 ? `+${fmtDec(partida.freedMb / 1024)} GB` : '',
+  );
 
   const partidaLine = $derived.by(() => {
     if (!partida?.active) return '';
@@ -42,71 +53,75 @@
     if (partida.pausedApps > 0) parts.push(`${partida.pausedApps} en pausa`);
     if (partida.closedApps > 0) parts.push(`${partida.closedApps} ${partida.closedApps === 1 ? 'cerrado' : 'cerrados'}`);
     if (partida.loweredApps > 0) parts.push(`${partida.loweredApps} en segundo plano`);
-    if (partida.freedMb >= 1024) parts.push(`${(partida.freedMb / 1024).toFixed(1).replace('.', ',')} GB libres`);
+    if (partida.freedMb >= 1024) parts.push(`${fmtDec(partida.freedMb / 1024)} GB libres`);
     else if (partida.freedMb > 0) parts.push(`${partida.freedMb} MB libres`);
     return parts.join(' · ');
   });
-
-  const lastVal = (arr: number[]) => (arr.length > 0 ? Math.round(arr[arr.length - 1]) : 0);
-  const avgVal = (arr: number[]) => (arr.length > 0 ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0);
-  const maxVal = (arr: number[]) => (arr.length > 0 ? Math.round(Math.max(...arr)) : 0);
-
-  const toGb = (v: number) => (v > 1024 ? v / 1_073_741_824 : v);
-  const fmtDec = (v: number, digits = 1) => v.toFixed(digits).replace('.', ',');
 
   const isMultiplying = $derived.by(() => {
     if (!perf || perf.fpsGame == null || perf.fpsOutput == null) return false;
     return perf.fpsGame >= 5 && perf.fpsOutput >= perf.fpsGame * 1.15;
   });
 
-  const fpsHeadline = $derived.by(() => {
-    if (!perf) return null;
-    if (isMultiplying && perf.fpsGame != null && perf.fpsOutput != null) {
-      return `${Math.round(perf.fpsGame)} → ${Math.round(perf.fpsOutput)}`;
-    }
-    const v = perf.fpsOutput ?? perf.fpsGame;
-    return v != null && v >= 1 ? `${Math.round(v)}` : null;
+  const fpsMain = $derived.by(() => {
+    if (!perf || paused) return null;
+    const v = isMultiplying ? perf.fpsOutput : (perf.fpsOutput ?? perf.fpsGame);
+    return v != null && v >= 1 ? Math.round(v) : null;
+  });
+  const fpsBase = $derived(perf?.fpsGame != null && perf.fpsGame >= 1 ? Math.round(perf.fpsGame) : null);
+  const factor = $derived.by(() => {
+    if (!perf || !isMultiplying || perf.fpsGame == null || perf.fpsOutput == null) return '1×';
+    return perf.fg?.modeLabel || `${fmtDec(perf.fpsOutput / perf.fpsGame)}×`;
   });
 
-  const fgActiveInfo = $derived(perf?.fg && perf.fg.engine !== 'off' ? perf.fg : null);
-
+  const fgInfo = $derived(perf?.fg && perf.fg.engine !== 'off' ? perf.fg : null);
   const fgTone = $derived.by((): 'ok' | 'warn' | 'err' | 'idle' => {
-    if (!fgActiveInfo) return 'idle';
-    if (fgActiveInfo.healthStatus === 'failed') return 'err';
-    if (fgActiveInfo.healthStatus === 'warning') return 'warn';
-    if (fgActiveInfo.active) return 'ok';
-    if (fgActiveInfo.phase === 'blockedFse' || fgActiveInfo.phase === 'blockedUipi' || fgActiveInfo.phase === 'failed') {
-      return 'err';
-    }
+    if (!fgInfo) return 'idle';
+    if (fgInfo.healthStatus === 'failed') return 'err';
+    if (fgInfo.healthStatus === 'warning') return 'warn';
+    if (fgInfo.active) return 'ok';
+    if (fgInfo.phase === 'blockedFse' || fgInfo.phase === 'blockedUipi' || fgInfo.phase === 'failed') return 'err';
     return 'idle';
   });
+  const fgLabel = $derived(fgInfo ? `${fgInfo.engineLabel}${fgInfo.active && fgInfo.modeLabel ? ` · ${fgInfo.modeLabel}` : ''}` : '');
 
-  const showTileStrip = $derived(
-    fpsHeadline !== null || fgActiveInfo !== null || (hud?.pinned ?? false)
-  );
+  const cpuNow = $derived(perf ? lastVal(perf.cpu) : 0);
+  const gpuNow = $derived(perf ? lastVal(perf.gpu) : 0);
+  const gpuTempCls = $derived(perf?.gpuTemp != null && perf.gpuTemp >= 85 ? 'hot' : perf?.gpuTemp != null && perf.gpuTemp >= 77 ? 'warm' : '');
 
-  function makeChartPaths(arr: number[], w: number, h: number) {
+  const pct = (used: number | null | undefined, total: number | null | undefined) =>
+    used != null && total != null && total > 0 ? Math.min(100, Math.round((toGb(used) / toGb(total)) * 100)) : null;
+  const vramPct = $derived(perf ? pct(perf.vramUsed, perf.vramTotal) : null);
+  const ramPct = $derived(perf ? pct(perf.ramUsed, perf.ramTotal) : null);
+  const vramBudgetPct = $derived(perf ? pct(perf.vramBudget, perf.vramTotal) : null);
+  const hasRam = $derived(ramPct !== null);
+  const hasVram = $derived(vramPct !== null);
+
+  function chartPaths(arr: number[], w: number, h: number, maxScale = 100) {
     if (!arr || arr.length < 2) {
       return { line: `M0 ${h - 4} L${w} ${h - 4}`, area: `M0 ${h - 4} L${w} ${h - 4} L${w} ${h} L0 ${h} Z` };
     }
     const st = w / (arr.length - 1);
     let d = '';
     arr.forEach((v, i) => {
-      const clamped = Math.max(0, Math.min(100, v));
-      const y = h - 4 - (clamped / 100) * (h - 8);
+      const c = Math.max(0, Math.min(maxScale, v));
+      const y = h - 4 - (c / maxScale) * (h - 8);
       d += (i === 0 ? 'M' : 'L') + (i * st).toFixed(1) + ' ' + y.toFixed(1);
     });
-    return {
-      line: d,
-      area: d + ` L${w} ${h} L0 ${h} Z`,
-    };
+    return { line: d, area: d + ` L${w} ${h} L0 ${h} Z` };
   }
 
-  const tileChartH = $derived(showTileStrip ? 50 : 72);
-  const cpuChartTile = $derived(perf ? makeChartPaths(perf.cpu, 240, tileChartH) : null);
-  const gpuChartTile = $derived(perf ? makeChartPaths(perf.gpu, 240, tileChartH) : null);
-  const cpuChartSheet = $derived(perf ? makeChartPaths(perf.cpu, 480, 120) : null);
-  const gpuChartSheet = $derived(perf ? makeChartPaths(perf.gpu, 480, 120) : null);
+  const fpsHist = $derived(perf?.fpsHistory ?? []);
+  const fpsScale = $derived(Math.max(30, Math.ceil((fpsHist.length ? Math.max(...fpsHist) : 60) * 1.15)));
+  const cpuTile = $derived(perf ? chartPaths(perf.cpu, 140, 34) : null);
+  const gpuTile = $derived(perf ? chartPaths(perf.gpu, 140, 34) : null);
+  const fpsSheet = $derived(chartPaths(fpsHist, 340, 80, fpsScale));
+  const cpuSheet = $derived(perf ? chartPaths(perf.cpu, 290, 66) : null);
+  const gpuSheet = $derived(perf ? chartPaths(perf.gpu, 290, 66) : null);
+
+  const sessionLine = $derived(
+    paused ? 'Juego en pausa · GPU en reposo' : partida?.active ? 'Modo partida activo' : 'Telemetría en vivo',
+  );
 </script>
 
 {#if view === 'tile'}
@@ -123,83 +138,91 @@
     <div class="lbl">
       <svg class="i" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
       Rendimiento
-      <em>{partidaLine || 'en vivo'}</em>
+      <div class="rp-badges">
+        {#if fgInfo}
+          <span class="rp-pill {fgTone}"><i class="pf-dot {fgTone}"></i>{fgLabel}</span>
+        {/if}
+        {#if hud?.pinned}<span class="rp-pill hud">HUD</span>{/if}
+        {#if gbPartida}<span class="rp-pill part">{gbPartida}</span>{/if}
+      </div>
     </div>
+
     {#if !perf}
       <div class="ach-empty">Midiendo…</div>
     {:else}
-      {#if showTileStrip}
-        <div class="pf-strip">
-          <div class="pf-fps-mini">
-            <b>{fpsHeadline ?? '—'}</b>
-            <span>FPS</span>
-            {#if perf.frametimeMs != null}
-              <small>{fmtDec(perf.frametimeMs)} ms</small>
-            {/if}
-            {#if perf.fpsLow1pct != null}
-              <small>1 % {Math.round(perf.fpsLow1pct)}</small>
+      <div class="rp-tile-body">
+        <div class="rp-card rp-fps rp-tfps">
+          <div class="rp-tk">
+            <span>{isMultiplying ? 'FPS generados' : 'FPS en juego'}</span>
+            {#if isMultiplying}<span class="rp-pill ok">{factor}</span>{/if}
+          </div>
+          <div class="rp-tval num">
+            <b>{paused ? '—' : (fpsMain ?? '—')}</b>
+            <span>{isMultiplying ? 'gen' : 'FPS'}</span>
+          </div>
+          <div class="rp-tbase num">
+            {#if paused}
+              Juego en pausa
+            {:else if isMultiplying && fpsBase != null}
+              Base <b>{fpsBase} FPS</b> → salida
+            {:else}
+              Frame Gen inactivo
             {/if}
           </div>
-          <div class="pf-tags">
-            {#if fgActiveInfo}
-              <span class="pf-pill {fgTone}">
-                <i class="pf-dot {fgTone}"></i>
-                {fgActiveInfo.engineLabel}{fgActiveInfo.modeLabel ? ` · ${fgActiveInfo.modeLabel}` : ''}
-              </span>
-            {/if}
-            {#if hud?.pinned}
-              <span class="pf-pill hud">HUD</span>
-            {/if}
+          <div class="rp-tfoot num">
+            <span>1 % <b>{!paused && perf.fpsLow1pct != null ? Math.round(perf.fpsLow1pct) : '—'}</b></span>
+            <span>{!paused && perf.frametimeMs != null ? `${fmtDec(perf.frametimeMs)} ms` : '—'}</span>
           </div>
         </div>
-      {/if}
-      <div class="pp">
-        <div>
-          <div class="pv">
-            <span>CPU</span>
-            <b>{lastVal(perf.cpu)}</b>%
-            <em>{perf.cpuName.split(' ')[0] || 'CPU'}</em>
+
+        <div class="rp-thw">
+          <div class="rp-tgraphs">
+            <div class="rp-card rp-cpu rp-mini">
+              <div class="rp-mini-h">
+                <i class="dot"></i><span>CPU</span><b class="num">{cpuNow}%</b>
+              </div>
+              {#if cpuTile}
+                <svg class="ch rp-chart" viewBox="0 0 140 34" preserveAspectRatio="none" style="height:34px">
+                  <path class="rp-area" d={cpuTile.area}/>
+                  <path class="rp-line" d={cpuTile.line}/>
+                </svg>
+              {/if}
+            </div>
+            <div class="rp-card rp-gpu rp-mini">
+              <div class="rp-mini-h">
+                <i class="dot"></i><span>GPU</span><b class="num">{gpuNow}%</b>
+                {#if perf.gpuTemp != null}<small class="num">{perf.gpuTemp} °C</small>{/if}
+              </div>
+              {#if gpuTile}
+                <svg class="ch rp-chart" viewBox="0 0 140 34" preserveAspectRatio="none" style="height:34px">
+                  <path class="rp-area" d={gpuTile.area}/>
+                  <path class="rp-line" d={gpuTile.line}/>
+                </svg>
+              {/if}
+            </div>
           </div>
-          {#if cpuChartTile}
-            <svg class="ch" viewBox="0 0 240 {tileChartH}" preserveAspectRatio="none" style="height:{tileChartH}px">
-              <defs>
-                <linearGradient id="c_t_cpu_g" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" style="stop-color:var(--arc-rojo)"/>
-                  <stop offset="17%" style="stop-color:var(--arc-naranja)"/>
-                  <stop offset="33%" style="stop-color:var(--arc-amarillo)"/>
-                  <stop offset="50%" style="stop-color:var(--arc-verde)"/>
-                  <stop offset="67%" style="stop-color:var(--arc-azul)"/>
-                  <stop offset="83%" style="stop-color:var(--arc-anil)"/>
-                  <stop offset="100%" style="stop-color:var(--arc-violeta)"/>
-                </linearGradient>
-              </defs>
-              <path class="af" fill="url(#c_t_cpu_g)" fill-opacity="0.18" d={cpuChartTile.area}/>
-              <path class="ln" stroke="url(#c_t_cpu_g)" d={cpuChartTile.line}/>
-            </svg>
-          {/if}
-        </div>
-        <div>
-          <div class="pv">
-            <span>GPU</span>
-            <b>{lastVal(perf.gpu)}</b>%
-            <em>{perf.gpuTemp != null ? `${perf.gpuTemp} °C` : 'GPU'}</em>
-          </div>
-          {#if gpuChartTile}
-            <svg class="ch" viewBox="0 0 240 {tileChartH}" preserveAspectRatio="none" style="height:{tileChartH}px">
-              <defs>
-                <linearGradient id="c_t_gpu_g" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" style="stop-color:var(--arc-rojo)"/>
-                  <stop offset="17%" style="stop-color:var(--arc-naranja)"/>
-                  <stop offset="33%" style="stop-color:var(--arc-amarillo)"/>
-                  <stop offset="50%" style="stop-color:var(--arc-verde)"/>
-                  <stop offset="67%" style="stop-color:var(--arc-azul)"/>
-                  <stop offset="83%" style="stop-color:var(--arc-anil)"/>
-                  <stop offset="100%" style="stop-color:var(--arc-violeta)"/>
-                </linearGradient>
-              </defs>
-              <path class="af" fill="url(#c_t_gpu_g)" fill-opacity="0.18" d={gpuChartTile.area}/>
-              <path class="ln" stroke="url(#c_t_gpu_g)" d={gpuChartTile.line}/>
-            </svg>
+
+          {#if hasVram || hasRam}
+            <div class="rp-tmem" class:one={!(hasVram && hasRam)}>
+              {#if hasVram && perf.vramUsed != null && perf.vramTotal != null}
+                <div class="rp-card rp-gpu rp-mcard">
+                  <div class="rp-ml">
+                    <span>VRAM</span>
+                    <b class="num">{fmtDec(toGb(perf.vramUsed))}<small> / {toGb(perf.vramTotal).toFixed(0)} GB</small></b>
+                  </div>
+                  <div class="rp-bar"><i style="width:{vramPct}%"></i></div>
+                </div>
+              {/if}
+              {#if hasRam && perf.ramUsed != null && perf.ramTotal != null}
+                <div class="rp-card rp-ram rp-mcard">
+                  <div class="rp-ml">
+                    <span>RAM</span>
+                    <b class="num">{fmtDec(toGb(perf.ramUsed))}<small> / {toGb(perf.ramTotal).toFixed(0)} GB</small></b>
+                  </div>
+                  <div class="rp-bar"><i style="width:{ramPct}%"></i></div>
+                </div>
+              {/if}
+            </div>
           {/if}
         </div>
       </div>
@@ -209,66 +232,221 @@
   {#if !perf}
     <div class="ach-empty" style="font-size:var(--t-l);text-align:center;padding:40px">Midiendo…</div>
   {:else}
-    <div class="vperf">
-      <!-- Telemetría FPS en tiempo real -->
-      <div class="pblk pblk-wide">
-        <div class="pf-metrics">
-          <div class="pf-stat">
-            <span class="pf-k">{isMultiplying ? 'FPS (base → gen)' : 'FPS'}</span>
-            <b class="pf-v">{fpsHeadline ?? '—'}</b>
-            <small class="pf-s">
-              {#if perf.telemetrySource === 'etw'}
-                ETW nativo
-              {:else if perf.telemetrySource === 'presentmon'}
-                PresentMon
+    <div class="rp-dash">
+      <!-- Telemetría -->
+      <div class="rp-left">
+        <div class="rp-card rp-fps rp-hero">
+          <div class="rp-hero-col">
+            <div class="rp-title">
+              <i class="pf-dot ok"></i>
+              <span>{isMultiplying ? 'FPS · base → generados' : 'FPS en tiempo real'}</span>
+              <span class="rp-src">
+                {#if perf.telemetrySource === 'etw'}ETW{:else if perf.telemetrySource === 'presentmon'}PresentMon{:else}Sin datos{/if}
+              </span>
+            </div>
+            <div class="rp-readout num">
+              {#if paused}
+                <span class="idle">PAUSA</span>
+              {:else if isMultiplying && fpsBase != null}
+                <span class="base">{fpsBase}</span><span class="arrow">→</span><span class="out">{fpsMain ?? '—'}</span><span class="unit">FPS</span>
               {:else}
-                Sin datos todavía
+                <span class="out">{fpsMain ?? '—'}</span><span class="unit">FPS</span>
               {/if}
-            </small>
+            </div>
+            <div class="rp-kpis num">
+              <div class="rp-kpi"><span>1 % bajos</span><b>{!paused && perf.fpsLow1pct != null ? Math.round(perf.fpsLow1pct) : '—'}</b></div>
+              <div class="rp-kpi"><span>Frametime</span><b>{!paused && perf.frametimeMs != null ? fmtDec(perf.frametimeMs) : '—'}{#if !paused && perf.frametimeMs != null}<small> ms</small>{/if}</b></div>
+              <div class="rp-kpi"><span>Factor</span><b>{factor}</b></div>
+            </div>
           </div>
-          <div class="pf-stat">
-            <span class="pf-k">1 % bajos</span>
-            <b class="pf-v">{perf.fpsLow1pct != null ? Math.round(perf.fpsLow1pct) : '—'}</b>
-            <small class="pf-s">estabilidad</small>
-          </div>
-          <div class="pf-stat">
-            <span class="pf-k">Frametime</span>
-            <b class="pf-v">{perf.frametimeMs != null ? `${fmtDec(perf.frametimeMs)}` : '—'}<small> ms</small></b>
-            <small class="pf-s">entre fotogramas</small>
-          </div>
-          <div class="pf-stat">
-            <span class="pf-k">VRAM</span>
-            <b class="pf-v">
-              {#if perf.vramUsed != null && perf.vramTotal != null}
-                {fmtDec(toGb(perf.vramUsed))}<small> / {toGb(perf.vramTotal).toFixed(0)} GB</small>
-              {:else}
-                —
-              {/if}
-            </b>
-            <small class="pf-s">
-              {#if perf.gpuTemp != null}{perf.gpuTemp} °C{/if}
-              {#if perf.gpuTemp != null && perf.vramBudget != null} · {/if}
-              {#if perf.vramBudget != null}Límite {fmtDec(toGb(perf.vramBudget))} GB{/if}
-            </small>
+          <div class="rp-chart-col">
+            <div class="rp-chart-top">
+              <span>Estabilidad de FPS · últimos 2 min</span>
+            </div>
+            <svg class="ch rp-chart" viewBox="0 0 340 80" preserveAspectRatio="none" style="height:80px">
+              <line class="gl" x1="0" x2="340" y1="20" y2="20"/>
+              <line class="gl" x1="0" x2="340" y1="40" y2="40"/>
+              <line class="gl" x1="0" x2="340" y1="60" y2="60"/>
+              <path class="rp-area" d={fpsSheet.area}/>
+              <path class="rp-line" d={fpsSheet.line}/>
+            </svg>
+            <div class="rp-foot num">
+              <span>Media: <b>{avgVal(fpsHist)} FPS</b></span>
+              <span>Mínimo: <b>{fpsHist.length ? Math.round(Math.min(...fpsHist)) : 0} FPS</b></span>
+            </div>
           </div>
         </div>
 
-        {#if fgActiveInfo}
-          <div class="pf-fg-bar">
-            <div class="pf-fg-info">
-              <span class="pf-pill {fgTone}">
-                <i class="pf-dot {fgTone}"></i>
-                {fgActiveInfo.engineLabel}
-              </span>
-              <span class="pf-fg-status">{fgActiveInfo.statusText}</span>
-              {#if fgActiveInfo.healthSummary}
-                <span class="pf-fg-warn">{fgActiveInfo.healthSummary}</span>
-              {/if}
+        <div class="rp-hwrow">
+          <div class="rp-card rp-cpu">
+            <div class="rp-hw-head">
+              <div class="rp-hw-id">
+                <div class="lbl"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>CPU</div>
+                <div class="rp-model">{perf.cpuName} · {perf.cpuThreads} hilos</div>
+              </div>
+              <div class="rp-hw-val"><b class="rp-big num">{cpuNow}<small>%</small></b></div>
             </div>
-            <div class="pf-fg-actions">
-              {#if fgActiveInfo.canToggle}
+            {#if cpuSheet}
+              <svg class="ch rp-chart" viewBox="0 0 290 66" preserveAspectRatio="none" style="height:66px">
+                <line class="gl" x1="0" x2="290" y1="16" y2="16"/>
+                <line class="gl" x1="0" x2="290" y1="33" y2="33"/>
+                <line class="gl" x1="0" x2="290" y1="50" y2="50"/>
+                <path class="rp-area" d={cpuSheet.area}/>
+                <path class="rp-line" d={cpuSheet.line}/>
+              </svg>
+            {/if}
+            <div class="rp-foot num"><span>Media: <b>{avgVal(perf.cpu)} %</b></span><span>Pico: <b>{maxVal(perf.cpu)} %</b></span></div>
+          </div>
+
+          <div class="rp-card rp-gpu">
+            <div class="rp-hw-head">
+              <div class="rp-hw-id">
+                <div class="lbl"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M15 9.5h3M15 14.5h3"/></svg>GPU</div>
+                <div class="rp-model">{perf.gpuName}</div>
+              </div>
+              <div class="rp-hw-val">
+                {#if perf.gpuTemp != null}<span class="rp-temp num {gpuTempCls}">{perf.gpuTemp} °C</span>{/if}
+                <b class="rp-big num">{gpuNow}<small>%</small></b>
+              </div>
+            </div>
+            {#if gpuSheet}
+              <svg class="ch rp-chart" viewBox="0 0 290 66" preserveAspectRatio="none" style="height:66px">
+                <line class="gl" x1="0" x2="290" y1="16" y2="16"/>
+                <line class="gl" x1="0" x2="290" y1="33" y2="33"/>
+                <line class="gl" x1="0" x2="290" y1="50" y2="50"/>
+                <path class="rp-area" d={gpuSheet.area}/>
+                <path class="rp-line" d={gpuSheet.line}/>
+              </svg>
+            {/if}
+            <div class="rp-foot num"><span>Media: <b>{avgVal(perf.gpu)} %</b></span><span>Pico: <b>{maxVal(perf.gpu)} %</b></span></div>
+          </div>
+        </div>
+
+        {#if hasVram || hasRam}
+          <div class="rp-memrow" class:one={!(hasVram && hasRam)}>
+            {#if hasVram && perf.vramUsed != null && perf.vramTotal != null}
+              <div class="rp-card rp-gpu">
+                <div class="rp-mem-top">
+                  <span class="lbl">VRAM</span>
+                  <b class="num">{fmtDec(toGb(perf.vramUsed))} <small>/ {toGb(perf.vramTotal).toFixed(0)} GB ({vramPct} %)</small></b>
+                </div>
+                <div class="rp-bar big">
+                  <i style="width:{vramPct}%"></i>
+                  {#if vramBudgetPct !== null}<span class="budget" style="left:{vramBudgetPct}%"></span>{/if}
+                </div>
+                <div class="rp-foot num">
+                  <span>{#if perf.vramBudget != null}Límite DXGI: <b>{fmtDec(toGb(perf.vramBudget))} GB</b>{/if}</span>
+                  <span>Libres: <b>{fmtDec(toGb(perf.vramTotal) - toGb(perf.vramUsed))} GB</b></span>
+                </div>
+              </div>
+            {/if}
+            {#if hasRam && perf.ramUsed != null && perf.ramTotal != null}
+              <div class="rp-card rp-ram">
+                <div class="rp-mem-top">
+                  <span class="lbl">RAM del sistema</span>
+                  <b class="num">{fmtDec(toGb(perf.ramUsed))} <small>/ {toGb(perf.ramTotal).toFixed(0)} GB ({ramPct} %)</small></b>
+                </div>
+                <div class="rp-bar big"><i style="width:{ramPct}%"></i></div>
+                <div class="rp-foot num">
+                  <span>{#if gbPartida}Modo partida: <b>{gbPartida}</b>{:else}En uso por el sistema{/if}</span>
+                  <span>Libres: <b>{fmtDec(toGb(perf.ramTotal) - toGb(perf.ramUsed))} GB</b></span>
+                </div>
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
+
+      <!-- Controles (todos [data-f], alineados para la cruceta) -->
+      <div class="rp-right">
+        {#if hud}
+          <div class="rp-card rp-hud">
+            <div class="lbl">
+              <svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="5.5" y="6.5" width="6" height="4" rx="1"/><path d="M8 20h8"/></svg>
+              HUD en juego
+              <em>{hud.pinned ? 'Visible' : 'Oculto'}</em>
+            </div>
+
+            <div
+              class="rp-hud-btn"
+              class:on={hud.pinned}
+              data-f
+              data-id="hud-pin"
+              onclick={() => onToggleHud?.()}
+              onkeydown={(e) => { if (e.key === 'Enter') onToggleHud?.(); }}
+              role="button"
+              tabindex="0"
+            >
+              <span>Fijar HUD sobre el juego</span>
+              <i class="rp-tog" class:on={hud.pinned}></i>
+            </div>
+
+            <div class="rp-seg" role="group" aria-label="Densidad del HUD">
+              <div
+                class="rp-segbtn"
+                class:on={hud.density === 'compact'}
+                data-f
+                data-id="hud-dens-compact"
+                onclick={() => onChangeHudPrefs?.(hud.corner, 'compact')}
+                onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(hud.corner, 'compact'); }}
+                role="button"
+                tabindex="0"
+              >Compacto</div>
+              <div
+                class="rp-segbtn"
+                class:on={hud.density === 'full'}
+                data-f
+                data-id="hud-dens-full"
+                onclick={() => onChangeHudPrefs?.(hud.corner, 'full')}
+                onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(hud.corner, 'full'); }}
+                role="button"
+                tabindex="0"
+              >Completo</div>
+            </div>
+
+            <div class="rp-monitor" role="group" aria-label="Esquina del HUD">
+              {#each CORNERS as c}
                 <div
-                  class="btn sm"
+                  class="rp-corner"
+                  class:r={c.right}
+                  class:on={hud.corner === c.id}
+                  data-f
+                  data-id={`hud-corner-${c.id}`}
+                  onclick={() => onChangeHudPrefs?.(c.id, hud.density)}
+                  onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(c.id, hud.density); }}
+                  role="button"
+                  tabindex="0"
+                >
+                  {#if !c.right}<i></i>{/if}<span>{c.label}</span>{#if c.right}<i></i>{/if}
+                </div>
+              {/each}
+            </div>
+
+            <div class="rp-note">Solo esta partida · recuerda esquina y densidad</div>
+          </div>
+        {/if}
+
+        <div class="rp-card rp-fg">
+          <div class="rp-fg-head">
+            <div class="lbl">
+              <svg class="i" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+              Frame Gen
+            </div>
+            {#if fgInfo}
+              <span class="rp-pill {fgTone}"><i class="pf-dot {fgTone}"></i>{fgLabel}</span>
+            {:else}
+              <span class="rp-pill">Desactivado</span>
+            {/if}
+          </div>
+
+          {#if fgInfo}
+            <div class="rp-fg-desc" class:warn={fgTone === 'warn'} class:err={fgTone === 'err'}>
+              {fgInfo.healthSummary || fgInfo.statusText}
+            </div>
+            <div class="rp-fg-btns">
+              {#if fgInfo.canToggle}
+                <div
+                  class="rp-act {fgInfo.active ? 'danger' : 'primary'}"
                   data-f
                   data-id="fg-toggle"
                   onclick={() => onFgToggle?.()}
@@ -277,12 +455,12 @@
                   tabindex="0"
                 >
                   <svg class="i" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.05 6.05a7 7 0 1 0 9.9 0"/></svg>
-                  {fgActiveInfo.active ? 'Desactivar LS' : 'Activar LS'}
+                  {fgInfo.active ? 'Desactivar LS' : 'Activar LS'}
                 </div>
               {/if}
-              {#if fgActiveInfo.canRetry}
+              {#if fgInfo.canRetry}
                 <div
-                  class="btn sm"
+                  class="rp-act"
                   data-f
                   data-id="fg-retry"
                   onclick={() => onFgRetry?.()}
@@ -295,146 +473,18 @@
                 </div>
               {/if}
             </div>
+          {:else}
+            <div class="rp-fg-desc">No hay sesión de Lossless Scaling configurada para este juego.</div>
+          {/if}
+        </div>
+
+        <div class="rp-card rp-sess">
+          <div class="rp-sess-line">
+            <i class="pf-dot {paused ? 'warn' : partida?.active ? 'ok' : ''}"></i>
+            <span>{sessionLine}</span>
           </div>
-        {/if}
-
-        <!-- HUD nativo fijado en esquina -->
-        {#if hud}
-          <div class="pf-hud-bar">
-            <div class="pf-hud-head">
-              <div
-                class="btn sm pf-hud-pin"
-                class:on={hud.pinned}
-                data-f
-                data-id="hud-pin"
-                onclick={() => onToggleHud?.()}
-                onkeydown={(e) => { if (e.key === 'Enter') onToggleHud?.(); }}
-                role="button"
-                tabindex="0"
-              >
-                <svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="5.5" y="6.5" width="6" height="4" rx="1"/><path d="M8 20h8"/></svg>
-                {hud.pinned ? 'Quitar HUD de pantalla' : 'Fijar HUD en pantalla'}
-              </div>
-
-              <div class="pf-hud-group" role="group" aria-label="Densidad del HUD">
-                <div
-                  class="qchip"
-                  class:on={hud.density === 'compact'}
-                  data-f
-                  data-id="hud-dens-compact"
-                  onclick={() => onChangeHudPrefs?.(hud.corner, 'compact')}
-                  onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(hud.corner, 'compact'); }}
-                  role="button"
-                  tabindex="0"
-                >
-                  Compacto
-                </div>
-                <div
-                  class="qchip"
-                  class:on={hud.density === 'full'}
-                  data-f
-                  data-id="hud-dens-full"
-                  onclick={() => onChangeHudPrefs?.(hud.corner, 'full')}
-                  onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(hud.corner, 'full'); }}
-                  role="button"
-                  tabindex="0"
-                >
-                  Completo
-                </div>
-              </div>
-            </div>
-
-            <div class="pf-hud-corners" role="group" aria-label="Esquina del HUD">
-              {#each CORNERS as c}
-                <div
-                  class="qchip"
-                  class:on={hud.corner === c.id}
-                  data-f
-                  data-id={`hud-corner-${c.id}`}
-                  onclick={() => onChangeHudPrefs?.(c.id, hud.density)}
-                  onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(c.id, hud.density); }}
-                  role="button"
-                  tabindex="0"
-                >
-                  {c.label}
-                </div>
-              {/each}
-              <span class="pf-hud-note">Solo esta partida · recuerda esquina y densidad</span>
-            </div>
-          </div>
-        {/if}
-      </div>
-
-      <div class="pblk">
-        <div class="phead">
-          <span class="lbl"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>CPU</span>
-          <span class="sub">{perf.cpuName} · {perf.cpuThreads} hilos</span>
-          <b class="pbig">{lastVal(perf.cpu)}<small>%</small></b>
+          <div class="rp-sess-sub">{partidaLine || 'Muestreo cada 1 s · últimos 2 minutos'}</div>
         </div>
-        {#if cpuChartSheet}
-          <svg class="ch" viewBox="0 0 480 120" preserveAspectRatio="none" style="height:120px">
-            <defs>
-              <linearGradient id="c_s_cpu_g" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" style="stop-color:var(--arc-rojo)"/>
-                <stop offset="17%" style="stop-color:var(--arc-naranja)"/>
-                <stop offset="33%" style="stop-color:var(--arc-amarillo)"/>
-                <stop offset="50%" style="stop-color:var(--arc-verde)"/>
-                <stop offset="67%" style="stop-color:var(--arc-azul)"/>
-                <stop offset="83%" style="stop-color:var(--arc-anil)"/>
-                <stop offset="100%" style="stop-color:var(--arc-violeta)"/>
-              </linearGradient>
-            </defs>
-            <line class="gl" x1="0" x2="480" y1="30" y2="30"/>
-            <line class="gl" x1="0" x2="480" y1="60" y2="60"/>
-            <line class="gl" x1="0" x2="480" y1="90" y2="90"/>
-            <path class="af" fill="url(#c_s_cpu_g)" fill-opacity="0.22" d={cpuChartSheet.area}/>
-            <path class="ln" stroke="url(#c_s_cpu_g)" d={cpuChartSheet.line}/>
-          </svg>
-        {/if}
-        <div class="pfoot">Media: <b>{avgVal(perf.cpu)} %</b> · Pico: <b>{maxVal(perf.cpu)} %</b></div>
-      </div>
-
-      <div class="pblk">
-        <div class="phead">
-          <span class="lbl"><svg class="i" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>GPU</span>
-          <span class="sub">{perf.gpuName}</span>
-          <b class="pbig">{lastVal(perf.gpu)}<small>%</small></b>
-        </div>
-        {#if gpuChartSheet}
-          <svg class="ch" viewBox="0 0 480 120" preserveAspectRatio="none" style="height:120px">
-            <defs>
-              <linearGradient id="c_s_gpu_g" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" style="stop-color:var(--arc-rojo)"/>
-                <stop offset="17%" style="stop-color:var(--arc-naranja)"/>
-                <stop offset="33%" style="stop-color:var(--arc-amarillo)"/>
-                <stop offset="50%" style="stop-color:var(--arc-verde)"/>
-                <stop offset="67%" style="stop-color:var(--arc-azul)"/>
-                <stop offset="83%" style="stop-color:var(--arc-anil)"/>
-                <stop offset="100%" style="stop-color:var(--arc-violeta)"/>
-              </linearGradient>
-            </defs>
-            <line class="gl" x1="0" x2="480" y1="30" y2="30"/>
-            <line class="gl" x1="0" x2="480" y1="60" y2="60"/>
-            <line class="gl" x1="0" x2="480" y1="90" y2="90"/>
-            <path class="af" fill="url(#c_s_gpu_g)" fill-opacity="0.22" d={gpuChartSheet.area}/>
-            <path class="ln" stroke="url(#c_s_gpu_g)" d={gpuChartSheet.line}/>
-          </svg>
-        {/if}
-        <div class="pfoot">
-          {#if perf.gpuTemp != null}<b>{perf.gpuTemp} °C</b> · {/if}
-          {#if perf.vramUsed != null && perf.vramTotal != null}VRAM <b>{fmtDec(toGb(perf.vramUsed))} / {toGb(perf.vramTotal).toFixed(0)} GB</b> · {/if}
-          Media: <b>{avgVal(perf.gpu)} %</b>
-        </div>
-      </div>
-
-      <div class="sub">
-        Últimos 2 minutos
-        {#if paused}
-          · Con el juego en pausa el uso de GPU cae casi al 0 %
-        {/if}
-        {#if partidaLine}
-          · Modo partida: {partidaLine}
-        {/if}
       </div>
     </div>
   {/if}

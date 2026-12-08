@@ -76,6 +76,9 @@ export interface PerfState {
   vramUsed: number | null;
   vramTotal: number | null;
   vramBudget?: number | null;
+  /** RAM del sistema en uso y total (bytes). Opcional: si Rust no la manda, la tarjeta de RAM se oculta. */
+  ramUsed?: number | null;
+  ramTotal?: number | null;
   gpuTemp: number | null;
   fpsGame?: number | null;
   fpsOutput?: number | null;
@@ -187,6 +190,8 @@ export function buildMockState(): QuickMenuState {
     vramUsed: 6.1 * 1024 * 1024 * 1024,
     vramTotal: 8.0 * 1024 * 1024 * 1024,
     vramBudget: 7.4 * 1024 * 1024 * 1024,
+    ramUsed: 14.2 * 1024 * 1024 * 1024,
+    ramTotal: 32 * 1024 * 1024 * 1024,
     gpuTemp: 71,
     fpsGame: 58,
     fpsOutput: mockFgActive ? 116 : 58,

@@ -754,6 +754,8 @@ export interface Backend {
   exit(): Promise<void>;
   /** Cierra el visor: a la bandeja si `keepInTray` está activado, si no, del todo (como `exit`). */
   closeMain(): Promise<void>;
+  /** Minimiza el visor a la barra de tareas. */
+  minimizeMain(): Promise<void>;
   /** Apaga el PC. */
   suspendPc(): Promise<void>;
   /** MAC del PC (para Wake-on-LAN desde la tablet). */

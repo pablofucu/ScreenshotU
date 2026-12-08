@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { z } from '../lib/format';
   import { app } from '../lib/store.svelte';
-  import { ICON, audioKind, audioSvg } from '../lib/icons';
+  import { ICON, SET_ICON, audioKind, audioSvg, ic } from '../lib/icons';
   import { closeAudioMenu, openAudioMenu, toast, toastErr } from '../lib/controller.svelte';
   import { backend, IS_TABLET } from '../lib/backend';
   import { pcView } from '../lib/devices.svelte';
@@ -97,6 +97,11 @@
     {#if IS_TABLET || pcView.client}
       <button type="button" class="audbtn" title="Despertar el PC (Wake-on-LAN)" aria-label="Despertar el PC" onclick={wakePc}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v7"/><path d="M5.6 7.2a8 8 0 0 0 0 11.3 8 8 0 0 0 12.8 0"/><path d="M18.4 18.5a8 8 0 0 0-3-13.3" stroke-dasharray="1 3.2"/></svg>
+      </button>
+    {/if}
+    {#if !IS_TABLET}
+      <button type="button" class="audbtn" title="Minimizar el visor" aria-label="Minimizar el visor" onclick={() => void backend.minimizeMain()}>
+        {@html ic(SET_ICON.minimize)}
       </button>
     {/if}
     <button type="button" class="audbtn" class:armed={armed} title={armed ? 'Pulsa otra vez para confirmar' : 'Suspender el PC'} aria-label="Suspender el PC" onclick={suspend}>

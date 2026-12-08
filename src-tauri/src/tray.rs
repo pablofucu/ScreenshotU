@@ -97,6 +97,45 @@ pub fn show_main(app: &AppHandle) {
     let _ = w.set_always_on_top(false);
 }
 
+/// Trae "main" delante (desde la bandeja, minimizada o detras de otra ventana) en el monitor del raton.
+pub fn summon_at_cursor(app: &AppHandle) {
+    show_main(app);
+    let Some(w) = app.get_webview_window("main") else { return };
+    let Some(m) = crate::display::of_cursor() else { return };
+    let cur = crate::display::of_window(crate::launcher::main_hwnd(app));
+    if cur.map(|c| !c.device.eq_ignore_ascii_case(&m.device)).unwrap_or(true) {
+        crate::move_window_to(&w, &m);
+        let _ = w.set_always_on_top(true);
+        let _ = w.set_focus();
+        let _ = w.set_always_on_top(false);
+    }
+}
+
+/// Minimiza "main" a la barra de tareas (no hace falta el icono de la bandeja).
+pub fn minimize_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.minimize();
+    }
+}
+
+/// Boton del overlay sin partida: con el visor delante lo minimiza; si no, lo trae al monitor del raton.
+/// Las repeticiones de una misma pulsacion (autorrepeticion del teclado) no cuentan.
+pub fn toggle_main(app: &AppHandle) {
+    use std::sync::atomic::AtomicU64;
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    if now.saturating_sub(LAST.swap(now, Ordering::SeqCst)) < 400 {
+        return;
+    }
+    let Some(w) = app.get_webview_window("main") else { return };
+    let up = !is_hidden() && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) && w.is_focused().unwrap_or(false);
+    if up {
+        minimize_main(app);
+    } else {
+        summon_at_cursor(app);
+    }
+}
+
 /// Cerrar el visor: a la bandeja si `keep_in_tray` esta activado, si no, sale del todo.
 pub fn close_main(app: &AppHandle) {
     let keep = app.try_state::<AppState>().map(|s| { let c = s.config.lock().unwrap(); c.keep_in_tray || c.start_with_windows }).unwrap_or(false);

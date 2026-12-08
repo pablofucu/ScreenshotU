@@ -81,7 +81,7 @@ pub fn restore_apply(app: AppHandle, state: State<'_, AppState>) -> Result<(), S
     if !state.paths.data.join(core::PENDING_DIR).join(core::READY_FILE).is_file() {
         return Err("No hay ninguna copia preparada para restaurar".into());
     }
-    app.restart()
+    crate::single::restart(&app)
 }
 
 /// Avisos de arranque pendientes de mostrar (se entregan una sola vez).

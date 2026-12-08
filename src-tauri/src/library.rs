@@ -184,7 +184,7 @@ pub fn library_restart(app: AppHandle, state: State<'_, AppState>) -> Result<(),
     if state.lib_busy.load(Ordering::SeqCst) {
         return Err("Espera a que termine la copia".into());
     }
-    app.restart()
+    crate::single::restart(&app)
 }
 
 /// Espacio libre para el usuario en el disco de `p` (o de su primera carpeta existente).

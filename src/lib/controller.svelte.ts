@@ -1888,7 +1888,7 @@ export function wake() {
 /* ---------- ajustes ---------- */
 export type SettingId =
   | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'achcardvariant' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
-  | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'quit'
+  | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'minimize' | 'quit'
   | 'sgdbkey' | 'sgdbauto' | 'sgdbnow' | 'sgdbgame'
   | 'ntaccount' | 'ntmin' | 'ntimport'
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
@@ -1899,17 +1899,17 @@ export type SettingId =
   | ReadingId | ConnId | DevicesId | GameModeId | FgSettingId;
 /** Filas de lectura que en la tablet no existen (Anki y atajo de grabación son del PC). */
 const TABLET_HIDDEN_READING = new Set<string>(['ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey']);
-/** Secciones de Ajustes (LB/RB las recorren). `t` es la posición en el arcoíris (0..1) que da su color. */
-export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[] }> = [
+/** Secciones de Ajustes (LB/RB las recorren). `h1`/`h2` forman el degradado en el espectro 360° (un solo verde). */
+export const SETTING_SECTIONS: Array<{ name: string; h1: number; h2: number; rows: SettingId[] }> = [
   {
     name: 'General',
-    t: 0,
+    h1: 22, h2: 35,
     // En la tablet no hay pantalla completa, monitor ni atajos de teclado/mando que aprender.
     rows: IS_TABLET ? ['sound', 'oncursor', 'audioout'] : ['sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey'],
   },
   {
     name: 'Apariencia',
-    t: 0.2,
+    h1: 50, h2: 63,
     rows: [
       'theme', 'achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle',
       'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame',
@@ -1917,7 +1917,7 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
   },
   {
     name: 'Mando',
-    t: 0.4,
+    h1: 78, h2: 66,
     // En la tablet: sin aprender botones/atajos, sin elegir Magpie.exe y sin el servidor «Acceso desde el móvil».
     // En un PC cliente tampoco hay servidor: el que vale es el del PC principal.
     get rows(): SettingId[] {
@@ -1932,14 +1932,14 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
     },
   },
   // Solo en el PC: Modo partida (apartar programas de fondo, Wallpaper Engine y prioridad del juego).
-  ...(IS_TABLET ? [] : [{ name: 'Modo partida', t: 0.45, get rows(): SettingId[] { return gameModeRows(); } }]),
+  ...(IS_TABLET ? [] : [{ name: 'Modo partida', h1: 146, h2: 160, get rows(): SettingId[] { return gameModeRows(); } }]),
   // Solo en el PC: Frame Generation (GPU/HAGS/VRR, Lossless Scaling y paquetes OptiScaler).
-  ...(IS_TABLET ? [] : [{ name: 'Frame Gen', t: 0.48, get rows(): SettingId[] { return fgSettingsRows(); } }]),
+  ...(IS_TABLET ? [] : [{ name: 'Frame Gen', h1: 204, h2: 218, get rows(): SettingId[] { return fgSettingsRows(); } }]),
   // Solo en el PC: dispositivos emparejados y servidor (PC principal) o con qué PC está conectado (modo cliente).
-  ...(IS_TABLET ? [] : [{ name: 'Conexiones', t: 0.5, get rows(): SettingId[] { return clientMode ? devicesRows() : [...CONN_ROWS, ...devicesRows()]; } }]),
+  ...(IS_TABLET ? [] : [{ name: 'Conexiones', h1: 236, h2: 250, get rows(): SettingId[] { return clientMode ? devicesRows() : [...CONN_ROWS, ...devicesRows()]; } }]),
   {
     name: 'Biblioteca',
-    t: 0.6,
+    h1: 266, h2: 280,
     // En la tablet (y en un PC cliente, cuya biblioteca está en el PC principal): sin carpeta de la biblioteca,
     // añadir juegos, copias de seguridad ni Anki/atajos de lectura.
     get rows(): SettingId[] { return IS_TABLET || clientMode
@@ -1957,16 +1957,16 @@ export const SETTING_SECTIONS: Array<{ name: string; t: number; rows: SettingId[
   },
   {
     name: 'Mi lista',
-    t: 0.8,
+    h1: 296, h2: 310,
     rows: ['liststalled', 'liststalleddays', 'liststalledact', 'listautoplay'],
   },
   // Solo en el PC: la cuenta y la sincronización viven allí.
-  ...(IS_TABLET ? [] : [{ name: 'Nintendo', t: 0.9, rows: ['ntaccount', 'ntmin', 'ntimport', 'ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow'] as SettingId[] }]),
+  ...(IS_TABLET ? [] : [{ name: 'Nintendo', h1: 328, h2: 342, rows: ['ntaccount', 'ntmin', 'ntimport', 'ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow'] as SettingId[] }]),
   {
     name: 'Acerca de',
-    t: 1,
+    h1: 356, h2: 10,
     // En la tablet no hay actualizador ni cierre de la app: se enseña a qué PC está conectada.
-    rows: IS_TABLET ? ['tabpc', 'tabstate', 'tabdisc'] : ['update', 'bgtray', 'bgstart', 'quit'],
+    rows: IS_TABLET ? ['tabpc', 'tabstate', 'tabdisc'] : ['update', 'bgtray', 'bgstart', 'minimize', 'quit'],
   },
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
@@ -2224,6 +2224,7 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
     if (!armRow('tabdisc', 'Pulsa A otra vez para desconectar')) return;
     clearServer(); location.reload();
   }
+  else if (id === 'minimize' && dir === 0) void backend.minimizeMain();
   else if (id === 'quit' && dir === 0) {
     if (!armRow('quit', 'Pulsa A otra vez para salir de la aplicación')) return;
     void quit();

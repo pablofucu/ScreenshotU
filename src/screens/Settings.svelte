@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { pair, variablesCSS } from '../lib/atmos';
+  import { variablesCSS } from '../lib/atmos';
   import {
     closeSettings, dropRestore, rowHasArrows, setNav, setSection, settingsAct, SETTING_SECTIONS, type SettingId,
   } from '../lib/controller.svelte';
@@ -94,6 +94,7 @@
     tabdisc: () => ({ l: 'Desconectar', v: '', d: 'Olvida este PC y vuelve a la pantalla de conexión para elegir otro o escribir de nuevo la dirección y el código.' }),
     bgstart: () => ({ l: 'Iniciar con Windows', v: yn(app.config.startWithWindows), d: 'Abre el visor en segundo plano al iniciar sesión en Windows (solo el icono junto al reloj, sin ventana), así los atajos de captura y la tablet funcionan sin abrir nada. Con esto activado, cerrar el visor lo deja siempre en la bandeja; «Salir» del icono lo cierra del todo.' }),
     bgtray: () => ({ l: 'Al cerrar, seguir en la bandeja', v: yn(app.config.keepInTray), d: 'Si está en Sí, al cerrar el visor (botón Salir de Inicio, Alt+F4 o la barra de tareas) se queda en segundo plano con un icono junto al reloj, y los atajos de captura siguen funcionando. Con el icono se vuelve a abrir (clic o doble clic) o se sale del todo (clic derecho › Salir). «Salir de la aplicación» cierra siempre del todo.' }),
+    minimize: () => ({ l: 'Minimizar', v: '', d: 'Deja el visor en la barra de tareas sin cerrarlo. Sin ningún juego abierto, el botón del menú rápido (mando, teclado o ratón) también lo minimiza y lo vuelve a traer al monitor donde esté el ratón.' }),
     quit: () => ({ l: 'Salir de la aplicación', v: '', d: 'Cierra el visor del todo, también el icono de la bandeja. Las capturas con el atajo dejan de funcionar hasta que lo vuelvas a abrir.' }),
     sgdbkey: () => ({ l: 'Clave de API', v: sgdbKeyLabel(), d: 'Clave gratuita de steamgriddb.com (inicia sesión → Preferencias → API). Pulsa A para escribirla o pegarla con Ctrl+V.' }),
     sgdbauto: () => ({ l: 'Descargar grafismos que falten', v: yn(app.config.sgdbAuto), d: 'Al escanear, busca cada juego por su nombre y descarga la portada, el hero y el logo que falten. Se guardan en la carpeta Grafismos de la biblioteca: la carpeta de capturas del juego no se toca y sus grafismos propios siempre ganan.' }),
@@ -150,7 +151,7 @@
     if (o !== untrack(() => off)) off = o;
   });
 
-  const vars = (t: number) => { const p = pair(t); return Object.entries(variablesCSS(p.h1, p.h2)).map(([k, v]) => `${k}:${v}`).join(';'); };
+  const vars = (s: { h1: number; h2: number }) => Object.entries(variablesCSS(s.h1, s.h2)).map(([k, v]) => `${k}:${v}`).join(';');
   const SEC_ICON: Record<string, string> = { General: 'sliders', Apariencia: 'palette', Mando: 'pad', 'Modo partida': 'chip', 'Frame Gen': 'fg', Conexiones: 'wifi', Biblioteca: 'folder', 'Mi lista': 'list', Nintendo: 'console', 'Acerca de': 'info' };
   const I = (k: string) => ic(SET_ICON[k] ?? SET_ICON.sliders);
   const dark = $derived(app.config.theme === 'dark');
@@ -236,13 +237,13 @@
 </script>
 
 <div class="scrim st-scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeSettings(); }}>
-  <div class="st-wrap" style={vars(sec.t)}>
+  <div class="st-wrap" class:menu={setNav.zone === 'menu'} style={vars(sec)}>
     <div class="glass st-rail">
       <div class="face">
-        <span class="st-mslide" class:f={setNav.zone === 'menu'} style="transform:translateY({app.setSec * 58}px)" aria-hidden="true"></span>
+        <span class="st-mslide" style="transform:translateY({app.setSec * 60}px)" aria-hidden="true"></span>
         <div class="st-mwrap">
           {#each SETTING_SECTIONS as s, k (s.name)}
-            <button type="button" class="st-mrow" class:on={app.setSec === k} style={vars(s.t)} onclick={() => { setSection(k); setNav.zone = 'menu'; }}>
+            <button type="button" class="st-mrow" class:on={app.setSec === k} style={vars(s)} onclick={() => { setSection(k); setNav.zone = 'menu'; }}>
               <span class="st-sq">{@html I(SEC_ICON[s.name] ?? 'sliders')}</span>
               <span class="st-mn">{s.name}</span>
             </button>
@@ -324,21 +325,55 @@
   .st-body { left: 184px; top: 24px; width: 568px; height: 620px; --r: 32px; cursor: default; }
   .st-prev { left: 768px; top: 24px; width: 464px; height: 620px; --r: 32px; cursor: default; }
   .st-rail .face, .st-body .face, .st-prev .face { background: var(--face-hi); color: var(--ink); display: flex; flex-direction: column; position: relative; }
-  .st-rail .face { padding: 14px 10px; }
+  .st-rail .face { padding: 10px 9px; }
   .st-body .face { padding: 20px 22px 0 18px; }
   .st-prev .face { padding: 20px 22px; }
 
-  /* Riel de secciones: deslizador y botones en capas estables para evitar promoción/democión en cada movimiento. */
-  .st-mslide { position: absolute; left: 10px; right: 10px; top: 14px; height: 54px; z-index: 0; border-radius: var(--r-m); background: var(--glass-chip); box-shadow: inset 0 0 0 2px var(--f1); pointer-events: none; will-change: transform; transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-1) var(--e-soft); }
-  .st-mslide.f { box-shadow: var(--ring); }
+  /* Riel compacto de secciones + Cápsula viva: deslizador y botones en capas estables. */
+  .st-mslide {
+    position: absolute; left: 9px; right: 9px; top: 10px; height: 55px; z-index: 0;
+    border-radius: 15px;
+    background: color-mix(in srgb, var(--v1) 14%, var(--glass-chip));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 25%, transparent);
+    pointer-events: none; will-change: transform;
+    transition: transform 250ms var(--e-bounce), background 220ms var(--e-soft), box-shadow 220ms var(--e-soft);
+  }
+  .st-mslide::before {
+    content: ""; position: absolute; left: 5px; top: 50%; width: 4px; height: 22px;
+    transform: translateY(-50%); border-radius: 4px; background: var(--gv);
+    transition: opacity 180ms var(--e-soft);
+  }
+  .st-wrap.menu .st-mslide {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 58%), var(--gf);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .65), 0 10px 22px -7px color-mix(in srgb, var(--f1) 68%, transparent), 0 2px 6px rgba(0, 0, 0, .14);
+  }
+  .st-wrap.menu .st-mslide::before { opacity: 0; }
   .st-mwrap { position: relative; z-index: 1; display: flex; flex-direction: column; transform: translateZ(0); }
-  .st-mrow { position: relative; flex: none; height: 54px; margin-bottom: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; color: var(--ink-2); cursor: pointer; }
-  .st-sq { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--on); background: var(--gv); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 30%, transparent); will-change: transform; transform: scale(1); transition: transform var(--d-2) var(--e-bounce); }
-  .st-sq :global(svg) { width: 18px; height: 18px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .3)); }
-  .st-mrow:not(.on) .st-sq { opacity: .82; }
-  .st-mrow.on .st-sq { transform: scale(1.08); }
+  .st-mrow {
+    position: relative; flex: none; height: 55px; margin-bottom: 5px; padding: 0 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border: 0; border-radius: 15px; background: transparent; font: inherit; color: var(--ink-2); cursor: pointer;
+    transition: color 180ms;
+  }
+  .st-sq {
+    width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center;
+    color: var(--on); background: var(--gv);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 32%, transparent);
+    will-change: transform; transform: scale(1);
+    transition: transform 240ms var(--e-bounce), background 200ms, box-shadow 200ms, opacity 180ms;
+  }
+  .st-sq :global(svg) { width: 17px; height: 17px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
+  .st-mrow:not(.on) .st-sq { opacity: .88; }
+  .st-mrow:not(.on):hover { color: var(--ink); }
+  .st-mrow:not(.on):hover .st-sq { opacity: 1; transform: scale(1.05); }
   .st-mn { font-size: var(--t-xs); font-weight: 800; white-space: nowrap; }
   .st-mrow.on { color: var(--ink); }
+  .st-wrap.menu .st-mrow.on { color: var(--on); text-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+  .st-wrap.menu .st-mrow.on .st-sq {
+    background: rgba(255, 255, 255, .22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+    transform: scale(1.08);
+  }
 
   /* Lista */
   .st-head { display: flex; align-items: baseline; gap: var(--s-2); margin: 0 4px 8px; }

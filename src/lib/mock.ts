@@ -606,6 +606,7 @@ export async function mockBackend(): Promise<Backend> {
     async nextMonitor() { return '1 de 1 · simulado'; },
     async exit() { window.close(); },
     async closeMain() { window.close(); },
+    async minimizeMain() {},
     async launch(id) {
       // En el navegador solo se simula: se anuncia el inicio y la salida se simula con __visorEmit.
       const t = lib.platforms.flatMap((p) => p.titles).find((x) => x.gameId === id);

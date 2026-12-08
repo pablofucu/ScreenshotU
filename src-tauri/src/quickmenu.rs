@@ -127,6 +127,19 @@ fn active_pids(app: &AppHandle) -> Option<Vec<u32>> {
 
 /* ---------------- atajo ---------------- */
 
+/// Pulsacion del disparador sin partida en marcha: trae el visor al monitor del raton o, si ya esta delante,
+/// lo minimiza. `false` = hay partida (le toca al menu). Con Moonlight delante en un cliente no hace nada:
+/// ese caso lo atiende `client` (overlay del PC principal).
+pub fn idle_trigger(app: &AppHandle) -> bool {
+    if active_pids(app).is_some() {
+        return false;
+    }
+    if !(crate::client::moonlight_in_foreground() && crate::client::is_paired(app)) {
+        crate::tray::toggle_main(app);
+    }
+    true
+}
+
 /// Pulsacion de un disparador. Sin partida en marcha no hace nada.
 pub fn trigger_down(app: &AppHandle, src: Src, pads: u8) {
     if active_pids(app).is_none() {

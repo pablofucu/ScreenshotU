@@ -9032,6 +9032,302 @@
           }
         }
       ]
+    },
+    {
+      "key": "USV",
+      "name": "Una sola ventana y minimizar",
+      "goal": "Que el visor solo se abra una vez, se pueda minimizar y el botón del overlay lo traiga donde esté el ratón",
+      "icon": "🪟",
+      "color": 3,
+      "created": "2026-12-07T19:58:11+01:00",
+      "by": "claude",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Núcleo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "USV-1",
+              "title": "Una sola instancia",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T19:58:17+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T20:01:15+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "single.rs: mutex con nombre + evento; la segunda instancia avisa a la primera (que se pone delante en el monitor del raton) y sale. Reinicios propios marcan VISOR_RESTARTING y esperan. cargo check limpio"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T20:01:15+01:00",
+              "result": "single.rs: mutex con nombre + evento; la segunda instancia avisa a la primera (que se pone delante en el monitor del raton) y sale. Reinicios propios marcan VISOR_RESTARTING y esperan. cargo check limpio"
+            },
+            {
+              "id": "USV-2",
+              "title": "Botón del overlay sin juego trae o minimiza",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T20:01:16+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T20:01:16+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "quickmenu::idle_trigger: sin partida el boton del overlay (mando, teclado, raton) minimiza el visor si esta delante o lo trae al monitor del raton (tray::toggle_main). Moonlight en cliente intacto. cargo check limpio"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-07T20:01:16+01:00",
+              "result": "quickmenu::idle_trigger: sin partida el boton del overlay (mando, teclado, raton) minimiza el visor si esta delante o lo trae al monitor del raton (tray::toggle_main). Moonlight en cliente intacto. cargo check limpio"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-07T20:01:16+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz",
+          "icon": "",
+          "steps": [
+            {
+              "id": "USV-3",
+              "title": "Minimizar desde la barra y Ajustes",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T20:01:16+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T20:01:16+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "Boton Minimizar en la barra superior (no tablet) y fila Minimizar en Ajustes > Aplicacion; comando minimize_main"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-07T20:01:16+01:00",
+              "result": "Boton Minimizar en la barra superior (no tablet) y fila Minimizar en Ajustes > Aplicacion; comando minimize_main"
+            },
+            {
+              "id": "USV-4",
+              "title": "Comprobar check y compilación",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-07T20:01:17+01:00",
+                  "by": "claude",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-07T20:01:17+01:00",
+                  "by": "claude",
+                  "kind": "done",
+                  "text": "npm run check 0 errores; cargo check -p visor-capturas sin avisos. Falta probarlo en real"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-07T20:01:17+01:00",
+              "result": "npm run check 0 errores; cargo check -p visor-capturas sin avisos. Falta probarlo en real"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "claude",
+            "at": "2026-12-07T20:01:17+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "RQR",
+      "name": "Rendimiento QuickMenu rediseñado",
+      "goal": "Pasar el mockup de Rendimiento (baldosa y hoja) al QuickMenu real",
+      "icon": "⚡",
+      "color": 4,
+      "created": "2026-12-08T02:15:35+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Datos y estilos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RQR-1",
+              "title": "RAM opcional en PerfState",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-08T02:15:47+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-08T02:16:16+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "PerfState admite ramUsed/ramTotal opcionales (bytes) y el mock los rellena; la interfaz los tratará como opcionales"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-08T02:16:16+01:00",
+              "result": "PerfState admite ramUsed/ramTotal opcionales (bytes) y el mock los rellena; la interfaz los tratará como opcionales"
+            },
+            {
+              "id": "RQR-2",
+              "title": "Estilos de baldosa y hoja en quickmenu.css",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-08T02:16:16+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-08T02:16:50+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Estilos rp-* añadidos al final de quickmenu.css con tokens arc-* y color-mix (sin colores fijos); aún sin usarlos hasta el paso 3"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-08T02:16:50+01:00",
+              "result": "Estilos rp-* añadidos al final de quickmenu.css con tokens arc-* y color-mix (sin colores fijos); aún sin usarlos hasta el paso 3"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-08T02:16:50+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Baldosa y hoja",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RQR-3",
+              "title": "Baldosa de Rendimiento nueva",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-08T02:16:50+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-08T02:18:01+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Baldosa nueva en TilePerf.svelte: FPS generados/base, CPU azul y GPU violeta, barras VRAM y RAM (se ocultan si no hay dato), etiquetas LSFG/HUD/Partida"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-08T02:18:01+01:00",
+              "result": "Baldosa nueva en TilePerf.svelte: FPS generados/base, CPU azul y GPU violeta, barras VRAM y RAM (se ocultan si no hay dato), etiquetas LSFG/HUD/Partida"
+            },
+            {
+              "id": "RQR-4",
+              "title": "Hoja de Rendimiento nueva con controles de HUD y Frame Gen",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-08T02:18:02+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-08T02:18:02+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Hoja nueva en TilePerf.svelte: telemetría a la izquierda y controles de HUD (fijar, densidad, 4 esquinas) y Frame Gen a la derecha, todos data-f con los mismos data-id de antes"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-08T02:18:02+01:00",
+              "result": "Hoja nueva en TilePerf.svelte: telemetría a la izquierda y controles de HUD (fijar, densidad, 4 esquinas) y Frame Gen a la derecha, todos data-f con los mismos data-id de antes"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-08T02:18:02+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RQR-5",
+              "title": "npm run check y revisión en navegador",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-08T02:18:02+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-08T02:18:02+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "npm run check: 0 errores y 0 avisos. No se ha revisado visualmente en navegador"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-08T02:18:02+01:00",
+              "result": "npm run check: 0 errores y 0 avisos. No se ha revisado visualmente en navegador"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-08T02:18:02+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -10318,7 +10614,49 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🪟 Una sola ventana y minimizar: Núcleo",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-07T20:01:16+01:00",
+      "ref": "USV/Núcleo"
+    },
+    {
+      "text": "🪟 Una sola ventana y minimizar: Interfaz",
+      "kind": "fase",
+      "by": "claude",
+      "at": "2026-12-07T20:01:17+01:00",
+      "ref": "USV/Interfaz"
+    },
+    {
+      "text": "⚡ Rendimiento QuickMenu rediseñado: Datos y estilos",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-08T02:16:50+01:00",
+      "ref": "RQR/Datos y estilos"
+    },
+    {
+      "text": "⚡ Rendimiento QuickMenu rediseñado: Baldosa y hoja",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-08T02:18:02+01:00",
+      "ref": "RQR/Baldosa y hoja"
+    },
+    {
+      "text": "⚡ Rendimiento QuickMenu rediseñado: Verificación",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-08T02:18:02+01:00",
+      "ref": "RQR/Verificación"
+    },
+    {
+      "text": "Menú de Ajustes con cápsula viva, espectro 360° y riel compacto",
+      "kind": "nuevo",
+      "by": "ia",
+      "at": "2026-12-08T03:18:34+01:00"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

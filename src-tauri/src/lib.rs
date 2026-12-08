@@ -41,6 +41,7 @@ mod remote_call;
 mod saves;
 mod sgdb;
 mod shots;
+mod single;
 mod snap;
 mod state;
 mod apollo;
@@ -1009,7 +1010,7 @@ fn hotkey_suspend(app: AppHandle, state: State<'_, AppState>, suspend: bool) -> 
 }
 
 /// Lleva la ventana del visor (a pantalla completa si lo estaba) a un monitor.
-fn move_window_to(w: &tauri::WebviewWindow, m: &display::Monitor) {
+pub(crate) fn move_window_to(w: &tauri::WebviewWindow, m: &display::Monitor) {
     let full = w.is_fullscreen().unwrap_or(false);
     if full {
         let _ = w.set_fullscreen(false);
@@ -1058,13 +1059,36 @@ fn close_main(app: AppHandle) {
     tray::close_main(&app);
 }
 
+/// Minimiza "main" a la barra de tareas (boton de la barra superior y Ajustes).
+#[tauri::command]
+fn minimize_main(app: AppHandle) {
+    tray::minimize_main(&app);
+}
+
 /// Modo auxiliar (reiniciar Magpie elevado). Lo llama `main` antes de abrir la aplicacion.
 pub fn helper_main() -> Option<i32> {
     stream::helper_main().or_else(magpie::helper_main).or_else(apollo::helper_main)
 }
 
+/// Visor de prueba: datos aislados junto al ejecutable (`test_data`/`test_library`), `--test` o un ejecutable
+/// con «prueba»/«test» en el nombre.
+pub(crate) fn is_test_env() -> bool {
+    let exe = std::env::current_exe().ok();
+    exe.as_ref()
+        .and_then(|p| p.parent())
+        .map(|d| d.join("test_data").is_dir() || d.join("test_library").is_dir())
+        .unwrap_or(false)
+        || std::env::args().any(|a| a == "--test")
+        || exe
+            .as_ref()
+            .and_then(|e| e.file_name().and_then(|n| n.to_str()).map(|s| s.to_lowercase().contains("prueba") || s.to_lowercase().contains("test")))
+            .unwrap_or(false)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Ya hay un visor abierto: se le ha pedido que se ponga delante y este no arranca.
+    let Some(instance_event) = single::acquire() else { return };
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -1081,7 +1105,10 @@ pub fn run() {
                     // El del menu necesita tambien saber cuando se suelta: mantenerlo fuerza el cierre del juego.
                     if is(&menu) {
                         match event.state() {
-                            ShortcutState::Pressed => quickmenu::trigger_down(app, quickmenu::Src::Key, 0),
+                            ShortcutState::Pressed =>
+                                if !quickmenu::idle_trigger(app) {
+                                    quickmenu::trigger_down(app, quickmenu::Src::Key, 0)
+                                },
                             ShortcutState::Released => quickmenu::trigger_up(app, quickmenu::Src::Key),
                         }
                         return;
@@ -1112,19 +1139,11 @@ pub fn run() {
                 })
                 .build(),
         )
-        .setup(|app| {
+        .setup(move |app| {
             let exe_dir = std::env::current_exe()
                 .ok()
                 .and_then(|p| p.parent().map(|d| d.to_path_buf()));
-            let is_test_env = exe_dir
-                .as_ref()
-                .map(|d| d.join("test_data").is_dir() || d.join("test_library").is_dir())
-                .unwrap_or(false)
-                || std::env::args().any(|a| a == "--test")
-                || std::env::current_exe()
-                    .ok()
-                    .and_then(|e| e.file_name().and_then(|n| n.to_str()).map(|s| s.to_lowercase().contains("prueba") || s.to_lowercase().contains("test")))
-                    .unwrap_or(false);
+            let is_test_env = is_test_env();
 
             let (config_dir, cache_dir) = if let Ok(custom) = std::env::var("VISOR_CONFIG_DIR") {
                 let p = PathBuf::from(custom);
@@ -1331,6 +1350,8 @@ pub fn run() {
             novel::init(app.handle());
             pad::spawn(app.handle().clone());
             mouse::spawn(app.handle().clone());
+            // Abrir el visor otra vez lo trae delante en vez de abrir otro.
+            single::listen(app.handle().clone(), instance_event);
             // El bucle principal atiende el atajo de teclado y las ventanas: a la par del juego aunque el proceso baje.
             quiet::keep_responsive();
             Ok(())
@@ -1539,6 +1560,7 @@ pub fn run() {
             learn_key,
             exit_app,
             close_main,
+            minimize_main,
             texthook::commands::th_status,
             texthook::commands::th_select_thread,
             texthook::commands::th_select_name_thread,

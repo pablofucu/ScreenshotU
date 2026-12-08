@@ -145,6 +145,7 @@ async function tauriBackend(): Promise<Backend> {
     nextMonitor: (dir: number) => invoke<string>('next_monitor', { dir }),
     exit: () => invoke('exit_app'),
     closeMain: () => invoke('close_main'),
+    minimizeMain: () => invoke('minimize_main'),
     learnPad: (on: boolean) => invoke('learn_pad', { on }),
     suspendPc: () => invoke('suspend_pc'),
     pcMac: () => invoke<string | null>('pc_mac'),
