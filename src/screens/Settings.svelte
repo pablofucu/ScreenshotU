@@ -240,7 +240,7 @@
   <div class="st-wrap" class:menu={setNav.zone === 'menu'} style={vars(sec)}>
     <div class="glass st-rail">
       <div class="face">
-        <span class="st-mslide" style="transform:translateY({app.setSec * 60}px)" aria-hidden="true"></span>
+        <span class="st-mslide" style="transform:translateY({app.setSec * 57}px)" aria-hidden="true"></span>
         <div class="st-mwrap">
           {#each SETTING_SECTIONS as s, k (s.name)}
             <button type="button" class="st-mrow" class:on={app.setSec === k} style={vars(s)} onclick={() => { setSection(k); setNav.zone = 'menu'; }}>
@@ -254,7 +254,7 @@
 
     <div class="glass st-body">
       <div class="face">
-        <div class="st-head"><h3>{sec.name}</h3><small>{rows.length} {rows.length === 1 ? 'ajuste' : 'ajustes'}</small></div>
+        <div class="st-head"><span class="st-head-dot"></span><h3>{sec.name}</h3><small>{rows.length} {rows.length === 1 ? 'ajuste' : 'ajustes'}</small></div>
         <div class="st-rows-wrap">
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div class="st-rows" style="height:{VIEW}px" onwheel={wheel} onpointerdown={rowsDown} onclickcapture={rowsClick}>
@@ -309,7 +309,7 @@
     <div class="glass st-prev">
       <div class="face">
         {#if fctl}
-          <SettingPreview id={fctl.id} label={fctl.l} value={fctl.v} desc={fctl.d} ctl={fctl.ctl} />
+          <SettingPreview id={fctl.id} label={fctl.l} value={fctl.v} desc={fctl.d} ctl={fctl.ctl} secName={sec.name} zone={setNav.zone} />
         {/if}
       </div>
     </div>
@@ -325,13 +325,13 @@
   .st-body { left: 184px; top: 24px; width: 568px; height: 620px; --r: 32px; cursor: default; }
   .st-prev { left: 768px; top: 24px; width: 464px; height: 620px; --r: 32px; cursor: default; }
   .st-rail .face, .st-body .face, .st-prev .face { background: var(--face-hi); color: var(--ink); display: flex; flex-direction: column; position: relative; }
-  .st-rail .face { padding: 10px 9px; }
+  .st-rail .face { padding: 16px 9px; }
   .st-body .face { padding: 20px 22px 0 18px; }
   .st-prev .face { padding: 20px 22px; }
 
-  /* Riel compacto de secciones + Cápsula viva: deslizador y botones en capas estables. */
+  /* Riel compacto de secciones + Cápsula viva: 10×53px + 9×4px = 566px dentro de 600px (.face) con aire arriba y abajo. */
   .st-mslide {
-    position: absolute; left: 9px; right: 9px; top: 10px; height: 55px; z-index: 0;
+    position: absolute; left: 9px; right: 9px; top: 16px; height: 53px; z-index: 0;
     border-radius: 15px;
     background: color-mix(in srgb, var(--v1) 14%, var(--glass-chip));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 25%, transparent);
@@ -350,23 +350,24 @@
   .st-wrap.menu .st-mslide::before { opacity: 0; }
   .st-mwrap { position: relative; z-index: 1; display: flex; flex-direction: column; transform: translateZ(0); }
   .st-mrow {
-    position: relative; flex: none; height: 55px; margin-bottom: 5px; padding: 0 4px;
+    position: relative; flex: none; height: 53px; margin-bottom: 4px; padding: 0 4px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 0; border-radius: 15px; background: transparent; font: inherit; color: var(--ink-2); cursor: pointer;
     transition: color 180ms;
   }
+  .st-mrow:last-child { margin-bottom: 0; }
   .st-sq {
-    width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center;
+    width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center;
     color: var(--on); background: var(--gv);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 32%, transparent);
     will-change: transform; transform: scale(1);
     transition: transform 240ms var(--e-bounce), background 200ms, box-shadow 200ms, opacity 180ms;
   }
-  .st-sq :global(svg) { width: 17px; height: 17px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
+  .st-sq :global(svg) { width: 16px; height: 16px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
   .st-mrow:not(.on) .st-sq { opacity: .88; }
   .st-mrow:not(.on):hover { color: var(--ink); }
   .st-mrow:not(.on):hover .st-sq { opacity: 1; transform: scale(1.05); }
-  .st-mn { font-size: var(--t-xs); font-weight: 800; white-space: nowrap; }
+  .st-mn { font-size: var(--t-xs); line-height: 1.1; font-weight: 800; white-space: nowrap; }
   .st-mrow.on { color: var(--ink); }
   .st-wrap.menu .st-mrow.on { color: var(--on); text-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
   .st-wrap.menu .st-mrow.on .st-sq {
@@ -376,19 +377,22 @@
   }
 
   /* Lista */
-  .st-head { display: flex; align-items: baseline; gap: var(--s-2); margin: 0 4px 8px; }
+  .st-head { display: flex; align-items: center; gap: 10px; margin: 0 4px 10px; }
+  .st-head-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gv); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v1) 22%, transparent); flex: none; }
   .st-head h3 { margin: 0; font-size: var(--t-2xl); font-weight: 800; color: var(--ink); }
-  .st-head small { font-size: var(--t-m); font-weight: 700; color: var(--ink-2); }
+  .st-head small { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--ink-2); background: var(--glass-in); padding: 4px 10px; border-radius: 999px; }
   .st-rows-wrap { position: relative; }
   .st-rows { position: relative; overflow: hidden; touch-action: none; margin: -6px -10px 0; padding: 6px 10px 0; box-sizing: content-box; }
   .st-track { position: relative; will-change: transform; transition: transform var(--d-2) var(--e-soft); }
   .st-rwrap { position: absolute; inset: 0; z-index: 1; transform: translateZ(0); }
   .st-grp { position: absolute; left: 6px; right: 6px; height: 36px; display: flex; align-items: center; gap: var(--s-2); padding-top: 6px; box-sizing: border-box; font-size: var(--t-s); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
   .st-grp::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-  .st-rslide { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-radius: var(--r-m); background: var(--glass-chip); pointer-events: none; z-index: 0; will-change: transform; transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-1) var(--e-soft); }
-  .st-rslide.on { background: var(--panel); box-shadow: var(--ring), var(--sh-2); }
-  .st-rslide.on.danger { box-shadow: 0 0 0 3px var(--bad), var(--sh-2); }
-  .st-row { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: var(--s-3); height: 52px; padding: 0 14px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; font-size: var(--t-l); font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
+  .st-rslide { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-radius: var(--r-m); background: color-mix(in srgb, var(--v1) 8%, var(--glass-chip)); pointer-events: none; z-index: 0; will-change: transform; transition: transform var(--d-2) var(--e-bounce), background var(--d-1) var(--e-soft), box-shadow var(--d-1) var(--e-soft); }
+  .st-rslide.on { background: var(--panel); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .72), inset 0 0 0 1.5px color-mix(in srgb, var(--v1) 42%, transparent), 0 10px 22px -8px color-mix(in srgb, var(--v1) 34%, transparent), 0 2px 6px rgba(0, 0, 0, .06); }
+  .st-rslide.on::before { content: ''; position: absolute; left: 4px; top: 11px; bottom: 11px; width: 4px; border-radius: 4px; background: var(--gv); }
+  .st-rslide.on.danger { box-shadow: inset 0 0 0 2px var(--bad), 0 8px 20px -8px rgba(232, 56, 79, .45); }
+  .st-rslide.on.danger::before { background: var(--bad); }
+  .st-row { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: var(--s-3); height: 52px; padding: 0 14px 0 16px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; font-size: var(--t-l); font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
   .si { flex: none; display: grid; color: var(--ink-3); transition: color var(--d-1); }
   .si :global(svg) { width: var(--i-m); height: var(--i-m); }
   .st-row.f .si { color: var(--f1); }

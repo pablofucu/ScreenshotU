@@ -141,16 +141,69 @@ export function controlOf(id: string, v: string, arrows: boolean): Control {
 /** Cómo es la vista previa del panel derecho. */
 export type PreviewKind =
   | 'theme' | 'achcard' | 'titles' | 'shots' | 'coll'
-  | 'pad' | 'keys' | 'mouse' | 'audio' | 'monitor' | 'goal' | 'plain';
+  | 'pad' | 'keys' | 'mouse' | 'audio' | 'monitor' | 'goal'
+  | 'sound' | 'fullscreen' | 'oncursor' | 'sgdb'
+  | 'qm_hold' | 'qm_pause' | 'peek' | 'rumble' | 'caponly' | 'magpie'
+  | 'gm_main' | 'gm_wall' | 'gm_prio' | 'gm_relaunch' | 'gm_win' | 'gm_app'
+  | 'fg_gpu' | 'fg_mon' | 'fg_ls' | 'fg_opti'
+  | 'conn_net' | 'conn_dev' | 'conn_pair' | 'conn_cursor'
+  | 'lib_tree' | 'lib_hidden' | 'lib_saves' | 'lib_backup' | 'lib_input' | 'anki'
+  | 'stalled' | 'autoplay' | 'nt_acc' | 'nt_min' | 'nt_album'
+  | 'about_upd' | 'about_tray'
+  | 'plain';
 const PREVIEW: Record<string, PreviewKind> = {
+  // General
+  sound: 'sound', fullscreen: 'fullscreen', monitor: 'monitor', oncursor: 'oncursor',
+  audioout: 'audio', audiocombo: 'pad', audiohotkey: 'keys',
+  // Apariencia
   theme: 'theme', achcardvariant: 'achcard', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',
-  combo: 'pad', audiocombo: 'pad', qmpad: 'pad',
-  hotkey: 'keys', audiohotkey: 'keys', qmkey: 'keys', rechotkey: 'keys',
-  mouse: 'mouse', qmmouse: 'mouse',
-  audioout: 'audio', monitor: 'monitor',
+  sgdbkey: 'sgdb', sgdbauto: 'sgdb', sgdbnow: 'sgdb', sgdbgame: 'sgdb',
+  // Mando
+  combo: 'pad', mouse: 'mouse', hotkey: 'keys',
+  qmkey: 'keys', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'qm_hold', qmpause: 'qm_pause',
+  capsound: 'sound', cappeek: 'peek', caprumble: 'rumble', caponly: 'caponly',
+  magpieexe: 'magpie', magpie: 'magpie',
+  // Modo partida
+  gmenabled: 'gm_main', gmwallpaper: 'gm_wall', gmboost: 'gm_prio', gmrelaunch: 'gm_relaunch',
+  gmwinmode: 'gm_win', gmwinquiet: 'gm_win', gmrefresh: 'gm_win',
+  // Frame Gen
+  fg_gpu: 'fg_gpu', fg_hags: 'fg_gpu',
+  fg_monitor: 'fg_mon', fg_limiter: 'fg_mon',
+  fg_lsexe: 'fg_ls', fg_lstask: 'fg_ls', fg_lsrestore: 'fg_ls',
+  fg_optipkg: 'fg_opti', fg_optipatcher: 'fg_opti', fg_opticompat: 'fg_opti', fg_optiremove: 'fg_opti', fg_refresh: 'fg_opti',
+  // Conexiones
+  connname: 'conn_net', connon: 'conn_net', connport: 'conn_net', connaddrs: 'conn_net',
+  connapp: 'conn_net', conncreds: 'conn_net', conncredsclear: 'conn_net',
+  conndev: 'conn_dev', connrename: 'conn_dev', connrevoke: 'conn_dev',
+  connadd: 'conn_pair', conncursor: 'conn_cursor',
+  pcuse: 'conn_dev', pcmode: 'conn_dev', pcmoon: 'conn_dev', pcwake: 'conn_dev', pcunpair: 'conn_dev',
+  // Biblioteca
+  root: 'lib_tree', addgame: 'lib_tree',
+  hidden: 'lib_hidden', showhidden: 'lib_hidden',
+  savesauto: 'lib_saves', ludusavi: 'lib_saves',
+  inputmouse: 'lib_input', inputkeys: 'lib_input',
+  backup: 'lib_backup', backupmedia: 'lib_backup', restore: 'lib_backup', autobackup: 'lib_backup',
   goalvn: 'goal', goaljvn: 'goal', goalpc: 'goal', goalswitch: 'goal',
+  dskey: 'anki', dsmodel: 'anki',
+  ankiurl: 'anki', ankitest: 'anki', ankiauto: 'anki', ankiexe: 'anki',
+  ankideck: 'anki', ankicreate: 'anki', ankimodel: 'anki', ankistyle: 'anki',
+  phrasesreview: 'anki',
+  // Mi lista
+  liststalled: 'stalled', liststalleddays: 'stalled', liststalledact: 'stalled',
+  listautoplay: 'autoplay',
+  // Nintendo
+  ntaccount: 'nt_acc', ntimport: 'nt_acc', ntmin: 'nt_min',
+  ntalbum: 'nt_album', ntalbumkey: 'nt_album', ntalbumauto: 'nt_album', ntalbumnow: 'nt_album',
+  // Acerca de
+  update: 'about_upd', minimize: 'about_upd', quit: 'about_upd',
+  bgtray: 'about_tray', bgstart: 'about_tray',
+  tabpc: 'conn_net', tabstate: 'conn_net', tabdisc: 'conn_net',
 };
-export const previewOf = (id: string): PreviewKind => PREVIEW[id] ?? 'plain';
+export const previewOf = (id: string): PreviewKind => {
+  if (id.startsWith('gmapp:')) return 'gm_app';
+  if (id.startsWith('map_')) return 'anki';
+  return PREVIEW[id] ?? 'plain';
+};
 
 /** Botones de un atajo del mando («start+rb» → ['start', 'rb']); vacío si está desactivado. */
 export const comboButtons = (id: string): string[] => (!id || id === 'off' ? [] : id.split('+').filter(Boolean));

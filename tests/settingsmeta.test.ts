@@ -83,6 +83,13 @@ test('vistas previas y atajos', () => {
   assert.equal(previewOf('achcardvariant'), 'achcard');
   assert.equal(previewOf('audiocombo'), 'pad');
   assert.equal(previewOf('rescan'), 'plain');
+  assert.equal(previewOf('sound'), 'sound');
+  assert.equal(previewOf('fullscreen'), 'fullscreen');
+  assert.equal(previewOf('caprumble'), 'rumble');
+  assert.equal(previewOf('gmapp:chrome'), 'gm_app');
+  assert.equal(previewOf('map_word'), 'anki');
+  assert.equal(previewOf('ntmin'), 'nt_min');
+  assert.equal(previewOf('bgtray'), 'about_tray');
   assert.deepEqual(comboButtons('start+rb'), ['start', 'rb']);
   assert.deepEqual(comboButtons('off'), []);
   assert.deepEqual(hotkeyKeys('Ctrl+Shift+S'), ['Ctrl', 'Shift', 'S']);

@@ -1,12 +1,12 @@
 <script lang="ts">
   /** Mando dibujado con los botones de un atajo encendidos (ids de `visor_core::capture::PAD_BUTTONS`). */
-  let { buttons }: { buttons: string[] } = $props();
+  let { buttons, rumble = false }: { buttons: string[]; rumble?: boolean } = $props();
   const on = $derived(new Set(buttons));
   const face: Array<[string, number, number, string]> = [['y', 284, 74, 'Y'], ['b', 306, 96, 'B'], ['x', 262, 96, 'X'], ['a', 284, 118, 'A']];
   const dpad: Array<[string, string]> = [['up', 'M139 120h12v14h-12z'], ['down', 'M139 146h12v14h-12z'], ['left', 'M125 134h14v12h-14z'], ['right', 'M151 134h14v12h-14z']];
 </script>
 
-<svg class="pad" viewBox="-8 0 376 226" aria-hidden="true">
+<svg class="pad" class:rumble viewBox="-8 0 376 226" aria-hidden="true">
   <!-- Gatillos y botones superiores -->
   <rect class="k" class:on={on.has('lt')} x="56" y="6" width="66" height="18" rx="8" /><text class:on={on.has('lt')} x="89" y="19">LT</text>
   <rect class="k" class:on={on.has('rt')} x="238" y="6" width="66" height="18" rx="8" /><text class:on={on.has('rt')} x="271" y="19">RT</text>
@@ -31,10 +31,15 @@
   {#each face as [id, cx, cy, t] (id)}
     <circle class="k f-{id}" class:on={on.has(id)} {cx} {cy} r="11" /><text class:on={on.has(id)} x={cx} y={cy + 4}>{t}</text>
   {/each}
+  {#if rumble}
+    <path class="rwave" d="M18 110c-10 18-10 38 0 56M8 102c-14 22-14 48 0 72M342 110c10 18 10 38 0 56M352 102c14 22 14 48 0 72" />
+  {/if}
 </svg>
 
 <style>
   .pad { width: 100%; height: 100%; overflow: visible; }
+  .pad.rumble { animation: shake .22s linear infinite; }
+  .rwave { fill: none; stroke: var(--v1); stroke-width: 4; stroke-linecap: round; animation: rpulse .8s var(--e-soft) infinite alternate; }
   .body { fill: var(--panel); stroke: var(--line-2); stroke-width: 2.5; }
   .cap { fill: var(--line); }
   .k { fill: var(--glass-in); stroke: var(--line-2); stroke-width: 2; transition: fill var(--d-2) var(--e-soft); }
@@ -49,4 +54,7 @@
   text.lbl { fill: var(--ink-3); font-size: 11px; }
   text.lbl.on { fill: var(--f1); font-size: 13px; }
   @keyframes glow { 50% { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--v1) 40%, transparent)); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2.5px); } 75% { transform: translateX(2.5px); } }
+  @keyframes rpulse { from { opacity: .45; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .pad.rumble, .rwave { animation: none; } }
 </style>
