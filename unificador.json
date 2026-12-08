@@ -10614,49 +10614,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "🪟 Una sola ventana y minimizar: Núcleo",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-07T20:01:16+01:00",
-      "ref": "USV/Núcleo"
-    },
-    {
-      "text": "🪟 Una sola ventana y minimizar: Interfaz",
-      "kind": "fase",
-      "by": "claude",
-      "at": "2026-12-07T20:01:17+01:00",
-      "ref": "USV/Interfaz"
-    },
-    {
-      "text": "⚡ Rendimiento QuickMenu rediseñado: Datos y estilos",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-08T02:16:50+01:00",
-      "ref": "RQR/Datos y estilos"
-    },
-    {
-      "text": "⚡ Rendimiento QuickMenu rediseñado: Baldosa y hoja",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-08T02:18:02+01:00",
-      "ref": "RQR/Baldosa y hoja"
-    },
-    {
-      "text": "⚡ Rendimiento QuickMenu rediseñado: Verificación",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-08T02:18:02+01:00",
-      "ref": "RQR/Verificación"
-    },
-    {
-      "text": "Menú de Ajustes con cápsula viva, espectro 360° y riel compacto",
-      "kind": "nuevo",
-      "by": "ia",
-      "at": "2026-12-08T03:18:34+01:00"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -11441,6 +11399,56 @@
       ],
       "sha": "9668ae24bc666f4db5deb4ad504507f4ba89329f",
       "tag": "v2.17.0"
+    },
+    {
+      "version": "2.18.0",
+      "at": "2026-12-08T03:18:48+01:00",
+      "by": "ia",
+      "news": [
+        {
+          "text": "🪟 Una sola ventana y minimizar: Núcleo",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-07T20:01:16+01:00",
+          "ref": "USV/Núcleo"
+        },
+        {
+          "text": "🪟 Una sola ventana y minimizar: Interfaz",
+          "kind": "fase",
+          "by": "claude",
+          "at": "2026-12-07T20:01:17+01:00",
+          "ref": "USV/Interfaz"
+        },
+        {
+          "text": "⚡ Rendimiento QuickMenu rediseñado: Datos y estilos",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-08T02:16:50+01:00",
+          "ref": "RQR/Datos y estilos"
+        },
+        {
+          "text": "⚡ Rendimiento QuickMenu rediseñado: Baldosa y hoja",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-08T02:18:02+01:00",
+          "ref": "RQR/Baldosa y hoja"
+        },
+        {
+          "text": "⚡ Rendimiento QuickMenu rediseñado: Verificación",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-08T02:18:02+01:00",
+          "ref": "RQR/Verificación"
+        },
+        {
+          "text": "Menú de Ajustes con cápsula viva, espectro 360° y riel compacto",
+          "kind": "nuevo",
+          "by": "ia",
+          "at": "2026-12-08T03:18:34+01:00"
+        }
+      ],
+      "sha": "0b8cb794bd7e8013029742b3aa2fd0223a6ee373",
+      "tag": "v2.18.0"
     }
   ]
 }
