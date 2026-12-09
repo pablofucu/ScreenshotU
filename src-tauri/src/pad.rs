@@ -4,6 +4,30 @@
 //! XInput no es exclusivo: el juego sigue recibiendo el mando igual; aqui solo se lee (y se vibra un instante).
 use tauri::AppHandle;
 
+/// Estado del mando XInput para la ventana principal (evita depender de `navigator.getGamepads()` en WebView2,
+/// que puede dejar de detectar el mando al despertar o al traer la ventana delante desde segundo plano).
+#[derive(Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MainPad {
+    pub connected: bool,
+    pub focused: bool,
+    pub buttons: u32,
+    pub lx: f32,
+    pub ly: f32,
+    pub rx: f32,
+    pub ry: f32,
+}
+
+#[cfg(windows)]
+fn norm_axis(v: i32) -> f32 {
+    let f = (v as f32 / 32767.0).clamp(-1.0, 1.0);
+    if f.abs() < 0.08 {
+        0.0
+    } else {
+        (f * 100.0).round() / 100.0
+    }
+}
+
 /// Estado del aprendizaje de combinacion que se manda a la interfaz.
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -467,6 +491,9 @@ pub fn spawn(app: AppHandle) {
         let mut last_sent: Option<(u32, bool)> = None;
         let mut connected = [true; 4];
         let mut last_rescan = Instant::now();
+        let mut main_was_focused = false;
+        let mut main_ignore: Option<u32> = None;
+        let mut last_main: Option<MainPad> = None;
         loop {
             std::thread::sleep(Duration::from_millis(12));
             let st = app.state::<crate::state::AppState>();
@@ -474,17 +501,25 @@ pub fn spawn(app: AppHandle) {
             let mask = st.combo_mask.load(Ordering::Relaxed);
             let audio_mask = st.audio_mask.load(Ordering::Relaxed);
             let menu_mask = st.overlay_mask.load(Ordering::Relaxed);
+            let main_focused = !learning && crate::platform::own_window_focused() && !quickmenu::is_open();
             dualsense::WANT.store(learning || (mask | audio_mask | menu_mask) & XI_MUTE != 0, Ordering::Relaxed);
             if learning != was_learning {
                 was_learning = learning;
                 learner.reset();
                 last_sent = None;
             }
-            if mask == 0 && audio_mask == 0 && menu_mask == 0 && !learning {
-                // Sin combinacion no hace falta consultar el mando.
+            if mask == 0 && audio_mask == 0 && menu_mask == 0 && !learning && !main_focused {
+                // Sin combinacion ni ventana propia delante no hace falta consultar el mando.
                 det.mask = 0;
                 audio_det.mask = 0;
                 menu_det.mask = 0;
+                if main_was_focused {
+                    main_was_focused = false;
+                    main_ignore = None;
+                    let mp = MainPad { connected: false, focused: false, buttons: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0 };
+                    let _ = app.emit_to("main", "main-pad", &mp);
+                    last_main = Some(mp);
+                }
                 std::thread::sleep(Duration::from_millis(250));
                 continue;
             }
@@ -498,17 +533,41 @@ pub fn spawn(app: AppHandle) {
             let mut buttons = 0u32;
             // Mandos que tienen pulsado algo de la combinacion (para vibrar solo el que captura).
             let mut pressing = 0u8;
+            let mut lx = 0f32;
+            let mut ly = 0f32;
+            let mut rx = 0f32;
+            let mut ry = 0f32;
+            let mut best_l = 0f32;
+            let mut best_r = 0f32;
             for (i, c) in connected.iter_mut().enumerate() {
                 if !*c && !rescan {
                     continue;
                 }
-                match reader.read(i as u32) {
-                    Some((b, lt, rt)) => {
+                match reader.read_all(i as u32) {
+                    Some(s) => {
                         *c = true;
-                        let m = pad_mask(b, lt, rt);
+                        let m = pad_mask(s[0] as u16, s[1] as u8, s[2] as u8);
                         buttons |= m;
                         if m & (mask | audio_mask | menu_mask) != 0 {
                             pressing |= 1 << i;
+                        }
+                        if main_focused {
+                            let ax_lx = norm_axis(s[3]);
+                            let ax_ly = norm_axis(-s[4]);
+                            let ml = ax_lx * ax_lx + ax_ly * ax_ly;
+                            if ml > best_l {
+                                best_l = ml;
+                                lx = ax_lx;
+                                ly = ax_ly;
+                            }
+                            let ax_rx = norm_axis(s[5]);
+                            let ax_ry = norm_axis(-s[6]);
+                            let mr = ax_rx * ax_rx + ax_ry * ax_ry;
+                            if mr > best_r {
+                                best_r = mr;
+                                rx = ax_rx;
+                                ry = ax_ry;
+                            }
                         }
                     }
                     None => *c = false,
@@ -518,6 +577,28 @@ pub fn spawn(app: AppHandle) {
                 buttons |= XI_MUTE;
             }
             let any = connected.iter().any(|c| *c);
+
+            if main_focused {
+                if !main_was_focused {
+                    main_ignore = Some(buttons);
+                }
+                let held = *main_ignore.get_or_insert(buttons) & buttons;
+                main_ignore = Some(held);
+                let eff = buttons & !held;
+                let mp = MainPad { connected: any, focused: true, buttons: eff, lx, ly, rx, ry };
+                if last_main.as_ref() != Some(&mp) {
+                    let _ = app.emit_to("main", "main-pad", &mp);
+                    last_main = Some(mp);
+                }
+            } else {
+                main_ignore = None;
+                if main_was_focused {
+                    let mp = MainPad { connected: any, focused: false, buttons: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0 };
+                    let _ = app.emit_to("main", "main-pad", &mp);
+                    last_main = Some(mp);
+                }
+            }
+            main_was_focused = main_focused;
 
             if learning {
                 det.mask = 0;

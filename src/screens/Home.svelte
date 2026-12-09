@@ -10,6 +10,7 @@
   import RecentCard from '../components/RecentCard.svelte';
   import ReadCard from '../components/ReadCard.svelte';
   import WeekNew from '../components/WeekNew.svelte';
+  import AmbWash from '../components/AmbWash.svelte';
 
   const DOCK = [
     { n: 'Buscar', ic: ICON.search, c: 0 },
@@ -99,7 +100,7 @@
   });
 </script>
 
-<div class="ambwash" style={homeWash}></div>
+<AmbWash style={homeWash} />
 <TopBar crumbs={['Inicio']} pad />
 
 {#if !app.config.root}
@@ -139,6 +140,7 @@
       data-act="plat:{i}"
       style="left:{x}px;top:{geo.catTop}px;width:{geo.catS}px;height:{geo.catS}px;--acc:{a.c};--accv:{accv(a)};--pc:{RAINBOW[rbIdx].c};--pg:{pf.g1};--pf:{pf.c};--g1:{pf.g1};--g2:{pf.g2};--f1:{pf.c};--f2:{pf.c2}"
     >
+      <span class="plat-glow" aria-hidden="true"></span>
       <div class="face">{@html ICON[p.icon] ?? ICON.pc}</div>
     </div>
     <div class="plabel" class:on={app.focus === 'plat' + i} style="left:{x - 8}px;top:280px;width:{geo.catS + 16}px;--pc:{RAINBOW[rbIdx].c};--pf:{pf.c}">
@@ -162,6 +164,7 @@
       data-act="space:{sp.id}"
       style="left:{x}px;top:{SP_TOP}px;width:{SP_S}px;height:{SP_S}px;--acc:{a.c};--accv:{accv(a)};--pc:{RAINBOW[rbIdx].c};--pg:{pf.g1};--pf:{pf.c};--g1:{pf.g1};--g2:{pf.g2};--f1:{pf.c};--f2:{pf.c2}"
     >
+      <span class="plat-glow" aria-hidden="true"></span>
       <div class="face">{@html sp.ic}</div>
     </div>
     <div class="plabel sp-lbl" class:on={app.focus === 'space' + si} style="left:{x - 6}px;top:280px;width:{SP_S + 12}px;--pc:{RAINBOW[rbIdx].c};--pf:{pf.c}">

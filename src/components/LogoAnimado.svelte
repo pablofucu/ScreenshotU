@@ -55,16 +55,16 @@
 <style>
   .logo { position: absolute; left: 17px; top: 7px; width: 70px; height: 70px; overflow: visible; pointer-events: none; }
   .logo * { transform-box: fill-box; transform-origin: center; }
-  .tile { animation: lg-tile .5s cubic-bezier(.34, 1.56, .64, 1) both; }
-  .flash { opacity: 0; animation: lg-flash .5s ease-out 1.05s both; }
+  .tile { animation: lg-tile .5s cubic-bezier(.34, 1.56, .64, 1) backwards; }
+  .flash { opacity: 0; animation: lg-flash .5s ease-out 1.05s; }
   /* Cada esquina entra desde su diagonal (--dx/--dy, en unidades del viewBox) y, al final, se cierra un poco: el «clic» del enfoque. */
-  .c { --dx: -1; --dy: -1; animation: lg-corner .55s cubic-bezier(.22, 1.3, .36, 1) both, lg-snap .3s ease-in-out 1.05s; }
+  .c { --dx: -1; --dy: -1; animation: lg-corner .55s cubic-bezier(.22, 1.3, .36, 1) backwards, lg-snap .3s ease-in-out 1.05s; }
   .c1 { animation-delay: .22s, 1.05s; }
   .c2 { --dx: 1; animation-delay: .3s, 1.05s; }
   .c3 { --dx: 1; --dy: 1; animation-delay: .38s, 1.05s; }
   .c4 { --dy: 1; animation-delay: .46s, 1.05s; }
-  .pad { animation: lg-pad .55s cubic-bezier(.34, 1.56, .64, 1) .62s both; }
-  .b { animation: lg-pop .45s cubic-bezier(.34, 1.8, .64, 1) both; }
+  .pad { animation: lg-pad .55s cubic-bezier(.34, 1.56, .64, 1) .62s backwards; }
+  .b { animation: lg-pop .45s cubic-bezier(.34, 1.8, .64, 1) backwards; }
   .b1 { animation-delay: .78s; }
   .b2 { animation-delay: .86s; }
   @keyframes lg-tile { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }

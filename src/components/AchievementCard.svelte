@@ -28,8 +28,21 @@
   const variant = $derived(app.config.achievementsCardVariant ?? summary?.variant ?? 1);
   const total = $derived(summary?.total ?? 0);
   const unlocked = $derived(summary?.unlocked ?? 0);
-  const pct = $derived(summary?.percentage ?? 0);
+  const pct = $derived(summary?.pct ?? (total > 0 ? Math.round((unlocked / total) * 100) : 0));
   const last = $derived(summary?.lastUnlocked ?? null);
+  const weekBars = $derived(summary?.weekUnlocked ?? [0, 0, 0, 0, 0, 0, 0]);
+  const rarityCommon = $derived(summary?.rarityCounts?.[0] ?? 0);
+  const rarityRare = $derived(summary?.rarityCounts?.[1] ?? 0);
+  const rarityUltra = $derived(summary?.rarityCounts?.[2] ?? 0);
+  const weekDayLabels = $derived.by(() => {
+    const names = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+    const today = new Date();
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() - (6 - i));
+      return names[d.getDay()];
+    });
+  });
 
   const rank = $derived(getRankTier(pct));
 
@@ -263,11 +276,11 @@
         <div class="wkb">
           <div class="r">
             <span>Esta semana</span>
-            <b>+{summary.weekDistribution.reduce((a, b) => a + b, 0)}</b>
+            <b>+{weekBars.reduce((a, b) => a + b, 0)}</b>
           </div>
           <div class="bars">
-            {#each summary.weekDistribution as v, i}
-              {@const label = ['V', 'S', 'D', 'L', 'M', 'X', 'J'][i]}
+            {#each weekBars as v, i}
+              {@const label = weekDayLabels[i]}
               <span>
                 <i class:z={!v} style="height:{v ? Math.min(26, v * 8 + 4) : 3}px"></i>
                 <small>{label}</small>
@@ -279,9 +292,9 @@
     {:else if variant === 8}
       <!-- VARIANTE 8: Por rareza -->
       {@const seg = total > 0 ? 24 / total : 0}
-      {@const cLen = summary.rarityCommon * seg}
-      {@const rLen = summary.rarityRare * seg}
-      {@const uLen = summary.rarityUltra * seg}
+      {@const cLen = rarityCommon * seg}
+      {@const rLen = rarityRare * seg}
+      {@const uLen = rarityUltra * seg}
       <div class="fc v8">
         <div class="blurc" style={blur ? `background-image:url(${blur})` : ''}></div>
         <div class="lab">
@@ -320,9 +333,9 @@
           </div>
         </div>
         <div class="lg">
-          <div><i style="background:var(--rar-4)"></i>Comunes<b>{summary.rarityCommon}</b></div>
-          <div><i style="background:var(--rar-2)"></i>Raros<b>{summary.rarityRare}</b></div>
-          <div><i style="background:var(--rar-1)"></i>Ultra raros<b>{summary.rarityUltra}</b></div>
+          <div><i style="background:var(--rar-4)"></i>Comunes<b>{rarityCommon}</b></div>
+          <div><i style="background:var(--rar-2)"></i>Raros<b>{rarityRare}</b></div>
+          <div><i style="background:var(--rar-1)"></i>Ultra raros<b>{rarityUltra}</b></div>
         </div>
       </div>
     {/if}

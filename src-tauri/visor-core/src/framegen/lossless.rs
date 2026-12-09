@@ -78,7 +78,7 @@ pub fn parse_appmanifest_installdir(acf: &str) -> Option<String> {
 }
 
 /// Parsea una linea simple `"clave" "valor"` de VDF/ACF (soporta `\\` y `\"` escapados).
-fn parse_vdf_kv(line: &str) -> Option<(String, String)> {
+pub(crate) fn parse_vdf_kv(line: &str) -> Option<(String, String)> {
     let mut parts = Vec::with_capacity(2);
     let mut chars = line.chars().peekable();
     while let Some(c) = chars.next() {

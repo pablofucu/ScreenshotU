@@ -1365,7 +1365,9 @@ export async function refreshAchievementsOverview() {
   // El resumen pide en segundo plano la rareza que falta; al llegar se relee si la vitrina sigue abierta.
   if (!achOvRarityHook) {
     achOvRarityHook = true;
-    onRarityUpdated(() => { if (app.view === 'achievements') void refreshAchievementsOverview(); });
+    onRarityUpdated(() => {
+      if (app.view === 'achievements' || app.view === 'home') void refreshAchievementsOverview();
+    });
   }
   const seq = ++achOvSeq;
   app.achOverviewLoading = true;
@@ -2469,6 +2471,8 @@ function onBackendEvent(e: BackendEvent) {
     app.audioOutputs = e.outputs;
   } else if (e.type === 'learn-pad') {
     onLearnPad(e.combo, e.connected, e.done);
+  } else if (e.type === 'main-pad') {
+    onMainPad(e);
   } else if (e.type === 'learn-key') {
     onLearnKey(e.key);
   } else if (e.type === 'game-started') {
@@ -2987,6 +2991,20 @@ const PAD_KEYS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'u
 
 /** Histéresis de gatillos LT / RT para evitar pulsaciones fantasma por desgaste mecánico. */
 const triggerState = { lt: false, rt: false };
+/** Estado XInput enviado desde Rust (`pad.rs`) para que el mando funcione sin depender de WebView2. */
+const rustPad = { connected: false, focused: false, buttons: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
+const isXInputId = (id: string) => /xinput/i.test(id);
+
+function onMainPad(e: { connected: boolean; focused: boolean; buttons: number; lx: number; ly: number; rx: number; ry: number }) {
+  rustPad.connected = e.connected;
+  rustPad.focused = e.focused;
+  rustPad.buttons = e.buttons;
+  rustPad.lx = e.lx;
+  rustPad.ly = e.ly;
+  rustPad.rx = e.rx;
+  rustPad.ry = e.ry;
+  if (e.connected && !app.padConnected) app.padConnected = true;
+}
 
 /** Estado combinado de todos los mandos conectados: vale cualquiera, aunque se desconecte uno o entre otro. */
 function padState(pads: Gamepad[]): Record<string, boolean> {
@@ -3026,6 +3044,24 @@ function padState(pads: Gamepad[]): Record<string, boolean> {
     };
     for (const k of PAD_KEYS) st[k] = st[k] || s[k];
   }
+  if (rustPad.connected && rustPad.focused) {
+    const b = rustPad.buttons;
+    const stickUp = !inViewerZoom && rustPad.ly < -0.55;
+    const stickDown = !inViewerZoom && rustPad.ly > 0.55;
+    const stickLeft = !inViewerZoom && rustPad.lx < -0.55;
+    const stickRight = !inViewerZoom && rustPad.lx > 0.55;
+    const s: Record<string, boolean> = {
+      a: (b & 0x1000) !== 0, b: (b & 0x2000) !== 0, x: (b & 0x4000) !== 0, y: (b & 0x8000) !== 0,
+      lb: (b & 0x0100) !== 0, rb: (b & 0x0200) !== 0,
+      lt: (b & 0x10000) !== 0, rt: (b & 0x20000) !== 0,
+      view: (b & 0x0020) !== 0, menu: (b & 0x0010) !== 0,
+      up: (b & 0x0001) !== 0 || stickUp,
+      down: (b & 0x0002) !== 0 || stickDown,
+      left: (b & 0x0004) !== 0 || stickLeft,
+      right: (b & 0x0008) !== 0 || stickRight,
+    };
+    for (const k of PAD_KEYS) st[k] = st[k] || s[k];
+  }
   return st;
 }
 
@@ -3035,6 +3071,10 @@ function leftStick(pads: Gamepad[]): { x: number; y: number } {
   for (const p of pads) {
     const x = p.axes?.[0] ?? 0;
     const y = p.axes?.[1] ?? 0;
+    if (x * x + y * y > vx * vx + vy * vy) { vx = x; vy = y; }
+  }
+  if (rustPad.connected && rustPad.focused) {
+    const x = rustPad.lx, y = rustPad.ly;
     if (x * x + y * y > vx * vx + vy * vy) { vx = x; vy = y; }
   }
   const mag = Math.hypot(vx, vy);
@@ -3051,6 +3091,9 @@ function rightStickY(pads: Gamepad[]): number {
     const a = p.axes?.[3] ?? 0;
     if (Math.abs(a) > Math.abs(v)) v = a;
   }
+  if (rustPad.connected && rustPad.focused && Math.abs(rustPad.ry) > Math.abs(v)) {
+    v = rustPad.ry;
+  }
   const DEAD = 0.25;
   return Math.abs(v) < DEAD ? 0 : Math.sign(v) * ((Math.abs(v) - DEAD) / (1 - DEAD));
 }
@@ -3063,7 +3106,9 @@ function poll(t: number) {
   lastPoll = t;
   // Se programa el siguiente fotograma antes de nada: un error en un comando no debe parar el mando para siempre.
   // Sin foco (con el juego delante, por ejemplo) no se atiende el mando: basta con mirar cuatro veces por segundo.
-  if (typeof document === 'undefined' || document.hasFocus()) requestAnimationFrame(poll);
+  const docFocused = typeof document === 'undefined' || document.hasFocus();
+  const hasFocus = docFocused || rustPad.focused;
+  if (hasFocus) requestAnimationFrame(poll);
   else setTimeout(() => requestAnimationFrame(poll), 250);
   let pads: Gamepad[] = [];
   try {
@@ -3071,13 +3116,13 @@ function poll(t: number) {
     if (raw) {
       for (let i = 0; i < raw.length; i++) {
         const g = raw[i];
-        if (g && g.connected) pads.push(g);
+        if (g && g.connected && !(rustPad.connected && isXInputId(g.id))) pads.push(g);
       }
     }
   } catch { pads = []; }
-  const hasPad = pads.length > 0;
+  const hasPad = pads.length > 0 || rustPad.connected;
   if (app.padConnected !== hasPad) app.padConnected = hasPad;
-  if (!hasPad || (typeof document !== 'undefined' && !document.hasFocus())) {
+  if (!hasPad || !hasFocus) {
     // Sin mandos o sin foco en la ventana se olvida lo pulsado: no se ejecutan comandos en segundo plano.
     for (const k in held) delete held[k];
     triggerState.lt = false;

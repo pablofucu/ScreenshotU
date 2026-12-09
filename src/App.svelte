@@ -74,16 +74,16 @@
   const bg = buildBackground();
   let error = $state('');
 
-  let curAtmos: { h1: number; h2: number } | null = null;
-  let atmosRaf = 0;
-  // Al cambiar de pantalla el color del fondo se degrada en 240 ms (saltar de golpe se veía como un destello).
   let atmosKey = -1;
 
-  // Los acentos de la interfaz (--g1..--on) se aplican de una vez en #stage (reescribir 13 variables heredadas
-  // en #stage a 60 fps durante 700 ms forzaba a repintar textos, iconos y cristales en 4K en cada fotograma).
-  // El fundido suave de color corre solo en .bg (--b1..--b3), que no contiene textos ni menús.
+  // Los acentos de la interfaz (--g1..--on) se aplican una vez en #stage y las hojas que cambian de color usan
+  // transición CSS; las manchas del fondo (.bg-blobs) cruzan opacidad entre dos búferes en GPU sin rAF ni repintados 4K.
   let atmosCss = $state('');
-  let bgAtmosCss = $state('');
+  let ghostCss = $state('');
+  let blobBufs = $state<[string, string]>(['', '']);
+  let blobActive = $state<0 | 1>(0);
+  let blobDur = $state(700);
+  let lastBgKey = '';
   function applyUiAtmos(h1: number, h2: number) {
     const vars = variablesCSS(h1, h2);
     atmosCss = Object.entries(vars)
@@ -91,48 +91,42 @@
       .map(([k, v]) => `${k}:${v}`)
       .join(';');
   }
-  function applyBgAtmos(h1: number, h2: number, ghostH1: number, ghostH2: number) {
+  function blobVars(h1: number, h2: number) {
     const mid = lerpH(h1, h2, 0.5);
-    bgAtmosCss = `--b1:${bl(h1)};--b2:${bl(h2)};--b3:${bl(mid)};--bg1:${bl(ghostH1)};--bg2:${bl(ghostH2)}`;
+    return `--b1:${bl(h1)};--b2:${bl(h2)};--b3:${bl(mid)}`;
+  }
+  function ghostVars(h1: number, h2: number) {
+    return `--bg1:${bl(h1)};--bg2:${bl(h2)}`;
   }
 
   $effect(() => {
     const target = app.atmosTarget;
     applyUiAtmos(target.h1, target.h2);
-    if (!curAtmos) {
-      curAtmos = { ...target };
-      applyBgAtmos(curAtmos.h1, curAtmos.h2, target.h1, target.h2);
-      return;
-    }
-    cancelAnimationFrame(atmosRaf);
-    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const key = untrack(() => app.animKey);
     const jump = key !== atmosKey;
     atmosKey = key;
-    const behindOverlay = untrack(() => !!(app.overlay || app.audioMenu || app.osk.open));
-    // En la tablet o detrás de un velo abierto no hace falta animar el fondo fotograma a fotograma.
-    if (reduced || IS_TABLET || behindOverlay) {
-      curAtmos = { ...target };
-      applyBgAtmos(curAtmos.h1, curAtmos.h2, target.h1, target.h2);
+    const bgKey = `${target.h1.toFixed(1)},${target.h2.toFixed(1)}`;
+    const bv = blobVars(target.h1, target.h2);
+    ghostCss = ghostVars(target.h1, target.h2);
+    if (!lastBgKey) {
+      lastBgKey = bgKey;
+      blobBufs = [bv, bv];
+      blobActive = 0;
       return;
     }
-    const from = { ...curAtmos };
-    if (from.h1 === target.h1 && from.h2 === target.h2) return;
-    const t0 = performance.now();
-    const dur = jump ? 240 : 700;
-    const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / dur);
-      const e = 1 - Math.pow(1 - p, 3);
-      const h1 = lerpH(from.h1, target.h1, e);
-      const h2 = lerpH(from.h2, target.h2, e);
-      curAtmos = { h1, h2 };
-      applyBgAtmos(h1, h2, target.h1, target.h2);
-      if (p < 1) {
-        atmosRaf = requestAnimationFrame(step);
-      }
-    };
-    atmosRaf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(atmosRaf);
+    if (bgKey === lastBgKey) return;
+    lastBgKey = bgKey;
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behindOverlay = untrack(() => !!(app.overlay || app.audioMenu || app.osk.open));
+    if (reduced || IS_TABLET || behindOverlay) {
+      blobDur = 0;
+      blobBufs = [bv, bv];
+      return;
+    }
+    blobDur = jump ? 240 : 700;
+    const nxt: 0 | 1 = untrack(() => (blobActive === 0 ? 1 : 0));
+    blobBufs[nxt] = bv;
+    blobActive = nxt;
   });
   // Va después del efecto anterior: un cambio de pantalla sin cambio de color no cuenta para el siguiente.
   $effect(() => { atmosKey = app.animKey; });
@@ -160,9 +154,12 @@
     show();
     // Los elementos clicables son divs: se marcan como botones para los lectores de pantalla.
     const stage = document.getElementById('stage');
-    curAtmos = { ...app.atmosTarget };
-    applyUiAtmos(curAtmos.h1, curAtmos.h2);
-    applyBgAtmos(curAtmos.h1, curAtmos.h2, curAtmos.h1, curAtmos.h2);
+    const init = app.atmosTarget;
+    applyUiAtmos(init.h1, init.h2);
+    ghostCss = ghostVars(init.h1, init.h2);
+    const bv0 = blobVars(init.h1, init.h2);
+    blobBufs = [bv0, bv0];
+    lastBgKey = `${init.h1.toFixed(1)},${init.h2.toFixed(1)}`;
     const tagNode = (el: HTMLElement) => {
       if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
     };
@@ -182,7 +179,7 @@
     });
     if (stage) mo.observe(stage, { childList: true, subtree: true });
     if (stage) tagTree(stage);
-    return () => { window.removeEventListener('mousemove', show); clearTimeout(t); mo.disconnect(); cancelAnimationFrame(atmosRaf); };
+    return () => { window.removeEventListener('mousemove', show); clearTimeout(t); mo.disconnect(); };
   });
   // La pantalla que se va se queda debajo de la nueva: entera los primeros ~90 ms (la nueva ya la cubre al aparecer)
   // y luego se funde. Pierde el id #screen al instante, para que todo lo que busca la pantalla encuentre la nueva.
@@ -251,8 +248,11 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : 'acercar'} style="{stageTransform}{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
-  <div class="bg" style={bgAtmosCss}>
-    {@html bg.blobs}
+  <div class="bg" style={ghostCss}>
+    <div class="bg-blobs-host" style="--bdur:{blobDur}ms">
+      <div class="bg-blobs" class:on={blobActive === 0} style={blobBufs[0]}>{@html bg.blobs}</div>
+      <div class="bg-blobs" class:on={blobActive === 1} style={blobBufs[1]}>{@html bg.blobs}</div>
+    </div>
     <div class="bg-layer bg-ghosts" style="transform:translate3d({bgPar.gx}px,{bgPar.gy}px,0)">{@html bg.ghosts}</div>
     <div class="bg-layer bg-bokeh" style="transform:translate3d({bgPar.bx}px,{bgPar.by}px,0)">{@html bg.bokeh}</div>
   </div>

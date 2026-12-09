@@ -165,15 +165,26 @@ async function listenRarity() {
   rarityListening = true;
   try {
     const { listen } = await import('./ipc');
-    void listen('achievements-rarity-updated', async () => {
+    void listen<{ appId?: string | null }>('achievements-rarity-updated', async (ev) => {
       for (const cb of rarityHooks) cb();
       const gameId = achState.gameId;
-      if (!gameId || !achState.list.length) return;
+      if (!gameId) return;
+      if (app.view !== 'detail' && app.overlay !== 'achievements') return;
+      const targetAppId = ev.payload?.appId ?? null;
+      if (targetAppId && achState.summary?.appId && targetAppId !== achState.summary.appId) return;
       try {
-        const list = await backend.getGameAchievements(gameId);
-        if (achState.gameId === gameId) applyListPreservingFocus(list);
+        const [summary, list] = await Promise.all([
+          backend.getAchievementsSummary(gameId),
+          backend.getGameAchievements(gameId),
+        ]);
+        if (achState.gameId === gameId) {
+          achState.summary = summary
+            ? { ...summary, variant: app.config.achievementsCardVariant ?? summary.variant }
+            : null;
+          applyListPreservingFocus(list);
+        }
       } catch (err) {
-        console.error('Error al refrescar la rareza:', err);
+        console.error('Error al refrescar logros:', err);
       }
     });
   } catch (err) {

@@ -70,6 +70,11 @@ pub struct PerfState {
     /// Presupuesto real de VRAM local DXGI en bytes (`IDXGIAdapter3::QueryVideoMemoryInfo`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vram_budget: Option<u64>,
+    /// RAM del sistema en bytes (uso y total). `None` si no se pudo leer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ram_used: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ram_total: Option<u64>,
     /// Temperatura de la GPU (solo NVIDIA).
     pub gpu_temp: Option<u32>,
     /// FPS base del juego (sin inyeccion: ETW o PresentMon CLI).
@@ -234,6 +239,9 @@ pub fn start(app: AppHandle, ctx: PerfSessionContext) {
             }
 
             sys.refresh_cpu_usage();
+            if qm_open || hud_on {
+                sys.refresh_memory();
+            }
             let sample = counters.as_mut().map(|c| c.sample()).unwrap_or_default();
             let dxgi_mem = vram_budget_reader.as_mut().and_then(|r| r.query());
             let vram_used = dxgi_mem.map(|(u, _)| u).or(sample.vram);
@@ -315,6 +323,8 @@ pub fn start(app: AppHandle, ctx: PerfSessionContext) {
                 push(&mut s.gpu, sample.usage.unwrap_or(0.0));
                 s.vram_used = vram_used;
                 s.vram_budget = vram_budget;
+                s.ram_total = Some(sys.total_memory()).filter(|t| *t > 0);
+                s.ram_used = s.ram_total.map(|_| sys.used_memory());
                 s.gpu_temp = temp.as_ref().and_then(|t| t.read());
                 s.fps_game = fps_game;
                 s.fps_output = fps_output;

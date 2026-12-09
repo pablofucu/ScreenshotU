@@ -7,9 +7,9 @@ export function buildBackground(): { blobs: string; ghosts: string; bokeh: strin
   let ghosts = '';
   let bokeh = '';
   for (let i = 0; i < 9; i++) {
-    const s = 180 + r() * 260;
+    const s = (180 + r() * 260) / 4;
     const b = (i % 3) + 1;
-    blobs += `<div class="blob" style="left:${r() * 1180 - 100}px;top:${r() * 640 - 100}px;width:${s}px;height:${s}px;--b:var(--b${b});animation-delay:-${(r() * 20).toFixed(1)}s"></div>`;
+    blobs += `<div class="blob" style="left:${((r() * 1180 - 100) / 4).toFixed(2)}px;top:${((r() * 640 - 100) / 4).toFixed(2)}px;width:${s.toFixed(2)}px;height:${s.toFixed(2)}px;--b:var(--b${b});animation-delay:-${(r() * 20).toFixed(1)}s"></div>`;
   }
   for (let i = 0; i < 9; i++) {
     const sc = 0.6 + r() * 0.8;

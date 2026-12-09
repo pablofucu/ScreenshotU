@@ -488,10 +488,7 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
         allow_foreground();
         let _ = w.unminimize();
         let _ = w.show();
-        // Truco de always-on-top: Windows suele negar el foco a una ventana que estaba detras del juego.
-        let _ = w.set_always_on_top(true);
-        let _ = w.set_focus();
-        let _ = w.set_always_on_top(false);
+        crate::platform::focus_window(&w);
     }
     if game.platform == visor_core::config::NOVELS_PLATFORM {
         crate::novel::on_exit(&app, &game.id);
@@ -499,5 +496,6 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     if seconds > 0 {
         crate::saves::after_session(&app, &game);
     }
+    crate::achievements::sync_after_session(&app, &game);
     let _ = app.emit("game-exited", GameEvent { id: game.id, name: game.name, seconds });
 }

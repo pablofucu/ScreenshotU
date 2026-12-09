@@ -474,14 +474,13 @@ export async function mockBackend(): Promise<Backend> {
       appId: 'mock_app_123',
       total,
       unlocked,
-      percentage: Math.round((unlocked / total) * 100),
+      pct: Math.round((unlocked / total) * 100),
       variant,
       lastUnlocked: MOCK_ACHIEVEMENTS[0],
+      recent: MOCK_ACHIEVEMENTS.filter((a) => a.earned).slice(0, 5),
       nextTarget: MOCK_ACHIEVEMENTS[14],
-      weekDistribution: [0, 1, 0, 0, 2, 2, 1],
-      rarityCommon: 10,
-      rarityRare: 2,
-      rarityUltra: 2,
+      weekUnlocked: [0, 1, 0, 0, 2, 2, 1],
+      rarityCounts: [10, 2, 2],
     };
   }
   return {

@@ -46,8 +46,6 @@
     display: flex; flex-direction: column; gap: 2px; font-size: var(--t-l); animation: audIn 0.16s ease-out both;
     /* Sobre el visor oscuro el cristal translúcido deja el texto oscuro sin contraste: fondo casi opaco. */
     background: var(--face-hi);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
   @keyframes audIn { from { opacity: 0; transform: translateY(-6px); } }
   .audhead { padding: 4px 10px 6px; font-size: var(--t-s); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }

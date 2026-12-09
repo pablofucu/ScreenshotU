@@ -1,16 +1,35 @@
-//! Sistema de logros para juegos fuera de Steam:
-//! - Lector de esquemas (`steam_settings/achievements.json`) y runtime (`GSE Saves/<appid>/achievements.json`).
-//! - Deteccion y clasificacion en grupos 1 a 4 segun presencia de `steam_api(64).dll` y configuraciones.
-//! - Persistencia en SQLite (tablas `achievements`, `achievement_unlocks`, `title_achievements_pref`).
-//! - Resumen para tarjetas en la ficha (variantes 1, 2, 4, 7 y 8).
+//! Sistema de logros para juegos (Steam oficial, GSE/Goldberg, RUNE, CODEX, SkidRow y TENOKE):
+//! - Deteccion profunda de AppID y carpetas de emuladores.
+//! - Lectores retrocompatibles de esquemas y progreso (JSON, INI/DAT, Binary VDF de Steam).
+//! - Descarga automatica de esquemas y rarezas desde la API publica de Steam e inyeccion en juegos GSE.
+//! - Persistencia en SQLite (tablas `achievements`, `achievement_unlocks`, `title_achievements_pref`,
+//!   `game_steam_app`, `ach_schema_fetch`, `steam_app_names`).
+//! - Resumen para tarjetas en la ficha (variantes 1, 2, 3, 4, 7 y 8).
+
+pub mod detect;
+pub mod parsers;
+pub mod steam_api;
+
+pub use detect::{
+    classify_game, find_app_id, find_app_id_with_steam, find_gse_injection_target,
+    find_runtime_files, find_runtime_sources, find_schema_file, find_steam_schema_bin,
+    find_tenoke_ini, parse_appmanifest_meta, scan_local_steam_index, steam_library_dirs,
+    LocalSteamIndex, RuntimeKind, RuntimeSource,
+};
+pub use parsers::{
+    decode_text_bytes, parse_ini_runtime, parse_runtime_json, parse_schema_json, parse_stats_json,
+    parse_steam_schema_bin, parse_steam_user_stats_bin, parse_tenoke_schema, SteamBitDef,
+};
+pub use steam_api::{
+    ensure_cached_icons, fetch_steam_app_name, fetch_steam_game_achievements,
+    write_gse_schema_if_missing,
+};
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Duration, Local, NaiveDate, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::fs;
-use std::path::{Path, PathBuf};
 
 /// Esquema de la tabla de logros y sus estados de desbloqueo.
 pub const SCHEMA: &str = r#"
@@ -64,6 +83,32 @@ CREATE TABLE ach_rarity_fetch (
 
 /// Cada cuantos segundos como maximo se vuelve a consultar la rareza de un juego (7 dias).
 pub const RARITY_REFRESH_SECS: i64 = 7 * 24 * 3600;
+/// Cada cuantos segundos se reintenta un esquema que devolvio 0 logros (7 dias) o con logros (30 dias).
+pub const SCHEMA_EMPTY_RETRY_SECS: i64 = 7 * 24 * 3600;
+pub const SCHEMA_REFRESH_SECS: i64 = 30 * 24 * 3600;
+
+/// Migracion 23: enlace persistente juego -> Steam AppID, cache de nombres Steam y control de consultas de esquema.
+pub const LINK_AND_CACHE_SCHEMA: &str = r#"
+CREATE TABLE game_steam_app (
+    game_id    TEXT PRIMARY KEY,
+    app_id     TEXT NOT NULL,
+    source     TEXT NOT NULL DEFAULT 'auto',
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX idx_game_steam_app_appid ON game_steam_app(app_id);
+
+CREATE TABLE ach_schema_fetch (
+    app_id     TEXT PRIMARY KEY,
+    fetched_at INTEGER NOT NULL,
+    count      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE steam_app_names (
+    app_id     TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+);
+"#;
 
 pub const VALID_VARIANTS: &[u8] = &[1, 2, 3, 4, 7, 8];
 
@@ -122,359 +167,6 @@ pub struct GameDetection {
     pub calls_steam: bool,
     pub has_settings: bool,
     pub app_id: Option<String>,
-}
-
-/* ------------------------------------------------------------------ */
-/* Parsers de schema y runtime                                        */
-/* ------------------------------------------------------------------ */
-
-/// Parsea el fichero `achievements.json` de definiciones (schema).
-/// Soporta arrays simples u objetos `{ "achievements": [...] }`.
-pub fn parse_schema_json(
-    app_id: &str,
-    json_str: &str,
-    base_dir: Option<&Path>,
-) -> Result<Vec<Achievement>> {
-    let root: serde_json::Value =
-        serde_json::from_str(json_str).context("formato JSON invalido en schema")?;
-
-    let items = if let Some(arr) = root.as_array() {
-        arr
-    } else if let Some(arr) = root.get("achievements").and_then(|v| v.as_array()) {
-        arr
-    } else {
-        return Ok(Vec::new());
-    };
-
-    let mut list = Vec::new();
-
-    for item in items {
-        let api_name = item
-            .get("name")
-            .or_else(|| item.get("api_name"))
-            .or_else(|| item.get("id"))
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .trim();
-
-        if api_name.is_empty() {
-            continue;
-        }
-
-        let display_name = item
-            .get("displayName")
-            .or_else(|| item.get("display_name"))
-            .or_else(|| item.get("name"))
-            .and_then(|v| v.as_str())
-            .unwrap_or(api_name)
-            .to_string();
-
-        let description = item
-            .get("description")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-
-        let hidden = match item.get("hidden") {
-            Some(v) if v.is_boolean() => v.as_bool().unwrap_or(false),
-            Some(v) if v.is_number() => v.as_i64().unwrap_or(0) == 1,
-            Some(v) if v.is_string() => {
-                let s = v.as_str().unwrap_or("0");
-                s == "1" || s.eq_ignore_ascii_case("true")
-            }
-            _ => false,
-        };
-
-        let resolve_img = |key: &str| -> Option<String> {
-            let path_str = item.get(key).and_then(|v| v.as_str())?.trim();
-            if path_str.is_empty() {
-                return None;
-            }
-            if path_str.starts_with("http://") || path_str.starts_with("https://") || path_str.starts_with("data:") {
-                return Some(path_str.to_string());
-            }
-            if path_str.starts_with(r"\\") || path_str.starts_with("//") {
-                return None;
-            }
-            let rel = crate::backup::safe_rel(path_str)?;
-            if let Some(base) = base_dir {
-                Some(base.join(rel).to_string_lossy().to_string())
-            } else {
-                Some(rel.to_string_lossy().to_string())
-            }
-        };
-
-        let icon = resolve_img("icon");
-        let icon_gray = resolve_img("icongray").or_else(|| resolve_img("icon_gray"));
-
-        list.push(Achievement {
-            app_id: app_id.to_string(),
-            api_name: api_name.to_string(),
-            display_name,
-            description,
-            hidden,
-            icon,
-            icon_gray,
-            earned: false,
-            unlocked_at: None,
-            source: "gse".to_string(),
-            stat_current: None,
-            stat_max: None,
-            rarity_tier: 0,
-            rarity_pct: None,
-        });
-    }
-
-    Ok(list)
-}
-
-/// Parsea el runtime `achievements.json` (progreso).
-/// Devuelve un mapa de `api_name` -> (earned, Option<unlocked_at_sec>).
-pub fn parse_runtime_json(json_str: &str) -> Result<HashMap<String, (bool, Option<i64>)>> {
-    let root: serde_json::Value =
-        serde_json::from_str(json_str).context("formato JSON invalido en runtime")?;
-    let mut map = HashMap::new();
-
-    let obj = match root.as_object() {
-        Some(o) => o,
-        None => return Ok(map),
-    };
-
-    for (k, v) in obj {
-        if let Some(b) = v.as_bool() {
-            if b {
-                map.insert(k.clone(), (true, None));
-            }
-            continue;
-        }
-
-        if let Some(item_obj) = v.as_object() {
-            let earned = item_obj
-                .get("earned")
-                .or_else(|| item_obj.get("achieved"))
-                .and_then(|val| {
-                    if let Some(b) = val.as_bool() {
-                        Some(b)
-                    } else if let Some(n) = val.as_i64() {
-                        Some(n > 0)
-                    } else {
-                        None
-                    }
-                })
-                .unwrap_or(false);
-
-            let time = item_obj
-                .get("earned_time")
-                .or_else(|| item_obj.get("unlock_time"))
-                .or_else(|| item_obj.get("time"))
-                .and_then(|val| val.as_i64());
-
-            if earned {
-                map.insert(k.clone(), (true, time));
-            }
-        }
-    }
-
-    Ok(map)
-}
-
-/// Parsea `stats.json` para extraer valores de contadores.
-pub fn parse_stats_json(json_str: &str) -> HashMap<String, u64> {
-    let mut map = HashMap::new();
-    let Ok(root) = serde_json::from_str::<serde_json::Value>(json_str) else {
-        return map;
-    };
-
-    if let Some(obj) = root.as_object() {
-        for (k, v) in obj {
-            if let Some(n) = v.as_u64() {
-                map.insert(k.clone(), n);
-            } else if let Some(item_obj) = v.as_object() {
-                if let Some(n) = item_obj.get("value").and_then(|x| x.as_u64()) {
-                    map.insert(k.clone(), n);
-                }
-            }
-        }
-    }
-    map
-}
-
-/* ------------------------------------------------------------------ */
-/* Localizacion de ficheros en disco                                  */
-/* ------------------------------------------------------------------ */
-
-/// Localiza el AppID de un juego buscando `steam_appid.txt` o en subcarpetas.
-pub fn find_app_id(game_dir: &Path, exe_path: Option<&Path>) -> Option<String> {
-    // 1. Junto al ejecutable
-    if let Some(exe) = exe_path {
-        if let Some(parent) = exe.parent() {
-            let f = parent.join("steam_appid.txt");
-            if let Ok(txt) = fs::read_to_string(f) {
-                if let Some(id) = parse_appid_txt(&txt) {
-                    return Some(id);
-                }
-            }
-        }
-    }
-
-    // 2. En la raiz del juego
-    let f = game_dir.join("steam_appid.txt");
-    if let Ok(txt) = fs::read_to_string(f) {
-        if let Some(id) = parse_appid_txt(&txt) {
-            return Some(id);
-        }
-    }
-
-    // 3. En steam_settings/steam_appid.txt
-    let f = game_dir.join("steam_settings").join("steam_appid.txt");
-    if let Ok(txt) = fs::read_to_string(f) {
-        if let Some(id) = parse_appid_txt(&txt) {
-            return Some(id);
-        }
-    }
-
-    None
-}
-
-fn parse_appid_txt(s: &str) -> Option<String> {
-    for line in s.lines() {
-        let t = line.trim();
-        if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
-            return Some(t.to_string());
-        }
-    }
-    None
-}
-
-/// Busca el fichero de definiciones de schema (`steam_settings/achievements.json`).
-pub fn find_schema_file(game_dir: &Path) -> Option<PathBuf> {
-    let direct = game_dir.join("steam_settings").join("achievements.json");
-    if direct.is_file() {
-        return Some(direct);
-    }
-
-    // En Unreal Engine o subcarpetas de binaries
-    let entries = walkdir::WalkDir::new(game_dir)
-        .max_depth(4)
-        .into_iter()
-        .filter_map(|e| e.ok());
-
-    for entry in entries {
-        if entry.file_type().is_dir() && entry.file_name() == "steam_settings" {
-            let ach = entry.path().join("achievements.json");
-            if ach.is_file() {
-                return Some(ach);
-            }
-        }
-    }
-
-    None
-}
-
-/// Busca ficheros de progreso (runtime) conocidos para un AppID.
-pub fn find_runtime_files(app_id: &str, game_dir: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-
-    // 1. local_save_path en steam_settings/configs.user.ini
-    let ini_path = game_dir.join("steam_settings").join("configs.user.ini");
-    if let Ok(content) = fs::read_to_string(&ini_path) {
-        for line in content.lines() {
-            let t = line.trim();
-            if let Some(rest) = t.strip_prefix("local_save_path=") {
-                let custom_rel = rest.trim();
-                let target = game_dir.join(custom_rel).join(app_id).join("achievements.json");
-                if target.is_file() {
-                    out.push(target);
-                }
-            }
-        }
-    }
-
-    // 2. Carpetas locales dentro del juego
-    let local_gse = game_dir.join("saves").join(app_id).join("achievements.json");
-    if local_gse.is_file() {
-        out.push(local_gse);
-    }
-    let local_gse2 = game_dir.join("GSE Saves").join(app_id).join("achievements.json");
-    if local_gse2.is_file() {
-        out.push(local_gse2);
-    }
-
-    // 3. %APPDATA%\GSE Saves\<appid>\achievements.json
-    if let Ok(appdata) = std::env::var("APPDATA") {
-        let appdata_path = PathBuf::from(appdata);
-        let gse1 = appdata_path.join("GSE Saves").join(app_id).join("achievements.json");
-        if gse1.is_file() {
-            out.push(gse1);
-        }
-        let gse2 = appdata_path.join("Goldberg SteamEmu Saves").join(app_id).join("achievements.json");
-        if gse2.is_file() {
-            out.push(gse2);
-        }
-    }
-
-    out
-}
-
-/// Clasifica un juego en uno de los cuatro grupos segun su integracion de Steamworks.
-pub fn classify_game(game_dir: &Path, exe_path: Option<&Path>) -> GameClassification {
-    let mut dll_state = "missing".to_string();
-    let mut has_dll = false;
-    let mut is_valve = false;
-    let mut is_emu = false;
-
-    // Buscar DLLs de Steamworks
-    let entries = walkdir::WalkDir::new(game_dir)
-        .max_depth(4)
-        .into_iter()
-        .filter_map(|e| e.ok());
-
-    for entry in entries {
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        if name == "steam_api64.dll" || name == "steam_api.dll" {
-            has_dll = true;
-            if let Ok(meta) = entry.metadata() {
-                let size = meta.len();
-                if size >= 4 * 1024 * 1024 {
-                    is_emu = true;
-                    dll_state = "emulator".to_string();
-                } else if size <= 900 * 1024 {
-                    is_valve = true;
-                    dll_state = "valve".to_string();
-                } else {
-                    dll_state = "unknown".to_string();
-                }
-            }
-            break;
-        }
-    }
-
-    let has_settings = game_dir.join("steam_settings").is_dir()
-        || walkdir::WalkDir::new(game_dir)
-            .max_depth(3)
-            .into_iter()
-            .filter_map(|e| e.ok())
-            .any(|e| e.file_type().is_dir() && e.file_name() == "steam_settings");
-
-    let app_id = find_app_id(game_dir, exe_path);
-
-    let group = if has_settings || is_emu {
-        2
-    } else if is_valve {
-        1
-    } else if has_dll {
-        2
-    } else {
-        4
-    };
-
-    GameClassification {
-        group,
-        dll_state,
-        calls_steam: has_dll || has_settings,
-        has_settings,
-        app_id,
-    }
 }
 
 pub type GameClassification = GameDetection;
@@ -577,11 +269,18 @@ pub fn achievements_save(
             "INSERT INTO achievements(app_id, api_name, display_name, description, hidden, icon, icon_gray, source)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(app_id, api_name) DO UPDATE SET
-                display_name = excluded.display_name,
-                description = excluded.description,
+                display_name = CASE
+                    WHEN trim(excluded.display_name) != '' AND excluded.display_name != excluded.api_name THEN excluded.display_name
+                    WHEN trim(achievements.display_name) != '' THEN achievements.display_name
+                    ELSE excluded.display_name
+                END,
+                description = CASE
+                    WHEN trim(excluded.description) != '' THEN excluded.description
+                    ELSE achievements.description
+                END,
                 hidden = excluded.hidden,
-                icon = excluded.icon,
-                icon_gray = excluded.icon_gray,
+                icon = COALESCE(NULLIF(excluded.icon, ''), achievements.icon),
+                icon_gray = COALESCE(NULLIF(excluded.icon_gray, ''), achievements.icon_gray),
                 source = excluded.source",
         )?;
 
@@ -1016,13 +715,138 @@ pub fn unlock_record(
     source: &str,
     evidence: Option<&str>,
 ) -> Result<bool> {
-    let inserted = c.execute(
-        "INSERT INTO achievement_unlocks(app_id, api_name, unlocked_at, source, evidence, notified)
-         VALUES (?1, ?2, ?3, ?4, ?5, 0)
-         ON CONFLICT(app_id, api_name) DO NOTHING",
-        params![app_id, api_name, unlocked_at, source, evidence],
+    let existing: Option<i64> = c
+        .query_row(
+            "SELECT unlocked_at FROM achievement_unlocks WHERE app_id = ?1 AND api_name = ?2",
+            params![app_id, api_name],
+            |r| r.get(0),
+        )
+        .optional()?;
+    match existing {
+        None => {
+            c.execute(
+                "INSERT INTO achievement_unlocks(app_id, api_name, unlocked_at, source, evidence, notified)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 0)",
+                params![app_id, api_name, unlocked_at, source, evidence],
+            )?;
+            Ok(true)
+        }
+        Some(prev) => {
+            let better = (prev <= 0 && unlocked_at > 0) || (unlocked_at > 0 && unlocked_at < prev);
+            if better {
+                c.execute(
+                    "UPDATE achievement_unlocks SET unlocked_at = ?3, source = ?4, evidence = COALESCE(?5, evidence)
+                     WHERE app_id = ?1 AND api_name = ?2",
+                    params![app_id, api_name, unlocked_at, source, evidence],
+                )?;
+            }
+            Ok(false)
+        }
+    }
+}
+
+pub fn game_steam_app_get(c: &Connection, game_id: &str) -> Result<Option<String>> {
+    let row = c
+        .query_row(
+            "SELECT app_id FROM game_steam_app WHERE game_id = ?1",
+            [game_id],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?;
+    Ok(row)
+}
+
+pub fn game_steam_app_set(
+    c: &Connection,
+    game_id: &str,
+    app_id: &str,
+    source: &str,
+    now_s: i64,
+) -> Result<()> {
+    c.execute(
+        "INSERT INTO game_steam_app(game_id, app_id, source, updated_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(game_id) DO UPDATE SET
+            app_id = excluded.app_id,
+            source = excluded.source,
+            updated_at = excluded.updated_at",
+        params![game_id, app_id, source, now_s],
     )?;
-    Ok(inserted > 0)
+    Ok(())
+}
+
+pub fn game_steam_app_all(c: &Connection) -> Result<HashMap<String, String>> {
+    let Ok(mut st) = c.prepare("SELECT game_id, app_id FROM game_steam_app") else {
+        return Ok(HashMap::new());
+    };
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let (g, a) = r?;
+        out.insert(g, a);
+    }
+    Ok(out)
+}
+
+pub fn schema_fetch_is_stale(c: &Connection, app_id: &str, now_s: i64) -> bool {
+    let row: Option<(i64, i64)> = c
+        .query_row(
+            "SELECT fetched_at, count FROM ach_schema_fetch WHERE app_id = ?1",
+            [app_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .ok()
+        .flatten();
+    match row {
+        None => true,
+        Some((t, cnt)) => {
+            let ttl = if cnt > 0 { SCHEMA_REFRESH_SECS } else { SCHEMA_EMPTY_RETRY_SECS };
+            now_s - t >= ttl
+        }
+    }
+}
+
+pub fn schema_fetch_store(c: &Connection, app_id: &str, count: usize, now_s: i64) -> Result<()> {
+    c.execute(
+        "INSERT INTO ach_schema_fetch(app_id, fetched_at, count) VALUES (?1, ?2, ?3)
+         ON CONFLICT(app_id) DO UPDATE SET fetched_at = excluded.fetched_at, count = excluded.count",
+        params![app_id, now_s, count as i64],
+    )?;
+    Ok(())
+}
+
+pub fn steam_app_name_get(c: &Connection, app_id: &str) -> Result<Option<String>> {
+    let row = c
+        .query_row(
+            "SELECT name FROM steam_app_names WHERE app_id = ?1",
+            [app_id],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?;
+    Ok(row)
+}
+
+pub fn steam_app_name_set(c: &Connection, app_id: &str, name: &str, now_s: i64) -> Result<()> {
+    c.execute(
+        "INSERT INTO steam_app_names(app_id, name, fetched_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT(app_id) DO UPDATE SET name = excluded.name, fetched_at = excluded.fetched_at",
+        params![app_id, name, now_s],
+    )?;
+    Ok(())
+}
+
+pub fn steam_app_name_all(c: &Connection) -> Result<HashMap<String, String>> {
+    let Ok(mut st) = c.prepare("SELECT app_id, name FROM steam_app_names") else {
+        return Ok(HashMap::new());
+    };
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let (a, n) = r?;
+        out.insert(a, n);
+    }
+    Ok(out)
 }
 
 pub fn card_pref_get(c: &Connection, title_id: &str) -> Result<u8> {
@@ -1054,6 +878,7 @@ pub fn card_pref_set(c: &Connection, title_id: &str, variant: u8) -> Result<()> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn parses_schema_variants() {
@@ -1351,5 +1176,186 @@ mod tests {
         assert!(raw.apps.iter().all(|a| a.rare_unlocked == 0));
         let u = unlocks_between(&conn, 0, 500).unwrap();
         assert!(u.iter().all(|r| r.pct.is_none()));
+    }
+
+    #[test]
+    fn deep_detection_handles_unreal_case_insensitive_and_inis() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+
+        // Estructura Unreal Engine (profundidad 6) con Steam_Settings en mayusculas y steam_appid.txt con NUL
+        let sw = root.join("Engine/Binaries/ThirdParty/Steamworks/Steamv164/Win64");
+        let ss = sw.join("Steam_Settings");
+        std::fs::create_dir_all(&ss).unwrap();
+        std::fs::write(sw.join("steam_appid.txt"), b"4150720\n\x00").unwrap();
+        std::fs::write(ss.join("configs.app.ini"), "[app::cloud_save::general]\ncreate_default_dir=1\n").unwrap();
+        // Herramienta con otro id en tools/ no debe ganar a Steamworks
+        std::fs::create_dir_all(root.join("tools/ModUploader")).unwrap();
+        std::fs::write(root.join("tools/ModUploader/steam_appid.txt"), "999999").unwrap();
+
+        assert_eq!(find_app_id(root, None).as_deref(), Some("4150720"));
+        assert_eq!(find_gse_injection_target(root).as_deref(), Some(ss.as_path()));
+
+        // Escribir schema en Steam_Settings y comprobar deteccion insensible a mayusculas
+        let ach = vec![Achievement {
+            app_id: "4150720".into(),
+            api_name: "TROPHY_01".into(),
+            display_name: "Brindis".into(),
+            description: "Primero".into(),
+            hidden: false,
+            icon: None,
+            icon_gray: None,
+            earned: false,
+            unlocked_at: None,
+            source: "steam_api".into(),
+            stat_current: None,
+            stat_max: None,
+            rarity_tier: 0,
+            rarity_pct: None,
+        }];
+        assert!(write_gse_schema_if_missing(&ss, "4150720", &ach).unwrap());
+        // Segunda escritura no pisa el existente
+        assert!(!write_gse_schema_if_missing(&ss, "4150720", &ach).unwrap());
+        assert!(find_schema_file(root).is_some());
+        assert!(find_gse_injection_target(root).is_none());
+
+        // RUNE / CODEX / TENOKE ini y steam_appid negativo rechazado
+        assert_eq!(detect::parse_appid_txt("-1577212907\n"), None);
+        assert_eq!(detect::parse_emu_ini_appid("AppId=4019220\n"), Some("4019220".into()));
+        assert_eq!(detect::parse_emu_ini_appid("[TENOKE]\nid = 2864560 # Rune Factory\n"), Some("2864560".into()));
+    }
+
+    #[test]
+    fn parses_rune_codex_skidrow_ali213_and_tenoke() {
+        let rune = "\
+[BERTY_UNLOCK]
+Achieved=1
+CurProgress=0
+MaxProgress=0
+UnlockTime=1796658632
+
+[LOCKED_ONE]
+Achieved=0
+UnlockTime=0
+
+[SteamAchievements]
+00000=BERTY_UNLOCK
+Count=1
+";
+        let m = parse_ini_runtime(rune);
+        assert_eq!(m.len(), 1);
+        assert_eq!(m["BERTY_UNLOCK"], (true, Some(1796658632)));
+
+        let skid1 = "[AchievementsUnlockTimes]\r\nCertified Mail Mole=1615640787\r\n[Achievements]\r\nCertified Mail Mole=1\r\nPending=0\r\n";
+        let m1 = parse_ini_runtime(skid1);
+        assert_eq!(m1.len(), 1);
+        assert_eq!(m1["Certified Mail Mole"], (true, Some(1615640787)));
+
+        let skid2 = "[Achievements]\r\nnojump=1@nojump@desc@0@100@0@0@1651704847\r\nfail=0@x@y@0@100@0@0@0\r\n";
+        let m2 = parse_ini_runtime(skid2);
+        assert_eq!(m2.len(), 1);
+        assert_eq!(m2["nojump"], (true, Some(1651704847)));
+
+        let ali = "[ACHIEVE_DATA]\r\nEP04_01=0\r\nEP04_02=1,1700000123\r\n";
+        let m3 = parse_ini_runtime(ali);
+        assert_eq!(m3.len(), 1);
+        assert_eq!(m3["EP04_02"], (true, Some(1700000123)));
+
+        let tenoke = "[ACHIEVEMENTS.ACH_000]\nicon = \"abc.jpg\"\nicon_gray = \"def.jpg\"\nhidden = \"1\"\n";
+        let ts = parse_tenoke_schema("2864560", tenoke, None);
+        assert_eq!(ts.len(), 1);
+        assert!(ts[0].hidden);
+        assert!(ts[0].icon.as_deref().unwrap().ends_with("/2864560/abc.jpg"));
+    }
+
+    #[test]
+    fn parses_steam_binary_vdf_schema_and_user_stats() {
+        fn push_cstr(buf: &mut Vec<u8>, s: &str) {
+            buf.extend_from_slice(s.as_bytes());
+            buf.push(0);
+        }
+        fn push_str(buf: &mut Vec<u8>, k: &str, v: &str) {
+            buf.push(0x01);
+            push_cstr(buf, k);
+            push_cstr(buf, v);
+        }
+        fn push_i32(buf: &mut Vec<u8>, k: &str, v: i32) {
+            buf.push(0x02);
+            push_cstr(buf, k);
+            buf.extend_from_slice(&v.to_le_bytes());
+        }
+
+        // Construir UserGameStatsSchema_550.bin minimo
+        let mut sbin = Vec::new();
+        sbin.push(0x00); push_cstr(&mut sbin, "550");
+        push_str(&mut sbin, "gamename", "Left 4 Dead 2");
+        sbin.push(0x00); push_cstr(&mut sbin, "stats");
+        sbin.push(0x00); push_cstr(&mut sbin, "0");
+        push_str(&mut sbin, "type", "ACHIEVEMENTS");
+        sbin.push(0x00); push_cstr(&mut sbin, "bits");
+        sbin.push(0x00); push_cstr(&mut sbin, "1");
+        push_str(&mut sbin, "name", "ACH_CLOWN");
+        sbin.push(0x00); push_cstr(&mut sbin, "display");
+        sbin.push(0x00); push_cstr(&mut sbin, "name");
+        push_str(&mut sbin, "spanish", "Payaso");
+        push_str(&mut sbin, "english", "Clown");
+        sbin.push(0x08);
+        sbin.push(0x00); push_cstr(&mut sbin, "desc");
+        push_str(&mut sbin, "spanish", "Toca la nariz");
+        sbin.push(0x08);
+        push_str(&mut sbin, "icon", "hash1.jpg");
+        sbin.push(0x08); // display
+        sbin.push(0x08); // bit 1
+        sbin.push(0x08); // bits
+        sbin.push(0x08); // stat 0
+        sbin.push(0x08); // stats
+        sbin.push(0x08); // 550
+
+        let (gname, defs) = parse_steam_schema_bin("550", &sbin).unwrap();
+        assert_eq!(gname.as_deref(), Some("Left 4 Dead 2"));
+        assert_eq!(defs.len(), 1);
+        assert_eq!(defs[0].achievement.display_name, "Payaso");
+
+        // Construir UserGameStats_1_550.bin con bit 1 activo (mask = 0b10 = 2) y timestamp 1601653044
+        let mut ubin = Vec::new();
+        ubin.push(0x00); push_cstr(&mut ubin, "cache");
+        ubin.push(0x00); push_cstr(&mut ubin, "0");
+        push_i32(&mut ubin, "data", 2);
+        ubin.push(0x00); push_cstr(&mut ubin, "AchievementTimes");
+        push_i32(&mut ubin, "1", 1601653044);
+        ubin.push(0x08); // AchievementTimes
+        ubin.push(0x08); // stat 0
+        ubin.push(0x08); // cache
+
+        let res = parse_steam_user_stats_bin(&ubin, &defs).unwrap();
+        assert_eq!(res.get("ACH_CLOWN"), Some(&(true, Some(1601653044))));
+    }
+
+    #[test]
+    fn parses_steam_get_game_achievements_and_keeps_earliest_unlock() {
+        let json = r#"{"response":{"achievements":[{"internal_name":"TROPHY_01","localized_name":"Brindis","localized_desc":"Desc","icon":"aa.jpg","icon_gray":"bb.jpg","hidden":false,"player_percent_unlocked":"94.9"}]}}"#;
+        let items = steam_api::parse_get_game_achievements_json(json).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].internal_name, "TROPHY_01");
+
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        conn.execute_batch(LINK_AND_CACHE_SCHEMA).unwrap();
+
+        // Conservar desbloqueo mas temprano si llegan multiples fuentes (GSE + RUNE)
+        assert!(unlock_record(&conn, "4019220", "BERTY", 1796658632, "rune", None).unwrap());
+        assert!(!unlock_record(&conn, "4019220", "BERTY", 1791159329, "gse", None).unwrap());
+        let ts: i64 = conn
+            .query_row(
+                "SELECT unlocked_at FROM achievement_unlocks WHERE app_id='4019220' AND api_name='BERTY'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(ts, 1791159329);
+
+        // Enlace game <-> app_id
+        game_steam_app_set(&conn, "manual:pukey", "4150720", "auto", 100).unwrap();
+        assert_eq!(game_steam_app_get(&conn, "manual:pukey").unwrap().as_deref(), Some("4150720"));
     }
 }

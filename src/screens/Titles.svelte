@@ -13,6 +13,7 @@
   import Thumb from '../components/Thumb.svelte';
   import Shelf, { type ShelfItem } from '../components/Shelf.svelte';
   import CollTab from './CollTab.svelte';
+  import AmbWash from '../components/AmbWash.svelte';
   import { COLL_GAME_SHOTS } from '../lib/coleccion.svelte';
   import MiListaDual from './MiListaDual.svelte';
   import { buildBoard, computeMonthPositions, finShelfSub, itemLabel, LIST_VIS, SHELF_STEP, shelfSub } from '../lib/milista.svelte';
@@ -203,7 +204,7 @@
   <i class="ring"></i><i class="halo"></i>
 {/snippet}
 
-<div class="ambwash" style={wash}></div>
+<AmbWash style={wash} />
 <TopBar crumbs={['Inicio', P?.name ?? '']} />
 
 <div class="ttabs pill" class:slid={tabSlide.w > 0} bind:this={tabsEl} style="--acc:{catFill.c};--f1:{catFill.c};--f2:{catFill.c2};--gf:linear-gradient(115deg,{catFill.c},{catFill.c2})">

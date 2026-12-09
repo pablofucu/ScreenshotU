@@ -411,6 +411,54 @@ mod imp {
         foreground().and_then(pid_of) == Some(std::process::id())
     }
 
+    /// Trae la ventana al primer plano, le da el foco de Windows (soltando el bloqueo de primer plano si
+    /// venimos del mando/hilo en segundo plano) y mueve el foco dentro de la WebView2 para que el mando y
+    /// el teclado funcionen sin tener que hacer clic.
+    pub fn focus_window(w: &tauri::WebviewWindow) {
+        use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+        use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, SetFocus, KEYEVENTF_KEYUP};
+        use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, SetForegroundWindow};
+
+        let Ok(h) = w.hwnd() else {
+            let _ = w.set_focus();
+            return;
+        };
+        let hwnd = HWND(h.0);
+        unsafe {
+            if GetForegroundWindow() != hwnd {
+                // Desde XInput o un hilo en segundo plano, Windows bloquea SetForegroundWindow salvo que
+                // soltemos el bloqueo con un evento inocuo o nos acoplemos al hilo de la ventana en primer plano.
+                keybd_event(0, 0, KEYEVENTF_KEYUP, 0);
+                let _ = SetForegroundWindow(hwnd);
+                if GetForegroundWindow() != hwnd {
+                    let fg = GetForegroundWindow();
+                    let cur_tid = GetCurrentThreadId();
+                    let fg_tid = if !fg.is_invalid() { GetWindowThreadProcessId(fg, None) } else { 0 };
+                    if fg_tid != 0 && fg_tid != cur_tid {
+                        let attached = AttachThreadInput(cur_tid, fg_tid, true).as_bool();
+                        let _ = SetForegroundWindow(hwnd);
+                        let _ = BringWindowToTop(hwnd);
+                        if attached {
+                            let _ = AttachThreadInput(cur_tid, fg_tid, false);
+                        }
+                    }
+                }
+            }
+            if GetForegroundWindow() != hwnd {
+                let _ = w.set_always_on_top(true);
+                let _ = w.set_focus();
+                let _ = w.set_always_on_top(false);
+            } else {
+                let _ = BringWindowToTop(hwnd);
+                let _ = SetFocus(Some(hwnd));
+            }
+        }
+        let _ = w.with_webview(|pw| unsafe {
+            use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC;
+            let _ = pw.controller().MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+        });
+    }
+
     /* ---------------- estrategias ---------------- */
 
     /// Va probando metodos y se queda con el primero que da una imagen con contenido. Si todos dan negro,
@@ -619,7 +667,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{foreground_info, grab, idle_ms, magpie_scaling, magpie_topmost, magpie_window, menu_on_top, own_window_focused, play_shutter};
+pub use imp::{focus_window, foreground_info, grab, idle_ms, magpie_scaling, magpie_topmost, magpie_window, menu_on_top, own_window_focused, play_shutter};
 
 #[cfg(not(windows))]
 pub fn grab(_target_pids: &[u32], _magpie_scaled: bool) -> Result<Grabbed, String> {
@@ -646,6 +694,10 @@ pub fn menu_on_top(_own: isize, _game_pids: &[u32]) -> (bool, String) {
 #[cfg(not(windows))]
 pub fn own_window_focused() -> bool {
     false
+}
+#[cfg(not(windows))]
+pub fn focus_window(w: &tauri::WebviewWindow) {
+    let _ = w.set_focus();
 }
 #[cfg(not(windows))]
 pub fn foreground_info() -> Option<(u32, visor_core::capture::ForegroundInfo)> {

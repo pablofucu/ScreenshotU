@@ -14,7 +14,7 @@ use visor_core::saves::manifest::{self as mf, IndexMeta};
 use visor_core::saves::{self as core, LocKind, Manifest, SaveEnv, SaveLoc};
 
 /// Carpetas del usuario: las de entorno, con Documentos real (puede estar en OneDrive) y la carpeta de Steam.
-fn sys_env() -> SaveEnv {
+pub(crate) fn sys_env() -> SaveEnv {
     let mut env = SaveEnv::from_env();
     #[cfg(windows)]
     {

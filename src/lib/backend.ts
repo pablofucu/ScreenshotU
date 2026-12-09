@@ -261,6 +261,7 @@ async function tauriBackend(): Promise<Backend> {
       void listen<string[]>('shots-trashed', (e) => cb({ type: 'shots-trashed', paths: e.payload }));
       void listen<AudioOutput[]>('audio-outputs', (e) => cb({ type: 'audio-outputs', outputs: e.payload }));
       void listen<{ combo: string; connected: boolean; done: boolean }>('learn-pad', (e) => cb({ type: 'learn-pad', ...e.payload }));
+      void listen<{ connected: boolean; focused: boolean; buttons: number; lx: number; ly: number; rx: number; ry: number }>('main-pad', (e) => cb({ type: 'main-pad', ...e.payload }));
       void listen<string>('learn-key', (e) => cb({ type: 'learn-key', key: String(e.payload) }));
       void listen<{ id: string; name: string }>('game-started', (e) => cb({ type: 'game-started', id: e.payload.id, name: e.payload.name }));
       void listen<{ id: string; name: string; seconds: number }>('game-exited', (e) =>

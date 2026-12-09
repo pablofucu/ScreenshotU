@@ -689,14 +689,13 @@ export interface AchievementSummary {
   appId: string;
   total: number;
   unlocked: number;
-  percentage: number;
+  pct: number;
   variant: number;
   lastUnlocked?: Achievement | null;
+  recent: Achievement[];
+  weekUnlocked: number[];
+  rarityCounts: [number, number, number];
   nextTarget?: Achievement | null;
-  weekDistribution: number[];
-  rarityCommon: number;
-  rarityRare: number;
-  rarityUltra: number;
 }
 export interface GameDetection {
   group: number;
@@ -712,6 +711,7 @@ export type BackendEvent =
   | { type: 'capture-error'; message: string }
   | { type: 'shots-trashed'; paths: string[] }
   | { type: 'learn-pad'; combo: string; connected: boolean; done: boolean }
+  | { type: 'main-pad'; connected: boolean; focused: boolean; buttons: number; lx: number; ly: number; rx: number; ry: number }
   | { type: 'learn-key'; key: string }
   | { type: 'game-started'; id: string; name: string }
   | { type: 'game-exited'; id: string; name: string; seconds: number }

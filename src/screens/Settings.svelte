@@ -360,7 +360,7 @@
     width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center;
     color: var(--on); background: var(--gv);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 32%, transparent);
-    will-change: transform; transform: scale(1);
+    transform: scale(1);
     transition: transform 240ms var(--e-bounce), background 200ms, box-shadow 200ms, opacity 180ms;
   }
   .st-sq :global(svg) { width: 16px; height: 16px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }

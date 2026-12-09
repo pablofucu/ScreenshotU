@@ -127,12 +127,17 @@ fn wake_main(app: &AppHandle) {
     with_main(app, |c| {
         #[cfg(windows)]
         unsafe {
-            use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+            use webview2_com::Microsoft::Web::WebView2::Win32::{
+                ICoreWebView2_3, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC,
+            };
             use windows::core::Interface;
             if let Ok(w3) = c.CoreWebView2().and_then(|w| w.cast::<ICoreWebView2_3>()) {
                 let _ = w3.Resume();
             }
             c.SetIsVisible(true)?;
+            if crate::platform::own_window_focused() {
+                let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+            }
         }
         Ok(())
     });

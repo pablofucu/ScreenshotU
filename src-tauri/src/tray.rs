@@ -91,10 +91,7 @@ pub fn show_main(app: &AppHandle) {
     if WAS_FULL.load(Ordering::SeqCst) && !w.is_fullscreen().unwrap_or(false) {
         let _ = w.set_fullscreen(true);
     }
-    // Truco de always-on-top: Windows suele negar el foco a una ventana oculta (ver launcher.rs).
-    let _ = w.set_always_on_top(true);
-    let _ = w.set_focus();
-    let _ = w.set_always_on_top(false);
+    crate::platform::focus_window(&w);
 }
 
 /// Trae "main" delante (desde la bandeja, minimizada o detras de otra ventana) en el monitor del raton.
@@ -105,9 +102,7 @@ pub fn summon_at_cursor(app: &AppHandle) {
     let cur = crate::display::of_window(crate::launcher::main_hwnd(app));
     if cur.map(|c| !c.device.eq_ignore_ascii_case(&m.device)).unwrap_or(true) {
         crate::move_window_to(&w, &m);
-        let _ = w.set_always_on_top(true);
-        let _ = w.set_focus();
-        let _ = w.set_always_on_top(false);
+        crate::platform::focus_window(&w);
     }
 }
 

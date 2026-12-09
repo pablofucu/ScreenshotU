@@ -16,10 +16,13 @@ body.nocursor,body.nocursor *{cursor:none !important}
 #stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#232631 0%,#16181e 60%,#0f1115 100%)}
 #stage[data-theme=dark] .blob{opacity:.38}
 .bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#f8f9fb 0%,#eceef2 55%,#e2e5ea 100%)}
-/* Sin filter:blur: re-rasterizar el difuminado de cada mancha en cada fotograma (por el movimiento y el
-   cambio de color) hacía parpadear la interfaz. El degradado de tres paradas ya da el borde suave. */
+/* Sin filter:blur: las manchas viven en doble búfer a 1/4 de resolución escalado ×4 en GPU para evitar
+   re-rasterizar 9 capas gigantes a 4K; el degradado de tres paradas ya da el borde suave. */
+.bg-blobs-host{position:absolute;left:0;top:0;width:25%;height:25%;transform:scale(4);transform-origin:0 0;pointer-events:none}
+.bg-blobs{position:absolute;inset:0;opacity:0;transition:opacity var(--bdur,700ms) var(--e-soft)}
+.bg-blobs.on{opacity:1}
 .blob{position:absolute;border-radius:50%;opacity:.55;background:radial-gradient(circle,var(--b,var(--b1)),color-mix(in srgb,var(--b,var(--b1)) 45%,transparent) 35%,transparent 70%);animation:drift 26s ease-in-out infinite alternate}
-@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(60px,-30px) scale(1.15)}}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(15px,-7.5px) scale(1.15)}}
 
 .ghost{position:absolute;width:118px;height:118px;border-radius:var(--r-l);padding:10px;box-sizing:border-box;background:var(--bub-bg);box-shadow:0 0 0 1px rgba(120,130,150,.25),0 10px 18px -10px rgba(40,50,70,.4);filter:blur(5px)}
 .ghost i{display:block;width:100%;height:100%;border-radius:var(--r-m);background:linear-gradient(160deg,color-mix(in srgb,var(--g) 30%,var(--tint-base)),var(--g))}
@@ -85,7 +88,7 @@ body.nocursor,body.nocursor *{cursor:none !important}
 /* Los modales y paneles los anima motion.ts (sin competir con modalOut CSS); la tablet sigue con modalIn y modalOut. */
 #stage[data-motion] .modal,#stage[data-motion] .ov-host.closing .modal,#stage[data-motion] .ov-host.closing .st-rail,#stage[data-motion] .ov-host.closing .st-body,#stage[data-motion] .ov-host.closing .st-prev,#stage[data-motion] .ov-host.closing .audmenu{animation:none}
 @media (prefers-reduced-motion: reduce){#stage[data-motion] .glass.f{translate:none}}
-#stage.moving .blob,#stage:has(.ov-host:not(.closing)) .blob{animation-play-state:paused}
+#stage.moving .blob,#stage:has(.ov-host:not(.closing)) .blob,#stage:has(.ov-host:not(.closing)) #screen *,#stage:has(.ov-host:not(.closing)) #screen *::before,#stage:has(.ov-host:not(.closing)) #screen *::after{animation-play-state:paused}
 
 /* top bar */
 .top{position:absolute;left:0;right:0;top:0;height:76px;z-index:5}
@@ -125,26 +128,30 @@ body.nocursor,body.nocursor *{cursor:none !important}
 .shp{display:flex;gap:var(--s-1)}.shp .btn.sh{min-width:30px;height:26px;padding:0 var(--s-2)}.shp .btn.bu{border-radius:var(--r-s) var(--r-s) var(--r-xs) var(--r-xs)}.shp .btn.tr{border-radius:var(--r-xs) var(--r-xs) var(--r-s) var(--r-s)}
 
 /* home */
-@property --pt{syntax:'<color>';inherits:false;initial-value:transparent}
-@property --pm{syntax:'<color>';inherits:false;initial-value:transparent}
-@property --pb{syntax:'<color>';inherits:false;initial-value:transparent}
-.plat{--r:34px;--bw:11px;--pt:var(--glass-top);--pm:var(--glass-mid);--pb:var(--glass-bot);
-  background:linear-gradient(165deg,var(--pt) 0%,var(--pm) 48%,var(--pb) 100%);
-  transition:transform var(--d-3) var(--e-soft),translate var(--d-3) var(--e-soft),box-shadow var(--d-3) var(--e-soft),--pt var(--d-3) var(--e-soft),--pm var(--d-3) var(--e-soft),--pb var(--d-3) var(--e-soft)}
+.plat{--r:34px;--bw:11px;z-index:1;will-change:transform;
+  background:linear-gradient(165deg,var(--glass-top) 0%,var(--glass-mid) 48%,var(--glass-bot) 100%);
+  transition:transform var(--d-3) var(--e-soft),translate var(--d-3) var(--e-soft)}
 .plat.space{--r:28px;--bw:9px}
 .plat .face{background:radial-gradient(125% 105% at 28% 12%,color-mix(in srgb,var(--pc) 26%,#ffffff) 0%,var(--pc) 62%,color-mix(in srgb,var(--pc) 76%,black) 100%);display:grid;place-items:center}
 .plat.gold .face{background:radial-gradient(125% 105% at 28% 12%,#fff099 0%,#F2B807 62%,#b67900 100%)}
+/* Halo y borde enfocado en una capa propia que solo anima opacidad (GPU): sin repintar 95 veces ni redimensionar la capa de la baldosa. */
+.plat-glow{position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity var(--d-3) var(--e-soft);
+  background:linear-gradient(165deg,#fff 0%,color-mix(in srgb,var(--pf) 30%,white) 48%,color-mix(in srgb,var(--pf) 62%,white) 100%);
+  box-shadow:inset 0 1.5px 0 #fff,inset 0 0 0 1.5px rgba(255,255,255,.95),0 0 0 2px color-mix(in srgb,var(--pf) 55%,white),0 0 28px 4px color-mix(in srgb,var(--pf) 40%,transparent),0 22px 34px -18px color-mix(in srgb,var(--pf) 55%,transparent)}
 #stage[data-theme=dark] .plat{box-shadow:inset 0 1.5px 0 color-mix(in srgb,var(--pg) 48%,rgba(255,255,255,.22)),inset 0 0 0 1px color-mix(in srgb,var(--pc) 38%,transparent),0 0 22px -6px color-mix(in srgb,var(--pc) 52%,transparent),0 18px 28px -16px rgba(0,0,0,.80)}
 #stage[data-theme=dark] .plat .face{background:radial-gradient(120% 100% at 28% 12%,color-mix(in srgb,var(--pc) 62%,#ffffff) 0%,var(--pc) 56%,color-mix(in srgb,var(--pc) 62%,black) 100%)}
 #stage[data-theme=dark] .plat.gold .face{background:radial-gradient(120% 100% at 28% 12%,#ffec85 0%,#F2B807 58%,#9e6c00 100%)}
 #stage[data-theme=dark] .plat .face::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,white 24%,transparent),inset 0 -3px 8px -2px rgba(0,0,0,.35)}
-.plat.f{--pt:#fff;--pm:color-mix(in srgb,var(--pf) 30%,white);--pb:color-mix(in srgb,var(--pf) 62%,white);background:linear-gradient(165deg,var(--pt) 0%,var(--pm) 48%,var(--pb) 100%);
-  box-shadow:inset 0 1.5px 0 #fff,inset 0 0 0 1.5px rgba(255,255,255,.95),0 0 0 2px color-mix(in srgb,var(--pf) 55%,white),0 0 28px 4px color-mix(in srgb,var(--pf) 40%,transparent),0 22px 34px -18px color-mix(in srgb,var(--pf) 55%,transparent)}
-#stage[data-theme=dark] .plat.f{--pt:color-mix(in srgb,var(--pg) 40%,white);--pm:color-mix(in srgb,var(--pc) 55%,white);--pb:color-mix(in srgb,var(--pc) 85%,white);
+#stage[data-theme=dark] .plat-glow{
+  background:linear-gradient(165deg,color-mix(in srgb,var(--pg) 40%,white) 0%,color-mix(in srgb,var(--pc) 55%,white) 48%,color-mix(in srgb,var(--pc) 85%,white) 100%);
   box-shadow:inset 0 1.5px 0 rgba(255,255,255,.88),inset 0 0 0 1px color-mix(in srgb,white 45%,transparent),0 0 0 1px color-mix(in srgb,var(--pc) 55%,white),0 0 34px 4px color-mix(in srgb,var(--pc) 65%,transparent),0 22px 34px -16px rgba(0,0,0,.6)}
+.plat.f{background:linear-gradient(165deg,var(--glass-top) 0%,var(--glass-mid) 48%,var(--glass-bot) 100%);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42)}
+#stage[data-theme=dark] .plat.f{box-shadow:inset 0 1.5px 0 color-mix(in srgb,var(--pg) 48%,rgba(255,255,255,.22)),inset 0 0 0 1px color-mix(in srgb,var(--pc) 38%,transparent),0 0 22px -6px color-mix(in srgb,var(--pc) 52%,transparent),0 18px 28px -16px rgba(0,0,0,.80)}
+.plat.f>.plat-glow{opacity:1}
 .plat svg{width:62%;height:62%;filter:drop-shadow(0 2px 0 rgba(0,0,0,.10)) drop-shadow(0 8px 12px rgba(0,0,0,.22))}
 .plat.gold svg{filter:drop-shadow(0 2px 6px rgba(95,55,0,.45))}
-.plabel{position:absolute;width:186px;text-align:center;font-size:19px;font-weight:800;color:var(--ink-2);line-height:1.15;transition:color var(--d-3) var(--e-soft)}
+.plabel{position:absolute;z-index:4;width:186px;text-align:center;font-size:19px;font-weight:800;color:var(--ink-2);line-height:1.15;pointer-events:none;transition:color var(--d-3) var(--e-soft)}
 .plabel.sp-lbl{font-size:17px}
 .plabel small{display:block;font-size:var(--t-s);font-weight:500;color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plabel.on{color:var(--pf)}
@@ -155,12 +162,9 @@ body.nocursor,body.nocursor *{cursor:none !important}
 
 /* titles grid */
 .ttrack{position:absolute;left:0;top:0;height:100%;transition:transform var(--d-3) var(--e-rail)}
-/* Portadas, miniaturas y tarjetas repetidas: sin backdrop-filter. Decenas de desenfoques en vivo (encima del fondo ya
+/* Portadas y miniaturas repetidas: sin backdrop-filter. Decenas de desenfoques en vivo (encima del fondo ya
    difuminado) saturan la composición de WebView2 y parpadean al mover el foco o cambiar de pestaña; el cristal se ve casi igual. */
-.glass.cover,.glass.scov,.glass.bsb,.glass.shot,.glass.vthumb,.glass.pkcov,.glass.dshot,.glass.dcover,.glass.ah-game,.glass.ah-ach,.glass.st{-webkit-backdrop-filter:none;backdrop-filter:none}
-/* Dentro de un velo ya difuminado (.scrim), un segundo backdrop-filter anidado en paneles y pistas duplica los pases
-   de composición en 4K y hace parpadear textos e iconos al mover el foco. */
-.scrim:not(.gs-scrim):not(.spage) .glass,.scrim:not(.gs-scrim):not(.spage) .pill{-webkit-backdrop-filter:none;backdrop-filter:none}
+.glass.cover,.glass.scov,.glass.bsb,.glass.shot,.glass.vthumb,.glass.pkcov,.glass.dshot,.glass.dcover{-webkit-backdrop-filter:none;backdrop-filter:none}
 .cover{width:176px;height:236px;--r:24px;--bw:9px}
 .cover .face{border-radius:var(--r-m)}
 .thead{position:absolute;left:96px;top:82px;right:96px;display:flex;align-items:baseline;gap:14px;font-size:var(--t-2xl);font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden}
@@ -542,10 +546,10 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
   .rplaying i,.play.on .pi,.caret,.ycard,.screen.fwd,.screen.back,.gainchip{animation:none!important}}
 
 /* ---------- Inicio: «Seguir jugando» y dock con texto ---------- */
-.hsect{position:absolute;top:378px;font-size:var(--t-l);font-weight:800;color:var(--ink);letter-spacing:.01em;display:flex;align-items:center;white-space:nowrap}
+.hsect{position:absolute;z-index:4;top:378px;font-size:var(--t-l);font-weight:800;color:var(--ink);letter-spacing:.01em;display:flex;align-items:center;white-space:nowrap}
 .hsect::before{content:'';flex:none;width:5px;height:18px;margin-right:9px;border-radius:3px;background:var(--gf)}
 #stage[data-theme=dark] .hsect::before{background:var(--gv)}
-.rcard{top:410px;width:350px;height:150px;--r:24px;--bw:8px}
+.rcard{top:410px;z-index:1;will-change:transform;width:350px;height:150px;--r:24px;--bw:8px}
 .rcard .face{background:var(--ink)}
 .rcard.rread .face{background:var(--panel)}
 .rcard .face img.rhero{position:absolute;inset:0;object-position:center 30%}
@@ -559,7 +563,7 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .rplaying i{width:22px;height:22px;border-radius:50%;background:var(--on);display:grid;place-items:center;animation:pulse 1.1s ease-in-out infinite}
 .rplaying i svg{width:12px;height:12px;margin-left:2px}
 .rplaying i svg path{fill:var(--acc)}
-.rmeta{position:absolute;top:566px;width:346px;font-size:var(--t-m);font-weight:800;color:var(--ink);line-height:1.25;white-space:normal;overflow:hidden;max-height:2.5em}
+.rmeta{position:absolute;z-index:4;top:566px;width:346px;font-size:var(--t-m);font-weight:800;color:var(--ink);line-height:1.25;white-space:normal;overflow:hidden;max-height:2.5em;pointer-events:none}
 .rmeta span{font-weight:600;color:var(--ink-2)}
 .rnone{position:absolute;left:96px;top:412px;font-size:var(--t-l);font-weight:600;color:var(--ink-3)}
 .hdock{position:absolute;left:var(--gut);bottom:calc((var(--band) - 38px) / 2);display:flex;gap:10px;z-index:5}
@@ -990,14 +994,13 @@ img.tin.fade{animation:thumbIn .28s ease-out both}
 .sbar .sbub .sdot{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .pgfam{position:absolute;right:28px;top:594px;height:30px;padding:0 14px;border-radius:var(--r-pill);display:flex;align-items:center;font-size:var(--t-s);font-weight:700;color:var(--ink-2);white-space:nowrap;pointer-events:none}
 
-/* Catálogo: velo de color sobre el fondo de cuadraditos, con el matiz del juego enfocado (suave, cambia con fundido). */
-@property --p1{syntax:'<color>';inherits:true;initial-value:transparent}
-@property --p2{syntax:'<color>';inherits:true;initial-value:transparent}
-.ambwash{position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(ellipse 75% 65% at 10% 108%,color-mix(in srgb,var(--p1) 34%,transparent),transparent 72%),
-    radial-gradient(ellipse 70% 60% at 94% -8%,color-mix(in srgb,var(--p2) 26%,transparent),transparent 72%);
-  transition:--p1 .8s ease,--p2 .8s ease}
-@media (prefers-reduced-motion: reduce){.ambwash{transition:none}}
+/* Velo ambiental de color sobre el fondo: doble búfer a 1/4 de resolución escalado ×4 en GPU (sin repintar 4K cada fotograma). */
+.ambwash-host{position:absolute;left:0;top:0;width:25%;height:25%;transform:scale(4);transform-origin:0 0;pointer-events:none;overflow:hidden}
+.ambwash-buf{position:absolute;inset:0;opacity:0;transition:opacity .75s var(--e-soft);
+  background:radial-gradient(ellipse 75% 65% at 10% 108%,color-mix(in srgb,var(--p1,transparent) 34%,transparent),transparent 72%),
+    radial-gradient(ellipse 70% 60% at 94% -8%,color-mix(in srgb,var(--p2,transparent) 26%,transparent),transparent 72%)}
+.ambwash-buf.on{opacity:1}
+@media (prefers-reduced-motion: reduce){.ambwash-buf,.bg-blobs,.plat-glow{transition:none}}
 
 /* Tablet: la GPU del móvil no puede con decenas de desenfoques vivos. Sin backdrop-filter ni deriva de manchas,
    el cristal pasa a velo opaco y las transiciones solo tocan transform/fondo. */

@@ -292,6 +292,8 @@ pub const MIGRATIONS: &[&str] = &[
     "DELETE FROM ach_rarity_fetch WHERE app_id NOT IN (SELECT DISTINCT app_id FROM ach_rarity);",
     // 22: Frame Generation (Lossless Scaling + OptiScaler): preferencias por juego, manifiestos y resumen de salud.
     crate::framegen::SCHEMA,
+    // 23: Enlace juego <-> Steam AppID, cache de nombres Steam y registro de consultas de esquema de logros.
+    crate::achievements::LINK_AND_CACHE_SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -1000,5 +1002,31 @@ mod tests {
         let db = Db::open_memory().unwrap();
         db.with(|c| known_set(c, "雪", true)).unwrap();
         assert_eq!(db.with(known_load).unwrap(), vec!["雪"]);
+    }
+
+    #[test]
+    fn migration_23_adds_steam_links_and_cache_tables() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..22]).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(), latest_version());
+        db.with(|c| {
+            crate::achievements::game_steam_app_set(c, "manual:abc", "4150720", "auto", 1000).unwrap();
+            crate::achievements::schema_fetch_store(c, "4150720", 35, 1000).unwrap();
+            crate::achievements::steam_app_name_set(c, "4150720", "Drunken Goddess Reflux", 1000).unwrap();
+            assert_eq!(
+                crate::achievements::game_steam_app_get(c, "manual:abc").unwrap().as_deref(),
+                Some("4150720")
+            );
+            assert!(!crate::achievements::schema_fetch_is_stale(c, "4150720", 1001));
+            assert_eq!(
+                crate::achievements::steam_app_name_get(c, "4150720").unwrap().as_deref(),
+                Some("Drunken Goddess Reflux")
+            );
+        });
     }
 }

@@ -273,7 +273,24 @@ async fn scan_library(app: AppHandle, state: State<'_, AppState>) -> Result<Libr
             p.titles.retain(|t| !t.hidden);
         }
     }
+    {
+        let refs: Vec<state::LibTitleRef> = lib
+            .platforms
+            .iter()
+            .flat_map(|p| {
+                p.titles.iter().map(move |t| state::LibTitleRef {
+                    key: t.game_id.clone().unwrap_or_else(|| t.id.clone()),
+                    game_id: t.game_id.clone(),
+                    name: t.name.clone(),
+                    folder: t.folder.clone(),
+                    platform: p.id.clone(),
+                })
+            })
+            .collect();
+        *state.lib_titles.lock().unwrap() = refs;
+    }
     *state.games.lock().unwrap() = found;
+    achievements::spawn_library_sync(&app);
     if let Some(r) = cfg.root {
         save_snapshot(&state.cache_dir, &r, &lib);
         start_hasher(state.db.clone(), PathBuf::from(r), state.hashing.clone());
@@ -1085,10 +1102,31 @@ pub(crate) fn is_test_env() -> bool {
             .unwrap_or(false)
 }
 
+/// Desactiva SkiaGraphite en WebView2 (Windows): en Chromium 158+ sobre NVIDIA/4K provoca paradas de >100 ms
+/// y parpadeos con backdrop-filter y composición de capas; Ganesh sigue acelerado por GPU y es estable.
+#[cfg(windows)]
+fn configure_webview2_args() {
+    const KEY: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+    const FLAG: &str = "--disable-features=SkiaGraphite";
+    let cur = std::env::var(KEY).unwrap_or_default();
+    if cur.contains("SkiaGraphite") {
+        return;
+    }
+    let next = if cur.trim().is_empty() {
+        FLAG.to_string()
+    } else {
+        format!("{} {}", cur.trim(), FLAG)
+    };
+    // Seguro aquí: se llama al inicio de `run()` antes de crear WebView2 ni hilos propios.
+    std::env::set_var(KEY, next);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Ya hay un visor abierto: se le ha pedido que se ponga delante y este no arranca.
     let Some(instance_event) = single::acquire() else { return };
+    #[cfg(windows)]
+    configure_webview2_args();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -1267,6 +1305,8 @@ pub fn run() {
                 config: Mutex::new(config),
                 favorites: Mutex::new(favorites),
                 games: Mutex::new(Vec::new()),
+                lib_titles: Mutex::new(Vec::new()),
+                ach_sync_busy: std::sync::atomic::AtomicBool::new(false),
                 stats: Mutex::new(stats),
                 hidden: Mutex::new(hidden),
                 prefs: Mutex::new(prefs),
@@ -1337,7 +1377,7 @@ pub fn run() {
                     // la ventana se queda oculta
                 } else {
                     let _ = w.show();
-                    let _ = w.set_focus();
+                    crate::platform::focus_window(&w);
                 }
             }
             // Que la entrada de arranque apunte siempre a este ejecutable (el visor puede haberse movido o actualizado).

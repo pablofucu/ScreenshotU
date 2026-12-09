@@ -130,7 +130,8 @@
   .col.td span{color:var(--ci)}
   .mtb{position:relative;width:20px;height:78px;border-radius:7px;background:color-mix(in srgb,var(--ink-3) 14%,transparent);
     overflow:visible;box-shadow:inset 0 0 0 1px var(--line)}
-  .col.td .mtb{box-shadow:inset 0 0 0 2px var(--c);animation:vpulse 2.2s ease-in-out infinite}
+  .col.td .mtb{box-shadow:inset 0 0 0 2px var(--c)}
+  .col.td .mtb::after{content:'';position:absolute;inset:-4px;border-radius:11px;border:2px solid var(--c);pointer-events:none;will-change:transform,opacity;animation:vpulse 2.2s ease-in-out infinite}
   .mtb.met{box-shadow:inset 0 0 0 1px var(--line),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .col.td .mtb.met{box-shadow:inset 0 0 0 2px var(--c),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .mtb-well{position:absolute;inset:2px;border-radius:5px;overflow:hidden}
@@ -157,5 +158,5 @@
   @keyframes vflick{0%,100%{transform:scale(1,1) rotate(0)}25%{transform:scale(.94,1.08) rotate(-4deg)}50%{transform:scale(1.05,.95) rotate(2deg)}75%{transform:scale(.97,1.05) rotate(4deg)}}
   @keyframes vbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
   @keyframes vbreath{0%,100%{opacity:.35;transform:scale(.94)}50%{opacity:.7;transform:scale(1.04)}}
-  @keyframes vpulse{0%,100%{box-shadow:inset 0 0 0 2px var(--c),0 0 0 0 color-mix(in srgb,var(--c) 50%,transparent)}50%{box-shadow:inset 0 0 0 2px var(--c),0 0 0 6px color-mix(in srgb,var(--c) 0%,transparent)}}
+  @keyframes vpulse{0%{transform:scale(.82,.92);opacity:.55}50%,100%{transform:scale(1.16,1.06);opacity:0}}
 </style>

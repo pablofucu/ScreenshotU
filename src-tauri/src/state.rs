@@ -40,6 +40,16 @@ pub fn log_db_err<E: std::fmt::Display>(what: &str, r: Result<(), E>) {
     }
 }
 
+/// Referencia ligera a un titulo visible en la biblioteca para emparejar logros sin recorrer capturas.
+#[derive(Debug, Clone)]
+pub struct LibTitleRef {
+    pub key: String,
+    pub game_id: Option<String>,
+    pub name: String,
+    pub folder: String,
+    pub platform: String,
+}
+
 /// Estado de la biblioteca al arrancar (ver `crate::library`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -72,6 +82,8 @@ pub struct AppState {
     pub config: Mutex<Config>,
     pub favorites: Mutex<Vec<String>>,
     pub games: Mutex<Vec<Game>>,
+    pub lib_titles: Mutex<Vec<LibTitleRef>>,
+    pub ach_sync_busy: AtomicBool,
     pub stats: Mutex<Stats>,
     pub hidden: Mutex<Vec<HiddenEntry>>,
     pub prefs: Mutex<TitlePrefs>,

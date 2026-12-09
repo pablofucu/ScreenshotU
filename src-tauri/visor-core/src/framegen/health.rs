@@ -717,8 +717,8 @@ pub fn compute_hud_rect(
 ) -> HudRect {
     let scale = dpi_scale.clamp(1.0, 3.0);
     let (lw, lh) = match density {
-        HudDensity::Compact => (232.0, 38.0),
-        HudDensity::Full => (264.0, 126.0),
+        HudDensity::Compact => (416.0, 36.0),
+        HudDensity::Full => (282.0, 166.0),
     };
     let w = (lw * scale).round() as i32;
     let h = (lh * scale).round() as i32;
@@ -956,15 +956,15 @@ mod tests {
     #[test]
     fn hud_rect_places_all_four_corners_with_dpi() {
         let tl = compute_hud_rect(0, 0, 1920, 1080, HudCorner::TopLeft, HudDensity::Compact, 1.0, 0);
-        assert_eq!(tl, HudRect { x: 16, y: 16, w: 232, h: 38 });
+        assert_eq!(tl, HudRect { x: 16, y: 16, w: 416, h: 36 });
 
         let tr = compute_hud_rect(0, 0, 1920, 1080, HudCorner::TopRight, HudDensity::Compact, 1.0, 62);
-        assert_eq!(tr, HudRect { x: 1920 - 232 - 16, y: 16 + 62, w: 232, h: 38 });
+        assert_eq!(tr, HudRect { x: 1920 - 416 - 16, y: 16 + 62, w: 416, h: 36 });
 
         let br = compute_hud_rect(1920, 0, 3840, 2160, HudCorner::BottomRight, HudDensity::Full, 1.5, 0);
-        assert_eq!(br.w, 396);
-        assert_eq!(br.h, 189);
-        assert_eq!(br.x, 1920 + 3840 - 396 - 24);
-        assert_eq!(br.y, 2160 - 189 - 24);
+        assert_eq!(br.w, 423);
+        assert_eq!(br.h, 249);
+        assert_eq!(br.x, 1920 + 3840 - 423 - 24);
+        assert_eq!(br.y, 2160 - 249 - 24);
     }
 }
