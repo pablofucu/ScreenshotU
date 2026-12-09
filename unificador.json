@@ -11044,50 +11044,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "🪟 HUD nativo rediseñado y ligero: Contenido y diseño",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-08T03:49:38+01:00",
-      "ref": "HNR/Contenido y diseño"
-    },
-    {
-      "text": "🪟 HUD nativo rediseñado y ligero: Consumo mínimo",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-08T03:49:39+01:00",
-      "ref": "HNR/Consumo mínimo"
-    },
-    {
-      "text": "✨ Parpadeo en menús y tele 4K: Diagnóstico",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-09T04:21:14+01:00",
-      "ref": "PEM/Diagnóstico"
-    },
-    {
-      "text": "🏆 Logros retrocompatibles y automáticos: Detección y lectores",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-09T17:15:13+01:00",
-      "ref": "LRY/Detección y lectores"
-    },
-    {
-      "text": "🏆 Logros retrocompatibles y automáticos: Esquemas, inyección y BD",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-09T17:15:20+01:00",
-      "ref": "LRY/Esquemas, inyección y BD"
-    },
-    {
-      "text": "🏆 Logros retrocompatibles y automáticos: Sincronización e interfaz",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-09T17:18:39+01:00",
-      "ref": "LRY/Sincronización e interfaz"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -11922,6 +11879,55 @@
       ],
       "sha": "0b8cb794bd7e8013029742b3aa2fd0223a6ee373",
       "tag": "v2.18.0"
+    },
+    {
+      "version": "2.19.0",
+      "at": "2026-12-09T17:26:52+01:00",
+      "by": "antigravity",
+      "news": [
+        {
+          "text": "🪟 HUD nativo rediseñado y ligero: Contenido y diseño",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-08T03:49:38+01:00",
+          "ref": "HNR/Contenido y diseño"
+        },
+        {
+          "text": "🪟 HUD nativo rediseñado y ligero: Consumo mínimo",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-08T03:49:39+01:00",
+          "ref": "HNR/Consumo mínimo"
+        },
+        {
+          "text": "✨ Parpadeo en menús y tele 4K: Diagnóstico",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-09T04:21:14+01:00",
+          "ref": "PEM/Diagnóstico"
+        },
+        {
+          "text": "🏆 Logros retrocompatibles y automáticos: Detección y lectores",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-09T17:15:13+01:00",
+          "ref": "LRY/Detección y lectores"
+        },
+        {
+          "text": "🏆 Logros retrocompatibles y automáticos: Esquemas, inyección y BD",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-09T17:15:20+01:00",
+          "ref": "LRY/Esquemas, inyección y BD"
+        },
+        {
+          "text": "🏆 Logros retrocompatibles y automáticos: Sincronización e interfaz",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-09T17:18:39+01:00",
+          "ref": "LRY/Sincronización e interfaz"
+        }
+      ]
     }
   ]
 }
