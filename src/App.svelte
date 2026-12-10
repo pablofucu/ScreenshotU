@@ -107,13 +107,14 @@
     atmosKey = key;
     const bgKey = `${target.h1.toFixed(1)},${target.h2.toFixed(1)}`;
     const bv = blobVars(target.h1, target.h2);
-    ghostCss = ghostVars(target.h1, target.h2);
     if (!lastBgKey) {
       lastBgKey = bgKey;
+      ghostCss = ghostVars(target.h1, target.h2);
       blobBufs = [bv, bv];
       blobActive = 0;
       return;
     }
+    if (jump) ghostCss = ghostVars(target.h1, target.h2);
     if (bgKey === lastBgKey) return;
     lastBgKey = bgKey;
     const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -336,7 +336,7 @@
     background: color-mix(in srgb, var(--v1) 14%, var(--glass-chip));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 25%, transparent);
     pointer-events: none; will-change: transform;
-    transition: transform 250ms var(--e-bounce), background 220ms var(--e-soft), box-shadow 220ms var(--e-soft);
+    transition: transform 250ms var(--e-bounce);
   }
   .st-mslide::before {
     content: ""; position: absolute; left: 5px; top: 50%; width: 4px; height: 22px;
@@ -353,7 +353,6 @@
     position: relative; flex: none; height: 53px; margin-bottom: 4px; padding: 0 4px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 0; border-radius: 15px; background: transparent; font: inherit; color: var(--ink-2); cursor: pointer;
-    transition: color 180ms;
   }
   .st-mrow:last-child { margin-bottom: 0; }
   .st-sq {
@@ -361,7 +360,8 @@
     color: var(--on); background: var(--gv);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 32%, transparent);
     transform: scale(1);
-    transition: transform 240ms var(--e-bounce), background 200ms, box-shadow 200ms, opacity 180ms;
+    will-change: transform, opacity;
+    transition: transform 240ms var(--e-bounce), opacity 180ms;
   }
   .st-sq :global(svg) { width: 16px; height: 16px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
   .st-mrow:not(.on) .st-sq { opacity: .88; }
@@ -387,7 +387,7 @@
   .st-rwrap { position: absolute; inset: 0; z-index: 1; transform: translateZ(0); }
   .st-grp { position: absolute; left: 6px; right: 6px; height: 36px; display: flex; align-items: center; gap: var(--s-2); padding-top: 6px; box-sizing: border-box; font-size: var(--t-s); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
   .st-grp::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-  .st-rslide { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-radius: var(--r-m); background: color-mix(in srgb, var(--v1) 8%, var(--glass-chip)); pointer-events: none; z-index: 0; will-change: transform; transition: transform var(--d-2) var(--e-bounce), background var(--d-1) var(--e-soft), box-shadow var(--d-1) var(--e-soft); }
+  .st-rslide { position: absolute; left: 0; right: 0; top: 0; height: 52px; border-radius: var(--r-m); background: color-mix(in srgb, var(--v1) 8%, var(--glass-chip)); pointer-events: none; z-index: 0; will-change: transform; transition: transform var(--d-2) var(--e-bounce); }
   .st-rslide.on { background: var(--panel); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .72), inset 0 0 0 1.5px color-mix(in srgb, var(--v1) 42%, transparent), 0 10px 22px -8px color-mix(in srgb, var(--v1) 34%, transparent), 0 2px 6px rgba(0, 0, 0, .06); }
   .st-rslide.on::before { content: ''; position: absolute; left: 4px; top: 11px; bottom: 11px; width: 4px; border-radius: 4px; background: var(--gv); }
   .st-rslide.on.danger { box-shadow: inset 0 0 0 2px var(--bad), 0 8px 20px -8px rgba(232, 56, 79, .45); }

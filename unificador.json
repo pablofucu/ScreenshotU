@@ -9724,6 +9724,167 @@
           }
         }
       ]
+    },
+    {
+      "key": "ECS",
+      "name": "Estabilizar capas sin parpadeo en 4K",
+      "goal": "Eliminar la creación/destrucción de capas GPU y repintados masivos al mover el foco en 4K sin perder efectos visuales",
+      "icon": "⚡",
+      "color": 7,
+      "created": "2026-12-10T04:40:51+01:00",
+      "by": "antigravity",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Inicio y fondo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ECS-1",
+              "title": "Mantener capas GPU fijas en baldosas, brillo, etiquetas y encabezados de Inicio",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-10T04:41:10+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-10T04:42:42+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Excluido .plat/.rcard de .screen > * {will-change:auto}, fijadas capas GPU en .plat-glow, .plat>.face, .plat::after, .plabel, .hsect y .rmeta, y quitado transition:color en .plabel y .crumb .cur"
+                },
+                {
+                  "at": "2026-12-10T04:45:45+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con npm run check, vite build, 104/104 tests y verificación CDP en 4K DPR 3 (platWc=transform, glowWc=opacity, removed=0 en Inicio)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-10T04:45:45+01:00",
+              "result": "Excluido .plat/.rcard de .screen > * {will-change:auto}, fijadas capas GPU en .plat-glow, .plat>.face, .plat::after, .plabel, .hsect y .rmeta, y quitado transition:color en .plabel y .crumb .cur"
+            },
+            {
+              "id": "ECS-2",
+              "title": "Estabilizar capas de fondo, doble búfer y fantasmas sin repintar 4K",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-10T04:42:42+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-10T04:42:42+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Fijado will-change:opacity en .bg-blobs y .ambwash-buf, contain en .bg-layer, y actualizado ghostCss solo al cambiar de pantalla para no repintar 9 .ghost con blur(5px) en 4K al mover foco"
+                },
+                {
+                  "at": "2026-12-10T04:45:45+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con npm run check, vite build, 104/104 tests y revisión visual 4K DPR 3 sin pérdida de efectos"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-10T04:45:45+01:00",
+              "result": "Fijado will-change:opacity en .bg-blobs y .ambwash-buf, contain en .bg-layer, y actualizado ghostCss solo al cambiar de pantalla para no repintar 9 .ghost con blur(5px) en 4K al mover foco"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-10T04:42:42+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Títulos y Ajustes",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ECS-3",
+              "title": "Estabilizar capas de deslizadores y tarjetas en Ajustes y Mi lista",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-10T04:42:42+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-10T04:42:57+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Eliminadas transiciones de background/box-shadow/color en deslizadores y filas de Settings.svelte y añadido will-change:transform en .st-sq y .cv de MiListaDual.svelte"
+                },
+                {
+                  "at": "2026-12-10T04:45:45+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con npm run check, vite build, 104/104 tests y captura visual de Ajustes 4K DPR 3"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-10T04:45:45+01:00",
+              "result": "Eliminadas transiciones de background/box-shadow/color en deslizadores y filas de Settings.svelte y añadido will-change:transform en .st-sq y .cv de MiListaDual.svelte"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-10T04:42:57+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ECS-4",
+              "title": "Pasar npm run check, tests y medir capas con CDP en 4K",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-10T04:42:57+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-10T04:45:45+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Comprobado con npm run check (0 errores, 0 avisos), npm run build (366 módulos), node --test (104/104 en verde), conservación de finales de línea LF/CRLF y revisión visual 4K DPR 3 en Inicio y Ajustes"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-10T04:45:45+01:00",
+              "result": "Comprobado con npm run check (0 errores, 0 avisos), npm run build (366 módulos), node --test (104/104 en verde), conservación de finales de línea LF/CRLF y revisión visual 4K DPR 3 en Inicio y Ajustes"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-10T04:45:45+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -11044,7 +11205,29 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "⚡ Estabilizar capas sin parpadeo en 4K: Inicio y fondo",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-10T04:42:42+01:00",
+      "ref": "ECS/Inicio y fondo"
+    },
+    {
+      "text": "⚡ Estabilizar capas sin parpadeo en 4K: Títulos y Ajustes",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-10T04:42:57+01:00",
+      "ref": "ECS/Títulos y Ajustes"
+    },
+    {
+      "text": "⚡ Estabilizar capas sin parpadeo en 4K: Verificación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-10T04:45:45+01:00",
+      "ref": "ECS/Verificación"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
