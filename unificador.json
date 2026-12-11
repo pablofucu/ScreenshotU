@@ -11336,28 +11336,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "✨ Banners overlay: Frontend de banners",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-11T13:14:51+01:00",
-      "ref": "BO/Frontend de banners"
-    },
-    {
-      "text": "✨ Banners overlay: Ventanas y comprobación",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-11T13:15:44+01:00",
-      "ref": "BO/Ventanas y comprobación"
-    },
-    {
-      "text": "Detección más profunda de logros en juegos Unreal y configs.user.ini (app_id, local_save_path, saves_folder_name)",
-      "kind": "arreglo",
-      "by": "ia",
-      "at": "2026-12-11T13:23:34+01:00"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -12271,6 +12250,35 @@
       ],
       "sha": "9eb151c73a6718686aa021f4fed8d15eafb142b8",
       "tag": "v2.20.0"
+    },
+    {
+      "version": "2.21.0",
+      "at": "2026-12-11T13:23:35+01:00",
+      "by": "ia",
+      "news": [
+        {
+          "text": "✨ Banners overlay: Frontend de banners",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-11T13:14:51+01:00",
+          "ref": "BO/Frontend de banners"
+        },
+        {
+          "text": "✨ Banners overlay: Ventanas y comprobación",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-11T13:15:44+01:00",
+          "ref": "BO/Ventanas y comprobación"
+        },
+        {
+          "text": "Detección más profunda de logros en juegos Unreal y configs.user.ini (app_id, local_save_path, saves_folder_name)",
+          "kind": "arreglo",
+          "by": "ia",
+          "at": "2026-12-11T13:23:34+01:00"
+        }
+      ],
+      "sha": "017214be0ed97396917111e36b6e1b0c3edbe70d",
+      "tag": "v2.21.0"
     }
   ]
 }
