@@ -11162,7 +11162,7 @@
     }
   ],
   "next_ask": 32,
-  "next_tweak": 20,
+  "next_tweak": 21,
   "tweaks": [
     {
       "id": "R-1",
@@ -11333,6 +11333,15 @@
       "at": "2026-12-05T22:14:17+01:00",
       "commits": [
         "b4de3c0322d19248818f64d9ed7bf7e2b821d9e6"
+      ]
+    },
+    {
+      "id": "R-20",
+      "title": "Subir manifiestos a 2.21.0 y validar coincidencia de versión con el tag en CI",
+      "by": "antigravity",
+      "at": "2026-12-11T14:43:24+01:00",
+      "commits": [
+        "5657de37234c7204eec64cc08900b334f897398a"
       ]
     }
   ],
