@@ -1222,7 +1222,51 @@ mod tests {
         // RUNE / CODEX / TENOKE ini y steam_appid negativo rechazado
         assert_eq!(detect::parse_appid_txt("-1577212907\n"), None);
         assert_eq!(detect::parse_emu_ini_appid("AppId=4019220\n"), Some("4019220".into()));
+        assert_eq!(detect::parse_emu_ini_appid("app_id = 3384600 # Layton\n"), Some("3384600".into()));
         assert_eq!(detect::parse_emu_ini_appid("[TENOKE]\nid = 2864560 # Rune Factory\n"), Some("2864560".into()));
+    }
+
+    #[test]
+    fn deep_detection_handles_steam_appid_inside_unreal_steam_settings_depth_8() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+
+        // Caso real (p. ej. Profesor Layton): `steam_appid.txt` dentro de `steam_settings` a profundidad 8
+        let ss = root.join("Engine/Binaries/ThirdParty/Steamworks/Steamv164/Win64/steam_settings");
+        std::fs::create_dir_all(&ss).unwrap();
+        std::fs::write(ss.join("steam_appid.txt"), "3384600\n").unwrap();
+        std::fs::write(
+            ss.join("configs.user.ini"),
+            "[user::saves]\nlocal_save_path=./path/relative/to/dll\nsaves_folder_name=Custom GSE\n",
+        )
+        .unwrap();
+
+        let local_ach_dir = ss.parent().unwrap().join("path/relative/to/dll/3384600");
+        std::fs::create_dir_all(&local_ach_dir).unwrap();
+        let local_ach = local_ach_dir.join("achievements.json");
+        std::fs::write(&local_ach, "{}").unwrap();
+
+        assert_eq!(find_app_id(root, None).as_deref(), Some("3384600"));
+        assert_eq!(find_gse_injection_target(root).as_deref(), Some(ss.as_path()));
+        let env = crate::saves::SaveEnv {
+            home: root.to_path_buf(),
+            appdata: root.join("appdata"),
+            local_appdata: root.join("local"),
+            documents: root.join("docs"),
+            public: root.join("public"),
+            program_data: root.join("progdata"),
+            win_dir: root.join("win"),
+            user_name: "user".into(),
+            steam: None,
+        };
+        let custom_save_dir = env.appdata.join("Custom GSE/3384600");
+        std::fs::create_dir_all(&custom_save_dir).unwrap();
+        let custom_ach = custom_save_dir.join("achievements.json");
+        std::fs::write(&custom_ach, "{}").unwrap();
+
+        let sources = find_runtime_sources("3384600", root, &env);
+        assert!(sources.iter().any(|s| s.path == local_ach));
+        assert!(sources.iter().any(|s| s.path == custom_ach));
     }
 
     #[test]

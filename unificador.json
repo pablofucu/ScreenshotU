@@ -9885,6 +9885,137 @@
           }
         }
       ]
+    },
+    {
+      "key": "BO",
+      "name": "Banners overlay",
+      "goal": "Aplicar diseños aprobados para avisos de rachas y logros",
+      "icon": "✨",
+      "color": 0,
+      "created": "2026-12-11T13:13:42+01:00",
+      "by": "ia",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Frontend de banners",
+          "icon": "",
+          "steps": [
+            {
+              "id": "BO-1",
+              "title": "Sustituir banner de rachas en rec.html y main.ts",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T13:14:10+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T13:14:41+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Sustituidos rec.html y src/rec/main.ts con el diseño Forja eléctrica aurora"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-11T13:14:41+01:00",
+              "result": "Sustituidos rec.html y src/rec/main.ts con el diseño Forja eléctrica aurora"
+            },
+            {
+              "id": "BO-2",
+              "title": "Sustituir banner de logros en ach.html y main.ts",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T13:14:11+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T13:14:51+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Sustituidos ach.html y src/ach/main.ts con el diseño Descongelado por plasma"
+                }
+              ],
+              "cat": "interfaz",
+              "together": true,
+              "updated": "2026-12-11T13:14:51+01:00",
+              "result": "Sustituidos ach.html y src/ach/main.ts con el diseño Descongelado por plasma"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-11T13:14:51+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Ventanas y comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "BO-3",
+              "title": "Ajustar posición y tamaño en achpop.rs y overlay.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T13:14:52+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T13:14:57+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Ajustados tamaño (434x102), posición arriba a la derecha con separación si overlay está visible en achpop.rs, y W_GOAL/H_GOAL (404x70) en overlay.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-11T13:14:57+01:00",
+              "result": "Ajustados tamaño (434x102), posición arriba a la derecha con separación si overlay está visible en achpop.rs, y W_GOAL/H_GOAL (404x70) en overlay.rs"
+            },
+            {
+              "id": "BO-4",
+              "title": "Comprobar tipos y compilación",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T13:14:57+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T13:15:44+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Pasados npm run check (0 errores, 0 avisos) y cargo check en src-tauri sin errores"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-11T13:15:44+01:00",
+              "result": "Pasados npm run check (0 errores, 0 avisos) y cargo check en src-tauri sin errores"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-11T13:15:44+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -11205,7 +11336,28 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "✨ Banners overlay: Frontend de banners",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-11T13:14:51+01:00",
+      "ref": "BO/Frontend de banners"
+    },
+    {
+      "text": "✨ Banners overlay: Ventanas y comprobación",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-11T13:15:44+01:00",
+      "ref": "BO/Ventanas y comprobación"
+    },
+    {
+      "text": "Detección más profunda de logros en juegos Unreal y configs.user.ini (app_id, local_save_path, saves_folder_name)",
+      "kind": "arreglo",
+      "by": "ia",
+      "at": "2026-12-11T13:23:34+01:00"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

@@ -14,10 +14,10 @@ const W: f64 = 190.0;
 /// Ancho del cartel con un texto (nombre de la salida de audio).
 const W_TEXT: f64 = 330.0;
 /// Ancho del aviso de meta de lectura cumplida.
-const W_GOAL: f64 = 400.0;
+const W_GOAL: f64 = 404.0;
 const H: f64 = 44.0;
 /// Alto del aviso de meta cumplida (título y subtítulo, y el contador de días).
-const H_GOAL: f64 = 64.0;
+const H_GOAL: f64 = 70.0;
 const MARGIN: i32 = 18;
 
 static APP: std::sync::Mutex<Option<AppHandle>> = std::sync::Mutex::new(None);

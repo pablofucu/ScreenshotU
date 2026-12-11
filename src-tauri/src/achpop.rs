@@ -1,4 +1,4 @@
-//! Aviso de logro conseguido sobre el juego (`ach.html`): una tarjeta con el icono y el nombre del logro, abajo a la
+//! Aviso de logro conseguido sobre el juego (`ach.html`): una tarjeta con el icono y el nombre del logro, arriba a la
 //! derecha del monitor del juego. Misma clase de ventana que la miniatura de captura y el indicador REC: transparente,
 //! siempre encima, sin foco, sin clics y fuera de las capturas. Se va sola a los `SHOW_MS`.
 use crate::overlay;
@@ -8,11 +8,9 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use visor_core::achievements::Achievement;
 
 const LABEL: &str = "achpop";
-const W: f64 = 400.0;
-const H: f64 = 96.0;
+const W: f64 = 434.0;
+const H: f64 = 102.0;
 const MARGIN: i32 = 12;
-/// Separacion del borde de abajo, para no quedar tapado por la barra de tareas si el juego va en ventana.
-const BOTTOM: i32 = 56;
 const SHOW_MS: u64 = 5000;
 
 /// Cada aparicion tiene su numero: solo la ultima la oculta.
@@ -92,15 +90,17 @@ fn build(app: &AppHandle, data: &serde_json::Value) -> Option<tauri::WebviewWind
     Some(w)
 }
 
-/// Esquina inferior derecha del monitor del juego.
+/// Esquina superior derecha del monitor del juego (debajo del indicador REC si esta visible).
 fn place(win: &tauri::WebviewWindow, pid: Option<u32>) {
     let m = crate::reader::monitor::game_monitor(pid);
     // Primero en el monitor, para que el factor de escala sea el suyo; luego en la esquina.
     let _ = win.set_position(tauri::PhysicalPosition::new(m.x + 10, m.y + 10));
     let scale = win.scale_factor().unwrap_or(1.0);
     let _ = win.set_size(tauri::LogicalSize::new(W, H));
-    let (wpx, hpx) = ((W * scale) as i32, (H * scale) as i32);
-    let x = m.x + m.w as i32 - wpx - (MARGIN as f64 * scale) as i32;
-    let y = m.y + m.h as i32 - hpx - (BOTTOM as f64 * scale) as i32;
+    let wpx = (W * scale) as i32;
+    let margin = (MARGIN as f64 * scale) as i32;
+    let x = m.x + m.w as i32 - wpx - margin;
+    let top = if overlay::is_visible() { overlay::corner_height(scale) + (8.0 * scale) as i32 } else { margin };
+    let y = m.y + top;
     let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
 }

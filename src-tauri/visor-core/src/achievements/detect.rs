@@ -37,6 +37,9 @@ pub struct LocalSteamIndex {
     pub emu_save_apps: Vec<String>,
 }
 
+/// Profundidad maxima al recorrer carpetas de juego (p. ej. Unreal `Engine/Binaries/ThirdParty/Steamworks/SteamvXXX/Win64/steam_settings/steam_appid.txt` llega a 8+).
+const GAME_SCAN_MAX_DEPTH: usize = 10;
+
 const SKIP_DIRS: &[&str] = &[
     "paks",
     "content",
@@ -106,7 +109,9 @@ pub fn parse_emu_ini_appid(s: &str) -> Option<String> {
         }
         let Some((k, v)) = line.split_once('=') else { continue };
         let key = k.trim().to_ascii_lowercase();
-        let is_appid_key = key == "appid" || (key == "id" && (section.is_empty() || section == "tenoke"));
+        let is_appid_key = key == "appid"
+            || key == "app_id"
+            || (key == "id" && (section.is_empty() || section == "tenoke"));
         if !is_appid_key {
             continue;
         }
@@ -255,6 +260,7 @@ pub fn find_app_id_with_steam(
         "flt.ini",
         "smartsteamemu.ini",
         "ali213.ini",
+        "configs.app.ini",
     ];
 
     // 1. Comprobaciones directas junto al ejecutable y la raiz del juego
@@ -299,7 +305,7 @@ pub fn find_app_id_with_steam(
     }
     let mut best: Option<(u8, usize, String)> = None;
     for entry in WalkDir::new(game_dir)
-        .max_depth(7)
+        .max_depth(GAME_SCAN_MAX_DEPTH)
         .into_iter()
         .filter_entry(should_descend)
         .filter_map(|e| e.ok())
@@ -358,7 +364,7 @@ pub fn find_schema_file(game_dir: &Path) -> Option<PathBuf> {
         return None;
     }
     for entry in WalkDir::new(game_dir)
-        .max_depth(7)
+        .max_depth(GAME_SCAN_MAX_DEPTH)
         .into_iter()
         .filter_entry(should_descend)
         .filter_map(|e| e.ok())
@@ -386,7 +392,7 @@ pub fn find_tenoke_ini(game_dir: &Path) -> Option<PathBuf> {
         return None;
     }
     for entry in WalkDir::new(game_dir)
-        .max_depth(7)
+        .max_depth(GAME_SCAN_MAX_DEPTH)
         .into_iter()
         .filter_entry(should_descend)
         .filter_map(|e| e.ok())
@@ -415,7 +421,7 @@ pub fn find_gse_injection_target(game_dir: &Path) -> Option<PathBuf> {
     let mut gse_dll_dirs: Vec<PathBuf> = Vec::new();
 
     for entry in WalkDir::new(game_dir)
-        .max_depth(7)
+        .max_depth(GAME_SCAN_MAX_DEPTH)
         .into_iter()
         .filter_entry(should_descend)
         .filter_map(|e| e.ok())
@@ -506,7 +512,7 @@ pub fn find_runtime_sources(app_id: &str, game_dir: &Path, env: &SaveEnv) -> Vec
     // 1. Carpetas `steam_settings` dentro del juego (`configs.user.ini` -> `local_save_path`, y `UserData` local)
     if game_dir.is_dir() {
         for entry in WalkDir::new(game_dir)
-            .max_depth(7)
+            .max_depth(GAME_SCAN_MAX_DEPTH)
             .into_iter()
             .filter_entry(should_descend)
             .filter_map(|e| e.ok())
@@ -517,18 +523,33 @@ pub fn find_runtime_sources(app_id: &str, game_dir: &Path, env: &SaveEnv) -> Vec
             let dname = entry.file_name().to_string_lossy().to_ascii_lowercase();
             if dname == "steam_settings" {
                 if let Some(ini) = find_file_ci(entry.path(), "configs.user.ini") {
-                    if let Ok(content) = fs::read_to_string(&ini) {
-                        for line in content.lines() {
-                            let t = line.trim();
+                    if let Ok(bytes) = fs::read(&ini) {
+                        let content = super::parsers::decode_text_bytes(&bytes);
+                        for raw in content.lines() {
+                            let t = raw.trim();
+                            if t.is_empty() || t.starts_with('#') || t.starts_with(';') || t.starts_with("//") {
+                                continue;
+                            }
                             if let Some((k, v)) = t.split_once('=') {
-                                if k.trim().eq_ignore_ascii_case("local_save_path") {
-                                    let rel = v.trim().trim_matches('"');
-                                    if !rel.is_empty() {
-                                        push(game_dir.join(rel).join(app_id).join("achievements.json"), RuntimeKind::GseJson, "gse");
-                                        if let Some(parent) = entry.path().parent() {
-                                            push(parent.join(rel).join(app_id).join("achievements.json"), RuntimeKind::GseJson, "gse");
-                                        }
+                                let key = k.trim().to_ascii_lowercase();
+                                let val = v
+                                    .split(['#', ';'])
+                                    .next()
+                                    .unwrap_or(v)
+                                    .trim()
+                                    .trim_matches('"')
+                                    .trim_matches('\'')
+                                    .trim();
+                                if val.is_empty() {
+                                    continue;
+                                }
+                                if key == "local_save_path" {
+                                    push(game_dir.join(val).join(app_id).join("achievements.json"), RuntimeKind::GseJson, "gse");
+                                    if let Some(parent) = entry.path().parent() {
+                                        push(parent.join(val).join(app_id).join("achievements.json"), RuntimeKind::GseJson, "gse");
                                     }
+                                } else if key == "saves_folder_name" {
+                                    push(env.appdata.join(val).join(app_id).join("achievements.json"), RuntimeKind::GseJson, "gse");
                                 }
                             }
                         }
@@ -687,7 +708,7 @@ pub fn classify_game(game_dir: &Path, exe_path: Option<&Path>) -> super::GameDet
 
     if game_dir.is_dir() {
         for entry in WalkDir::new(game_dir)
-            .max_depth(7)
+            .max_depth(GAME_SCAN_MAX_DEPTH)
             .into_iter()
             .filter_entry(should_descend)
             .filter_map(|e| e.ok())
@@ -715,7 +736,7 @@ pub fn classify_game(game_dir: &Path, exe_path: Option<&Path>) -> super::GameDet
     let has_settings = find_dir_ci(game_dir, "steam_settings").is_some()
         || (game_dir.is_dir()
             && WalkDir::new(game_dir)
-                .max_depth(7)
+                .max_depth(GAME_SCAN_MAX_DEPTH)
                 .into_iter()
                 .filter_entry(should_descend)
                 .filter_map(|e| e.ok())

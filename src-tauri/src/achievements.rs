@@ -72,6 +72,25 @@ fn effective_game_root(dir: &Path) -> PathBuf {
         }
         cur = parent.to_path_buf();
     }
+    // Si es un subproyecto Unreal (`<Raiz>\<Proyecto>\Binaries\Win64`), subir un nivel si existe `<Raiz>\Engine`.
+    if let Some(parent) = cur.parent() {
+        if parent.parent().is_some() {
+            let p_name = parent
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if !CONTAINERS.iter().any(|c| *c == p_name)
+                && !cur
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.eq_ignore_ascii_case("engine"))
+                && parent.join("Engine").is_dir()
+            {
+                cur = parent.to_path_buf();
+            }
+        }
+    }
     cur
 }
 

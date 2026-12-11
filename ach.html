@@ -6,55 +6,105 @@
     <title>Logro</title>
     <style>
       html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-      body { font-family: 'M PLUS Rounded 1c', 'Segoe UI', system-ui, sans-serif; position: relative; color: #23262e; }
-      /* Tarjeta clara teñida con el color de la rareza (--r): fondo, borde, anillo, medidor y etiqueta. */
+      body { font-family: 'M PLUS Rounded 1c', 'Segoe UI', system-ui, sans-serif; position: relative; color: #fff; }
+
+      /* Tarjeta ahumada Forja eléctrica aurora con descongelado por plasma en icono rectángulo. */
       .card {
-        --r: #00a0d8;
-        position: absolute; left: 6px; right: 6px; top: 6px; height: 80px; box-sizing: border-box; border-radius: 16px; overflow: hidden;
-        display: flex; align-items: center; gap: 12px; padding: 0 14px 0 8px; opacity: 0;
-        background: linear-gradient(105deg, color-mix(in srgb, var(--r) 30%, #fbfcfe), color-mix(in srgb, var(--r) 9%, #fbfcfe) 62%, #fbfcfe);
-        box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--r) 60%, transparent), 0 0 0 1px rgba(0, 0, 0, 0.08), 0 3px 10px rgba(0, 0, 0, 0.32);
+        --v: #00a0d8; --v2: #6be0ff; --alt: #3f63e0; --rgb: 0, 160, 216; --alt-rgb: 63, 99, 224;
+        position: absolute; inset: 6px; box-sizing: border-box;
+        border-radius: 20px; overflow: hidden; opacity: 0; transform-origin: 100% 0;
+        display: flex; align-items: center; gap: 14px; padding: 11px 18px 11px 13px;
+        background: linear-gradient(125deg, rgba(13, 16, 28, 0.94), rgba(22, 24, 40, 0.90));
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(var(--rgb), 0.34), 0 4px 12px rgba(0, 0, 0, 0.42);
       }
-      .medal { position: relative; flex: none; width: 66px; height: 66px; perspective: 300px; }
-      .medal svg.rg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-      .rg .t { fill: none; stroke: color-mix(in srgb, var(--r) 22%, transparent); stroke-width: 3; }
-      .rg .a { fill: none; stroke: var(--r); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
-      .coin { position: absolute; left: 9px; top: 9px; width: 48px; height: 48px; transform-style: preserve-3d; transform: rotateY(180deg); }
-      .face { position: absolute; inset: 0; border-radius: 13px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-      .face img { width: 100%; height: 100%; display: block; object-fit: cover; }
-      .face.front img { filter: grayscale(1) brightness(0.72) contrast(0.9); }
-      .face.back { transform: rotateY(180deg); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--r) 70%, transparent); }
-      .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-      .k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: color-mix(in srgb, var(--r) 62%, black); }
-      .nm { font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .ds { font-size: 12.5px; font-weight: 500; color: #5b6270; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      .aurora {
+        position: absolute; inset: -24px; pointer-events: none; filter: blur(19px); opacity: 0.22;
+        background:
+          radial-gradient(ellipse 58% 96% at 18% 112%, var(--v), transparent 64%),
+          radial-gradient(ellipse 58% 92% at 86% 24%, var(--alt), transparent 64%);
+      }
+      .wave, .wave2 {
+        position: absolute; top: -12px; bottom: -12px; left: 0; width: 176px; pointer-events: none; z-index: 6; opacity: 0;
+        background: linear-gradient(90deg, transparent, var(--alt), #fff 50%, var(--v), transparent);
+        filter: blur(8px); will-change: transform, opacity;
+      }
+      .neon { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; overflow: visible; }
+      .neon path { fill: none; stroke-linecap: round; }
+      .neon .glow { stroke-width: 5.5; opacity: 0.55; filter: blur(3px); }
+      .neon .core { stroke-width: 2.2; }
+      .neon .comet { stroke: #fff; stroke-width: 2.6; filter: drop-shadow(0 0 5px var(--alt)); }
+
+      .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
+      .fx i, .fx div { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+
+      /* Icono rectángulo redondeado: entra congelado y se revela al paso de la ola. */
+      .thumb {
+        position: relative; z-index: 4; flex: none; width: 58px; height: 58px; border-radius: 13px; overflow: hidden;
+        background: rgba(8, 10, 18, 0.92);
+        box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.22), 0 6px 16px -6px rgba(0, 0, 0, 0.62);
+      }
+      .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 13px; }
+      .thumb img.bw { filter: grayscale(1) brightness(0.56) contrast(1.06); }
+      .thumb .frost {
+        position: absolute; inset: 0; border-radius: 13px; pointer-events: none;
+        background: linear-gradient(135deg, rgba(190, 220, 255, 0.24), rgba(16, 22, 38, 0.26) 55%, rgba(255, 255, 255, 0.12));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      }
+      .thumb img.col { clip-path: inset(0 0 0 100%); will-change: clip-path; }
+      .thumb .seam {
+        position: absolute; top: -6px; bottom: -6px; left: 0; width: 14px; pointer-events: none; opacity: 0;
+        background: linear-gradient(90deg, transparent, var(--alt), #fff 50%, var(--v2), transparent);
+        filter: blur(2.5px); will-change: transform, opacity;
+      }
+      .thumb .rim {
+        position: absolute; inset: 0; border-radius: 13px; pointer-events: none; opacity: 0;
+        box-shadow: inset 0 0 0 2px var(--v2), inset 0 1px 6px rgba(255, 255, 255, 0.45);
+      }
+
+      /* Bloque de texto con aire limpio respecto al filo neón */
+      .txt {
+        position: relative; z-index: 4; flex: 1; min-width: 0;
+        display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-right: 4px;
+      }
+      .top { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 1px; }
+      .k { font-size: 10px; font-weight: 800; line-height: 1; letter-spacing: 0.09em; text-transform: uppercase; color: var(--v2); white-space: nowrap; }
+      .tag {
+        font-size: 9.5px; font-weight: 800; line-height: 1.15; letter-spacing: 0.06em; text-transform: uppercase;
+        padding: 2px 8px; border-radius: 999px; color: #fff; white-space: nowrap;
+        background: linear-gradient(115deg, rgba(var(--rgb), 0.80), rgba(var(--alt-rgb), 0.80));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      }
+      .nm { font-size: 16px; font-weight: 800; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.42); }
+      .ds { font-size: 12px; font-weight: 700; line-height: 1.22; color: rgba(235, 240, 255, 0.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .ds:empty { display: none; }
-      .meta { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: #5f6877; margin-top: 2px; white-space: nowrap; }
+      .meta { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; line-height: 1.15; color: rgba(218, 226, 248, 0.82); margin-top: 2px; white-space: nowrap; }
       .meta:empty { display: none; }
-      .meter { width: 46px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--r) 22%, transparent); overflow: hidden; flex: none; }
-      .meter i { display: block; height: 100%; background: var(--r); transform-origin: 0 50%; }
-      .sheen { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.85) 50%, transparent 60%); transform: translateX(-110%); mix-blend-mode: soft-light; }
-      .spk { position: absolute; width: 10px; height: 10px; color: var(--r); opacity: 0; }
+      .meter { width: 52px; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); overflow: hidden; flex: none; }
+      .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--v2), var(--alt)); box-shadow: 0 0 8px var(--v2); transform-origin: 0 50%; }
     </style>
   </head>
   <body>
     <div id="c" class="card">
-      <div class="medal">
-        <svg class="rg" viewBox="0 0 66 66"><circle class="t" cx="33" cy="33" r="31" /><circle class="a" cx="33" cy="33" r="31" pathLength="100" /></svg>
-        <div class="coin">
-          <div class="face front"><img id="i0" alt="" /></div>
-          <div class="face back"><img id="i1" alt="" /></div>
-        </div>
+      <div class="aurora"></div>
+      <div class="wave"></div>
+      <div class="wave2"></div>
+      <svg class="neon" id="an" aria-hidden="true"></svg>
+      <div class="fx" id="afx" aria-hidden="true"></div>
+      <div class="thumb" id="th">
+        <img class="bw" id="i0" alt="" />
+        <i class="frost"></i>
+        <img class="col" id="i1" alt="" />
+        <i class="seam"></i>
+        <i class="rim"></i>
       </div>
       <div class="txt">
-        <span class="k">¡Logro conseguido!</span>
+        <div class="top"><span class="k">Logro conseguido</span><span class="tag" id="tg"></span></div>
         <b class="nm" id="nm"></b>
         <span class="ds" id="ds"></span>
         <span class="meta" id="meta"></span>
       </div>
-      <i class="sheen"></i>
     </div>
-    <div id="sp"></div>
     <script type="module" src="/src/ach/main.ts"></script>
   </body>
 </html>
