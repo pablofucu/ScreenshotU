@@ -24,7 +24,18 @@
   const locked = $derived(achievements ? achievements.filter((a) => !a.earned) : []);
   const pct = $derived(total > 0 ? Math.round((unlocked.length / total) * 100) : 0);
   const lastUnlocked = $derived(unlocked[0] ?? null);
-  const nextTarget = $derived(locked[0] ?? null);
+  const nextTarget = $derived(locked.find((a) => !a.hidden) ?? null);
+
+  let revealed = $state<Set<string>>(new Set());
+  function isSecretHidden(a: Achievement): boolean {
+    return a.hidden && !a.earned && !revealed.has(a.apiName);
+  }
+  function toggleSecret(apiName: string) {
+    const next = new Set(revealed);
+    if (next.has(apiName)) next.delete(apiName);
+    else next.add(apiName);
+    revealed = next;
+  }
 
   const displayedList = $derived(
     activeTab === 'recent' ? unlocked : activeTab === 'locked' ? locked : (achievements ?? [])
@@ -163,7 +174,14 @@
     <div class="alist">
       {#each displayedList as a, i}
         {@const arc = ['rojo', 'naranja', 'amarillo', 'verde', 'azul', 'anil', 'violeta']}
-        <div class="arow" data-f data-id="ach-{a.apiName}">
+        {@const secret = isSecretHidden(a)}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div
+          class="arow"
+          data-f
+          data-id="ach-{a.apiName}"
+          onclick={() => { if (a.hidden && !a.earned) toggleSecret(a.apiName); }}
+        >
           <div
             class="ai"
             class:lk={!a.earned}
@@ -176,14 +194,14 @@
             {/if}
           </div>
           <div class="at">
-            <b>{a.displayName}</b>
-            <small>{a.description || 'Logro oculto'}</small>
+            <b>{secret ? 'Logro secreto' : a.displayName}</b>
+            <small>{secret ? 'Pulsa A para revelar' : (a.description || 'Sin descripción')}</small>
           </div>
           <div class="am">
             {#if a.earned}
               <span>{relTime(a.unlockedAt)}</span>
             {:else}
-              <span style="opacity:0.6">Bloqueado</span>
+              <span style="opacity:0.6">{secret ? 'Secreto' : 'Bloqueado'}</span>
             {/if}
           </div>
         </div>

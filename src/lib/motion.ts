@@ -153,7 +153,13 @@ export function fadeOut(root: HTMLElement, ms: number, skip?: Element | null) {
   safe(() => {
     const scrim = root.querySelector<HTMLElement>('.scrim');
     if (scrim) {
-      scrim.animate([{ backgroundColor: 'rgba(0,0,0,0)', offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
+      // Sin cristal anidado dentro de .scrim (salvo .gs-scrim que lleva .gs-blur), fundir opacidad
+      // del velo entero evita que el blur(10px) se apague de golpe al desmontar.
+      if (scrim.classList.contains('gs-scrim') || scrim.classList.contains('spage')) {
+        scrim.animate([{ backgroundColor: 'rgba(0,0,0,0)', offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
+      } else {
+        scrim.animate([{ opacity: 0, offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
+      }
     }
     for (const { e } of units(root)) if (e !== skip && e !== scrim) e.animate([{ opacity: 0, offset: 1 }], { duration: ms, easing: SOFT, fill: 'forwards' });
   });

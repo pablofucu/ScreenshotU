@@ -5,11 +5,13 @@ import { IS_TABLET } from './backend';
 import { blip } from './sound';
 import { confirmTwice } from './confirm';
 import { ICON } from './icons';
-import { canResume, closeGamePanel, closeOverlay, fmtBytes, hideToast, MAGPIE_ORDER, menuAct, pushOverlay, setMagpie, softRefresh, toast, toastErr } from './controller.svelte';
-import { copyCancel, copyGame, copyInfo, installedHere, isClient, type CopyProgress } from './clientgames';
-import { listen } from './ipc';
+import { canResume, closeGamePanel, closeOverlay, MAGPIE_ORDER, menuAct, pushOverlay, setMagpie, streamTitle } from './controller.svelte';
+import { canCopyHere, installedHere, isClient } from './clientgames';
+import { copying, openCopyModal, syncPullSave, syncPushSave } from './clientsync.svelte';
 import { cycleGameFgEngine, fgGame, fgGameAct, fgGameRows, loadGameFg } from './framegen.svelte';
 import type { Title } from './types';
+
+export { copying };
 
 export const GAME_TABS: Array<[GameTab, string, string]> = [
   ['fic', 'Ficha', ICON.card],
@@ -37,13 +39,16 @@ export function gameTabItems(t: Title | undefined, tab: GameTab): MenuItem[] {
     items.push('sgdb', 'accent');
   } else if (tab === 'jug') {
     if (canResume(t.gameId)) items.push('closegame');
-    if (t.launchable && !!t.gameId && !t.members && !IS_TABLET) items.push('framegen');
+    if (t.launchable && !!t.gameId && !t.members && !IS_TABLET && !isClient()) items.push('framegen');
     if (manualExe) items.push('magpie');
-    if (manualExe && !IS_TABLET) items.push('setexe', 'setdir');
-    if (isClient() && !IS_TABLET && t.id && t.gameId && !t.members && (!installedHere(t) || copying.id === t.id)) items.push('copyhere');
+    if (manualExe && !IS_TABLET && !isClient()) items.push('setexe', 'setdir');
+    if (isClient() && !IS_TABLET && t.id && t.gameId && !t.members) {
+      if ((canCopyHere(t) && !installedHere(t)) || copying.id === t.id) items.push('copyhere');
+      if (installedHere(t)) items.push('streamplay', 'syncpull', 'syncpush');
+    }
   } else if (tab === 'dat') {
-    if (t.hasFolder && !IS_TABLET) items.push('folder');
-    if (app.config.root && t.dir && !IS_TABLET) items.push('addshots');
+    if (t.hasFolder && !IS_TABLET && !isClient()) items.push('folder');
+    if (app.config.root && t.dir && !IS_TABLET && !isClient()) items.push('addshots');
     if (t.gameId && !t.members) items.push('saves');
     if (isNovel) items.push('phrases');
     items.push('reload');
@@ -67,7 +72,7 @@ export function openGameSettings() {
   if (!t) return;
   const tab = visibleTabs(t)[0]?.[0] ?? 'fic';
   app.gameSet = { title: app.t, tab, inRows: true, row: 0, list: '', lrow: 0, confirm: false };
-  if (t.launchable && t.gameId && !t.members && !IS_TABLET) void loadGameFg(t.gameId, true);
+  if (t.launchable && t.gameId && !t.members && !IS_TABLET && !isClient()) void loadGameFg(t.gameId, true);
   pushOverlay('gameset');
   blip(1320);
 }
@@ -120,8 +125,15 @@ export function gameSetAct(item: MenuItem) {
     g.list = 'category'; g.lrow = 0;
     blip(1320);
   } else if (item === 'copyhere') {
-    if (copying.id) { void copyCancel(); toast('Cancelando la copia…'); blip(520); return; }
-    void copyHere(t.id!, t.name);
+    closeOverlay();
+    void openCopyModal(t.id!, t.name);
+  } else if (item === 'streamplay') {
+    closeOverlay();
+    void streamTitle(t);
+  } else if (item === 'syncpull') {
+    void syncPullSave(t.id!, t.name);
+  } else if (item === 'syncpush') {
+    void syncPushSave(t.id!, t.name);
   } else if (item === 'closegame') {
     void closeGamePanel(g);
   } else if (item === 'remove') {
@@ -129,53 +141,6 @@ export function gameSetAct(item: MenuItem) {
     viaMenu('remove', true);
   } else {
     viaMenu(item);
-  }
-}
-
-/** Copia en curso de un juego del PC principal a este equipo (fase 3b): una a la vez. */
-export const copying = $state({ id: '', name: '', done: 0, total: 0 });
-
-const pct = () => (copying.total ? Math.floor((copying.done / copying.total) * 100) : 0);
-
-let copyPrep = false;
-async function copyHere(id: string, name: string) {
-  if (copyPrep || copying.id) return;
-  copyPrep = true;
-  try { await copyHereInner(id, name); } finally { copyPrep = false; }
-}
-
-async function copyHereInner(id: string, name: string) {
-  let size = 0;
-  try {
-    size = (await copyInfo(id)).total;
-  } catch (e) {
-    toastErr('No se pudo calcular el tamaño de la copia', e, 4000); blip(220); return;
-  }
-  const { open } = await import('@tauri-apps/plugin-dialog');
-  const dest = await open({ directory: true, multiple: false, title: `Dónde copiar «${name}» (${fmtBytes(size)})` });
-  if (typeof dest !== 'string') return;
-  Object.assign(copying, { id, name, done: 0, total: size });
-  closeOverlay();
-  toast(`Copiando «${name}»… 0 %`, 0);
-  const off = await listen<{ id: string; progress: CopyProgress }>('client-copy-progress', (ev) => {
-    if (ev.payload.id !== id) return;
-    copying.done = ev.payload.progress.done;
-    copying.total = ev.payload.progress.total;
-    toast(`Copiando «${name}»… ${pct()} % de ${fmtBytes(copying.total)}`, 0);
-  });
-  try {
-    await copyGame(id, dest);
-    hideToast();
-    toast(`«${name}» ya está instalado en este equipo`, 3000);
-    blip(1320);
-    await softRefresh();
-  } catch (e) {
-    if (String(e).includes('cancelada')) toast('Copia cancelada: lo descargado se reanuda la próxima vez', 4000);
-    else toastErr(`No se pudo copiar «${name}»`, e, 4000);
-    blip(220);
-  } finally {
-    off();
-    Object.assign(copying, { id: '', name: '', done: 0, total: 0 });
   }
 }
 

@@ -591,6 +591,7 @@ export async function mockBackend(): Promise<Backend> {
       });
     },
     fullUrl: (path) => urlFor(path, true),
+    previewUrl: (path) => urlFor(path, true),
     artUrl: (path) => urlFor(path, true),
     bustArt() {},
     prefetch() {},

@@ -48,12 +48,12 @@
   .f-b { fill: color-mix(in srgb, var(--bad) 28%, var(--tint-base)); }
   .f-x { fill: color-mix(in srgb, var(--arc-azul) 28%, var(--tint-base)); }
   .f-y { fill: color-mix(in srgb, var(--warn) 32%, var(--tint-base)); }
-  .k.on { fill: var(--f1); stroke: var(--f2); stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--v1) 70%, transparent)); animation: glow 1.6s var(--e-soft) infinite; }
+  .k.on { fill: var(--f1); stroke: var(--f2); stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--v1) 70%, transparent)); will-change: opacity; animation: glow 1.6s var(--e-soft) infinite; }
   text { font: 800 11px var(--round); fill: var(--ink-2); text-anchor: middle; pointer-events: none; }
   text.on { fill: var(--on); }
   text.lbl { fill: var(--ink-3); font-size: 11px; }
   text.lbl.on { fill: var(--f1); font-size: 13px; }
-  @keyframes glow { 50% { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--v1) 40%, transparent)); } }
+  @keyframes glow { 50% { opacity: .68; } }
   @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2.5px); } 75% { transform: translateX(2.5px); } }
   @keyframes rpulse { from { opacity: .45; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .pad.rumble, .rwave { animation: none; } }

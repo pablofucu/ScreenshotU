@@ -77,6 +77,7 @@
     </div>
   {/if}
   <div class="glass rcard rread fx" class:f={app.focus === 'read'} data-k="read" data-act="read" style="left:{left}px;width:{w}px;--acc:var(--acc)">
+    <span class="card-glow" aria-hidden="true"></span>
     <div class="face">
       {#key k}
         <div class="rface" in:fly={{ x: 28 * dir, duration: 340, delay: 60 }} out:fade={{ duration: 160 }}><ReadRings keys={[k]} active /></div>
@@ -87,8 +88,8 @@
 {/if}
 
 <style>
-  .rface{position:absolute;inset:0}
-  .rind{position:absolute;z-index:4;top:378px;height:24px;display:flex;align-items:center;gap:10px}
+  .rface{position:absolute;inset:0;will-change:transform,opacity}
+  .rind{position:absolute;z-index:4;top:378px;height:24px;display:flex;align-items:center;gap:10px;contain:layout style}
   .rdots{display:flex;align-items:center;gap:7px}
   .rdots i{display:block;position:relative;width:9px;height:9px;border-radius:var(--r-pill);cursor:pointer;background:var(--c);box-sizing:border-box;transition:width .3s ease}
   .rdots i.off{background:transparent;border:2px solid color-mix(in srgb,var(--c) 70%,var(--ink-3))}

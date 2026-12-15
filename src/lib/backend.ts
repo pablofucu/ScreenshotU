@@ -76,8 +76,9 @@ class LruSet<T> extends Set<T> {
 const thumbUrls = new LruMap<string, string>(1500);
 const decoded = new LruSet<string>(1500);
 const decoding = new Map<string, Promise<void>>();
+let directThumbFn: ((path: string) => string | null) | null = null;
 /** URL de la miniatura si ya se conoce (síncrono). */
-export const thumbNow = (path: string) => thumbUrls.get(path);
+export const thumbNow = (path: string) => thumbUrls.get(path) ?? directThumbFn?.(path) ?? undefined;
 /** La URL ya se decodificó alguna vez: se puede pintar sin fundido. */
 export const thumbReady = (url: string) => decoded.has(url);
 /** Carga y decodifica una URL de imagen (una sola vez por URL); nunca falla. */
@@ -97,16 +98,28 @@ export function decodeImg(url: string): Promise<void> {
 }
 
 async function tauriBackend(): Promise<Backend> {
-  const { invoke, convertFileSrc, listen, ready } = await import('./ipc');
+  const { invoke, convertFileSrc, localConvertFileSrc, listen, ready, remoteThumbUrl, remotePreviewUrl, onEndpointChanged } = await import('./ipc');
   const { markLocal } = await import('./clientgames');
   await ready; // `convertFileSrc` cambia si este equipo es cliente de otro PC
+  const isRemoteClient = !!remoteThumbUrl('x');
+  directThumbFn = null;
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   const { getCurrentWebview } = await import('@tauri-apps/api/webview');
-  const q = new Queue(6);
+  const q = new Queue(isRemoteClient ? 8 : 6);
+  const bgQ = new Queue(2);
   const cache = thumbUrls;
   let artVer = 0;
+  onEndpointChanged(() => {
+    for (const [k, u] of [...cache.entries()]) {
+      if (u.startsWith('http://') || u.startsWith('https://')) {
+        cache.delete(k);
+        decoded.delete(u);
+        decoding.delete(u);
+      }
+    }
+  });
   listen<{ src: string; thumb: string }>('thumb-ready', (e) => {
-    cache.set(e.payload.src, convertFileSrc(e.payload.thumb));
+    if (!isRemoteClient) cache.set(e.payload.src, convertFileSrc(e.payload.thumb));
   });
   return {
     isTauri: true,
@@ -122,17 +135,45 @@ async function tauriBackend(): Promise<Backend> {
     async thumb(path, signal) {
       const hit = cache.get(path);
       if (hit) return hit;
+      // En modo PC cliente, usar espejo local por SHA-256 (<cache>/remote-thumbs): instantáneo offline e independiente de IP.
+      if (isRemoteClient) {
+        try {
+          const localPath = await q.run(() => invoke<string>('client_thumb_mirror', { path }), signal);
+          const url = localConvertFileSrc(localPath);
+          cache.set(path, url);
+          return url;
+        } catch (e) {
+          if (e instanceof DOMException && e.name === 'AbortError') throw e;
+          const direct = remoteThumbUrl(path);
+          if (direct) {
+            cache.set(path, direct);
+            return direct;
+          }
+          throw e;
+        }
+      }
       const p = await q.run(() => invoke<string>('get_thumb', { path }), signal);
       const url = convertFileSrc(p);
       cache.set(path, url);
       return url;
     },
     fullUrl: (path) => convertFileSrc(path),
+    previewUrl: (path) => remotePreviewUrl(path) ?? convertFileSrc(path),
     artUrl: (path) => { const u = convertFileSrc(path); return artVer ? u + (u.includes('?') ? '&' : '?') + `v=${artVer}` : u; },
     bustArt() { artVer = Date.now(); },
     prefetch(paths) {
       const todo = paths.filter((p) => !cache.has(p));
-      if (todo.length) void invoke('prefetch_thumbs', { paths: todo });
+      if (!todo.length) return;
+      if (isRemoteClient) {
+        // Rellena el espejo local en segundo plano con baja concurrencia (sin saturar la red ni la vista activa).
+        for (const p of todo.slice(0, 24)) {
+          void bgQ.run(() => invoke<string>('client_thumb_mirror', { path: p }))
+            .then((localPath) => { cache.set(p, localConvertFileSrc(localPath)); })
+            .catch(() => {});
+        }
+        return;
+      }
+      void invoke('prefetch_thumbs', { paths: todo });
     },
     getFavorites: () => invoke<string[]>('get_favorites'),
     setFavorite: (path, on) => invoke('set_favorite', { path, on }),

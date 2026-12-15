@@ -10016,6 +10016,957 @@
           }
         }
       ]
+    },
+    {
+      "key": "MDL",
+      "name": "Mejoras de logros",
+      "goal": "Quitar captura automática de logros, arreglar formatos de imagen en la interfaz interna y definir el trato a logros con spoiler",
+      "icon": "",
+      "color": 1,
+      "created": "2026-12-11T17:05:40+01:00",
+      "by": "antigravity",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Captura e imágenes",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDL-1",
+              "title": "Quitar captura automática al desbloquear logro",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T17:05:51+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T17:06:45+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Eliminada la captura automática (snap::trigger) y el campo has_capture de UnlockEvent en src-tauri/src/achievements.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-11T17:06:45+01:00",
+              "result": "Eliminada la captura automática (snap::trigger) y el campo has_capture de UnlockEvent en src-tauri/src/achievements.rs"
+            },
+            {
+              "id": "MDL-2",
+              "title": "Usar formatos de imagen correctos en el centro y la ficha de logros",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T17:06:45+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T17:07:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Portadas en 2:3 en AchievementsHub.svelte y cabecera panorámica con hero + logo (o captura / portada desenfocada) en AchievementsModal.svelte. npm run check: 0 errores y 0 avisos."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-11T17:07:19+01:00",
+              "result": "Portadas en 2:3 en AchievementsHub.svelte y cabecera panorámica con hero + logo (o captura / portada desenfocada) en AchievementsModal.svelte. npm run check: 0 errores y 0 avisos."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-11T17:07:19+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Spoilers",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDL-3",
+              "title": "Elegir cómo tratar los logros con spoiler",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T17:07:19+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T17:09:30+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Elegida opción 1 (P-32): respetar hidden en toda la app, cerrar fugas y añadir revelar/ocultar todos"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-11T17:09:30+01:00",
+              "result": "Elegida opción 1 (P-32): respetar hidden en toda la app, cerrar fugas y añadir revelar/ocultar todos"
+            },
+            {
+              "id": "MDL-4",
+              "title": "Aplicar protección contra spoilers en logros",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-11T17:09:30+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-11T17:10:29+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Cerradas las fugas de logros ocultos en TileAch.svelte (Cerca/Próximo y lista con revelar al pulsar A/clic) y AchievementCard.svelte (tooltip del mosaico), y añadido toggleRevealAllSecrets con botón y atajo X en AchievementsModal.svelte. npm run check: 0 errores y 0 avisos."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-11T17:10:29+01:00",
+              "result": "Cerradas las fugas de logros ocultos en TileAch.svelte (Cerca/Próximo y lista con revelar al pulsar A/clic) y AchievementCard.svelte (tooltip del mosaico), y añadido toggleRevealAllSecrets con botón y atajo X en AchievementsModal.svelte. npm run check: 0 errores y 0 avisos."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-11T17:10:29+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "TDL",
+      "name": "Tarjeta de logros en ficha",
+      "goal": "Unificar la tarjeta de logros de la ficha del juego en un solo diseño protagonizado por iconos ordenados por rareza y color",
+      "icon": "🏆",
+      "color": 2,
+      "created": "2026-12-14T02:01:49+01:00",
+      "by": "antigravity",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TDL-1",
+              "title": "Elegir diseño de la tarjeta de logros",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-14T02:01:54+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-14T02:01:54+01:00"
+            }
+          ]
+        },
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TDL-2",
+              "title": "Rehacer la tarjeta de logros con el diseño elegido",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "TDL-3",
+              "title": "Quitar selector y preferencias de variantes",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            },
+            {
+              "id": "TDL-4",
+              "title": "Comprobar tarjeta en claro, oscuro y con mando",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "PDE",
+      "name": "Parpadeo definitivo en TV 4K",
+      "goal": "Diagnosticar y eliminar de raíz el parpadeo residual en la TV 4K (3840×2160, DPR 3) sin perder calidad visual ni efectos",
+      "icon": "📺",
+      "color": 3,
+      "created": "2026-12-15T03:03:46+01:00",
+      "by": "antigravity",
+      "next_id": 8,
+      "phases": [
+        {
+          "name": "Diagnóstico 4K",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PDE-1",
+              "title": "Perfilar renderizado, capas GPU y WebView2 en 4K DPR 3",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T03:03:57+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T03:12:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Perfilado completo en Edge/Chromium 159 a 3840x2160 DPR 3 y diagnóstico de pantalla real: HISENSE 4K@60Hz negocia YCbCr 4:2:0 8bpc (explica por qué el parpadeo de texto solo ocurre en la tele y empeora a 60 Hz frente a 30 Hz RGB), Inicio en reposo dispara 60 recalcs/s y 11 RenderPasses/fotograma (18 .blob activos, .flm/.wait sin will-change, mask-image en .glass::before), foco en Inicio repinta .rcard/.dpill/Hints, y Ajustes alcanza 17,5 RenderPasses/fotograma por backdrop-filter anidado en .scrim."
+                },
+                {
+                  "at": "2026-12-15T03:24:00+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con QueryDisplayConfig sobre DISPLAY1/2/3 y trazas CDP (Tracing/DevTools) en Edge 159 a 3840x2160 DPR 3."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-15T03:24:00+01:00",
+              "result": "Perfilado completo en Edge/Chromium 159 a 3840x2160 DPR 3 y diagnóstico de pantalla real: HISENSE 4K@60Hz negocia YCbCr 4:2:0 8bpc (explica por qué el parpadeo de texto solo ocurre en la tele y empeora a 60 Hz frente a 30 Hz RGB), Inicio en reposo dispara 60 recalcs/s y 11 RenderPasses/fotograma (18 .blob activos, .flm/.wait sin will-change, mask-image en .glass::before), foco en Inicio repinta .rcard/.dpill/Hints, y Ajustes alcanza 17,5 RenderPasses/fotograma por backdrop-filter anidado en .scrim."
+            },
+            {
+              "id": "PDE-2",
+              "title": "Auditar pantallas, componentes y flags de DirectComposition",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T03:12:20+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T03:12:37+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Auditados WebView2 158 (msedge.dll) y todas las pantallas/componentes: confirmados flags --disable-lcd-text, --disable-partial-swap y --disable-features=SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays (manteniendo DirectComposition para ventanas transparentes y GaneshGL); detectados repintados 4K en .rcard/.dpill, spinRing (@property --ang + blur 22px), vgrow (clip-path), PreviewPad (filter animado), SettingPreview (qmFill width), chips.css (shine/glow), Shelf (shelfSheen) y doble backdrop-filter bajo .scrim."
+                },
+                {
+                  "at": "2026-12-15T03:24:00+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado inspeccionando msedge.dll (WebView2 158.0.4370.61), SystemInfo.getInfo y trazas multi-pantalla en 4K DPR 3."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-15T03:24:00+01:00",
+              "result": "Auditados WebView2 158 (msedge.dll) y todas las pantallas/componentes: confirmados flags --disable-lcd-text, --disable-partial-swap y --disable-features=SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays (manteniendo DirectComposition para ventanas transparentes y GaneshGL); detectados repintados 4K en .rcard/.dpill, spinRing (@property --ang + blur 22px), vgrow (clip-path), PreviewPad (filter animado), SettingPreview (qmFill width), chips.css (shine/glow), Shelf (shelfSheen) y doble backdrop-filter bajo .scrim."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-15T03:12:37+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Motor WebView2 y GPU",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PDE-3",
+              "title": "Estabilizar composición y flags de WebView2 en Windows",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T03:12:37+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T03:17:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadida función merge_webview2_args + pruebas unitarias en src-tauri/src/lib.rs con --disable-features=SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays --disable-lcd-text --disable-partial-swap; cargo check -j 2 limpio."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T03:17:19+01:00",
+              "result": "Añadida función merge_webview2_args + pruebas unitarias en src-tauri/src/lib.rs con --disable-features=SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays --disable-lcd-text --disable-partial-swap; cargo check -j 2 limpio."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-15T03:17:19+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Estabilidad visual en 4K",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PDE-4",
+              "title": "Eliminar repintados y saltos de capa en Inicio y fondo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T03:17:19+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T03:17:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Inicio y fondo estabilizados en 4K: pausado .blob en búfer inactivo con will-change y contain en hosts, eliminados mask-image y blur(.6px) en .glass::before/::after, capa GPU .card-glow en .rcard y ReadCard, .dpill y .hint sin transiciones de sombra/fondo, y animaciones GPU en ReadRings y VelasMini (vgrow por scaleY)."
+                },
+                {
+                  "at": "2026-12-15T03:24:00+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con trazas CDP 4K DPR 3 (-33% Paints en foco de Inicio), capturas 4K en claro/oscuro, npm run check y 104/104 tests."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T03:24:00+01:00",
+              "result": "Inicio y fondo estabilizados en 4K: pausado .blob en búfer inactivo con will-change y contain en hosts, eliminados mask-image y blur(.6px) en .glass::before/::after, capa GPU .card-glow en .rcard y ReadCard, .dpill y .hint sin transiciones de sombra/fondo, y animaciones GPU en ReadRings y VelasMini (vgrow por scaleY)."
+            },
+            {
+              "id": "PDE-5",
+              "title": "Estabilizar transiciones, cristales y foco en el resto de pantallas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T03:17:19+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T03:17:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Estabilizadas resto de pantallas y transiciones: spinRing y halo de Catálogo/Carrusel 100% GPU sin @property ni blur 22px por fotograma, eliminado doble backdrop-filter bajo .scrim, fundido suave de .scrim en motion.ts, will-change en carriles, y eliminados repintados 60fps en PreviewPad, SettingPreview, VelasSemana, chips.css, Shelf, Settings, ActionMenu y Titles."
+                },
+                {
+                  "at": "2026-12-15T03:24:01+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con trazas CDP 4K DPR 3 (Catálogo oscuro 0 Paints/Rasters en reposo, Ajustes -51% Paints), capturas 4K y npm run check."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T03:24:01+01:00",
+              "result": "Estabilizadas resto de pantallas y transiciones: spinRing y halo de Catálogo/Carrusel 100% GPU sin @property ni blur 22px por fotograma, eliminado doble backdrop-filter bajo .scrim, fundido suave de .scrim en motion.ts, will-change en carriles, y eliminados repintados 60fps en PreviewPad, SettingPreview, VelasSemana, chips.css, Shelf, Settings, ActionMenu y Titles."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-15T03:17:20+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PDE-6",
+              "title": "Medir con CDP y trazas GPU en 4K DPR 3",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T03:17:20+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T03:23:44+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Medido en Edge/Chromium 159 a 3840x2160 DPR 3 con los nuevos flags WebView2: Inicio foco -33% Paints (161→108), Ajustes -51% Paints (124→61) y -25% tiempo GPU (2,13→1,59 ms), Catálogo oscuro en reposo 0 recalcs/0 Paints/0 Rasters (foco -77% Paints, -88% Rasters), y revisión visual 4K en claro/oscuro sin degradación."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-15T03:23:44+01:00",
+              "result": "Medido en Edge/Chromium 159 a 3840x2160 DPR 3 con los nuevos flags WebView2: Inicio foco -33% Paints (161→108), Ajustes -51% Paints (124→61) y -25% tiempo GPU (2,13→1,59 ms), Catálogo oscuro en reposo 0 recalcs/0 Paints/0 Rasters (foco -77% Paints, -88% Rasters), y revisión visual 4K en claro/oscuro sin degradación."
+            },
+            {
+              "id": "PDE-7",
+              "title": "Pasar npm run check, tests de Node y cargo check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T03:17:20+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T03:23:44+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Comprobado: npm run check (0 errores, 0 avisos), npm run build (366 módulos), node --test (104/104 en verde), cargo check -j 2 limpio, cargo test -p visor-core (403/403 en verde) y finales de línea LF/CRLF conservados en los 15 ficheros."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-15T03:23:44+01:00",
+              "result": "Comprobado: npm run check (0 errores, 0 avisos), npm run build (366 módulos), node --test (104/104 en verde), cargo check -j 2 limpio, cargo test -p visor-core (403/403 en verde) y finales de línea LF/CRLF conservados en los 15 ficheros."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-15T03:23:44+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "MSY",
+      "name": "Mejoras streaming y multi-PC",
+      "goal": "Mejorar rendimiento, fiabilidad, red LAN/Tailscale y UX del acceso remoto y streaming entre PCs (Olas 1 y 2)",
+      "icon": "📡",
+      "color": 4,
+      "created": "2026-12-15T20:17:22+01:00",
+      "by": "agy",
+      "next_id": 10,
+      "phases": [
+        {
+          "name": "Cimientos remotos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MSY-1",
+              "title": "Comprimir /call, caché de tokens y Range en assets",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:17:41+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:20:14+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Gzip en POST /call (>4KB), caché en memoria de tokens y asset_roots con invalidación, ETag previo a gen_lock, /thumb y /preview directos sobre asset_roots, Range 206/416 y Cache-Control private en /asset, 413 en cuerpos grandes; 35/35 pruebas remote en visor-core en verde"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:20:14+01:00",
+              "result": "Gzip en POST /call (>4KB), caché en memoria de tokens y asset_roots con invalidación, ETag previo a gen_lock, /thumb y /preview directos sobre asset_roots, Range 206/416 y Cache-Control private en /asset, 413 en cuerpos grandes; 35/35 pruebas remote en visor-core en verde"
+            },
+            {
+              "id": "MSY-2",
+              "title": "Proteger config, sesión y atajos remotos del host",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:20:14+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:22:28+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Sanitización de get_config y lista blanca en save_config remoto, control de propiedad de sesión en close/cancel/suspend_pc, grant_full síncrono tras pair_pin, invalidación de caché de tokens al revocar/renombrar, shots-trashed en FORWARDED_EVENTS, F12 captura remota y overlay por cualquier tecla en Moonlight, skip servicios de host en modo cliente y sync previo en client_remove_game"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:22:28+01:00",
+              "result": "Sanitización de get_config y lista blanca en save_config remoto, control de propiedad de sesión en close/cancel/suspend_pc, grant_full síncrono tras pair_pin, invalidación de caché de tokens al revocar/renombrar, shots-trashed en FORWARDED_EVENTS, F12 captura remota y overlay por cualquier tecla en Moonlight, skip servicios de host en modo cliente y sync previo en client_remove_game"
+            },
+            {
+              "id": "MSY-3",
+              "title": "Arreglar caché, 401, eventos y guardas de PC cliente",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:22:28+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:25:05+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "ipc.ts pasa hostId para caché estable LAN↔Tailscale, reconexión automática en NetFail/online, 401 dispara client_mark_unpaired y detiene bucle de event.ts, game-exited inmediato para cerrar Moonlight, guardas isClient en Saves/GameSettings/Settings/Controller, fix patchLocal y textos; svelte-check 0 errores"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-15T20:25:05+01:00",
+              "result": "ipc.ts pasa hostId para caché estable LAN↔Tailscale, reconexión automática en NetFail/online, 401 dispara client_mark_unpaired y detiene bucle de event.ts, game-exited inmediato para cerrar Moonlight, guardas isClient en Saves/GameSettings/Settings/Controller, fix patchLocal y textos; svelte-check 0 errores"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-15T20:25:05+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Red, streaming y copia",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MSY-4",
+              "title": "Detectar IPs reales con Tailscale y sondeo paralelo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:25:05+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:26:38+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Detección automática de IP de Tailscale vía tabla de rutas UDP 100.100.100.100 + respaldo tailscale.exe, filtrado de adaptadores virtuales, sondeo paralelo Happy Eyeballs (probe_addrs), ureq::Agent reutilizable con Keep-Alive, wake() multi-subred puertos 9 y 7, client_endpoint con force y client_add_addr; 36/36 pruebas remote en verde"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:26:38+01:00",
+              "result": "Detección automática de IP de Tailscale vía tabla de rutas UDP 100.100.100.100 + respaldo tailscale.exe, filtrado de adaptadores virtuales, sondeo paralelo Happy Eyeballs (probe_addrs), ureq::Agent reutilizable con Keep-Alive, wake() multi-subred puertos 9 y 7, client_endpoint con force y client_add_addr; 36/36 pruebas remote en verde"
+            },
+            {
+              "id": "MSY-5",
+              "title": "Mejorar streaming Apollo, resolución y vigilancia Moonlight",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:26:38+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:28:12+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Caché de locate() y rustls Agent en apollo.rs, entropía criptográfica (getrandom) en PIN y passphrase OTP, uso de SUNSHINE_CLIENT_WIDTH/HEIGHT/FPS en session_start/launch_now, stream_touch solo para tablet, deviceId/deviceName/deviceKind en session_json y errores 409, probe antes de client_open_stream y tolerancia de 18 s en StreamWatchState"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:28:12+01:00",
+              "result": "Caché de locate() y rustls Agent en apollo.rs, entropía criptográfica (getrandom) en PIN y passphrase OTP, uso de SUNSHINE_CLIENT_WIDTH/HEIGHT/FPS en session_start/launch_now, stream_touch solo para tablet, deviceId/deviceName/deviceKind en session_json y errores 409, probe antes de client_open_stream y tolerancia de 18 s en StreamWatchState"
+            },
+            {
+              "id": "MSY-6",
+              "title": "Acelerar y blindar copia de juegos entre PCs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:28:12+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:29:08+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Caché de install_source en memoria (sin releer library-snapshot.json por archivo), agente Keep-Alive compartido y descargas paralelas (4 hilos) con 3 reintentos, validación/preservación de mtime al reanudar .visor-part y comprobación de espacio libre en disco; gamecopy + copy_game_with_resume + cargo check sin avisos"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:29:08+01:00",
+              "result": "Caché de install_source en memoria (sin releer library-snapshot.json por archivo), agente Keep-Alive compartido y descargas paralelas (4 hilos) con 3 reintentos, validación/preservación de mtime al reanudar .visor-part y comprobación de espacio libre en disco; gamecopy + copy_game_with_resume + cargo check sin avisos"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-15T20:29:08+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Biblioteca rápida y panel cliente",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MSY-7",
+              "title": "Miniaturas directas y visor progresivo con preview",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:29:08+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:29:54+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Miniaturas directas via GET /api/v1/thumb en 1 sola petición HTTP (sin POST /call get_thumb ni prefetch_thumbs), invalidación automática de caché de URLs al cambiar LAN↔Tailscale, y Viewer progresivo con /api/v1/preview (JPEG 1920 px) mejorando al PNG original al hacer zoom"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-15T20:29:54+01:00",
+              "result": "Miniaturas directas via GET /api/v1/thumb en 1 sola petición HTTP (sin POST /call get_thumb ni prefetch_thumbs), invalidación automática de caché de URLs al cambiar LAN↔Tailscale, y Viewer progresivo con /api/v1/preview (JPEG 1920 px) mejorando al PNG original al hacer zoom"
+            },
+            {
+              "id": "MSY-8",
+              "title": "Panel de estado LAN/Tailscale y controles del cliente",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:29:54+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:30:49+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Pastilla de estado LAN/Tailscale/Sin conexión en TopBar con reconexión en 1 clic, etiquetas claras de Suspender/Audio del host, y panel de Conexiones del cliente ampliado (Reconectar, Añadir dirección Tailscale/IP, Emparejar Moonlight, Sincronizar partidas locales)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-15T20:30:49+01:00",
+              "result": "Pastilla de estado LAN/Tailscale/Sin conexión en TopBar con reconexión en 1 clic, etiquetas claras de Suspender/Audio del host, y panel de Conexiones del cliente ampliado (Reconectar, Añadir dirección Tailscale/IP, Emparejar Moonlight, Sincronizar partidas locales)"
+            },
+            {
+              "id": "MSY-9",
+              "title": "Verificar visor-core, Rust, TypeScript y tests",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:30:49+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:32:02+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Verificación completa en verde: npm run check (0 errores/0 avisos), cargo test -p visor-core (405/405), cargo test --lib src-tauri client/stream/apollo (15/15), node --test outbox/remoteclose/settingsmeta (10/10)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-15T20:32:02+01:00",
+              "result": "Verificación completa en verde: npm run check (0 errores/0 avisos), cargo test -p visor-core (405/405), cargo test --lib src-tauri client/stream/apollo (15/15), node --test outbox/remoteclose/settingsmeta (10/10)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-15T20:32:02+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "OMP",
+      "name": "Ola 3 multi-PC y descargas",
+      "goal": "Traspaso de partidas en 1 clic, interfaz de descarga local, espejo de miniaturas offline, subida de capturas locales, texthooker remoto y release v2.22.0",
+      "icon": "🚀",
+      "color": 5,
+      "created": "2026-12-15T20:39:29+01:00",
+      "by": "agy",
+      "next_id": 9,
+      "phases": [
+        {
+          "name": "Protocolo y servidor",
+          "icon": "",
+          "steps": [
+            {
+              "id": "OMP-1",
+              "title": "Endpoints HTTP de partidas, capturas y cambios",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:39:40+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:41:31+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Rutas HTTP /saves/latest, /saves/upload, /shots/upload, /changes, EventBus::push_for/poll_for para th-* y offload de peticiones largas; 37/37 pruebas remote en verde"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:41:31+01:00",
+              "result": "Rutas HTTP /saves/latest, /saves/upload, /shots/upload, /changes, EventBus::push_for/poll_for para th-* y offload de peticiones largas; 37/37 pruebas remote en verde"
+            },
+            {
+              "id": "OMP-2",
+              "title": "Proveedor del host para partidas, capturas y th-*",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:41:31+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:43:13+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Implementado Provider::save_latest, save_upload, shot_upload (con deduplicación SHA-256) y reenvío de eventos th-* filtrado al dispositivo que streamea"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:43:13+01:00",
+              "result": "Implementado Provider::save_latest, save_upload, shot_upload (con deduplicación SHA-256) y reenvío de eventos th-* filtrado al dispositivo que streamea"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-15T20:43:13+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Cliente PC y espejo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "OMP-3",
+              "title": "Traspaso de partidas en 1 clic y capturas locales",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:43:13+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:45:49+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Implementados client_pull_save, client_push_save, client_local_saves_info/add, client_copy_dest_info, velocidad+ETA en client_copy_game, y cola+subida automática de capturas locales; cargo check sin avisos"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:45:49+01:00",
+              "result": "Implementados client_pull_save, client_push_save, client_local_saves_info/add, client_copy_dest_info, velocidad+ETA en client_copy_game, y cola+subida automática de capturas locales; cargo check sin avisos"
+            },
+            {
+              "id": "OMP-4",
+              "title": "Espejo local de miniaturas por SHA-256",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:45:49+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:45:50+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Espejo local de miniaturas por SHA-256 en <cache>/remote-thumbs (client_thumb_mirror/local + localConvertFileSrc en ipc.ts/backend.ts + poda automática 512 MB), offline e independiente de LAN/Tailscale"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:45:50+01:00",
+              "result": "Espejo local de miniaturas por SHA-256 en <cache>/remote-thumbs (client_thumb_mirror/local + localConvertFileSrc en ipc.ts/backend.ts + poda automática 512 MB), offline e independiente de LAN/Tailscale"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-15T20:45:50+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz de descargas y partidas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "OMP-5",
+              "title": "Panel de descarga y progreso con velocidad y ETA",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:45:50+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:48:29+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Modal de descarga CopyModal con carpeta recordada, espacio libre, velocidad MB/s, ETA, pausa/segundo plano y 1-clic para traer partida; pastillas en Ficha (Descargar/Traer/Subir partida), subtítulo de Jugar y Jugar en streaming en Ajustes del juego"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-15T20:48:29+01:00",
+              "result": "Modal de descarga CopyModal con carpeta recordada, espacio libre, velocidad MB/s, ETA, pausa/segundo plano y 1-clic para traer partida; pastillas en Ficha (Descargar/Traer/Subir partida), subtítulo de Jugar y Jugar en streaming en Ajustes del juego"
+            },
+            {
+              "id": "OMP-6",
+              "title": "Sincronización de partidas en 1 clic en Partidas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:48:29+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:48:59+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Sincronización de partidas en 1 clic en Saves.svelte (Traer a este PC / Subir al host con aviso si destino es más nuevo) y opción de añadir carpeta local en Dónde guarda"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-15T20:48:59+01:00",
+              "result": "Sincronización de partidas en 1 clic en Saves.svelte (Traer a este PC / Subir al host con aviso si destino es más nuevo) y opción de añadir carpeta local en Dónde guarda"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-15T20:48:59+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Verificación y versión",
+          "icon": "",
+          "steps": [
+            {
+              "id": "OMP-7",
+              "title": "Pruebas completas de visor-core, Rust, TS y Node",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:48:59+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:50:25+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Todas las pruebas en verde: npm run check (0 errores/0 avisos), vite build + mobile vite build OK, visor-core (406/406), src-tauri client/stream/apollo OK, node --test (10/10)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-15T20:50:25+01:00",
+              "result": "Todas las pruebas en verde: npm run check (0 errores/0 avisos), vite build + mobile vite build OK, visor-core (406/406), src-tauri client/stream/apollo OK, node --test (10/10)"
+            },
+            {
+              "id": "OMP-8",
+              "title": "Actualizar workflow GitHub, commit y release v2.22.0",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-15T20:50:26+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-15T20:51:20+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Workflow build-windows.yml actualizado (Node 22, pruebas src-tauri y Node), manifiestos subidos a 2.22.0 y publicación en GitHub"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-15T20:51:20+01:00",
+              "result": "Workflow build-windows.yml actualizado (Node 22, pruebas src-tauri y Node), manifiestos subidos a 2.22.0 y publicación en GitHub"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-15T20:51:20+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -11159,9 +12110,80 @@
       "answer": null,
       "by": "antigravity",
       "created": "2026-12-09T01:56:48+01:00"
+    },
+    {
+      "id": "P-32",
+      "kind": "question",
+      "title": "¿Cómo tratar los logros con spoiler?",
+      "text": "Ahora mismo la ficha tapa los logros marcados como hidden (se revelan uno a uno con X), pero el menú rápido (TileAch) y el tooltip del mosaico (AchievementCard) los filtran, y muchos juegos no marcan logros de historia como hidden.",
+      "step": "MDL-3",
+      "branch": "MDL",
+      "options": [
+        {
+          "desc": "Respeta el flag hidden de Steam en toda la app (ficha, menú rápido y tarjeta) y añade revelar/ocultar todos",
+          "label": "Tapar oficiales + cerrar fugas y botón revelar todos"
+        },
+        {
+          "desc": "Oculta nombre, icono y descripción de cualquier logro pendiente hasta conseguirlo o revelarlo con X; activable por defecto o como ajuste",
+          "label": "Modo anti-spoiler (tapar todos los pendientes)"
+        },
+        {
+          "desc": "Además de tapar los hidden y cerrar fugas, saca los secretos de los grupos de rareza para que el porcentaje no delate finales",
+          "label": "Secretos en sección aparte al final"
+        }
+      ],
+      "recommend": 2,
+      "answer": {
+        "option": 1,
+        "text": "Opción 1: tapar oficiales (hidden), cerrar fugas en menú rápido y tarjeta, y añadir revelar/ocultar todos los secretos",
+        "by": "persona",
+        "at": "2026-12-11T17:09:30+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-11T17:07:21+01:00"
+    },
+    {
+      "id": "P-33",
+      "kind": "proposal",
+      "title": "Tarjeta de logros en la ficha del juego",
+      "text": "Un único diseño para el cuadrado de logros (200x280) junto al banner de la ficha, con iconos protagonistas ordenados por rareza oficial (violeta a azul), mostrando conseguidos y faltantes.",
+      "step": "TDL-1",
+      "branch": "TDL",
+      "options": [
+        {
+          "label": "Vitrina de rareza",
+          "desc": "cristal nativo claro/oscuro, mosaico 4x4 con bisel joya por rareza, faltantes con punto de color y barra segmentada",
+          "file": ".unificador/propuestas/P-33/1.html"
+        },
+        {
+          "label": "Podio + mosaico",
+          "desc": "tus 2 logros más raros en grande (78 px) con su % arriba y mosaico 4x2 debajo",
+          "file": ".unificador/propuestas/P-33/2.html"
+        },
+        {
+          "label": "Mosaico puro (3x4)",
+          "desc": "iconos grandes (50 px) casi a pantalla completa con filo luminoso inferior de rareza y barra compacta",
+          "file": ".unificador/propuestas/P-33/3.html"
+        },
+        {
+          "label": "Estanterías por rareza",
+          "desc": "una banda de cristal por cada nivel de rareza con conseguidos a la izquierda y faltantes a la derecha",
+          "file": ".unificador/propuestas/P-33/4.html"
+        },
+        {
+          "label": "Vitrina ahumada",
+          "desc": "cristal oscuro retroiluminado con aura de color, bloque de conseguidos y fila separada de por conseguir",
+          "file": ".unificador/propuestas/P-33/5.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "antigravity",
+      "created": "2026-12-14T02:06:34+01:00"
     }
   ],
-  "next_ask": 32,
+  "next_ask": 34,
   "next_tweak": 21,
   "tweaks": [
     {
@@ -11345,7 +12367,99 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "Mejoras de logros: Captura e imágenes",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-11T17:07:19+01:00",
+      "ref": "MDL/Captura e imágenes"
+    },
+    {
+      "text": "Mejoras de logros: Spoilers",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-11T17:10:29+01:00",
+      "ref": "MDL/Spoilers"
+    },
+    {
+      "text": "📺 Parpadeo definitivo en TV 4K: Diagnóstico 4K",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-15T03:12:37+01:00",
+      "ref": "PDE/Diagnóstico 4K"
+    },
+    {
+      "text": "📺 Parpadeo definitivo en TV 4K: Motor WebView2 y GPU",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-15T03:17:19+01:00",
+      "ref": "PDE/Motor WebView2 y GPU"
+    },
+    {
+      "text": "📺 Parpadeo definitivo en TV 4K: Estabilidad visual en 4K",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-15T03:17:20+01:00",
+      "ref": "PDE/Estabilidad visual en 4K"
+    },
+    {
+      "text": "📺 Parpadeo definitivo en TV 4K: Verificación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-15T03:23:44+01:00",
+      "ref": "PDE/Verificación"
+    },
+    {
+      "text": "📡 Mejoras streaming y multi-PC: Cimientos remotos",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-15T20:25:05+01:00",
+      "ref": "MSY/Cimientos remotos"
+    },
+    {
+      "text": "📡 Mejoras streaming y multi-PC: Red, streaming y copia",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-15T20:29:08+01:00",
+      "ref": "MSY/Red, streaming y copia"
+    },
+    {
+      "text": "📡 Mejoras streaming y multi-PC: Biblioteca rápida y panel cliente",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-15T20:32:02+01:00",
+      "ref": "MSY/Biblioteca rápida y panel cliente"
+    },
+    {
+      "text": "🚀 Ola 3 multi-PC y descargas: Protocolo y servidor",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-15T20:43:13+01:00",
+      "ref": "OMP/Protocolo y servidor"
+    },
+    {
+      "text": "🚀 Ola 3 multi-PC y descargas: Cliente PC y espejo",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-15T20:45:50+01:00",
+      "ref": "OMP/Cliente PC y espejo"
+    },
+    {
+      "text": "🚀 Ola 3 multi-PC y descargas: Interfaz de descargas y partidas",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-15T20:48:59+01:00",
+      "ref": "OMP/Interfaz de descargas y partidas"
+    },
+    {
+      "text": "🚀 Ola 3 multi-PC y descargas: Verificación y versión",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-15T20:51:20+01:00",
+      "ref": "OMP/Verificación y versión"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

@@ -19,9 +19,16 @@ export interface LocalAdd {
 }
 
 let local = new Map<string, LocalGame>();
+const localHooks = new Set<() => void>();
+const notifyLocal = () => { localHooks.forEach((fn) => fn()); };
+export const onLocalGamesChanged = (fn: () => void) => { localHooks.add(fn); };
 
 export const isClient = () => !!clientMode;
-export const installedHere = (t: Pick<Title, 'id'>) => !!clientMode && local.has(t.id);
+export const installedHere = (t: Pick<Title, 'id'> | undefined) => !!clientMode && !!t && local.has(t.id);
+/** `true` si el juego puede descargarse del PC principal a este equipo (ejecutable propio; excluye Steam y emuladores). */
+export const canCopyHere = (
+  t: Pick<Title, 'id' | 'gameId' | 'launchable' | 'source' | 'launcher' | 'members'> | undefined,
+) => !!clientMode && !!t && !!t.id && !!t.gameId && !t.members && t.launchable && t.source === 'manual' && !t.launcher;
 
 export async function refreshLocal(): Promise<void> {
   await ready;
@@ -29,6 +36,7 @@ export async function refreshLocal(): Promise<void> {
   try {
     const list = await invoke<LocalGame[]>('client_local_games');
     local = new Map(list.map((g) => [g.id, g]));
+    notifyLocal();
   } catch (e) {
     console.warn('client_local_games', e);
   }
@@ -64,15 +72,30 @@ export async function addLocal(game: LocalAdd): Promise<string> {
 export async function removeLocal(id: string): Promise<void> {
   await invoke('client_remove_game', { id });
   local.delete(id);
+  notifyLocal();
 }
 
 export const launchLocal = (id: string) => invoke('client_launch', { id });
 export const syncNow = () => invoke<number>('client_sync').catch(() => 0);
 
-/* Fase 3b: copiar un juego entero del PC principal a este equipo. */
+/* Fase 3b / Ola 3: copiar un juego entero del PC principal a este equipo y sincronizar partidas en 1 clic. */
 export interface CopyInfo { id: string; name: string; platform: string; folder: string; exe: string; total: number }
+export interface CopyDestInfo { dir: string; exists: boolean; freeBytes: number | null }
 export interface CopyProgress { done: number; total: number; filesDone: number; files: number }
+export interface CopyProgressEvent { id: string; progress: CopyProgress; speedBps?: number; etaSecs?: number | null }
+export interface SaveSyncResult {
+  status: 'restored' | 'local_newer' | 'host_newer' | 'saved_only';
+  files: number;
+  registry: number;
+  newestHostMs: number;
+  newestLocalMs: number;
+  hostName: string;
+  message: string;
+}
+export interface LocalSavesSummary { hasFiles: boolean; locs: number; files: number; modifiedMs: number }
+
 export const copyInfo = (id: string) => invoke<CopyInfo>('client_copy_info', { id });
+export const copyDestInfo = (dest?: string) => invoke<CopyDestInfo>('client_copy_dest_info', dest ? { dest } : {});
 /** Descarga el juego en `dest\<carpeta>` (reanuda lo que hubiera a medias) y lo apunta como instalado aquí. */
 export async function copyGame(id: string, dest: string): Promise<string> {
   const r = await invoke<string>('client_copy_game', { id, dest });
@@ -80,3 +103,7 @@ export async function copyGame(id: string, dest: string): Promise<string> {
   return r;
 }
 export const copyCancel = () => invoke('client_copy_cancel');
+export const pullSave = (id: string, force = false) => invoke<SaveSyncResult>('client_pull_save', { id, force });
+export const pushSave = (id: string, force = false) => invoke<SaveSyncResult>('client_push_save', { id, force });
+export const localSavesInfo = (id: string) => invoke<LocalSavesSummary>('client_local_saves_info', { id });
+export const addLocalSavePath = (id: string, path: string) => invoke<void>('client_local_saves_add', { id, path });

@@ -5,7 +5,8 @@ import { tick } from 'svelte';
 import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_LABEL, TITLES_TABS, validFilter, type MenuItem, type Overlay, type SortMode, type TitleFilter, type View } from './store.svelte';
 import { backend, initBackend, IS_TABLET } from './backend';
 import { SPACE_IDS, orderedPlatforms, firstHomePlat } from './sections';
-import { installedHere, launchLocal, removeLocal } from './clientgames';
+import { canCopyHere, installedHere, isClient, launchLocal, removeLocal, syncNow } from './clientgames';
+import { copyModalCmd, copying, openCopyModal, syncPullSave, syncPushSave } from './clientsync.svelte';
 import { clearServer } from './remote/config';
 import { blip, sfx } from './sound';
 import { confirmTwice } from './confirm';
@@ -151,6 +152,8 @@ function validKey(view: View, key: string | undefined): string | undefined {
     if (key === 'dach') return key;
     if (key === 'dst') return key;
     if (key === 'drel') return !t.members ? key : undefined;
+    if (key === 'dcopy') return isClient() && !IS_TABLET && !t.members && (!installedHere(t) && canCopyHere(t) || copying.id === t.id) ? key : undefined;
+    if (key === 'dsyncpull' || key === 'dsyncpush') return isClient() && !IS_TABLET && !t.members && installedHere(t) ? key : undefined;
     if (/^ds\d+$/.test(key)) return n < Math.min(DETAIL_SHOTS, t.shots.length) ? key : undefined;
     if (key === 'dall') return t.shots.length ? key : undefined;
     // Los paneles de horas se enfocan si hay partidas o días de consola (Switch); el de la semana sale con lanzador o con consola.
@@ -624,6 +627,26 @@ export async function playTitle(t: Title) {
   }
 }
 
+/** Lanza explícitamente en streaming desde el PC principal aunque el juego esté instalado también en este equipo. */
+export async function streamTitle(t: Title) {
+  if (!t.gameId) return;
+  if (app.playing) {
+    if (canResume(t.gameId)) { await resumeGame(); return; }
+    toast(app.playing.id === t.gameId ? `Ya estás jugando a ${t.name}` : 'Ya hay un juego en marcha', 2200);
+    return;
+  }
+  try {
+    await backend.launch(t.gameId);
+    if (!app.playing) app.playing = { id: t.gameId, since: Date.now() };
+    onLaunched(t);
+    sfx.play();
+    haptic.play();
+    toast(`Iniciando ${t.name} en streaming…`, 2400);
+  } catch (e) {
+    toastErr('No se pudo iniciar el streaming', e, 3600);
+  }
+}
+
 export async function menuAct(item: MenuItem) {
   if (item === 'audio') { closeOverlay(); void openAudioMenu(); return; }
   if (item === 'play') {
@@ -821,6 +844,18 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
   } else if (a === 'play') {
     const t = app.platform?.titles[app.t];
     if (t) void playTitle(t);
+    return;
+  } else if (a === 'dcopy') {
+    const t = app.platform?.titles[app.t];
+    if (t?.id) void openCopyModal(t.id, t.name);
+    return;
+  } else if (a === 'dsyncpull') {
+    const t = app.platform?.titles[app.t];
+    if (t?.id) void syncPullSave(t.id, t.name);
+    return;
+  } else if (a === 'dsyncpush') {
+    const t = app.platform?.titles[app.t];
+    if (t?.id) void syncPushSave(t.id, t.name);
     return;
   } else if (a === 'dshot') {
     // La fila de la ficha es siempre «más recientes primero»; el visor sigue el orden de la lista.
@@ -1627,7 +1662,7 @@ export function openTitlesMenu(onGame = app.focus.startsWith('tit')) {
     if (t.gameId && !t.members) items.push('saves');
     items.push(t.hidden ? 'unhide' : 'hide');
     if (t.removable) items.push('remove');
-    if (t.hasFolder && !IS_TABLET) items.push('folder');
+    if (t.hasFolder && !IS_TABLET && !clientMode) items.push('folder');
   }
   app.menu = { kind: 'titles', title: app.t, row: 0, items, confirm: false };
   pushOverlay('menu');
@@ -1974,9 +2009,12 @@ export const SETTING_SECTIONS: Array<{ name: string; h1: number; h2: number; row
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
 export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'achcardvariant', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
+const HOST_ONLY_SECTIONS = new Set(['Modo partida', 'Frame Gen', 'Nintendo']);
+/** Secciones visibles de Ajustes (en modo PC cliente oculta las exclusivas del PC principal). */
+export const settingSections = () => (clientMode ? SETTING_SECTIONS.filter((s) => !HOST_ONLY_SECTIONS.has(s.name)) : SETTING_SECTIONS);
 /** Zona de foco en Ajustes: el menú de secciones o la lista de opciones. */
 export const setNav = $state({ zone: 'menu' as 'menu' | 'body' });
-const secRows = () => SETTING_SECTIONS[app.setSec]?.rows ?? [];
+const secRows = () => settingSections()[app.setSec]?.rows ?? [];
 
 
 async function refreshMagpieStatus() {
@@ -2117,8 +2155,8 @@ export function openSettings() {
   void loadLibraryInfo();
   void refreshMagpieStatus();
   void refreshSavesStatus();
-  if (!IS_TABLET) void refreshGameMode();
-  if (!IS_TABLET) void refreshFgGlobal();
+  if (!IS_TABLET && !clientMode) void refreshGameMode();
+  if (!IS_TABLET && !clientMode) void refreshFgGlobal();
   void refreshMonitor();
   void refreshAudio();
   if (!IS_TABLET) { void refreshDevices(); void refreshConnections(); }
@@ -2165,7 +2203,7 @@ async function quit() {
 
 export function setSection(i: number) {
   dropRestore();
-  const n = SETTING_SECTIONS.length;
+  const n = settingSections().length;
   app.setSec = ((i % n) + n) % n;
   app.setRow = 0;
 }
@@ -2290,6 +2328,7 @@ function overlayCmd(c: string) {
     case 'release': releaseCmd(c); return;
     case 'stalled': stalledCmd(c); return;
     case 'achievements': achievementsCmd(c); return;
+    case 'copy': copyModalCmd(c); return;
   }
   // El asistente «Añadir dispositivo» (Ajustes › Conexiones) se lleva las órdenes mientras está abierto.
   if (wizardCmd(c)) return;
@@ -2313,7 +2352,7 @@ function overlayCmd(c: string) {
     else if (app.setSec > 0) { setSection(app.setSec - 1); app.setRow = secRows().length - 1; }
   } else if (c === 'down') {
     if (app.setRow < rows.length - 1) app.setRow++;
-    else if (app.setSec < SETTING_SECTIONS.length - 1) setSection(app.setSec + 1);
+    else if (app.setSec < settingSections().length - 1) setSection(app.setSec + 1);
   }
   else if (c === 'lb' || c === 'lt') { setSection(app.setSec - 1); blip(700); }
   else if (c === 'rb' || c === 'rt') { setSection(app.setSec + 1); blip(700); }
@@ -2492,7 +2531,11 @@ function onBackendEvent(e: BackendEvent) {
   } else if (e.type === 'game-exited') {
     app.playing = null;
     syncQuiet();
-    const t = e.seconds >= 60 ? app.lib.platforms.flatMap((p) => p.titles).find((t) => t.gameId === e.id) : undefined;
+    const endedTitle = app.lib.platforms.flatMap((p) => p.titles).find((x) => x.gameId === e.id || x.id === e.id);
+    if (isClient() && endedTitle && installedHere(endedTitle)) {
+      void syncNow();
+    }
+    const t = e.seconds >= 60 ? endedTitle : undefined;
     app.gain = t ? { id: e.id, seconds: e.seconds, secs: t.playSeconds, week: [...t.week], day: new Date().toDateString(), at: Date.now() } : null;
     toast(e.seconds >= 60 ? `Has jugado ${fmtDur(e.seconds)} a ${e.name}` : `${e.name} se ha cerrado`, 3200);
     void softRefresh();
@@ -2508,7 +2551,7 @@ export async function boot() {
   await initBackend();
   backend.onEvent(onBackendEvent);
   void refreshAudio();
-  if (!IS_TABLET) backend.onFilesDropped(onFilesDropped); // soltar archivos no existe en la tablet
+  if (!IS_TABLET && !clientMode) backend.onFilesDropped(onFilesDropped); // soltar archivos no existe en la tablet ni en cliente remoto
   void listenSaves();
   const cfg = await backend.loadConfig();
   Object.assign(app.config, cfg);

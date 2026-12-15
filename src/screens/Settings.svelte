@@ -3,7 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { variablesCSS } from '../lib/atmos';
   import {
-    closeSettings, dropRestore, rowHasArrows, setNav, setSection, settingsAct, SETTING_SECTIONS, type SettingId,
+    closeSettings, dropRestore, rowHasArrows, setNav, setSection, settingsAct, settingSections, type SettingId,
   } from '../lib/controller.svelte';
   import { ic, SET_ICON } from '../lib/icons';
   import { controlOf, groupOf, iconOf, layoutRows, scrollToRow } from '../lib/settingsmeta';
@@ -27,6 +27,7 @@
   import { VARIANT_NAMES } from '../lib/achievements.svelte';
   import { endpoint } from '../lib/remote/config';
   import { lastSyncLabel, remoteStatus } from '../lib/remote/status.svelte';
+  import { clientMode } from '../lib/ipc';
 
   const yn = (b: boolean) => (b ? 'Sí' : 'No');
 
@@ -118,8 +119,9 @@
     return ROWS[id]?.() ?? { l: '', v: '', d: '' };
   }
 
-  $effect(() => { void nintendoInit(); void albumInit(); gameModeInit(); fgGlobalInit(); });
-  const sec = $derived(SETTING_SECTIONS[app.setSec]);
+  $effect(() => { if (!clientMode) { void nintendoInit(); void albumInit(); gameModeInit(); fgGlobalInit(); } });
+  const sections = $derived(settingSections());
+  const sec = $derived(sections[app.setSec] ?? sections[0]);
   const rows = $derived(sec.rows.map((id) => ({ id, ...row(id) })));
   const focused = $derived(rows[app.setRow]);
   // Al cerrar Ajustes con el asistente abierto, se cierra también (y se anula el billete).
@@ -242,7 +244,7 @@
       <div class="face">
         <span class="st-mslide" style="transform:translateY({app.setSec * 57}px)" aria-hidden="true"></span>
         <div class="st-mwrap">
-          {#each SETTING_SECTIONS as s, k (s.name)}
+          {#each sections as s, k (s.name)}
             <button type="button" class="st-mrow" class:on={app.setSec === k} style={vars(s)} onclick={() => { setSection(k); setNav.zone = 'menu'; }}>
               <span class="st-sq">{@html I(SEC_ICON[s.name] ?? 'sliders')}</span>
               <span class="st-mn">{s.name}</span>
@@ -393,7 +395,7 @@
   .st-rslide.on.danger { box-shadow: inset 0 0 0 2px var(--bad), 0 8px 20px -8px rgba(232, 56, 79, .45); }
   .st-rslide.on.danger::before { background: var(--bad); }
   .st-row { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: var(--s-3); height: 52px; padding: 0 14px 0 16px; border: 0; border-radius: var(--r-m); background: transparent; font: inherit; font-size: var(--t-l); font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
-  .si { flex: none; display: grid; color: var(--ink-3); transition: color var(--d-1); }
+  .si { flex: none; display: grid; color: var(--ink-3); }
   .si :global(svg) { width: var(--i-m); height: var(--i-m); }
   .st-row.f .si { color: var(--f1); }
   .sl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

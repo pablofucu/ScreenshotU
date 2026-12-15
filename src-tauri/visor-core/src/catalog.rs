@@ -135,6 +135,20 @@ pub fn hash_of(c: &Connection, rel: &str) -> Result<Option<String>> {
     Ok(c.query_row("SELECT sha256 FROM shots WHERE path = ?1", [rel], |r| r.get(0)).optional()?.flatten())
 }
 
+/// SHA-256 en hexadecimal de un bloque en memoria.
+pub fn sha256_bytes(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+/// `true` si ya existe alguna captura en el catalogo con esa huella SHA-256 (evita duplicados al subir desde otro PC).
+pub fn has_sha256(c: &Connection, sha256: &str) -> Result<bool> {
+    if sha256.is_empty() {
+        return Ok(false);
+    }
+    let found: i64 = c.query_row("SELECT EXISTS(SELECT 1 FROM shots WHERE sha256 = ?1)", [sha256], |r| r.get(0))?;
+    Ok(found != 0)
+}
+
 struct Pending {
     rowid: i64,
     path: String,

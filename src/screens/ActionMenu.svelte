@@ -174,7 +174,7 @@
     box-shadow: inset 0 1.5px 0 rgba(255,255,255,.8), 0 0 0 1px color-mix(in srgb, var(--f2) 55%, white), 0 0 18px -2px color-mix(in srgb, var(--f1) 45%, transparent), 0 6px 12px -8px color-mix(in srgb, var(--f2) 70%, black); }
   .mslide.danger { background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 35%, var(--tint-base)), var(--bad));
     box-shadow: inset 0 1.5px 0 rgba(255,255,255,.75), 0 0 0 1px color-mix(in srgb, var(--bad) 55%, white), 0 6px 12px -8px color-mix(in srgb, var(--bad) 70%, black); }
-  .mslide.ready { transition: transform var(--d-2) var(--e-bounce), width var(--d-2) var(--e-soft), height var(--d-2) var(--e-soft), background var(--d-1) var(--e-soft); }
+  .mslide.ready { transition: transform var(--d-2) var(--e-bounce), width var(--d-2) var(--e-soft), height var(--d-2) var(--e-soft); }
   @media (prefers-reduced-motion: reduce) { .mslide.ready { transition: none; } }
   .mcol { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; transform: translateZ(0); }
   /* Dos columnas (ficha del juego): primero la izquierda, de arriba abajo. */

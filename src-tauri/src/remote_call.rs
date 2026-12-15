@@ -52,19 +52,49 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
     let a = &args;
     match cmd {
         /* --- biblioteca y ajustes --- */
-        "get_config" => val(crate::get_config(st())),
+        "get_config" => {
+            // Nunca se envian claves privadas de APIs ni tokens internos del host a dispositivos remotos.
+            let mut c = crate::get_config(st());
+            c.sgdb_key.clear();
+            c.deepseek_key.clear();
+            c.remote_token.clear();
+            val(c)
+        }
         "save_config" => {
-            // La tablet no decide la biblioteca ni el acceso remoto (podría desconectarse sola o pisar el PC con
-            // una copia vieja): esos campos se quedan como estén en el PC.
-            let mut c: visor_core::config::Config = arg(a, "config")?;
-            {
+            // Un cliente remoto solo puede modificar preferencias compartidas de la biblioteca (metas, Mi lista,
+            // vista/orden): los ajustes locales del host (rutas, claves, atajos, red, monitor, modo partida,
+            // Frame Gen, Nintendo, categorias) se preservan siempre tal cual esten en el PC principal.
+            let incoming: visor_core::config::Config = arg(a, "config")?;
+            let merged = {
                 let state = st();
-                let cur = state.config.lock().unwrap();
-                c.root = cur.root.clone();
-                c.remote_enabled = cur.remote_enabled;
-                c.remote_port = cur.remote_port;
-            }
-            out(crate::save_config(app.clone(), st(), c))
+                let mut cur = state.config.lock().unwrap().clone();
+                cur.achievements_card_variant = incoming.achievements_card_variant;
+                cur.titles_view = incoming.titles_view;
+                cur.shots_view = incoming.shots_view;
+                cur.shots_order = incoming.shots_order;
+                cur.accent_mode = incoming.accent_mode;
+                cur.accent_fixed = incoming.accent_fixed;
+                cur.theme = incoming.theme;
+                cur.pinned = incoming.pinned;
+                cur.sound = incoming.sound;
+                cur.show_hidden = incoming.show_hidden;
+                cur.sgdb_auto = incoming.sgdb_auto;
+                cur.goal_vn = incoming.goal_vn;
+                cur.goal_jvn = incoming.goal_jvn;
+                cur.goal_pc = incoming.goal_pc;
+                cur.goal_switch = incoming.goal_switch;
+                cur.goal_hist = incoming.goal_hist;
+                cur.titles_order = incoming.titles_order;
+                cur.titles_zoom = incoming.titles_zoom;
+                cur.collections_style = incoming.collections_style;
+                cur.motion_style = incoming.motion_style;
+                cur.list_stalled = incoming.list_stalled;
+                cur.list_stalled_days = incoming.list_stalled_days;
+                cur.list_stalled_action = incoming.list_stalled_action;
+                cur.list_auto_play = incoming.list_auto_play;
+                cur
+            };
+            out(crate::save_config(app.clone(), st(), merged))
         }
         "scan_library" => out(block(crate::scan_library(app.clone(), st()))),
         "cached_library" => out(block(crate::cached_library(st()))),
@@ -85,8 +115,18 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
             // La partida queda a nombre de quien la pide (streaming desde la tablet o desde otro PC).
             out(crate::stream::launch(app, game.ok_or("Juego no encontrado")?, caller.device_id.clone(), caller.kind.clone()))
         }
-        "stream_cancel" => val(crate::stream::cancel()),
-        "close_game" => out(crate::stream::close(app, arg(a, "force").unwrap_or(false))),
+        "stream_cancel" => {
+            if let Err(e) = crate::stream::can_control_session(app, &caller.device_id) {
+                return Err(e);
+            }
+            val(crate::stream::cancel())
+        }
+        "close_game" => {
+            if let Err(e) = crate::stream::can_control_session(app, &caller.device_id) {
+                return Err(e);
+            }
+            out(crate::stream::close(app, arg(a, "force").unwrap_or(false)))
+        }
         "launch_game" => {
             let id: String = arg(a, "id")?;
             // El lanzador toca la ventana y la pantalla principal: va en el hilo principal.
@@ -114,13 +154,21 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
         "remove_game" => out(crate::remove_game(st(), arg(a, "id")?)),
         "move_game_platform" => out(crate::move_game_platform(st(), arg(a, "id")?, arg(a, "platform")?)),
         "capture_now" => val(crate::capture_now(app.clone())),
-        "suspend_pc" => out(crate::suspend_pc()),
+        "suspend_pc" => {
+            if let Some(active) = st().active.lock().unwrap().as_ref() {
+                return Err(format!("No se puede suspender el PC principal mientras está abierto {}", active.name));
+            }
+            out(crate::suspend_pc())
+        }
         "pc_mac" => val(crate::pc_mac()),
         /* --- menu sobre el juego (version reducida de la tablet) --- */
         "quickmenu_state" => out(block(crate::quickmenu::quickmenu_state(app.clone()))),
         "quickmenu_set_context" => { crate::quickmenu::quickmenu_set_context(arg(a, "ctx")?); val(()) }
         "quickmenu_capture" => { crate::quickmenu::quickmenu_capture(app.clone()); val(()) }
         "quickmenu_close_game" => {
+            if let Err(e) = crate::stream::can_control_session(app, &caller.device_id) {
+                return Err(e);
+            }
             crate::stream::mark_remote_close();
             if app.state::<AppState>().active.lock().unwrap().is_some() {
                 crate::quickmenu::quickmenu_close_game(app.clone());

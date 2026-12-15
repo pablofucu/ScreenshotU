@@ -165,7 +165,7 @@ function finish() {
 
 function editField(f: 0 | 1) {
   openOsk(f === 0
-    ? { label: 'Dirección del PC', hint: 'IP:puerto, p. ej. 192.168.1.20:8787', value: up.mAddr, maxLen: 64, onDone: (v) => { up.mAddr = v.trim(); } }
+    ? { label: 'Dirección del PC', hint: 'IP o IP:puerto, p. ej. 192.168.1.20:47811', value: up.mAddr, maxLen: 64, onDone: (v) => { up.mAddr = v.trim(); } }
     : { label: 'Billete', hint: '8 letras y cifras, p. ej. ABCD-EFGH', value: up.mTicket, maxLen: 16, onDone: (v) => { up.mTicket = v.trim().toUpperCase(); } });
 }
 

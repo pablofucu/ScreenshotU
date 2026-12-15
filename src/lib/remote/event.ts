@@ -8,6 +8,8 @@ export type EventCallback<T> = (event: Event<T>) => void;
 export type UnlistenFn = () => void;
 
 const listeners = new Map<string, Set<EventCallback<any>>>();
+/** Oyentes que siempre corren al instante aunque la ventana esté oculta (p. ej. cerrar Moonlight al terminar el juego). */
+const immediateListeners = new Map<string, Set<EventCallback<any>>>();
 let nextId = 1;
 
 // Con la app oculta (la tablet esta en Artemis) se retienen el fin de partida y el resumen: asi, al volver, la
@@ -22,6 +24,12 @@ if (typeof document !== 'undefined') {
 }
 
 function dispatch(name: string, payload: unknown) {
+  const imm = immediateListeners.get(name);
+  if (imm) {
+    for (const cb of [...imm]) {
+      try { cb({ event: name, id: nextId++, payload }); } catch (e) { console.error(e); }
+    }
+  }
   if (HELD.has(name) && typeof document !== 'undefined' && document.hidden) { held.push([name, payload]); return; }
   const set = listeners.get(name);
   if (!set) return;
@@ -36,6 +44,15 @@ export async function listen<T>(name: string, cb: EventCallback<T>): Promise<Unl
   set.add(cb);
   startEventLoop();
   return () => { listeners.get(name)?.delete(cb); };
+}
+
+/** Como `listen`, pero no se retiene cuando la ventana está oculta (p. ej. detrás de Moonlight). */
+export async function listenImmediate<T>(name: string, cb: EventCallback<T>): Promise<UnlistenFn> {
+  let set = immediateListeners.get(name);
+  if (!set) immediateListeners.set(name, (set = new Set()));
+  set.add(cb);
+  startEventLoop();
+  return () => { immediateListeners.get(name)?.delete(cb); };
 }
 
 export async function once<T>(name: string, cb: EventCallback<T>): Promise<UnlistenFn> {
@@ -55,6 +72,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const upHooks = new Set<() => void>();
 export const onServerUp = (fn: () => void) => { upHooks.add(fn); };
 
+let eventUnpairedCb: (() => void) | null = null;
+/** Gancho cuando `GET /api/v1/events` recibe 401 (evita reintentar hasta el bloqueo 429). */
+export function setOnEventUnpaired(fn: (() => void) | null) { eventUnpairedCb = fn; }
+let rejectedToken = '';
+
 export function startEventLoop() {
   if (running) return;
   running = true;
@@ -66,14 +88,23 @@ async function loop() {
   let lastBase = '';
   for (;;) {
     const ep = endpoint();
-    if (!ep) { lastBase = ''; seq = 0; await sleep(2000); continue; }
+    if (!ep) { lastBase = ''; seq = 0; rejectedToken = ''; await sleep(2000); continue; }
+    if (rejectedToken && rejectedToken === ep.code) { await sleep(5000); continue; }
     if (ep.base !== lastBase) { lastBase = ep.base; seq = 0; }
     const ctl = new AbortController();
     const kill = setTimeout(() => ctl.abort(), seq ? 40000 : 6000);
     try {
       const r = await fetch(`${ep.base}/api/v1/events?since=${seq}&wait=${seq ? 25 : 0}`, {
-        headers: { Authorization: `Bearer ${ep.code}` }, signal: ctl.signal, cache: 'no-store',
+        headers: { Authorization: `Bearer ${ep.code}`, 'X-Visor-Api': '3' }, signal: ctl.signal, cache: 'no-store',
       });
+      if (r.status === 401) {
+        rejectedToken = ep.code;
+        markOffline();
+        wasUp = false;
+        eventUnpairedCb?.();
+        await sleep(5000);
+        continue;
+      }
       if (!r.ok) throw new Error(String(r.status));
       const j = (await r.json()) as { seq: number; events?: Array<{ seq: number; name: string; payload: unknown }> };
       markOnline();

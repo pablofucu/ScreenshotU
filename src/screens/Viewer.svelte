@@ -25,7 +25,8 @@
   let failed = $state(false);
   $effect(() => {
     if (!cur) return;
-    const url = backend.fullUrl(cur.path);
+    // En remoto carga primero la vista previa (JPEG 1920 px, 20-40x mas ligera); en local coincide con fullUrl.
+    const url = backend.previewUrl(cur.path);
     const d = app.vdir;
     let dead = false;
     const im = new Image();
@@ -48,13 +49,13 @@
     return () => { dead = true; };
   });
 
-  // Precarga de vecinas (se guardan referencias para que el navegador no las descarte).
+  // Precarga de vecinas con vista previa ligera (evita saturar la red bajando 4 PNGs 4K a la vez).
   const keep: HTMLImageElement[] = [];
   $effect(() => {
     for (const i of [app.s + 1, app.s - 1, app.s + 2]) {
       if (i >= 0 && i < n) {
         const im = new Image();
-        im.src = backend.fullUrl(shots[i].path);
+        im.src = backend.previewUrl(shots[i].path);
         keep.push(im);
         if (keep.length > 8) {
           const evicted = keep.shift();
@@ -78,6 +79,23 @@
   });
 
   const zoomed = $derived(app.vz.k > 1);
+
+  // Al hacer zoom en remoto, mejorar sin parpadeo al archivo original completo.
+  $effect(() => {
+    if (!zoomed || !cur) return;
+    const full = backend.fullUrl(cur.path);
+    if (full === backend.previewUrl(cur.path) || untrack(() => shown) === full) return;
+    let dead = false;
+    const im = new Image();
+    im.src = full;
+    (im.decode ? im.decode() : Promise.resolve()).then(() => {
+      if (!dead) {
+        dir = 0;
+        shown = full;
+      }
+    }, () => {});
+    return () => { dead = true; };
+  });
 
   // Fondo desenfocado: cambia cuando la miniatura nueva ya está decodificada (la anterior se queda hasta entonces).
   let bg = $state(untrack(() => (cur ? (thumbNow(cur.path) ?? '') : '')));

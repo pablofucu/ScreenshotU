@@ -1,6 +1,9 @@
 <script lang="ts">
   import { app, LIST_COLOR, STATUS_LABEL } from '../lib/store.svelte';
-  import { backend, decodeImg, thumbNow } from '../lib/backend';
+  import { IS_TABLET, backend, decodeImg, thumbNow } from '../lib/backend';
+  import { canCopyHere, installedHere, isClient } from '../lib/clientgames';
+  import { clientMode } from '../lib/ipc';
+  import { clientSync, copying, copyPct, fmtSpeed, openCopyModal, saveSync, syncPullSave, syncPushSave } from '../lib/clientsync.svelte';
   import { ICON, stars } from '../lib/icons';
   import { fmtDur, nCapturas, z } from '../lib/format';
   import { DETAIL_SHOTS, canResume } from '../lib/controller.svelte';
@@ -119,7 +122,15 @@
 
   // Botón Jugar / Jugando
   const playing = $derived(!!T?.gameId && app.playing?.id === T.gameId);
-  const via = $derived(T?.source === 'manual' ? 'Ejecutable propio' : `Con ${T?.launcher ?? 'lanzador'}`);
+  const here = $derived.by(() => { void clientSync.localVer; return installedHere(T); });
+  const copyable = $derived(!IS_TABLET && canCopyHere(T));
+  const copyingThis = $derived(!!T?.id && copying.id === T.id);
+  const confirmPull = $derived(!!T?.id && saveSync.confirmKind === 'pull' && saveSync.confirmId === T.id);
+  const confirmPush = $derived(!!T?.id && saveSync.confirmKind === 'push' && saveSync.confirmId === T.id);
+  const via = $derived.by(() => {
+    if (isClient()) return here ? 'En este equipo' : `Streaming · ${clientMode?.hostName ?? 'PC principal'}`;
+    return T?.source === 'manual' ? 'Ejecutable propio' : `Con ${T?.launcher ?? 'lanzador'}`;
+  });
   let tick = $state(Date.now());
   $effect(() => {
     if (!playing) return;
@@ -213,6 +224,64 @@
         {/if}
       </div>
     {/if}
+
+    {#if isClient() && !IS_TABLET && T.id && !T.members}
+      {#if !here && (copyable || copyingThis)}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div
+          class="relpill cpcopy pill fx"
+          class:f={app.focus === 'dcopy'}
+          class:busy={copyingThis}
+          data-k="dcopy"
+          data-act="dcopy"
+          role="button"
+          tabindex="-1"
+          title={copyingThis ? 'Ver progreso de descarga' : 'Descargar el juego a este equipo para jugarlo en local'}
+          onclick={() => openCopyModal(T.id, T.name)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
+          {#if copyingThis}
+            <b>Copiando {copyPct()} %</b>
+            {#if fmtSpeed(copying.speedBps)}<small>{fmtSpeed(copying.speedBps)}</small>{/if}
+            <i class="cpfill" style="width:{copyPct()}%"></i>
+          {:else}
+            <b>Descargar</b>
+            <small>A este PC</small>
+          {/if}
+        </div>
+      {:else if here}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div
+          class="relpill cpsync pill fx"
+          class:f={app.focus === 'dsyncpull'}
+          class:warn={confirmPull}
+          data-k="dsyncpull"
+          data-act="dsyncpull"
+          role="button"
+          tabindex="-1"
+          title="Traer la última partida guardada del PC principal a este equipo"
+          onclick={() => void syncPullSave(T.id, T.name)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
+          <b>{saveSync.busy === 'pull' && saveSync.id === T.id ? 'Trayendo…' : confirmPull ? '¿Sobrescribir?' : 'Traer partida'}</b>
+        </div>
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div
+          class="relpill cpsync pill fx"
+          class:f={app.focus === 'dsyncpush'}
+          class:warn={confirmPush}
+          data-k="dsyncpush"
+          data-act="dsyncpush"
+          role="button"
+          tabindex="-1"
+          title="Subir la partida actual de este equipo al PC principal"
+          onclick={() => void syncPushSave(T.id, T.name)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0l-4 4m4-4l4 4M4 19h16" /></svg>
+          <b>{saveSync.busy === 'push' && saveSync.id === T.id ? 'Subiendo…' : confirmPush ? '¿Sobrescribir?' : 'Subir partida'}</b>
+        </div>
+      {/if}
+    {/if}
   </div>
 
   {#if T.launchable}
@@ -273,7 +342,7 @@
   {/if}
 
   <Hints list={[
-    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
+    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsyncpull' ? 'Traer partida' : app.focus === 'dsyncpush' ? 'Subir partida' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
     ...(app.focus === 'dach' ? [['Y', 'Cambiar diseño (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? achState.summary?.variant ?? 1] ?? '') + ')', 'y'] as [string, string, string]] : []),
     ...(T.launchable && !playing && app.focus !== 'play' ? [['X', 'Jugar', 'x'] as [string, string, string]] : []),
     ['Start', 'Ajustes', 'menu'],
@@ -290,6 +359,10 @@
     background:linear-gradient(180deg,rgba(60,68,84,.78),rgba(30,36,48,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px -6px rgba(0,0,0,.5)}
   .relpill :global(svg){width:18px;height:18px}
   .relpill small{font-size:var(--t-m);font-weight:700;opacity:.92}
+  .cpcopy{position:relative;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 55%,#2b364a),color-mix(in srgb,var(--acc) 35%,#1a2232))}
+  .cpcopy .cpfill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--acc) 45%,transparent);pointer-events:none;z-index:0}
+  .cpcopy > :not(.cpfill){position:relative;z-index:1}
+  .cpsync.warn{background:linear-gradient(180deg,color-mix(in srgb,var(--warn) 72%,#3c2a12),color-mix(in srgb,var(--warn) 50%,#241809))}
 
 
 </style>

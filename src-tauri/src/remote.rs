@@ -110,6 +110,11 @@ impl Provider for AppProvider {
         let (out, secs) = match pin {
             Some(pin) => {
                 web::pair_pin(pin, &name).map_err(|e| anyhow::anyhow!(e))?;
+                // En el flujo PIN (PC cliente), intentar vincular y dar permisos sincronos (~1,5 s max.)
+                // para evitar «Permission denied (503)» si el usuario lanza un juego acto seguido.
+                if try_link_apollo_now(&self.app, &caller.device_id, &name, &before) {
+                    return Ok(serde_json::json!({ "ok": true }));
+                }
                 (serde_json::json!({ "ok": true }), 90)
             }
             None => {
@@ -185,6 +190,24 @@ impl Provider for AppProvider {
         crate::installs::install_source(&self.app.state::<AppState>(), caller, id).map_err(|e| anyhow::anyhow!(e))
     }
 
+    fn save_latest(&self, caller: &Caller, id: &str) -> anyhow::Result<Option<visor_core::remote::SaveLatest>> {
+        if caller.device_id.is_empty() || caller.kind != "pc" {
+            anyhow::bail!("Solo un PC emparejado puede sincronizar partidas");
+        }
+        crate::saves::host_latest_zip(&self.app.state::<AppState>(), id).map_err(|e| anyhow::anyhow!(e))
+    }
+
+    fn save_upload(&self, caller: &Caller, id: &str, bytes: &[u8], restore: bool, force: bool) -> anyhow::Result<serde_json::Value> {
+        if caller.device_id.is_empty() || caller.kind != "pc" {
+            anyhow::bail!("Solo un PC emparejado puede subir partidas");
+        }
+        crate::saves::host_receive_zip(&self.app, &caller.name, id, bytes, restore, force).map_err(|e| anyhow::anyhow!(e))
+    }
+
+    fn shot_upload(&self, caller: &Caller, id: &str, name: &str, sha256: &str, bytes: &[u8]) -> anyhow::Result<serde_json::Value> {
+        crate::installs::shot_upload(&self.app, caller, id, name, sha256, bytes).map_err(|e| anyhow::anyhow!(e))
+    }
+
     fn asset_roots(&self) -> Vec<PathBuf> {
         let st = self.app.state::<AppState>();
         let mut v = vec![st.thumbs_dir(), st.previews_dir(), st.paths.art.clone(), st.paths.saves.clone(), st.paths.glossary.clone()];
@@ -198,7 +221,8 @@ impl Provider for AppProvider {
 }
 
 /// Eventos de Tauri que se reenvian a las tablets (`GET /api/v1/events`). Quedan fuera los de la ventana del PC:
-/// el texthook (`th-*`), el lector de novelas (`novel-prefs`) y el aprendizaje del mando (`learn-pad`).
+/// el lector de novelas (`novel-prefs`) y el aprendizaje del mando (`learn-pad`). Los de texthook (`th-*`) van
+/// filtrados al dispositivo que este streameando la partida activa.
 const FORWARDED_EVENTS: &[&str] = &[
     "achievement-unlocked",
     "achievements-rarity-updated",
@@ -215,7 +239,20 @@ const FORWARDED_EVENTS: &[&str] = &[
     "sgdb-art",
     "sgdb-done",
     "sgdb-progress",
+    "shots-trashed",
     "thumb-ready",
+];
+
+/// Eventos de texthooker reenviados solo al dispositivo que esta streameando la partida activa (Fase 4).
+const STREAM_TH_EVENTS: &[&str] = &[
+    "th-proc",
+    "th-thread",
+    "th-thread-removed",
+    "th-text",
+    "th-line",
+    "th-search",
+    "th-search-done",
+    "th-log",
 ];
 
 /// Escucha los eventos de `FORWARDED_EVENTS` y los deja en el bus de `visor_core::remote`. Se llama una vez.
@@ -225,6 +262,24 @@ pub fn forward_events(app: &AppHandle) {
         app.listen_any(*name, move |ev| {
             let payload = serde_json::from_str(ev.payload()).unwrap_or(serde_json::Value::Null);
             remote::event_bus().push(name, payload);
+        });
+    }
+    for name in STREAM_TH_EVENTS {
+        let app_ev = app.clone();
+        app.listen_any(*name, move |ev| {
+            let device = app_ev
+                .state::<AppState>()
+                .active
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map(|a| a.device.clone())
+                .unwrap_or_default();
+            if device.is_empty() {
+                return;
+            }
+            let payload = serde_json::from_str(ev.payload()).unwrap_or(serde_json::Value::Null);
+            remote::event_bus().push_for(&device, name, payload);
         });
     }
 }
@@ -347,6 +402,9 @@ pub fn devices_list(state: State<'_, AppState>) -> Result<Vec<devices::Device>, 
 #[tauri::command]
 pub fn device_rename(app: AppHandle, state: State<'_, AppState>, id: String, name: String) -> Result<(), String> {
     state.db.with(|c| devices::rename(c, &id, &name)).map_err(|e| e.to_string())?;
+    if let Some(s) = state.remote.lock().unwrap().as_ref() {
+        s.invalidate_tokens();
+    }
     let _ = app.emit("devices-changed", ());
     Ok(())
 }
@@ -363,6 +421,9 @@ fn revoke_device(app: &AppHandle, id: &str) -> anyhow::Result<()> {
     let st = app.state::<AppState>();
     let apollo_id = st.db.with(|c| devices::apollo_id(c, id)).ok().flatten();
     st.db.with(|c| devices::revoke(c, id))?;
+    if let Some(s) = st.remote.lock().unwrap().as_ref() {
+        s.invalidate_tokens();
+    }
     let _ = app.emit("devices-changed", ());
     if let Some(uuid) = apollo_id {
         std::thread::spawn(move || {
@@ -459,6 +520,32 @@ fn notify_request(app: &AppHandle, req: &PairRequest) {
     if let Err(e) = r {
         eprintln!("notificacion de solicitud: {e}");
     }
+}
+
+/// Intento rapido sincrono tras `pair_pin`: espera hasta ~1,5 s a que Apollo liste el cliente y le da `PERM_ALL`.
+fn try_link_apollo_now(app: &AppHandle, device_id: &str, name: &str, before: &[String]) -> bool {
+    use crate::apollo::web;
+    for attempt in 0..5 {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+        }
+        if let Ok(list) = web::clients() {
+            let found = list
+                .into_iter()
+                .find(|c| c.name == name && !before.contains(&c.uuid))
+                .map(|c| c.uuid);
+            if let Some(uuid) = found {
+                let st = app.state::<AppState>();
+                state::log_db_err("dispositivos (id de Apollo)", st.db.with(|c| devices::set_apollo_id(c, device_id, Some(&uuid))));
+                if let Err(e) = web::grant_full(&uuid) {
+                    eprintln!("apollo: no se pudieron dar permisos a «{name}»: {e}");
+                }
+                let _ = app.emit("devices-changed", ());
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Busca en Apollo el cliente recien emparejado y guarda su uuid en el dispositivo. Reintenta cada 2 s hasta `secs`.

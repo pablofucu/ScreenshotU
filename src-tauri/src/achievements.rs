@@ -1,5 +1,4 @@
 //! Comandos Tauri, sincronizacion automatica y vigilancia en vivo para el sistema de logros.
-use crate::snap;
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -25,7 +24,6 @@ use visor_core::saves::SaveEnv;
 pub struct UnlockEvent {
     pub app_id: String,
     pub achievement: Achievement,
-    pub has_capture: bool,
 }
 
 fn now_secs() -> i64 {
@@ -1274,8 +1272,6 @@ pub fn on_launch(app: AppHandle, game: Game) {
                             core::unlock_record(c, &app_id, &api_name, ts, src.source_label, Some(&ev_str))
                         });
 
-                        snap::trigger(&app_clone);
-
                         let fallback = Achievement {
                             app_id: app_id.clone(),
                             api_name: api_name.clone(),
@@ -1309,7 +1305,6 @@ pub fn on_launch(app: AppHandle, game: Game) {
                             UnlockEvent {
                                 app_id: app_id.clone(),
                                 achievement: ach,
-                                has_capture: true,
                             },
                         );
                     }

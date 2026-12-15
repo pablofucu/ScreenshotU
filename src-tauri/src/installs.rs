@@ -251,12 +251,44 @@ pub fn fill_installed(state: &AppState, lib: &mut Library) {
 
 /// Juego del host que un PC cliente quiere copiar entero (fase 3b): su carpeta y su ejecutable relativo.
 /// `id` es el del titulo (el que ve el cliente) o el del juego. Solo juegos con ejecutable propio.
+/// Se cachea 30 s en memoria para no releer ni parsear `library-snapshot.json` en cada archivo descargado.
 pub fn install_source(state: &AppState, caller: &Caller, id: &str) -> Result<visor_core::gamecopy::InstallSource, String> {
     pc_caller(caller)?;
-    let (lib, found) = library(state);
-    let title = lib.platforms.iter().flat_map(|p| p.titles.iter()).find(|t| t.id == id);
-    let gid = title.and_then(|t| t.game_id.clone()).unwrap_or_else(|| id.to_string());
-    let g = found.iter().find(|g| g.id == gid).ok_or("Ese juego no está en el PC principal")?;
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, (std::time::Instant, visor_core::gamecopy::InstallSource)>>> =
+        std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    {
+        let g = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, src)) = g.get(id) {
+            if at.elapsed() < std::time::Duration::from_secs(30) {
+                return Ok(src.clone());
+            }
+        }
+    }
+    let res = install_source_uncached(state, id)?;
+    {
+        let mut g = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if g.len() > 32 {
+            g.retain(|_, (at, _)| at.elapsed() < std::time::Duration::from_secs(30));
+        }
+        g.insert(id.to_string(), (std::time::Instant::now(), res.clone()));
+    }
+    Ok(res)
+}
+
+fn install_source_uncached(state: &AppState, id: &str) -> Result<visor_core::gamecopy::InstallSource, String> {
+    // Camino rapido en memoria si `state.games` ya tiene ese id exacto; si es un id de titulo distinto, cae a `library()`.
+    let in_mem = state.games.lock().unwrap().iter().find(|g| g.id == id).cloned();
+    let (title_name, g) = match in_mem {
+        Some(g) => (None, g),
+        None => {
+            let (lib, found) = library(state);
+            let title = lib.platforms.iter().flat_map(|p| p.titles.iter()).find(|t| t.id == id);
+            let gid = title.and_then(|t| t.game_id.clone()).unwrap_or_else(|| id.to_string());
+            let g = found.iter().find(|g| g.id == gid).cloned().ok_or("Ese juego no está en el PC principal")?;
+            (title.map(|t| t.name.clone()), g)
+        }
+    };
     let (exe, args, workdir) = match &g.launch {
         Launch::Exe { exe, args, workdir } => (exe.clone(), args.clone(), workdir.clone()),
         Launch::Emulator { .. } => return Err("Los juegos de emulador no se copian: copia la ROM y añádela a mano".into()),
@@ -280,7 +312,96 @@ pub fn install_source(state: &AppState, caller: &Caller, id: &str) -> Result<vis
         dir,
         exe: rel.to_string_lossy().replace('\\', "/"),
         args,
-        name: title.map(|t| t.name.clone()).unwrap_or_else(|| g.name.clone()),
+        name: title_name.unwrap_or_else(|| g.name.clone()),
         platform: g.platform.clone(),
     })
+}
+
+/// Busca un juego del host por id de juego o id de titulo (sin crear nada).
+pub fn resolve_game(state: &AppState, id: &str) -> Option<games::Game> {
+    if let Some(g) = state.games.lock().unwrap().iter().find(|g| g.id == id).cloned() {
+        return Some(g);
+    }
+    let (lib, found) = library(state);
+    let gid = lib
+        .platforms
+        .iter()
+        .flat_map(|p| p.titles.iter())
+        .find(|t| t.id == id || t.game_id.as_deref() == Some(id))
+        .and_then(|t| t.game_id.clone())
+        .unwrap_or_else(|| id.to_string());
+    found.into_iter().find(|g| g.id == gid)
+}
+
+/// Recibe una captura hecha jugando en local en un PC cliente y la guarda en la carpeta del juego en el host
+/// (idempotente por SHA-256 contra el catalogo; nunca crea categorias nuevas).
+pub fn shot_upload(app: &tauri::AppHandle, caller: &Caller, id: &str, name: &str, expected_sha256: &str, bytes: &[u8]) -> Result<serde_json::Value, String> {
+    use tauri::{Emitter, Manager};
+    pc_caller(caller)?;
+    let st = app.state::<AppState>();
+
+    let clean_name = Path::new(name)
+        .file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = Path::new(&clean_name)
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if clean_name.is_empty() || !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp") {
+        return Err("Nombre o formato de captura no válido".into());
+    }
+
+    let actual_sha = visor_core::catalog::sha256_bytes(bytes);
+    if !expected_sha256.is_empty() && !expected_sha256.eq_ignore_ascii_case(&actual_sha) {
+        return Err("La captura llegó dañada (SHA-256 distinto)".into());
+    }
+    if st.db.with(|c| visor_core::catalog::has_sha256(c, &actual_sha)).unwrap_or(false) {
+        return Ok(serde_json::json!({ "ok": true, "deduplicated": true, "sha256": actual_sha }));
+    }
+
+    let cfg = st.config.lock().unwrap().clone();
+    let Some(root) = cfg.root.as_deref().filter(|r| !r.trim().is_empty() && Path::new(r).is_dir()) else {
+        return Err("El PC principal no tiene carpeta de biblioteca disponible".into());
+    };
+    let root_p = Path::new(root);
+
+    // Resuelve plataforma y carpeta del titulo dentro de las categorias ya existentes (nunca crea categorias).
+    let (platform_id, wanted_folder, display_name) = {
+        let (lib, found) = library(&st);
+        if let Some((p, t)) = lib.platforms.iter().find_map(|p| p.titles.iter().find(|t| t.id == id || t.game_id.as_deref() == Some(id)).map(|t| (p, t))) {
+            (p.id.clone(), t.folder.clone(), t.name.clone())
+        } else if let Some(g) = found.iter().find(|g| g.id == id) {
+            (g.platform.clone(), g.folder.clone(), g.name.clone())
+        } else {
+            (visor_core::capture::UNCLASSIFIED_PLATFORM.to_string(), visor_core::capture::UNCLASSIFIED_FOLDER.to_string(), visor_core::capture::UNCLASSIFIED_FOLDER.to_string())
+        }
+    };
+    let Some(plat) = cfg.platforms.iter().find(|p| p.id == platform_id).or_else(|| cfg.platforms.first()) else {
+        return Err("No hay ninguna categoría configurada en el PC principal".into());
+    };
+    let plat_folder = games::resolve_folder(root_p, &plat.folder);
+    let folder = games::resolve_folder(&root_p.join(&plat_folder), &wanted_folder);
+    let dir = visor_core::capture::destination_dir(root_p, &plat_folder, &folder);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo preparar la carpeta de capturas: {e}"))?;
+
+    let target = visor_core::capture::unique_path(&dir, &clean_name);
+    let tmp = target.with_extension(format!("visor-part-{}", std::process::id()));
+    std::fs::write(&tmp, bytes).map_err(|e| format!("No se pudo escribir la captura: {e}"))?;
+    if let Err(e) = std::fs::rename(&tmp, &target) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("No se pudo guardar la captura: {e}"));
+    }
+
+    let shown = target.to_string_lossy().into_owned();
+    let _ = app.emit(
+        "capture-saved",
+        crate::snap::Saved {
+            path: shown.clone(),
+            name: display_name,
+            platform_id: plat.id.clone(),
+            folder,
+        },
+    );
+    Ok(serde_json::json!({ "ok": true, "deduplicated": false, "path": shown, "sha256": actual_sha }))
 }

@@ -6,7 +6,8 @@
   import { closeAudioMenu, openAudioMenu, toast, toastErr } from '../lib/controller.svelte';
   import { backend, IS_TABLET } from '../lib/backend';
   import { pcView } from '../lib/devices.svelte';
-  import { invoke } from '../lib/ipc';
+  import { invoke, reprobeClientEndpoint } from '../lib/ipc';
+  import { remoteStatus } from '../lib/remote/status.svelte';
   import LogoAnimado from './LogoAnimado.svelte';
 
   // `pad`: el botón de audio entra en la navegación del mando (arriba desde el contenido de la pantalla).
@@ -34,12 +35,19 @@
       armed = true;
       clearTimeout(armT);
       armT = setTimeout(() => (armed = false), 4000);
-      toast('Pulsa otra vez para suspender el PC', 3000);
+      const target = pcView.client && pcView.hostName ? pcView.hostName : 'el PC';
+      toast(`Pulsa otra vez para suspender ${target}`, 3000);
       return;
     }
     clearTimeout(armT);
     armed = false;
-    try { await backend.suspendPc(); toast('Suspendiendo el PC…', 3000); } catch (e) { toastErr('No se pudo suspender el PC', e, 3000); }
+    const target = pcView.client && pcView.hostName ? pcView.hostName : 'el PC';
+    try { await backend.suspendPc(); toast(`Suspendiendo ${target}…`, 3000); } catch (e) { toastErr(`No se pudo suspender ${target}`, e, 3000); }
+  }
+  async function reconnectHost() {
+    const changed = await reprobeClientEndpoint(true);
+    const via = pcView.via === 'tailscale' ? 'Tailscale' : 'LAN';
+    toast(remoteStatus.online ? `${pcView.hostName || 'PC principal'} · ${via}${changed ? ' (actualizado)' : ''}` : `Sin conexión con ${pcView.hostName || 'el PC principal'}`, 2800);
   }
   async function wakePc() {
     // En un PC cliente la MAC del PC principal la guarda el núcleo al emparejar.
@@ -94,6 +102,12 @@
     <div class="pagep pill">Página {#key dot}<span class="pop-n">{dot + 1}</span>{/key} de {dots}<i><b style="left:{(dot / dots) * 100}%;width:{100 / dots}%"></b></i></div>
   {/if}
   <div class="clock">
+    {#if pcView.client}
+      <button type="button" class="netpill" class:off={!remoteStatus.online} title={remoteStatus.online ? `Conectado a ${pcView.hostName} (${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'} · ${pcView.hostAddr}). Clic para comprobar` : `Sin conexión con ${pcView.hostName}. Clic para reconectar`} onclick={reconnectHost}>
+        <i aria-hidden="true"></i>
+        <span>{remoteStatus.online ? `${pcView.hostName || 'Host'} · ${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'}` : `Sin conexión · ${pcView.hostName || 'Host'}`}</span>
+      </button>
+    {/if}
     {#if IS_TABLET || pcView.client}
       <button type="button" class="audbtn" title="Despertar el PC (Wake-on-LAN)" aria-label="Despertar el PC" onclick={wakePc}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v7"/><path d="M5.6 7.2a8 8 0 0 0 0 11.3 8 8 0 0 0 12.8 0"/><path d="M18.4 18.5a8 8 0 0 0-3-13.3" stroke-dasharray="1 3.2"/></svg>
@@ -104,14 +118,14 @@
         {@html ic(SET_ICON.minimize)}
       </button>
     {/if}
-    <button type="button" class="audbtn" class:armed={armed} title={armed ? 'Pulsa otra vez para confirmar' : 'Suspender el PC'} aria-label="Suspender el PC" onclick={suspend}>
+    <button type="button" class="audbtn" class:armed={armed} title={armed ? 'Pulsa otra vez para confirmar' : (pcView.client && pcView.hostName ? `Suspender ${pcView.hostName}` : 'Suspender el PC')} aria-label={pcView.client && pcView.hostName ? `Suspender ${pcView.hostName}` : 'Suspender el PC'} onclick={suspend}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
     </button>
     {#if app.audioOutputs.length}
       <div class="aud">
         <!-- Con `pad` el clic lo recoge el controlador (.fx › data-act); abierto, el clic lo cierra aquí. -->
         <button type="button" class="audbtn" class:fx={pad} class:f={pad && app.focus === 'audio'} data-k={pad ? 'audio' : undefined} data-act={pad ? 'audio' : undefined}
-          class:open={app.audioMenu} title={curOut ? `Salida de audio: ${curOut.short}` : 'Salida de audio'} aria-label="Cambiar la salida de audio" aria-expanded={app.audioMenu}
+          class:open={app.audioMenu} title={curOut ? `Salida de audio${pcView.client && pcView.hostName ? ` (${pcView.hostName})` : ''}: ${curOut.short}` : `Salida de audio${pcView.client && pcView.hostName ? ` (${pcView.hostName})` : ''}`} aria-label="Cambiar la salida de audio" aria-expanded={app.audioMenu}
           onclick={() => { if (!pad || app.audioMenu) toggleMenu(); }}>
           {@html audioSvg(audioKind(curOut?.name ?? ''))}
         </button>
@@ -142,4 +156,14 @@
   .audbtn :global(svg) { width: 22px; height: 22px; }
   .audbtn.armed { opacity: 1; color: var(--on); background: var(--bad); }
   .audbtn:hover, .audbtn.open, .audbtn.f { opacity: 1; color: var(--acc); background: var(--glass-in); }
+  .netpill {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass-in);
+    color: var(--ink-2); font: 700 var(--t-s)/1 var(--round); cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .netpill i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+  .netpill.off { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+  .netpill.off i { background: var(--warn); }
+  .netpill:hover { color: var(--ink); background: var(--face); }
 </style>

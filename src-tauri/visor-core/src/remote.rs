@@ -18,8 +18,8 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Version del contrato (`api` en `hello` y `snapshot`). Se queda en 1: la APK de la tablet rechaza cualquier otro
@@ -52,7 +52,9 @@ const SNAPSHOT_MAX_AGE: Duration = Duration::from_secs(30);
 const FAIL_LIMIT: u32 = 10;
 const FAIL_WINDOW: Duration = Duration::from_secs(60);
 /// Hilos que atienden peticiones.
-const WORKERS: usize = 16;
+const WORKERS: usize = 24;
+/// Tope de peticiones largas (long-poll o descargas/subidas grandes) sacadas del pool principal para no bloquearlo.
+const MAX_OFFLOAD: usize = 32;
 /// Eventos que guarda el bus (los mas recientes).
 const EVENT_BUFFER: usize = 200;
 /// Espera maxima de `GET /events` (segundos).
@@ -61,6 +63,14 @@ const EVENTS_MAX_WAIT: u64 = 25;
 const MAX_BODY: u64 = 1024 * 1024;
 /// Cuerpo maximo de `POST /call` de un PC emparejado (sube la media de las frases: capturas y audio).
 const MAX_UPLOAD: u64 = 48 * 1024 * 1024;
+/// Tamano minimo en bytes de la respuesta de `POST /call` para comprimirla con gzip.
+const CALL_GZIP_MIN: usize = 4096;
+/// Vigencia en memoria de un token validado antes de volver a consultar SQLite (revocar lo invalida al instante).
+const TOKEN_CACHE_TTL: Duration = Duration::from_secs(30);
+/// Frecuencia maxima con la que se actualiza `last_seen_ms` en SQLite salvo cambio de version/api.
+const TOUCH_INTERVAL: Duration = Duration::from_secs(60);
+/// Vigencia en memoria de las carpetas canonizadas de `asset_roots`.
+const ASSET_ROOTS_TTL: Duration = Duration::from_secs(10);
 /// Error de `Provider::call` para un comando que no se puede usar desde fuera del escritorio (da 403).
 pub const CALL_NOT_ALLOWED: &str = "No disponible desde la tablet";
 /// Prefijo del error de `Provider::call` cuando los argumentos no encajan con el comando (da 400).
@@ -177,6 +187,14 @@ pub struct Ticket {
     pub expires_ms: i64,
 }
 
+/// Copia de partidas del host lista para enviar al PC cliente (`GET /api/v1/saves/latest`).
+#[derive(Debug, Clone)]
+pub struct SaveLatest {
+    pub zip: PathBuf,
+    pub created_ms: i64,
+    pub files: usize,
+}
+
 /// Fuente de los datos (la app de escritorio, o el ejemplo `serve` sin interfaz).
 pub trait Provider: Send + Sync + 'static {
     /// Nombre del equipo que se muestra en el movil.
@@ -246,6 +264,18 @@ pub trait Provider: Send + Sync + 'static {
     fn install_source(&self, _caller: &Caller, _id: &str) -> Result<crate::gamecopy::InstallSource> {
         anyhow::bail!("Este equipo no permite copiar juegos")
     }
+    /// Ultima copia `.zip` de las partidas de un juego en el host (`GET /saves/latest?id=`).
+    fn save_latest(&self, _caller: &Caller, _id: &str) -> Result<Option<SaveLatest>> {
+        anyhow::bail!("Este equipo no sincroniza partidas")
+    }
+    /// Recibe un `.zip` de partidas desde un PC cliente (`POST /saves/upload?id=&restore=&force=`).
+    fn save_upload(&self, _caller: &Caller, _id: &str, _bytes: &[u8], _restore: bool, _force: bool) -> Result<serde_json::Value> {
+        anyhow::bail!("Este equipo no recibe partidas")
+    }
+    /// Recibe una captura hecha en local en un PC cliente (`POST /shots/upload?id=&name=&sha256=`).
+    fn shot_upload(&self, _caller: &Caller, _id: &str, _name: &str, _sha256: &str, _bytes: &[u8]) -> Result<serde_json::Value> {
+        anyhow::bail!("Este equipo no recibe capturas")
+    }
     /// Carpetas de las que sirve `GET /asset` (cualquier archivo dentro de ellas).
     fn asset_roots(&self) -> Vec<PathBuf> {
         vec![self.thumbs_dir(), self.previews_dir()]
@@ -260,6 +290,9 @@ pub struct Event {
     pub seq: u64,
     pub name: String,
     pub payload: serde_json::Value,
+    /// Si se rellena, solo se entrega a ese `device_id` (p. ej. `th-*` para el cliente que streamea).
+    #[serde(skip)]
+    pub target_device: Option<String>,
 }
 
 struct BusState {
@@ -284,10 +317,18 @@ impl EventBus {
         EventBus { st: Mutex::new(BusState { seq: 0, buf: VecDeque::new() }), cv: std::sync::Condvar::new() }
     }
     pub fn push(&self, name: &str, payload: serde_json::Value) {
+        self.push_inner(None, name, payload);
+    }
+    /// Empuja un evento solo visible para `device_id` (vacio = todos).
+    pub fn push_for(&self, device_id: &str, name: &str, payload: serde_json::Value) {
+        let target = (!device_id.is_empty()).then(|| device_id.to_string());
+        self.push_inner(target, name, payload);
+    }
+    fn push_inner(&self, target_device: Option<String>, name: &str, payload: serde_json::Value) {
         let mut st = lock(&self.st);
         st.seq += 1;
         let seq = st.seq;
-        st.buf.push_back(Event { seq, name: name.to_string(), payload });
+        st.buf.push_back(Event { seq, name: name.to_string(), payload, target_device });
         while st.buf.len() > EVENT_BUFFER {
             st.buf.pop_front();
         }
@@ -306,19 +347,38 @@ impl EventBus {
     /// servidor anterior, mayor que la secuencia actual) devuelve solo la secuencia vigente.
     pub fn poll(&self, since: u64, wait: Duration) -> (u64, Vec<Event>) {
         let never = AtomicBool::new(false);
-        self.poll_until(since, wait, &never)
+        self.poll_for("", since, wait, &never)
     }
     /// Igual que [`poll`], pero sale de inmediato si `stop` se activa.
     pub fn poll_until(&self, since: u64, wait: Duration, stop: &AtomicBool) -> (u64, Vec<Event>) {
+        self.poll_for("", since, wait, stop)
+    }
+    /// Igual que [`poll_until`], filtrando eventos dirigidos a un `device_id` concreto.
+    pub fn poll_for(&self, device_id: &str, since: u64, wait: Duration, stop: &AtomicBool) -> (u64, Vec<Event>) {
         let deadline = Instant::now() + wait;
         let mut st = lock(&self.st);
         if since == 0 || since > st.seq || stop.load(Ordering::SeqCst) {
             return (st.seq, Vec::new());
         }
+        let mut cursor = since;
         loop {
-            if st.seq > since {
-                let ev = st.buf.iter().filter(|e| e.seq > since).cloned().collect();
-                return (st.seq, ev);
+            if st.seq > cursor {
+                let ev: Vec<Event> = st
+                    .buf
+                    .iter()
+                    .filter(|e| {
+                        e.seq > cursor
+                            && match e.target_device.as_deref() {
+                                None => true,
+                                Some(d) => !device_id.is_empty() && d == device_id,
+                            }
+                    })
+                    .cloned()
+                    .collect();
+                cursor = st.seq;
+                if !ev.is_empty() {
+                    return (st.seq, ev);
+                }
             }
             if stop.load(Ordering::SeqCst) {
                 return (st.seq, Vec::new());
@@ -458,35 +518,117 @@ pub fn local_ipv4s() -> Vec<String> {
 }
 
 /// IP de Tailscale (CGNAT, 100.64.0.0/10).
-fn is_tailscale(ip: &Ipv4Addr) -> bool {
+pub fn is_tailscale(ip: &Ipv4Addr) -> bool {
     let o = ip.octets();
     o[0] == 100 && (o[1] & 0xC0) == 64
 }
 
-/// Direcciones `ip:puerto` con las que se puede llegar a este equipo: primero las IPv4 de casa y despues las de
-/// Tailscale (100.64.0.0/10).
-pub fn host_addrs(port: u16) -> Vec<String> {
-    let mut home: Vec<Ipv4Addr> = Vec::new();
-    let mut tail: Vec<Ipv4Addr> = Vec::new();
-    for ip in local_ipv4s().iter().filter_map(|s| s.parse::<Ipv4Addr>().ok()) {
-        if is_tailscale(&ip) {
-            tail.push(ip);
-        } else if !home.contains(&ip) {
-            home.push(ip);
-        }
+/// `true` si la direccion (`ip:puerto` o nombre) corresponde a Tailscale (100.64.0.0/10 o `.ts.net`).
+pub fn is_tailscale_addr(addr: &str) -> bool {
+    let host = crate::remote_client::addr_host(addr);
+    if host.to_ascii_lowercase().ends_with(".ts.net") {
+        return true;
     }
-    // `local_ipv4s` solo da redes privadas: la de Tailscale sale del nombre del equipo (todos sus adaptadores).
+    host.parse::<Ipv4Addr>().is_ok_and(|ip| is_tailscale(&ip))
+}
+
+/// Rango 172.16.0.0/12 (habitual en adaptadores virtuales de Docker, WSL y Hyper-V).
+fn is_likely_virtual_private(ip: &Ipv4Addr) -> bool {
+    let o = ip.octets();
+    (o[0] == 172 && (16..=31).contains(&o[1])) || (o[0] == 192 && o[1] == 168 && o[2] == 56)
+}
+
+/// Detecta la IPv4 de Tailscale de este equipo sin subprocesos en el camino rapido:
+/// 1) Consulta la tabla de rutas del SO conectando un socket UDP a `100.100.100.100:53` (MagicDNS, no envia nada).
+/// 2) Respaldo: resolucion local del nombre del equipo.
+/// 3) Respaldo en Windows (cacheado 60 s): `tailscale.exe ip -4`.
+pub fn tailscale_ipv4() -> Option<Ipv4Addr> {
+    let routed = UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect("100.100.100.100:53").map(|_| s))
+        .and_then(|s| s.local_addr())
+        .ok()
+        .and_then(|a| match a.ip() {
+            IpAddr::V4(v4) if is_tailscale(&v4) => Some(v4),
+            _ => None,
+        });
+    if routed.is_some() {
+        return routed;
+    }
     use std::net::ToSocketAddrs;
     if let Ok(addrs) = (host_name().as_str(), 0u16).to_socket_addrs() {
         for a in addrs {
             if let IpAddr::V4(v4) = a.ip() {
-                if is_tailscale(&v4) && !tail.contains(&v4) {
-                    tail.push(v4);
+                if is_tailscale(&v4) {
+                    return Some(v4);
                 }
             }
         }
     }
-    home.into_iter().chain(tail).map(|ip| format!("{ip}:{port}")).collect()
+    #[cfg(windows)]
+    {
+        static CACHE: std::sync::OnceLock<Mutex<Option<(Instant, Option<Ipv4Addr>)>>> = std::sync::OnceLock::new();
+        let m = CACHE.get_or_init(|| Mutex::new(None));
+        {
+            let g = lock(m);
+            if let Some((at, ip)) = *g {
+                if at.elapsed() < Duration::from_secs(60) {
+                    return ip;
+                }
+            }
+        }
+        use std::os::windows::process::CommandExt;
+        let candidates = [r"C:\Program Files\Tailscale\tailscale.exe", "tailscale"];
+        let mut found = None;
+        for bin in candidates {
+            if let Ok(out) = std::process::Command::new(bin).args(["ip", "-4"]).creation_flags(0x0800_0000).output() {
+                if out.status.success() {
+                    if let Some(ip) = String::from_utf8_lossy(&out.stdout)
+                        .lines()
+                        .find_map(|l| l.trim().parse::<Ipv4Addr>().ok())
+                        .filter(is_tailscale)
+                    {
+                        found = Some(ip);
+                        break;
+                    }
+                }
+            }
+        }
+        *lock(m) = Some((Instant::now(), found));
+        return found;
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Direcciones `ip:puerto` con las que se puede llegar a este equipo: primero la IPv4 principal de casa,
+/// despues otras LAN fisicas, despues Tailscale (100.64.0.0/10) y por ultimo adaptadores virtuales privados.
+pub fn host_addrs(port: u16) -> Vec<String> {
+    let mut home: Vec<Ipv4Addr> = Vec::new();
+    let mut virt: Vec<Ipv4Addr> = Vec::new();
+    let mut tail: Vec<Ipv4Addr> = Vec::new();
+    for (idx, ip) in local_ipv4s().iter().filter_map(|s| s.parse::<Ipv4Addr>().ok()).enumerate() {
+        if is_tailscale(&ip) {
+            if !tail.contains(&ip) {
+                tail.push(ip);
+            }
+        } else if idx > 0 && is_likely_virtual_private(&ip) {
+            if !virt.contains(&ip) {
+                virt.push(ip);
+            }
+        } else if !home.contains(&ip) {
+            home.push(ip);
+        }
+    }
+    if let Some(ts) = tailscale_ipv4() {
+        if !tail.contains(&ts) {
+            tail.push(ts);
+        }
+    }
+    // Solo se anaden adaptadores virtuales privados si no hay ninguna IP LAN fisica (evita sondeos inutiles).
+    let extra_virt = if home.is_empty() { virt } else { Vec::new() };
+    home.into_iter().chain(tail).chain(extra_virt).map(|ip| format!("{ip}:{port}")).collect()
 }
 
 /// Contenido del QR de emparejamiento (v2): direcciones del PC y billete de un solo uso.
@@ -727,6 +869,14 @@ fn content_type(p: &Path) -> &'static str {
     }
 }
 
+struct CachedCaller {
+    caller: Caller,
+    cached_at: Instant,
+    touched_at: Instant,
+    version: String,
+    api: u32,
+}
+
 /// Estado compartido por los hilos del servidor.
 struct Inner {
     provider: Arc<dyn Provider>,
@@ -738,11 +888,19 @@ struct Inner {
     throttle: Throttle,
     /// Cerrojos por ruta (repartidos) para no generar dos veces la misma miniatura a la vez.
     gen_locks: Vec<Mutex<()>>,
+    /// Cache en memoria de tokens validados (evita bloquear SQLite en cada miniatura).
+    token_cache: RwLock<HashMap<String, CachedCaller>>,
+    /// Carpetas canonizadas de `asset_roots` (evita `fs::canonicalize` repetido por cada miniatura).
+    roots_cache: Mutex<Option<(Instant, Vec<PathBuf>)>>,
     /// Solicitudes de emparejamiento y billete activo (solo en memoria).
     pairing: Mutex<Pairing>,
     pairing_cv: Condvar,
     /// Bandera de parada compartida con `RemoteServer` para abortar long-polls.
     stop: Arc<AtomicBool>,
+    /// Contador monotono de cambios en biblioteca/partidas/capturas (`GET /api/v1/changes?since=`).
+    changes_seq: AtomicU64,
+    /// Peticiones largas actualmente sacadas del pool principal.
+    offloaded: AtomicUsize,
 }
 
 enum ReqState {
@@ -841,8 +999,16 @@ impl Inner {
             building: Mutex::new(()),
             throttle: Throttle::default(),
             gen_locks: (0..16).map(|_| Mutex::new(())).collect(),
+            token_cache: RwLock::new(HashMap::new()),
+            roots_cache: Mutex::new(None),
             stop: Arc::new(AtomicBool::new(false)),
+            changes_seq: AtomicU64::new(0),
+            offloaded: AtomicUsize::new(0),
         }
+    }
+
+    fn bump_changes(&self) -> u64 {
+        self.changes_seq.fetch_add(1, Ordering::SeqCst) + 1
     }
 
     /// Instantanea vigente (o una nueva si tiene mas de 30 s o se pide `fresh`).
@@ -948,6 +1114,7 @@ impl Inner {
     }
 
     /// Quien llama segun su cabecera `Authorization` (o `k`): el token de un dispositivo emparejado.
+    /// Cachea el resultado en memoria unos segundos para no serializar cientos de miniaturas sobre el Mutex de SQLite.
     fn caller(&self, req: &Req) -> Option<Caller> {
         let given = req
             .header("authorization")
@@ -961,9 +1128,70 @@ impl Inner {
         if given.is_empty() {
             return None;
         }
+        let ver = req.header("x-visor-version").unwrap_or("").trim();
+        let api = client_api(req).unwrap_or(0);
+        let key = sha256_hex(given);
+        let now = Instant::now();
+        {
+            let cache = self.token_cache.read().unwrap_or_else(|e| e.into_inner());
+            if let Some(entry) = cache.get(&key) {
+                if now.saturating_duration_since(entry.cached_at) < TOKEN_CACHE_TTL {
+                    let needs_touch = now.saturating_duration_since(entry.touched_at) >= TOUCH_INTERVAL
+                        || (!ver.is_empty() && entry.version != ver)
+                        || (api != 0 && entry.api != api);
+                    let caller = entry.caller.clone();
+                    drop(cache);
+                    if needs_touch {
+                        self.provider.device_seen(&caller, ver, api);
+                        let mut w = self.token_cache.write().unwrap_or_else(|e| e.into_inner());
+                        if let Some(e) = w.get_mut(&key) {
+                            e.touched_at = now;
+                            if !ver.is_empty() {
+                                e.version = ver.to_string();
+                            }
+                            if api != 0 {
+                                e.api = api;
+                            }
+                        }
+                    }
+                    return Some(caller);
+                }
+            }
+        }
         let c = self.provider.device_by_token(given)?;
-        self.provider.device_seen(&c, req.header("x-visor-version").unwrap_or("").trim(), client_api(req).unwrap_or(0));
+        self.provider.device_seen(&c, ver, api);
+        {
+            let mut w = self.token_cache.write().unwrap_or_else(|e| e.into_inner());
+            if w.len() > 256 {
+                w.retain(|_, v| now.saturating_duration_since(v.cached_at) < TOKEN_CACHE_TTL);
+            }
+            w.insert(key, CachedCaller { caller: c.clone(), cached_at: now, touched_at: now, version: ver.to_string(), api });
+        }
         Some(c)
+    }
+
+    fn invalidate_tokens(&self) {
+        self.token_cache.write().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    fn invalidate_roots(&self) {
+        *lock(&self.roots_cache) = None;
+    }
+
+    /// Carpetas permitidas para `/asset` ya canonizadas (en cache unos segundos).
+    fn canonical_asset_roots(&self) -> Vec<PathBuf> {
+        let now = Instant::now();
+        {
+            let g = lock(&self.roots_cache);
+            if let Some((at, roots)) = g.as_ref() {
+                if now.saturating_duration_since(*at) < ASSET_ROOTS_TTL {
+                    return roots.clone();
+                }
+            }
+        }
+        let roots: Vec<PathBuf> = self.provider.asset_roots().into_iter().filter_map(|r| fs::canonicalize(r).ok()).collect();
+        *lock(&self.roots_cache) = Some((now, roots.clone()));
+        roots
     }
 
     fn gen_lock(&self, key: &str) -> MutexGuard<'_, ()> {
@@ -972,12 +1200,18 @@ impl Inner {
     }
 }
 
+#[cfg(test)]
 fn route(inner: &Inner, req: &Req) -> Reply {
-    route_at(inner, req, Instant::now())
+    route_at_with_caller(inner, req, Instant::now(), None)
 }
 
 /// Como `route`, con la hora que se le da (las pruebas adelantan el reloj para caducar solicitudes y billetes).
+#[cfg(test)]
 fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
+    route_at_with_caller(inner, req, now, None)
+}
+
+fn route_at_with_caller(inner: &Inner, req: &Req, now: Instant, pre_caller: Option<Caller>) -> Reply {
     if req.method == "OPTIONS" {
         return Reply::empty(204);
     }
@@ -989,7 +1223,7 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
         "/api/v1/hello" => {
             return Reply::json(
                 200,
-                &serde_json::json!({ "app": "visor-capturas", "api": API_VERSION, "name": inner.provider.name(), "version": env!("CARGO_PKG_VERSION"), "id": inner.provider.id(), "apiRev": API_REV, "apiMin": API_MIN, "features": ["launch", "capture", "call", "events", "asset", "discover", "close", "session", "pair2", "devices", "install"], "addrs": inner.addrs() }),
+                &serde_json::json!({ "app": "visor-capturas", "api": API_VERSION, "name": inner.provider.name(), "version": env!("CARGO_PKG_VERSION"), "id": inner.provider.id(), "apiRev": API_REV, "apiMin": API_MIN, "features": ["launch", "capture", "call", "events", "asset", "discover", "close", "session", "pair2", "devices", "install", "saves_sync", "shots_upload", "th_stream", "changes"], "addrs": inner.addrs() }),
             )
         }
         // El emparejamiento por codigo ya no existe: cualquier metodo recibe 426.
@@ -1005,6 +1239,8 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
         | "/api/v1/pair/ticket"
         | "/api/v1/pair/cancel"
         | "/api/v1/stream/pair"
+        | "/api/v1/saves/upload"
+        | "/api/v1/shots/upload"
             if !post =>
         {
             return Reply::error(405, "Método no permitido")
@@ -1020,6 +1256,8 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
         "/api/v1/call" => "call",
         "/api/v1/capture" => "capture",
         "/api/v1/overlay" => "overlay",
+        "/api/v1/saves/upload" => "saves_upload",
+        "/api/v1/shots/upload" => "shots_upload",
         _ if post => return Reply::error(405, "Método no permitido"),
         "/api/v1/pair/wait" => "pair_wait",
         "/api/v1/session" => "session",
@@ -1028,9 +1266,11 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
         "/api/v1/preview" => "preview",
         "/api/v1/file" => "file",
         "/api/v1/events" => "events",
+        "/api/v1/changes" => "changes",
         "/api/v1/asset" => "asset",
         "/api/v1/install/list" => "install_list",
         "/api/v1/install/file" => "install_file",
+        "/api/v1/saves/latest" => "saves_latest",
         _ => return Reply::error(404, "No existe"),
     };
     if client_api(req).is_some_and(|a| a < API_MIN) {
@@ -1054,7 +1294,7 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
     if ep == "session_start" && !local_ok {
         return Reply::error(403, "Solo desde el propio equipo");
     }
-    let caller = if local_ok { Some(Caller::host()) } else { inner.caller(req) };
+    let caller = if local_ok { Some(Caller::host()) } else { pre_caller.or_else(|| inner.caller(req)) };
     let Some(caller) = caller else {
         inner.throttle.fail(req.ip, now);
         return Reply::error(401, "Este dispositivo no está emparejado con este PC.");
@@ -1072,7 +1312,10 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
     }
     if ep == "unpair" {
         return match inner.provider.unpair(&caller) {
-            Ok(()) => Reply::json(200, &serde_json::json!({ "ok": true })),
+            Ok(()) => {
+                inner.invalidate_tokens();
+                Reply::json(200, &serde_json::json!({ "ok": true }))
+            }
             Err(e) => Reply::error(409, &format!("{e:#}")),
         };
     }
@@ -1105,12 +1348,70 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
         };
     }
     if ep == "call" {
-        return call_reply(inner, &caller, &req.body);
+        return call_reply(inner, &caller, req);
     }
     if ep == "events" {
         let num = |k: &str| req.query.get(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-        let (seq, events) = event_bus().poll_until(num("since"), Duration::from_secs(num("wait").min(EVENTS_MAX_WAIT)), &inner.stop);
+        let (seq, events) = event_bus().poll_for(&caller.device_id, num("since"), Duration::from_secs(num("wait").min(EVENTS_MAX_WAIT)), &inner.stop);
         return Reply::json(200, &serde_json::json!({ "seq": seq, "events": events })).with("Cache-Control", "no-store");
+    }
+    if ep == "changes" {
+        let since = req.query.get("since").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+        let seq = inner.changes_seq.load(Ordering::SeqCst);
+        return Reply::json(200, &serde_json::json!({ "seq": seq, "changed": seq > since })).with("Cache-Control", "no-store");
+    }
+    if ep == "saves_latest" {
+        let Some(id) = req.query.get("id").filter(|i| !i.is_empty()) else {
+            return Reply::error(400, "Falta el id del juego");
+        };
+        return match inner.provider.save_latest(&caller, id) {
+            Ok(Some(s)) => Reply {
+                status: 200,
+                headers: vec![
+                    ("Content-Type", "application/zip".into()),
+                    ("Cache-Control", "no-store".into()),
+                    ("X-Visor-Save-Created", s.created_ms.to_string()),
+                    ("X-Visor-Save-Files", s.files.to_string()),
+                ],
+                body: Body::File(s.zip),
+            },
+            Ok(None) => Reply::error(404, "No hay partidas guardadas de este juego en el PC principal"),
+            Err(e) => Reply::error(409, &format!("{e:#}")),
+        };
+    }
+    if ep == "saves_upload" {
+        let Some(id) = req.query.get("id").filter(|i| !i.is_empty()) else {
+            return Reply::error(400, "Falta el id del juego");
+        };
+        if req.body.is_empty() {
+            return Reply::error(400, "La copia de partidas está vacía");
+        }
+        let restore = req.query.get("restore").map(|v| v != "0" && v != "false").unwrap_or(true);
+        let force = req.query.get("force").is_some_and(|v| v == "1" || v == "true");
+        return match inner.provider.save_upload(&caller, id, &req.body, restore, force) {
+            Ok(v) => {
+                inner.bump_changes();
+                Reply::json(200, &v).with("Cache-Control", "no-store")
+            }
+            Err(e) => Reply::error(409, &format!("{e:#}")),
+        };
+    }
+    if ep == "shots_upload" {
+        let Some(id) = req.query.get("id").filter(|i| !i.is_empty()) else {
+            return Reply::error(400, "Falta el id del juego");
+        };
+        let name = req.query.get("name").map(String::as_str).unwrap_or("");
+        let sha256 = req.query.get("sha256").map(String::as_str).unwrap_or("");
+        if req.body.is_empty() {
+            return Reply::error(400, "La captura está vacía");
+        }
+        return match inner.provider.shot_upload(&caller, id, name, sha256, &req.body) {
+            Ok(v) => {
+                inner.bump_changes();
+                Reply::json(200, &v).with("Cache-Control", "no-store")
+            }
+            Err(e) => Reply::error(409, &format!("{e:#}")),
+        };
     }
     if ep == "asset" {
         return asset_reply(inner, req);
@@ -1140,19 +1441,51 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
     let Some(p) = req.query.get("p").filter(|p| !p.is_empty()) else {
         return Reply::error(400, "Falta el parámetro p");
     };
-    let wl = match inner.whitelist() {
-        Ok(c) => c,
-        Err(e) => return Reply::error(500, &format!("No se pudo leer la biblioteca: {e:#}")),
+    // Para `thumb` y `preview`, permitir tambien imagenes dentro de `asset_roots` sin forzar un escaneo completo
+    // (`snapshot`) cuando el cliente PC navega con `/call` + `/thumb` o `/preview` directos.
+    let src_path: PathBuf = {
+        let in_cached_wl = lock(&inner.cache).as_ref().is_some_and(|c| c.allowed.contains(p.as_str()));
+        if in_cached_wl {
+            PathBuf::from(p)
+        } else if ep != "file" {
+            if let Some(real) = resolve_image_asset(p, &inner.canonical_asset_roots()) {
+                real
+            } else {
+                let wl = match inner.whitelist() {
+                    Ok(c) => c,
+                    Err(e) => return Reply::error(500, &format!("No se pudo leer la biblioteca: {e:#}")),
+                };
+                if !wl.allowed.contains(p.as_str()) {
+                    return Reply::error(404, "Ruta desconocida");
+                }
+                PathBuf::from(p)
+            }
+        } else {
+            let wl = match inner.whitelist() {
+                Ok(c) => c,
+                Err(e) => return Reply::error(500, &format!("No se pudo leer la biblioteca: {e:#}")),
+            };
+            if !wl.allowed.contains(p.as_str()) {
+                return Reply::error(404, "Ruta desconocida");
+            }
+            PathBuf::from(p)
+        }
     };
-    if !wl.allowed.contains(p.as_str()) {
-        return Reply::error(404, "Ruta desconocida");
-    }
-    let src = Path::new(p);
+    let src = src_path.as_path();
     if !src.is_file() {
         return Reply::error(404, "La imagen ya no existe");
     }
-    let (file, ctype, cache) = match ep {
-        "file" => (src.to_path_buf(), content_type(src), "private, max-age=3600"),
+    let cache = if ep == "file" { "private, max-age=3600" } else { "private, max-age=604800" };
+    // ETag: se comprueba ANTES de adquirir gen_lock o generar la miniatura/vista previa.
+    let etag = match thumbs::thumb_path(Path::new(""), src) {
+        Ok(k) => format!("\"{}-{}\"", &ep[..1], k.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()),
+        Err(_) => String::new(),
+    };
+    if !etag.is_empty() && etag_matches(req.header("if-none-match"), &etag) {
+        return Reply::empty(304).with("ETag", etag).with("Cache-Control", cache);
+    }
+    let (file, ctype) = match ep {
+        "file" => (src.to_path_buf(), content_type(src)),
         kind => {
             let _g = inner.gen_lock(&format!("{kind}\u{0}{p}"));
             let r = if kind == "thumb" {
@@ -1162,19 +1495,11 @@ fn route_at(inner: &Inner, req: &Req, now: Instant) -> Reply {
                 thumbs::pool().install(|| ensure_preview(&dir, src))
             };
             match r {
-                Ok(f) => (f, "image/jpeg", "private, max-age=604800"),
+                Ok(f) => (f, "image/jpeg"),
                 Err(e) => return Reply::error(500, &format!("No se pudo preparar la imagen: {e:#}")),
             }
         }
     };
-    // ETag: la clave de ruta + fecha + tamano del original (como las miniaturas).
-    let etag = match thumbs::thumb_path(Path::new(""), src) {
-        Ok(k) => format!("\"{}-{}\"", &ep[..1], k.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()),
-        Err(_) => String::new(),
-    };
-    if !etag.is_empty() && etag_matches(req.header("if-none-match"), &etag) {
-        return Reply::empty(304).with("ETag", etag).with("Cache-Control", cache);
-    }
     let mut r = Reply { status: 200, headers: vec![("Content-Type", ctype.into()), ("Cache-Control", cache.into())], body: Body::File(file) };
     if !etag.is_empty() {
         r = r.with("ETag", etag);
@@ -1346,9 +1671,9 @@ fn pair_ticket_reply(inner: &Inner, req: &Req, now: Instant) -> Reply {
     }
 }
 
-/// `POST /call`: `{"cmd": "...", "args": {...}}` -> resultado JSON del comando.
-fn call_reply(inner: &Inner, caller: &Caller, body: &[u8]) -> Reply {
-    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+/// `POST /call`: `{"cmd": "...", "args": {...}}` -> resultado JSON del comando (gzip si el cliente lo acepta y supera 4 KB).
+fn call_reply(inner: &Inner, caller: &Caller, req: &Req) -> Reply {
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(&req.body) else {
         return Reply::error(400, "El cuerpo no es JSON");
     };
     let Some(cmd) = v.get("cmd").and_then(|c| c.as_str()).filter(|c| !c.is_empty()) else {
@@ -1360,42 +1685,99 @@ fn call_reply(inner: &Inner, caller: &Caller, body: &[u8]) -> Reply {
         Some(_) => return Reply::error(400, "args debe ser un objeto"),
     };
     match inner.provider.call(caller, cmd, args) {
-        Ok(r) => Reply::json(200, &r),
+        Ok(r) => {
+            if !matches!(
+                cmd,
+                "get_config" | "cached_library" | "scan_library" | "get_favorites" | "get_collections" | "get_thumb" | "game_stats"
+                    | "saves_info" | "saves_copy_files" | "saves_status" | "audio_outputs" | "pc_mac" | "match_title"
+                    | "achievements_overview" | "get_game_achievements" | "get_achievements_summary" | "week_achievements"
+            ) {
+                inner.bump_changes();
+            }
+            let raw = serde_json::to_vec(&r).unwrap_or_else(|_| b"null".to_vec());
+            if raw.len() >= CALL_GZIP_MIN && accepts_gzip(req.header("accept-encoding")) {
+                let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                if enc.write_all(&raw).is_ok() {
+                    if let Ok(gz) = enc.finish() {
+                        return Reply {
+                            status: 200,
+                            headers: vec![
+                                ("Content-Type", "application/json; charset=utf-8".into()),
+                                ("Content-Encoding", "gzip".into()),
+                                ("Vary", "Accept-Encoding".into()),
+                            ],
+                            body: Body::Bytes(gz),
+                        };
+                    }
+                }
+            }
+            Reply { status: 200, headers: vec![("Content-Type", "application/json; charset=utf-8".into())], body: Body::Bytes(raw) }
+        }
         Err(e) if e == CALL_NOT_ALLOWED => Reply::error(403, CALL_NOT_ALLOWED),
         Err(e) if e.starts_with(CALL_BAD_ARGS) => Reply::error(400, &e),
         Err(e) => Reply::error(500, &e),
     }
 }
 
-/// Resuelve `p` y comprueba que quede dentro de una de las carpetas permitidas (sin saltos con `..` ni enlaces).
-pub fn resolve_asset(p: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+/// Resuelve `p` contra carpetas ya canonizadas.
+fn resolve_asset_canonical(p: &str, canonical_roots: &[PathBuf]) -> Option<PathBuf> {
     let real = fs::canonicalize(p).ok()?;
     if !real.is_file() {
         return None;
     }
-    roots.iter().filter_map(|r| fs::canonicalize(r).ok()).any(|r| real.starts_with(&r)).then_some(real)
+    canonical_roots.iter().any(|r| real.starts_with(r)).then_some(real)
 }
 
-/// `GET /asset`: cualquier archivo de las carpetas de datos, con cache larga (la interfaz versiona la URL).
+/// Imagen dentro de `asset_roots` (para `/thumb` y `/preview` directos).
+fn resolve_image_asset(p: &str, canonical_roots: &[PathBuf]) -> Option<PathBuf> {
+    let real = resolve_asset_canonical(p, canonical_roots)?;
+    let ext = real.extension()?.to_string_lossy().to_ascii_lowercase();
+    matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif").then_some(real)
+}
+
+/// Resuelve `p` y comprueba que quede dentro de una de las carpetas permitidas (sin saltos con `..` ni enlaces).
+pub fn resolve_asset(p: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+    let canonical: Vec<PathBuf> = roots.iter().filter_map(|r| fs::canonicalize(r).ok()).collect();
+    resolve_asset_canonical(p, &canonical)
+}
+
+/// `GET /asset`: cualquier archivo de las carpetas de datos, con cache larga y soporte `Range` (audio/video).
 fn asset_reply(inner: &Inner, req: &Req) -> Reply {
     let Some(p) = req.query.get("p").filter(|p| !p.is_empty()) else {
         return Reply::error(400, "Falta el parámetro p");
     };
-    let Some(real) = resolve_asset(p, &inner.provider.asset_roots()) else {
+    let Some(real) = resolve_asset_canonical(p, &inner.canonical_asset_roots()) else {
         return Reply::error(404, "Ruta desconocida");
     };
-    let cache = "public, max-age=31536000, immutable";
+    let cache = "private, max-age=31536000, immutable";
     let Ok(meta) = fs::metadata(&real) else {
         return Reply::error(404, "El archivo ya no existe");
     };
+    let len = meta.len();
     let mtime = meta.modified().ok().and_then(|m| m.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0);
-    let etag = format!("\"a-{:x}-{:x}\"", meta.len(), mtime);
-    if etag_matches(req.header("if-none-match"), &etag) {
+    let etag = format!("\"a-{:x}-{:x}\"", len, mtime);
+    if req.header("range").is_none() && etag_matches(req.header("if-none-match"), &etag) {
         return Reply::empty(304).with("ETag", etag).with("Cache-Control", cache);
     }
-    Reply { status: 200, headers: vec![("Content-Type", content_type(&real).into())], body: Body::File(real) }
-        .with("Cache-Control", cache)
-        .with("ETag", etag)
+    let ctype = content_type(&real);
+    let base = Reply {
+        status: 200,
+        headers: vec![
+            ("Content-Type", ctype.into()),
+            ("Cache-Control", cache.into()),
+            ("ETag", etag),
+            ("Accept-Ranges", "bytes".into()),
+        ],
+        body: Body::Empty,
+    };
+    match req.header("range") {
+        None => Reply { body: Body::File(real), ..base },
+        Some(h) => match crate::gamecopy::parse_range(h, len) {
+            Some((start, n)) => Reply { status: 206, body: Body::FileRange(real, start, n), ..base }
+                .with("Content-Range", format!("bytes {start}-{}/{len}", start + n - 1)),
+            None => Reply { status: 416, ..base }.with("Content-Range", format!("bytes */{len}")),
+        },
+    }
 }
 
 /// `GET /install/list?id=` (archivos de la carpeta del juego) y `GET /install/file?id=&f=` (uno, con `Range`).
@@ -1455,19 +1837,44 @@ const CORS: [(&str, &str); 4] = [
     ("Access-Control-Allow-Origin", "*"),
     ("Access-Control-Allow-Headers", "Authorization, If-None-Match, Content-Type, X-Visor-Api, X-Visor-Version"),
     ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
-    ("Access-Control-Expose-Headers", "ETag"),
+    ("Access-Control-Expose-Headers", "ETag, X-Visor-Save-Created, X-Visor-Save-Files"),
 ];
+
+/// Peticiones que pueden tardar (long-poll o ficheros grandes) y conviene sacar del pool principal de workers.
+fn is_long_request(url: &str) -> bool {
+    let path = url.split_once('?').map(|(p, _)| p).unwrap_or(url).trim_end_matches('/');
+    matches!(
+        path,
+        "/api/v1/events" | "/api/v1/pair/wait" | "/api/v1/install/file" | "/api/v1/saves/latest" | "/api/v1/saves/upload" | "/api/v1/shots/upload"
+    )
+}
 
 fn handle(inner: &Inner, mut rq: tiny_http::Request) {
     let headers = rq.headers().iter().map(|h| (h.field.as_str().as_str().to_ascii_lowercase(), h.value.as_str().to_string())).collect();
     let ip = rq.remote_addr().map(|a| a.ip()).unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
     let mut req = Req::parse(rq.method().as_str(), rq.url(), headers, ip);
-    if req.method == "POST" {
-        // Cuerpo JSON (un id o los argumentos de un comando): se limita para que nadie llene la memoria.
-        let max = if req.path == "/api/v1/call" && inner.caller(&req).is_some_and(|c| c.kind == "pc") { MAX_UPLOAD } else { MAX_BODY };
-        let _ = std::io::Read::take(rq.as_reader(), max).read_to_end(&mut req.body);
-    }
-    let reply = route(inner, &req);
+    let mut pre_caller: Option<Caller> = None;
+    let reply = if req.method == "POST" {
+        // Cuerpo JSON o binario (subida de media, partidas .zip o capturas desde PC cliente).
+        let max = if matches!(req.path.trim_end_matches('/'), "/api/v1/call" | "/api/v1/saves/upload" | "/api/v1/shots/upload") {
+            pre_caller = inner.caller(&req);
+            if pre_caller.as_ref().is_some_and(|c| c.kind == "pc") {
+                MAX_UPLOAD
+            } else {
+                MAX_BODY
+            }
+        } else {
+            MAX_BODY
+        };
+        let _ = std::io::Read::take(rq.as_reader(), max + 1).read_to_end(&mut req.body);
+        if req.body.len() as u64 > max {
+            Reply::error(413, "La petición supera el tamaño máximo permitido")
+        } else {
+            route_at_with_caller(inner, &req, Instant::now(), pre_caller)
+        }
+    } else {
+        route_at_with_caller(inner, &req, Instant::now(), None)
+    };
     let head_only = req.method == "HEAD";
     let mut resp = match reply.body {
         Body::File(p) => match fs::File::open(&p) {
@@ -1551,7 +1958,24 @@ impl RemoteServer {
                         break;
                     }
                     match srv.recv() {
-                        Ok(rq) => handle(&inner, rq),
+                        Ok(rq) => {
+                            if is_long_request(rq.url()) && inner.offloaded.load(Ordering::Relaxed) < MAX_OFFLOAD {
+                                let inner2 = inner.clone();
+                                inner2.offloaded.fetch_add(1, Ordering::Relaxed);
+                                if std::thread::Builder::new()
+                                    .name("remote-long".into())
+                                    .spawn(move || {
+                                        handle(&inner2, rq);
+                                        inner2.offloaded.fetch_sub(1, Ordering::Relaxed);
+                                    })
+                                    .is_err()
+                                {
+                                    inner.offloaded.fetch_sub(1, Ordering::Relaxed);
+                                }
+                            } else {
+                                handle(&inner, rq);
+                            }
+                        }
                         Err(_) if stop.load(Ordering::SeqCst) => break,
                         Err(_) => std::thread::sleep(Duration::from_millis(20)),
                     }
@@ -1590,6 +2014,16 @@ impl RemoteServer {
     /// Direcciones `ip:puerto` de este equipo (casa primero, Tailscale despues).
     pub fn addrs(&self) -> Vec<String> {
         self.inner.addrs()
+    }
+
+    /// Invalida la cache en memoria de tokens (llamar al revocar o renombrar un dispositivo desde el escritorio).
+    pub fn invalidate_tokens(&self) {
+        self.inner.invalidate_tokens();
+    }
+
+    /// Invalida la cache en memoria de `asset_roots` (llamar si cambia la carpeta raiz de la biblioteca).
+    pub fn invalidate_roots(&self) {
+        self.inner.invalidate_roots();
     }
 
     pub fn local_addr(&self) -> SocketAddr {
@@ -2572,5 +3006,147 @@ mod tests {
         assert_eq!(seq, 1);
         assert!(evs.is_empty());
         assert!(t0.elapsed() < Duration::from_secs(2), "poll_until no salio al detener");
+    }
+
+    #[test]
+    fn call_gzip_asset_range_and_direct_thumb_without_snapshot() {
+        let d = tempfile::tempdir().unwrap();
+        let thumbs_dir = d.path().join("thumbs");
+        fs::create_dir_all(&thumbs_dir).unwrap();
+        // Imagen dentro de asset_roots pero sin haber llamado a /snapshot
+        let img_path = thumbs_dir.join("raw.png");
+        image::RgbaImage::from_pixel(640, 360, image::Rgba([40, 120, 200, 255])).save(&img_path).unwrap();
+        let audio = thumbs_dir.join("clip.mp3");
+        fs::write(&audio, b"0123456789ABCDEF").unwrap();
+        let scans = Arc::new(AtomicU64::new(0));
+        let fake = Fake { lib: lib_with(vec![]), dir: d.path().into(), scans: scans.clone() };
+        let srv = RemoteServer::start("127.0.0.1:0".parse().unwrap(), fake).unwrap();
+        let a = srv.local_addr();
+
+        let enc = |s: &str| s.replace('%', "%25").replace('\\', "%5C").replace(':', "%3A").replace(' ', "%20");
+        // /thumb directo sobre asset_roots no fuerza un escaneo de snapshot
+        let q = enc(&img_path.to_string_lossy());
+        let r = get(a, "GET", &format!("/api/v1/thumb?p={q}&k=ABCD-EFGH"), &[]);
+        assert_eq!((r.status, r.h("Content-Type")), (200, Some("image/jpeg")));
+        assert_eq!(scans.load(Ordering::SeqCst), 0, "no debe escanear la biblioteca entera para /thumb");
+        let et = r.h("ETag").unwrap().to_string();
+        assert_eq!(get(a, "GET", &format!("/api/v1/thumb?p={q}&k=ABCD-EFGH"), &[("If-None-Match", &et)]).status, 304);
+
+        // /asset soporta Range (206 y 416) y Cache-Control private
+        let aq = enc(&audio.to_string_lossy());
+        let r = get(a, "GET", &format!("/api/v1/asset?p={aq}&k=ABCD-EFGH"), &[("Range", "bytes=4-9")]);
+        assert_eq!(r.status, 206);
+        assert_eq!(r.h("Content-Range"), Some("bytes 4-9/16"));
+        assert_eq!(r.h("Accept-Ranges"), Some("bytes"));
+        assert!(r.h("Cache-Control").unwrap().starts_with("private,"));
+        assert_eq!(r.body, b"456789");
+        let r416 = get(a, "GET", &format!("/api/v1/asset?p={aq}&k=ABCD-EFGH"), &[("Range", "bytes=50-60")]);
+        assert_eq!(r416.status, 416);
+
+        // POST /call grande (> 4 KB) se comprime con gzip cuando el cliente lo pide
+        let big = "x".repeat(6000);
+        let req_body = serde_json::json!({ "cmd": "ping", "args": { "n": big } }).to_string();
+        let mut s = TcpStream::connect(a).unwrap();
+        write!(
+            s,
+            "POST /api/v1/call HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ABCD-EFGH\r\nAccept-Encoding: gzip\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{req_body}",
+            req_body.len()
+        )
+        .unwrap();
+        let mut raw = Vec::new();
+        s.read_to_end(&mut raw).unwrap();
+        let split = raw.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        let head = String::from_utf8_lossy(&raw[..split]).to_ascii_lowercase();
+        assert!(head.contains("content-encoding: gzip"), "{head}");
+        let mut decoded = Vec::new();
+        flate2::read::GzDecoder::new(&raw[split + 4..]).read_to_end(&mut decoded).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&decoded).unwrap();
+        assert_eq!(v["pong"].as_str().unwrap().len(), 6000);
+    }
+
+    #[test]
+    fn event_bus_filters_device_targeted_events_and_saves_shots_changes_routes() {
+        // 1. EventBus::push_for solo entrega al dispositivo destino (p. ej. th-* del streaming)
+        let bus = EventBus::new();
+        bus.push("global-1", serde_json::json!({ "ok": true }));
+        let stop = AtomicBool::new(false);
+        bus.push_for("pc-a", "th-line", serde_json::json!({ "text": "こんにちは" }));
+        bus.push("global-2", serde_json::json!({ "ok": 2 }));
+
+        let (seq_a, evs_a) = bus.poll_for("pc-a", 1, Duration::from_millis(50), &stop);
+        assert_eq!(seq_a, 3);
+        assert_eq!(evs_a.len(), 2);
+        assert_eq!(evs_a[0].name, "th-line");
+        assert_eq!(evs_a[1].name, "global-2");
+
+        let (seq_b, evs_b) = bus.poll_for("pc-b", 1, Duration::from_millis(50), &stop);
+        assert_eq!(seq_b, 3);
+        assert_eq!(evs_b.len(), 1);
+        assert_eq!(evs_b[0].name, "global-2");
+
+        // 2. Rutas /saves/latest, /saves/upload, /shots/upload y /changes
+        struct SyncFake {
+            dir: PathBuf,
+            zip: PathBuf,
+        }
+        impl Provider for SyncFake {
+            fn name(&self) -> String { "Host".into() }
+            fn snapshot(&self) -> Result<Snapshot> { anyhow::bail!("no") }
+            fn thumbs_dir(&self) -> PathBuf { self.dir.clone() }
+            fn previews_dir(&self) -> PathBuf { self.dir.clone() }
+            fn device_by_token(&self, token: &str) -> Option<Caller> {
+                (token == "tok-pc").then(|| Caller { device_id: "pc-a".into(), name: "Portatil".into(), kind: "pc".into() })
+            }
+            fn save_latest(&self, _caller: &Caller, id: &str) -> Result<Option<SaveLatest>> {
+                if id == "g1" {
+                    Ok(Some(SaveLatest { zip: self.zip.clone(), created_ms: 1700000000000, files: 3 }))
+                } else {
+                    Ok(None)
+                }
+            }
+            fn save_upload(&self, _caller: &Caller, id: &str, bytes: &[u8], restore: bool, force: bool) -> Result<serde_json::Value> {
+                Ok(serde_json::json!({ "id": id, "len": bytes.len(), "restore": restore, "force": force }))
+            }
+            fn shot_upload(&self, _caller: &Caller, id: &str, name: &str, sha256: &str, bytes: &[u8]) -> Result<serde_json::Value> {
+                Ok(serde_json::json!({ "id": id, "name": name, "sha256": sha256, "len": bytes.len() }))
+            }
+        }
+        let d = tempfile::tempdir().unwrap();
+        let zip = d.path().join("latest.zip");
+        fs::write(&zip, b"PK\x03\x04dummy-save").unwrap();
+        let inner = Inner::new(Arc::new(SyncFake { dir: d.path().into(), zip }), 47811);
+        let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let auth = vec![("authorization".into(), "Bearer tok-pc".into())];
+
+        let r0 = route(&inner, &Req::parse("GET", "/api/v1/changes?since=0", auth.clone(), ip));
+        assert_eq!(r0.status, 200);
+        let Body::Bytes(b0) = r0.body else { panic!() };
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&b0).unwrap(), serde_json::json!({ "seq": 0, "changed": false }));
+
+        let rl = route(&inner, &Req::parse("GET", "/api/v1/saves/latest?id=g1", auth.clone(), ip));
+        assert_eq!(rl.status, 200);
+        assert!(rl.headers.iter().any(|(k, v)| *k == "X-Visor-Save-Files" && v == "3"));
+
+        let r404 = route(&inner, &Req::parse("GET", "/api/v1/saves/latest?id=none", auth.clone(), ip));
+        assert_eq!(r404.status, 404);
+
+        let mut up = Req::parse("POST", "/api/v1/saves/upload?id=g1&restore=1&force=1", auth.clone(), ip);
+        up.body = b"zipdata".to_vec();
+        let ru = route(&inner, &up);
+        assert_eq!(ru.status, 200);
+        let Body::Bytes(bu) = ru.body else { panic!() };
+        let vu: serde_json::Value = serde_json::from_slice(&bu).unwrap();
+        assert_eq!(vu, serde_json::json!({ "id": "g1", "len": 7, "restore": true, "force": true }));
+
+        let mut sh = Req::parse("POST", "/api/v1/shots/upload?id=g1&name=a.png&sha256=abc", auth.clone(), ip);
+        sh.body = b"pngbytes".to_vec();
+        let rs = route(&inner, &sh);
+        assert_eq!(rs.status, 200);
+
+        let r1 = route(&inner, &Req::parse("GET", "/api/v1/changes?since=0", auth, ip));
+        let Body::Bytes(b1) = r1.body else { panic!() };
+        let v1: serde_json::Value = serde_json::from_slice(&b1).unwrap();
+        assert_eq!(v1["seq"].as_u64().unwrap(), 2);
+        assert_eq!(v1["changed"].as_bool().unwrap(), true);
     }
 }

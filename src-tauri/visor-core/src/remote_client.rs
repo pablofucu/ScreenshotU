@@ -166,8 +166,14 @@ pub fn discover_to(targets: &[SocketAddr], wait: Duration) -> Result<Vec<Found>>
     Ok(out)
 }
 
-fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(TIMEOUT).build()
+fn agent() -> &'static ureq::Agent {
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| ureq::AgentBuilder::new().timeout_connect(TIMEOUT).timeout(Duration::from_secs(12)).build())
+}
+
+fn agent_long() -> &'static ureq::Agent {
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| ureq::AgentBuilder::new().timeout_connect(TIMEOUT).timeout(Duration::from_secs(120)).build())
 }
 
 fn url(addr: &str, path: &str) -> String {
@@ -209,12 +215,71 @@ fn with_headers(r: ureq::Request, version: &str) -> ureq::Request {
 }
 
 pub fn hello(addr: &str) -> Result<Hello> {
-    let r = agent().get(&url(addr, "/api/v1/hello")).call().map_err(|e| http_err(addr, e))?;
+    hello_with_timeout(addr, TIMEOUT)
+}
+
+pub fn hello_with_timeout(addr: &str, timeout: Duration) -> Result<Hello> {
+    let a = ureq::AgentBuilder::new().timeout_connect(timeout).timeout(timeout).build();
+    let r = a.get(&url(addr, "/api/v1/hello")).call().map_err(|e| http_err(addr, e))?;
     let h: Hello = r.into_json().context("respuesta de hello")?;
     if h.app != "visor-capturas" {
         bail!("En {addr} no hay un visor de capturas");
     }
     Ok(h)
+}
+
+/// Sondeo paralelo (estilo Happy Eyeballs) sobre varias direcciones del mismo host:
+/// lanza `hello` en paralelo a todas las direcciones (LAN y Tailscale) y devuelve la primera que coincida con
+/// `expected_host_id`. Si contesta primero Tailscale, espera hasta 150 ms por si la LAN responde justo detras.
+pub fn probe_addrs(addrs: &[String], expected_host_id: &str) -> Option<(String, Hello)> {
+    if addrs.is_empty() {
+        return None;
+    }
+    if addrs.len() == 1 {
+        let a = &addrs[0];
+        let h = hello_with_timeout(a, Duration::from_millis(2500)).ok()?;
+        return (expected_host_id.is_empty() || h.id == expected_host_id).then(|| (a.clone(), h));
+    }
+    let (tx, rx) = std::sync::mpsc::channel::<(usize, String, Hello)>();
+    let expect = expected_host_id.to_string();
+    let total = addrs.len();
+    for (idx, addr) in addrs.iter().enumerate() {
+        let (tx, addr, expect) = (tx.clone(), addr.clone(), expect.clone());
+        std::thread::spawn(move || {
+            if let Ok(h) = hello_with_timeout(&addr, Duration::from_millis(2500)) {
+                if expect.is_empty() || h.id == expect {
+                    let _ = tx.send((idx, addr, h));
+                }
+            }
+        });
+    }
+    drop(tx);
+    let first = rx.recv_timeout(Duration::from_millis(2800)).ok()?;
+    let is_lan_win = first.0 == 0 && !crate::remote::is_tailscale_addr(&first.1);
+    if is_lan_win {
+        return Some((first.1, first.2));
+    }
+    let mut best = first;
+    // Esperar brevemente (150 ms) por si una direccion de mayor prioridad (p. ej. LAN) responde casi a la vez.
+    let grace = Instant::now() + Duration::from_millis(150);
+    for _ in 1..total {
+        let left = grace.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        match rx.recv_timeout(left) {
+            Ok((idx, addr, h)) => {
+                if idx < best.0 {
+                    best = (idx, addr, h);
+                    if idx == 0 && !crate::remote::is_tailscale_addr(&best.1) {
+                        break;
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    Some((best.1, best.2))
 }
 
 /// `hello` y comprueba que el visor admite el emparejamiento nuevo y que este cliente no es demasiado viejo.
@@ -304,6 +369,15 @@ pub fn overlay(addr: &str, token: &str, version: &str) -> Result<()> {
     Ok(())
 }
 
+/// `POST /api/v1/capture` con el token del dispositivo: hace una captura del juego en el PC principal.
+pub fn capture(addr: &str, token: &str, version: &str) -> Result<()> {
+    with_headers(agent().post(&url(addr, "/api/v1/capture")), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .send_string("")
+        .map_err(|e| http_err(addr, e))?;
+    Ok(())
+}
+
 /// `GET /api/v1/session` con el token del dispositivo: estado actual de la sesión en el PC principal.
 pub fn session(addr: &str, token: &str, version: &str) -> Result<serde_json::Value> {
     let r = with_headers(agent().get(&url(addr, "/api/v1/session")), version)
@@ -315,8 +389,7 @@ pub fn session(addr: &str, token: &str, version: &str) -> Result<serde_json::Val
 
 /// Como `call`, con mas tiempo (subidas grandes, p. ej. el audio de una frase).
 pub fn call_long(addr: &str, token: &str, version: &str, cmd: &str, args: serde_json::Value) -> Result<serde_json::Value> {
-    let a = ureq::AgentBuilder::new().timeout_connect(TIMEOUT).timeout(Duration::from_secs(120)).build();
-    let r = with_headers(a.post(&url(addr, "/api/v1/call")), version)
+    let r = with_headers(agent_long().post(&url(addr, "/api/v1/call")), version)
         .set("Authorization", &format!("Bearer {token}"))
         .send_json(serde_json::json!({ "cmd": cmd, "args": args }))
         .map_err(|e| http_err(addr, e))?;
@@ -330,6 +403,72 @@ pub fn unpair(addr: &str, token: &str, version: &str) -> Result<()> {
         .send_string("")
         .map_err(|e| http_err(addr, e))?;
     Ok(())
+}
+
+/// Descarga la ultima copia `.zip` de partidas de un juego en el host (`GET /api/v1/saves/latest?id=`).
+/// Devuelve `(created_ms, files)` desde las cabeceras de respuesta.
+pub fn download_save_latest(addr: &str, token: &str, version: &str, id: &str, dest: &std::path::Path) -> Result<(i64, usize)> {
+    let path = format!("/api/v1/saves/latest?id={}", urlenc(id));
+    let r = with_headers(agent_long().get(&url(addr, &path)), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| http_err(addr, e))?;
+    let created_ms = r.header("X-Visor-Save-Created").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+    let files = r.header("X-Visor-Save-Files").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    if let Some(p) = dest.parent() {
+        std::fs::create_dir_all(p).context("creando carpeta temporal de partidas")?;
+    }
+    let part = dest.with_extension("visor-part");
+    {
+        let mut rd = r.into_reader();
+        let mut out = std::fs::File::create(&part).context("creando archivo temporal de partida")?;
+        std::io::copy(&mut rd, &mut out).context("descargando copia de partida")?;
+    }
+    if dest.exists() {
+        let _ = std::fs::remove_file(dest);
+    }
+    std::fs::rename(&part, dest).context("guardando copia descargada")?;
+    Ok((created_ms, files))
+}
+
+/// Sube una copia `.zip` de partidas al host (`POST /api/v1/saves/upload`).
+pub fn upload_save(addr: &str, token: &str, version: &str, id: &str, bytes: &[u8], restore: bool, force: bool) -> Result<serde_json::Value> {
+    let path = format!(
+        "/api/v1/saves/upload?id={}&restore={}&force={}",
+        urlenc(id),
+        if restore { "1" } else { "0" },
+        if force { "1" } else { "0" },
+    );
+    let r = with_headers(agent_long().post(&url(addr, &path)), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .set("Content-Type", "application/zip")
+        .send_bytes(bytes)
+        .map_err(|e| http_err(addr, e))?;
+    Ok(r.into_json().context("respuesta al subir partidas")?)
+}
+
+/// Sube una captura hecha en local en un PC cliente al host (`POST /api/v1/shots/upload`).
+pub fn upload_shot(addr: &str, token: &str, version: &str, id: &str, name: &str, sha256: &str, bytes: &[u8]) -> Result<serde_json::Value> {
+    let path = format!("/api/v1/shots/upload?id={}&name={}&sha256={}", urlenc(id), urlenc(name), urlenc(sha256));
+    let r = with_headers(agent_long().post(&url(addr, &path)), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .set("Content-Type", "application/octet-stream")
+        .send_bytes(bytes)
+        .map_err(|e| http_err(addr, e))?;
+    Ok(r.into_json().context("respuesta al subir captura")?)
+}
+
+/// Descarga una miniatura JPEG del host (`GET /api/v1/thumb?p=`) para el espejo local offline.
+pub fn fetch_thumb(addr: &str, token: &str, version: &str, remote_path: &str) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let path = format!("/api/v1/thumb?p={}", urlenc(remote_path));
+    let r = with_headers(agent().get(&url(addr, &path)), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| http_err(addr, e))?;
+    let mut buf = Vec::with_capacity(64 * 1024);
+    r.into_reader().take(8 * 1024 * 1024).read_to_end(&mut buf).context("leyendo miniatura remota")?;
+    Ok(buf)
 }
 
 /// Paquete magico de Wake-on-LAN: 6 x `FF` y la MAC 16 veces.
@@ -349,12 +488,29 @@ pub fn magic_packet(mac: &str) -> Result<Vec<u8>> {
     Ok(p)
 }
 
-/// Despierta el equipo con esa MAC (difusion al puerto 9; solo en la red local).
+/// Despierta el equipo con esa MAC (difusion a `255.255.255.255` y a cada subred privada en los puertos 9 y 7;
+/// con Tailscale o adaptadores virtuales en Windows la difusion general suele salir por la interfaz equivocada).
 pub fn wake(mac: &str) -> Result<()> {
     let p = magic_packet(mac)?;
     let sock = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).context("abriendo el puerto UDP")?;
     sock.set_broadcast(true).context("activando la difusion")?;
-    sock.send_to(&p, (Ipv4Addr::BROADCAST, 9)).context("enviando el paquete de encendido")?;
+    let targets = broadcast_targets(&local_ipv4s());
+    let mut sent = 0usize;
+    for pass in 0..2 {
+        if pass > 0 {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        for t in &targets {
+            for port in [9u16, 7u16] {
+                if sock.send_to(&p, SocketAddr::new(t.ip(), port)).is_ok() {
+                    sent += 1;
+                }
+            }
+        }
+    }
+    if sent == 0 {
+        bail!("No se pudo enviar el paquete de encendido por ninguna red local");
+    }
     Ok(())
 }
 
@@ -538,5 +694,20 @@ mod tests {
         assert!(!p.addrs.is_empty());
         assert_eq!(call(&a, &p.token, "1.0", "whoami", serde_json::json!({})).unwrap(), "Portátil");
         assert!(pair_with_ticket(&a, &t.code, "Otro", "pc", "1.0").is_err(), "el billete vale una vez");
+    }
+
+    #[test]
+    fn parallel_probe_picks_live_addr_and_classifies_tailscale() {
+        assert!(crate::remote::is_tailscale_addr("100.124.5.117:47811"));
+        assert!(crate::remote::is_tailscale_addr("pc-salon.tail1234.ts.net:47811"));
+        assert!(!crate::remote::is_tailscale_addr("192.168.0.80:47811"));
+        let (_d, _srv, live) = host();
+        let addrs = vec!["127.0.0.1:1".to_string(), live.clone()];
+        let t0 = Instant::now();
+        let (picked, h) = probe_addrs(&addrs, "host-1").expect("debe encontrar la direccion viva");
+        assert_eq!(picked, live);
+        assert_eq!(h.id, "host-1");
+        assert!(t0.elapsed() < Duration::from_secs(2), "sondeo paralelo demasiado lento: {:?}", t0.elapsed());
+        assert!(probe_addrs(&addrs, "otro-host").is_none());
     }
 }

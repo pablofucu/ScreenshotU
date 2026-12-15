@@ -4,11 +4,13 @@
   // es un cajón que se abre desde la cabecera. Ratón: clic, clic derecho = menú ⋯, «Restaurar este» al pasar por una fila.
   import { app } from '../lib/store.svelte';
   import { IS_TABLET } from '../lib/backend';
+  import { installedHere, isClient } from '../lib/clientgames';
+  import { clientSync, saveSync, syncPullSave, syncPushSave } from '../lib/clientsync.svelte';
   import { fmtBytes } from '../lib/controller.svelte';
   import { fmtHM } from '../lib/stats';
   import {
     KIND_LABEL, KIND_SHORT, STATE_LABEL, backupNow, closeMenu, dayLabel, focusTable, hhmm, locsClick, menuItems, openLocs, openMenu, originLabel, pickRow,
-    restoreCopy, restoreFile, rowHelp, runMenu, savesCmd, savesRows, savesSummary, selectCopy, setFilter, sv, togglePin, visibleFiles, when,
+    reloadSaves, restoreCopy, restoreFile, rowHelp, runMenu, savesCmd, savesRows, savesSummary, selectCopy, setFilter, sv, togglePin, visibleFiles, when,
     type CopyFile, type FileFilter, type SaveCopy, type SaveRow,
   } from '../lib/saves.svelte';
   import Hints from '../components/Hints.svelte';
@@ -22,7 +24,19 @@
   const files = $derived(visibleFiles());
 
   /* ---------- el juego en la biblioteca: capturas y partidas jugadas ---------- */
-  const title = $derived(info ? app.lib.platforms.flatMap((p) => p.titles).find((t) => t.gameId === info.gameId) : undefined);
+  const title = $derived(info ? app.lib.platforms.flatMap((p) => p.titles).find((t) => t.gameId === info.gameId || t.id === info.gameId) : undefined);
+  const canClientSync = $derived.by(() => { void clientSync.localVer; return isClient() && !IS_TABLET && !!title && installedHere(title); });
+  const pullArmed = $derived(!!title && saveSync.confirmKind === 'pull' && saveSync.confirmId === title.id);
+  const pushArmed = $derived(!!title && saveSync.confirmKind === 'push' && saveSync.confirmId === title.id);
+  async function doClientPull() {
+    if (!title) return;
+    await syncPullSave(title.id, title.name);
+  }
+  async function doClientPush() {
+    if (!title) return;
+    const ok = await syncPushSave(title.id, title.name);
+    if (ok) await reloadSaves();
+  }
   const DAY = 864e5;
   const dayStartMs = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
   /** Minutos jugados (en ms) ese día local. */
@@ -92,6 +106,7 @@
       case 'adddir': return { l: '＋  Añadir carpeta…', v: '' };
       case 'addfile': return { l: '＋  Añadir archivo…', v: '' };
       case 'import': return sv.confirm === 'import' ? { l: '↓  ¿Importar? Pulsa otra vez', v: `${sv.pendingImport?.plan.files ?? 0} archivos` } : { l: '↓  Importar copia de otro equipo…', v: '' };
+      case 'localdir': return { l: '＋  Añadir carpeta local de este equipo…', v: '' };
     }
   }
 
@@ -102,7 +117,7 @@
       const r = focusedRow;
       const h: Array<[string, string, string?]> = [['A', r?.k === 'loc' ? (info!.locs[r.i].enabled ? 'No copiar' : 'Copiar') : 'Elegir', 'a']];
       if (r?.k === 'loc' && info!.locs[r.i].origin === 'manual') h.push(['X', 'Quitar', 'x']);
-      if (!IS_TABLET) h.push(['Y', r?.k === 'loc' ? 'Abrir ubicación' : 'Abrir copias', 'y']);
+      if (!IS_TABLET && !isClient()) h.push(['Y', r?.k === 'loc' ? 'Abrir ubicación' : 'Abrir copias', 'y']);
       h.push(['B', 'Volver', 'b']);
       return h;
     }
@@ -167,6 +182,16 @@
           <span class="cbadge">{info?.locs.filter((l) => l.enabled).length ?? 0}</span>
         </button>
       </div>
+      {#if canClientSync}
+        <div class="lbtns csync">
+          <button class="bt sm" class:pri={!pullArmed} class:dan={pullArmed} disabled={!!saveSync.busy} onclick={() => void doClientPull()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>{saveSync.busy === 'pull' ? 'Trayendo…' : pullArmed ? '¿Sobrescribir?' : 'Traer a este PC'}
+          </button>
+          <button class="bt sm" class:dan={pushArmed} disabled={!!saveSync.busy} onclick={() => void doClientPush()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0l-4 4m4-4l4 4M4 19h16" /></svg>{saveSync.busy === 'push' ? 'Subiendo…' : pushArmed ? '¿Sobrescribir?' : 'Subir al host'}
+          </button>
+        </div>
+      {/if}
     </div>
     <div class="lwrap">
       {#if !copies.length}
@@ -322,6 +347,8 @@
   .ubar { display: flex; height: 10px; border-radius: var(--r-xs); overflow: hidden; margin: 8px 0 6px; background: var(--line); }
   .stor .sub { font-size: var(--t-s); font-weight: 700; color: var(--ink-3); }
   .lbtns { display: flex; gap: 8px; margin-top: 10px; }
+  .lbtns.csync { margin-top: 8px; }
+  .lbtns.csync .bt { flex: 1; padding: 0 10px; }
   .cbadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-s); background: var(--ok); color: var(--on); font-size: var(--t-s); }
 
   /* lista por días */

@@ -17,10 +17,17 @@ pub struct ApolloStatus {
     pub outdated: bool,
 }
 
+#[derive(Clone)]
 struct Found {
     apps_json: PathBuf,
     service: String,
     conf: PathBuf,
+}
+
+static LOCATE_CACHE: std::sync::Mutex<Option<(std::time::Instant, Option<Found>)>> = std::sync::Mutex::new(None);
+
+fn invalidate_locate_cache() {
+    *LOCATE_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 fn run(cmd: &str, args: &[&str]) -> String {
@@ -59,6 +66,20 @@ fn service_root(service: &str) -> Option<PathBuf> {
 }
 
 fn locate() -> Option<Found> {
+    {
+        let g = LOCATE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, ref found)) = *g {
+            if at.elapsed() < std::time::Duration::from_secs(60) {
+                return found.clone();
+            }
+        }
+    }
+    let found = locate_uncached();
+    *LOCATE_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), found.clone()));
+    found
+}
+
+fn locate_uncached() -> Option<Found> {
     let service = service_name();
     let mut roots: Vec<PathBuf> = service.as_deref().and_then(service_root).into_iter().collect();
     roots.extend(["C:\\Program Files\\Apollo", "C:\\Program Files\\Sunshine"].map(PathBuf::from));
@@ -154,6 +175,7 @@ pub fn install(port: u16) -> Result<ApolloStatus, String> {
     std::fs::write(&tmp, serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let _tmp_guard = TmpGuard(tmp.clone());
     imp::write_elevated(&f.apps_json, &tmp, &f.service)?;
+    invalidate_locate_cache();
     Ok(status(port))
 }
 
@@ -415,10 +437,9 @@ pub mod web {
     }
 
     fn random_u64() -> u64 {
-        use std::hash::{BuildHasher, Hasher};
-        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
-        h.finish()
+        // Entropia criptografica (getrandom via visor-core) para la passphrase del OTP.
+        let id = visor_core::remote::new_id();
+        u64::from_str_radix(&id[..16], 16).unwrap_or(0)
     }
 
     /// Puerto de la API web: puerto base (`port` de sunshine.conf, 47989 por defecto) + 1.
@@ -583,14 +604,19 @@ pub mod web {
         }
 
         pub fn agent() -> Result<ureq::Agent, String> {
-            let provider = Arc::new(ring::default_provider());
-            let cfg = rustls::ClientConfig::builder_with_provider(provider.clone())
-                .with_safe_default_protocol_versions()
-                .map_err(|e| format!("No se pudo preparar la conexión segura: {e}"))?
-                .dangerous()
-                .with_custom_certificate_verifier(Arc::new(LoopbackOnly(provider)))
-                .with_no_client_auth();
-            Ok(ureq::AgentBuilder::new().tls_config(Arc::new(cfg)).timeout(std::time::Duration::from_secs(10)).redirects(0).build())
+            static AGENT: std::sync::OnceLock<Result<ureq::Agent, String>> = std::sync::OnceLock::new();
+            AGENT
+                .get_or_init(|| {
+                    let provider = Arc::new(ring::default_provider());
+                    let cfg = rustls::ClientConfig::builder_with_provider(provider.clone())
+                        .with_safe_default_protocol_versions()
+                        .map_err(|e| format!("No se pudo preparar la conexión segura: {e}"))?
+                        .dangerous()
+                        .with_custom_certificate_verifier(Arc::new(LoopbackOnly(provider)))
+                        .with_no_client_auth();
+                    Ok(ureq::AgentBuilder::new().tls_config(Arc::new(cfg)).timeout(std::time::Duration::from_secs(10)).redirects(0).build())
+                })
+                .clone()
         }
     }
 

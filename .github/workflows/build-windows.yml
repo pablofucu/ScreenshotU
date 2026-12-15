@@ -40,7 +40,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
@@ -56,8 +56,15 @@ jobs:
         working-directory: src-tauri
         run: cargo test -p visor-core
 
+      - name: Pruebas de cliente y streaming (src-tauri)
+        working-directory: src-tauri
+        run: cargo test --lib -- client stream apollo
+
       - name: Comprobar el frontend (svelte-check)
         run: npm run check
+
+      - name: Pruebas de logica del frontend (Node)
+        run: node --test tests/outbox.test.ts tests/remoteclose.test.ts tests/settingsmeta.test.ts
 
       - name: Compilar la aplicacion
         uses: tauri-apps/tauri-action@v0

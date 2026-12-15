@@ -136,7 +136,7 @@
   .col.td .mtb.met{box-shadow:inset 0 0 0 2px var(--c),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .mtb-well{position:absolute;inset:2px;border-radius:5px;overflow:hidden}
   .mstack{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column-reverse}
-  .mstack>i{width:100%;flex:none;display:block;animation:vgrow .48s cubic-bezier(.22,1,.36,1) var(--d) both}
+  .mstack>i{width:100%;flex:none;display:block;transform-origin:bottom;animation:vgrow .48s cubic-bezier(.22,1,.36,1) var(--d) both}
   .mstack>i.hi{border-radius:4px 4px 0 0}
   /* Igual que la pantalla de racha: una barra continua sin costuras; solo cambia el tono de cada tramo. */
   .mstack .b{background:linear-gradient(0deg,var(--c2,var(--c)),var(--c) 80%)}
@@ -151,9 +151,9 @@
     animation:vflick var(--fd,1.4s) ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 65%,transparent))}
   .top-ic.moon svg{stroke:var(--am);fill:color-mix(in srgb,var(--am) 28%,var(--tint-base));
     animation:vbob 3s ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--am) 55%,transparent))}
-  .top-ic.wait svg{stroke:var(--c);fill:none;opacity:.55;stroke-dasharray:3 3;animation:vbreath 2.4s ease-in-out infinite}
+  .top-ic.wait svg{stroke:var(--c);fill:none;opacity:.55;stroke-dasharray:3 3;will-change:transform,opacity;transform:translateZ(0);animation:vbreath 2.4s ease-in-out infinite}
   .top-ic.on{animation:vign .42s cubic-bezier(.34,1.32,.64,1) var(--ig,0s) both}
-  @keyframes vgrow{from{clip-path:inset(100% 0 0 0)}}
+  @keyframes vgrow{from{transform:scaleY(0)}}
   @keyframes vign{0%{opacity:0;transform:translateX(-50%) scale(0)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
   @keyframes vflick{0%,100%{transform:scale(1,1) rotate(0)}25%{transform:scale(.94,1.08) rotate(-4deg)}50%{transform:scale(1.05,.95) rotate(2deg)}75%{transform:scale(.97,1.05) rotate(4deg)}}
   @keyframes vbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}

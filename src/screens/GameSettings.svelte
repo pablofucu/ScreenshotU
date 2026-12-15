@@ -137,8 +137,23 @@
         help: 'Útil si el juego espera ejecutarse desde una subcarpeta concreta.',
       };
       case 'copyhere': return copying.id
-        ? { l: 'Cancelar la copia', s: `${copying.name} · ${copying.total ? Math.floor((copying.done / copying.total) * 100) : 0} %`, help: 'Interrumpe la descarga; lo copiado se reanuda más adelante.' }
-        : { l: 'Copiar a este equipo…', s: 'Descarga el juego del PC principal para jugarlo aquí', kind: 'chev', help: 'Trae los archivos del juego a este PC cliente.' };
+        ? { l: 'Ver progreso de descarga…', s: `${copying.name} · ${copying.total ? Math.floor((copying.done / copying.total) * 100) : 0} %`, kind: 'chev', help: 'Abre el panel de descarga para ver velocidad, tiempo restante o cancelar.' }
+        : { l: 'Descargar a este equipo…', s: 'Copia el juego desde el PC principal para jugarlo en local', kind: 'chev', help: 'Trae los archivos del juego a este PC cliente (con reanudación y 4 hilos).' };
+      case 'streamplay': return {
+        l: 'Jugar en streaming',
+        s: 'Lanza el juego en el PC principal aunque esté instalado aquí',
+        help: 'Usa Apollo y Moonlight para jugarlo desde el PC principal.',
+      };
+      case 'syncpull': return {
+        l: 'Traer partida del PC principal',
+        s: 'Descarga y aplica aquí la última partida guardada en el host',
+        help: 'Guarda una copia local de seguridad antes de restaurar y avisa si tu partida local es más reciente.',
+      };
+      case 'syncpush': return {
+        l: 'Subir partida al PC principal',
+        s: 'Envía la partida actual de este equipo al PC principal',
+        help: 'Aplica tu progreso en el host con copia previa automática; avisa si la del host es más reciente.',
+      };
       case 'folder': return {
         l: 'Abrir carpeta de capturas',
         s: 'Muestra la carpeta del juego en el explorador',
@@ -200,6 +215,9 @@
     setexe: ICON.folder,
     setdir: ICON.folder,
     copyhere: ICON.import,
+    streamplay: ICON.play,
+    syncpull: ICON.import,
+    syncpush: ICON.move,
     folder: ICON.folder,
     addshots: ICON.image,
     saves: ICON.import,

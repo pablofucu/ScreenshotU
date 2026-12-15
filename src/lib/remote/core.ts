@@ -19,8 +19,9 @@ export function setClientPc(name: string | null) { clientPc = name; }
 /** Comandos de solo lectura: su último resultado se guarda y se sirve sin conexión. */
 const READS = new Set([
   'get_config', 'cached_library', 'scan_library', 'get_favorites', 'get_collections', 'game_stats', 'get_thumb',
-  'get_game_achievements', 'get_achievements_summary', 'week_achievements', 'get_achievements_card_variant',
-  'saves_info', 'saves_status', 'readstats_get', 'phrases_list', 'phrases_due_count', 'phrases_media_dir',
+  'get_game_achievements', 'get_achievements_summary', 'week_achievements', 'achievements_overview', 'get_achievements_card_variant',
+  'saves_info', 'saves_status', 'saves_copy_files', 'readstats_get', 'readstats_live',
+  'phrases_list', 'phrases_get', 'phrases_due_count', 'phrases_media_dir', 'novel_get_prefs',
   'sgdb_local', 'sgdb_info', 'magpie_status', 'audio_outputs', 'startup_notices', 'library_info',
 ]);
 /** Sin caché propia, se responde con la de otro comando (el escaneo completo cae a la última biblioteca guardada). */
@@ -70,7 +71,8 @@ async function cacheGet<T>(key: string, legacy?: string): Promise<{ v: T } | nul
 }
 const cachePut = (key: string, v: unknown) => tx('reads', 'readwrite', (s) => s.put({ key, v, at: Date.now() }));
 
-interface OutItem { base: string; cmd: string; args: unknown }
+interface OutItem { base: string; hostId?: string; cmd: string; args: unknown }
+const outMatches = (v: OutItem, ep: Endpoint) => (ep.id && v.hostId ? v.hostId === ep.id : v.base === ep.base);
 const outAll = () => db().then((d) => new Promise<Array<{ k: IDBValidKey; v: OutItem }>>((ok) => {
   const out: Array<{ k: IDBValidKey; v: OutItem }> = [];
   try {
@@ -82,7 +84,7 @@ const outAll = () => db().then((d) => new Promise<Array<{ k: IDBValidKey; v: Out
 async function refreshPending() {
   const ep = endpoint();
   const all = await outAll();
-  remoteStatus.pending = ep ? all.filter((x) => x.v.base === ep.base).length : 0;
+  remoteStatus.pending = ep ? all.filter((x) => outMatches(x.v, ep)).length : 0;
 }
 
 /* ---------- red ---------- */
@@ -110,6 +112,14 @@ function probe(ep: Endpoint): Promise<boolean> {
   return probing;
 }
 
+let onUnpairedCb: (() => void) | null = null;
+/** Gancho ante 401 del servidor (el PC cliente borra el token y abre el aviso de desemparejado). */
+export function setOnUnpaired(fn: (() => void) | null) { onUnpairedCb = fn; }
+
+let onNetFailCb: (() => Promise<boolean>) | null = null;
+/** Gancho ante fallo de red: el PC cliente puede re-sondear otra dirección (LAN ↔ Tailscale) y devolver `true` si cambió. */
+export function setOnNetFail(fn: (() => Promise<boolean>) | null) { onNetFailCb = fn; }
+
 async function callServer(ep: Endpoint, cmd: string, args: unknown, ms: number, onStatus?: (n: number) => void): Promise<unknown> {
   const r = await http(ep, '/api/v1/call', {
     method: 'POST',
@@ -121,8 +131,9 @@ async function callServer(ep: Endpoint, cmd: string, args: unknown, ms: number, 
   // 429: el PC bloquea un minuto esta dirección tras 10 intentos con un token que no vale (aunque el de ahora sea bueno).
   if (r.status === 429) throw 'El PC ha bloqueado esta conexión un minuto por demasiados intentos fallidos. Espera y vuelve a probar';
   if (r.status === 401) {
+    onUnpairedCb?.();
     throw clientPc
-      ? `Este equipo ya no está emparejado con ${clientPc}: vuelve a conectarlo en Ajustes → Este equipo`
+      ? `Este equipo ya no está emparejado con ${clientPc}: vuelve a conectarlo en Ajustes → Conexiones`
       : 'Esta tablet ya no está emparejada con el PC: vuelve a emparejarla';
   }
   if (r.status === 403) throw clientPc ? 'No disponible desde otro PC' : 'No disponible desde la tablet';
@@ -141,23 +152,39 @@ let afterLaunch: ((args: unknown, res: unknown) => void | Promise<void>) | null 
 export function setAfterLaunch(fn: ((args: unknown, res: unknown) => void | Promise<void>) | null) { afterLaunch = fn; }
 
 export async function invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const ep = endpoint();
+  let ep = endpoint();
   if (!ep) throw 'Sin servidor configurado';
   startEventLoop();
   const read = READS.has(cmd);
-  if (isLive() || (await probe(ep))) {
-    try {
-      // «Jugar» en la tablet: el PC espera a la pantalla virtual, que no existe hasta que Artemis conecta.
-      const res = await callServer(ep, cmd === 'launch_game' ? 'launch_stream' : cmd, args, read ? 10000 : 180000);
-      if (read) void cachePut(readKey(ep, cmd, args), res);
-      if (cmd === 'launch_game' && afterLaunch) {
-        if (clientPc) await afterLaunch(args, res); // el error (p. ej. sin Moonlight) llega a quien pulsó «Jugar»
-        else void Promise.resolve(afterLaunch(args, res)).catch((e) => console.warn(e));
+  const timeoutMs = cmd === 'scan_library' ? 60000 : read ? 12000 : 180000;
+  let reachable = isLive() || (await probe(ep));
+  if (!reachable && onNetFailCb) {
+    if (await onNetFailCb()) {
+      ep = endpoint() ?? ep;
+      probedAt = 0;
+      reachable = await probe(ep);
+    }
+  }
+  if (reachable) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        // «Jugar» en la tablet: el PC espera a la pantalla virtual, que no existe hasta que Artemis conecta.
+        const res = await callServer(ep, cmd === 'launch_game' ? 'launch_stream' : cmd, args, timeoutMs);
+        if (read) void cachePut(readKey(ep, cmd, args), res);
+        if (cmd === 'launch_game' && afterLaunch) {
+          if (clientPc) await afterLaunch(args, res); // el error (p. ej. sin Moonlight) llega a quien pulsó «Jugar»
+          else void Promise.resolve(afterLaunch(args, res)).catch((e) => console.warn(e));
+        }
+        return res as T;
+      } catch (e) {
+        if (!(e instanceof NetFail)) throw e;
+        if (attempt === 0 && onNetFailCb && (await onNetFailCb())) {
+          ep = endpoint() ?? ep;
+          continue;
+        }
+        markOffline();
+        break;
       }
-      return res as T;
-    } catch (e) {
-      if (!(e instanceof NetFail)) throw e;
-      markOffline();
     }
   }
   return offline<T>(ep, cmd, args);
@@ -171,7 +198,7 @@ async function offline<T>(ep: Endpoint, cmd: string, args: unknown): Promise<T> 
   }
   if (clientPc) throw `Sin conexión con ${clientPc}: solo lectura`;
   if (!OUTBOX.has(cmd)) throw OFFLINE_MSG;
-  await tx('outbox', 'readwrite', (s) => s.add({ base: ep.base, cmd, args } satisfies OutItem));
+  await tx('outbox', 'readwrite', (s) => s.add({ base: ep.base, hostId: ep.id, cmd, args } satisfies OutItem));
   void refreshPending();
   return (await patchLocal(ep, cmd, (args ?? {}) as Record<string, unknown>)) as T;
 }
@@ -209,11 +236,12 @@ async function patchLocal(ep: Endpoint, cmd: string, a: Record<string, unknown>)
   } else if (cmd === 'set_hidden' && typeof a.id === 'string') {
     await patchCachedLib(ep, (t) => { t.hidden = !!a.hidden; }, a.id);
   } else if (cmd === 'set_release_date' && typeof a.id === 'string') {
-    await patchCachedLib(ep, (t) => { t.release = a.release ?? null; }, a.id);
+    const rel = typeof a.year === 'number' ? { year: a.year, month: a.month ?? null, day: a.day ?? null } : null;
+    await patchCachedLib(ep, (t) => { t.release = rel; }, a.id);
   } else if (cmd === 'set_accent_override' && typeof a.id === 'string') {
     await patchCachedLib(ep, (t) => { t.accentOverride = a.color ?? null; }, a.id);
   } else if (cmd === 'set_sort_pref' && typeof a.id === 'string') {
-    await patchCachedLib(ep, (t) => { t.sortPref = a.order ?? null; }, a.id);
+    await patchCachedLib(ep, (t) => { t.sortPref = a.mode ?? null; }, a.id);
   }
   return null;
 }
@@ -227,7 +255,7 @@ async function flush() {
   flushing = true;
   try {
     for (const { k, v } of await outAll()) {
-      if (v.base !== ep.base) continue;
+      if (!outMatches(v, ep)) continue;
       let status = 0;
       try {
         await callServer(ep, v.cmd, v.args, 60000, (n) => { status = n; });
@@ -252,4 +280,16 @@ void refreshPending().then(() => { const ep = endpoint(); if (remoteStatus.pendi
 export function convertFileSrc(path: string, _protocol?: string): string {
   const ep = endpoint();
   return ep ? `${ep.base}/api/v1/asset?p=${encodeURIComponent(path)}&k=${encodeURIComponent(ep.code)}` : path;
+}
+
+/** Miniatura directa (JPEG 480 px) en 1 sola petición HTTP, sin pasar por `POST /call get_thumb`. */
+export function thumbSrc(path: string): string {
+  const ep = endpoint();
+  return ep ? `${ep.base}/api/v1/thumb?p=${encodeURIComponent(path)}&k=${encodeURIComponent(ep.code)}` : path;
+}
+
+/** Vista previa reducida (JPEG 1920 px) para abrir capturas rápido por red / Tailscale. */
+export function previewSrc(path: string): string {
+  const ep = endpoint();
+  return ep ? `${ep.base}/api/v1/preview?p=${encodeURIComponent(path)}&k=${encodeURIComponent(ep.code)}` : path;
 }

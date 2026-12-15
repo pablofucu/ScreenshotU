@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 2 · Podio + mosaico · Tarjeta de logros</title>
+<style>
+
+:root{
+  --round:'M PLUS Rounded 1c','Nunito','Segoe UI Rounded','Segoe UI','Yu Gothic UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+.app-surface{
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(247,249,252,.95);--panel:rgba(255,255,255,.78);
+  --glass-top:rgba(255,255,255,.76);--glass-mid:rgba(255,255,255,.32);--glass-bot:rgba(225,234,246,.24);
+  --glass-in:rgba(255,255,255,.55);--glass-chip:rgba(255,255,255,.84);
+  --pill-top:rgba(255,255,255,.84);--pill-bot:rgba(255,255,255,.56);--pill-glow:rgba(255,255,255,.9);
+  --tile-bg:rgba(255,255,255,.62);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.55);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;
+  --rar-0:#9A4BD8;--rar-1:#E8384F;--rar-2:#F27A1A;--rar-3:#3BB54A;--rar-4:#00A0D8;--rar-5:var(--ink-3);
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);
+  --e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --g1:#3F63E0;--g2:#9A4BD8;--f1:#3253c5;--f2:#7d34bc;--gf:linear-gradient(115deg,#3253c5,#7d34bc);
+  --v1:#3F63E0;--v2:#9A4BD8;--on:#ffffff;
+  color:var(--ink);font-family:var(--round);
+}
+.app-surface[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#242833;--face-hi:rgba(33,37,48,.96);--panel:rgba(30,34,43,.80);
+  --glass-top:rgba(62,68,84,.66);--glass-mid:rgba(36,40,50,.46);--glass-bot:rgba(20,22,28,.40);
+  --glass-in:rgba(255,255,255,.07);--glass-chip:rgba(44,49,64,.88);
+  --pill-top:rgba(52,57,70,.90);--pill-bot:rgba(36,40,50,.84);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(44,49,64,.62);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.07);--hl-bot:rgba(255,255,255,.05);--tint-base:#262a33;
+  --f1:#6b8bff;--f2:#b774f2;
+}
+
+/* Marco cristal Wii U (.glass) idéntico a src/app.css */
+.glass{border-radius:var(--r,26px);padding:var(--bw,9px);box-sizing:border-box;position:relative;isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  box-shadow:
+    inset 0 1.5px 0 var(--hl),
+    inset 0 0 0 1px var(--hl-ring),
+    inset 0 -10px 14px -8px var(--hl-bot),
+    inset 0 -1.5px 0 rgba(110,125,150,.30),
+    0 0 0 1px rgba(95,110,135,.24),
+    0 2px 3px rgba(40,50,70,.10),
+    0 18px 30px -16px rgba(40,50,70,.42);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft),background var(--d-2) var(--e-soft)}
+.glass::before{content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:48%;pointer-events:none;
+  border-radius:calc(var(--r,26px) - 2px) calc(var(--r,26px) - 2px) 0 0;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.16) 55%,rgba(255,255,255,0) 100%);
+  -webkit-mask-image:radial-gradient(140% 100% at 50% 0%,#000 62%,transparent 63%);
+  mask-image:radial-gradient(140% 100% at 50% 0%,#000 62%,transparent 63%);opacity:.65}
+.glass::after{content:'';position:absolute;z-index:3;left:12%;top:3px;width:34%;height:4px;border-radius:6px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.95) 40%,rgba(255,255,255,0));filter:blur(.5px);opacity:.85}
+.glass .face::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:5;
+  box-shadow:inset 0 0 0 1px rgba(20,30,50,.18),inset 0 3px 6px -2px rgba(0,0,0,.22),inset 0 -2px 4px -2px var(--hl-ring)}
+.glass.f{transform:scale(1.06) translateY(-4px);z-index:3;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--g1) 55%,var(--tint-base)) 0%,var(--f1) 50%,var(--f2) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.95),
+    inset 0 0 0 1px color-mix(in srgb,white 45%,transparent),
+    inset 0 -10px 14px -8px color-mix(in srgb,var(--g2) 40%,var(--tint-base)),
+    0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),
+    0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),
+    0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black)}
+.pill{background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),inset 0 -1px 0 rgba(110,125,150,.22),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.35)}
+
+
+/* ===== Común a todas las tarjetas (.ach-card dentro de .dcover 200x280, .face 182x262) ===== */
+.dcover{width:200px;height:280px;--r:26px;--bw:9px;position:relative;flex:none;cursor:pointer;user-select:none}
+.dcover .face{position:relative;width:100%;height:100%;border-radius:19px;overflow:hidden;background:var(--face)}
+.fc{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+.fc > *{position:relative;z-index:1}
+.rbar{height:6px;border-radius:99px;background:var(--line-2);display:flex;gap:1.5px;overflow:hidden;padding:0}
+.rbar i{display:block;height:100%;border-radius:2px;transition:width 300ms var(--e-soft)}
+.plat-chip{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 7px 0 4px;border-radius:999px;
+  font-size:11px;font-weight:800;color:#fff;
+  background:linear-gradient(135deg,#3498d6,#0a69ad);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 6px rgba(10,105,173,.38)}
+.plat-chip svg{width:14px;height:14px}
+.pct-tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;
+  font-size:11px;font-weight:800;color:var(--f1);background:color-mix(in srgb,var(--f1) 12%,var(--glass-chip));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f1) 24%,transparent)}
+
+/* Tooltip sutil al pasar el ratón por un icono */
+.ico-tip{position:relative}
+
+/* =====================================================================
+   PROPUESTA 1 · Vitrina de rareza (Recomendada)
+   ===================================================================== */
+.p1{padding:10px;gap:7px;color:var(--ink);
+  background:radial-gradient(130% 65% at 20% 0%, color-mix(in srgb,var(--top-rar,var(--v1)) 18%,transparent), transparent 68%),
+             linear-gradient(180deg,var(--face-hi) 0%,var(--face) 100%)}
+.p1.is-plat{background:radial-gradient(130% 65% at 50% 0%, rgba(52,152,214,.28), transparent 70%),
+             linear-gradient(180deg,var(--face-hi) 0%,var(--face) 100%)}
+.p1 .hd{display:flex;align-items:center;justify-content:space-between;height:24px}
+.p1 .cnt{display:flex;align-items:baseline;gap:3px;line-height:1}
+.p1 .cnt svg{width:14px;height:14px;color:var(--top-rar,var(--f1));align-self:center;margin-right:2px}
+.p1 .cnt b{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+.p1 .cnt small{font-size:13px;font-weight:700;color:var(--ink-2)}
+.p1 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;align-content:start}
+.p1 .cell{aspect-ratio:1;border-radius:9px;position:relative;overflow:hidden;display:grid;place-items:center;
+  transition:transform 160ms var(--e-bounce)}
+.p1 .cell:hover{transform:scale(1.09);z-index:4}
+.p1 .cell.ok{background:var(--c);padding:2px;
+  box-shadow:0 3px 8px -2px color-mix(in srgb,var(--c) 50%,transparent),inset 0 1px 0 rgba(255,255,255,.65)}
+.p1 .cell.ok .art{width:100%;height:100%;border-radius:7px;overflow:hidden;position:relative}
+.p1 .cell.ok .art::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,transparent 48%)}
+.p1 .cell.ok svg,.p1 .cell.lk svg.art-s{width:100%;height:100%;display:block}
+.p1 .cell.lk{background:var(--glass-in);
+  box-shadow:inset 0 0 0 1px var(--line)}
+.p1 .cell.lk .art{width:100%;height:100%;opacity:.26;filter:grayscale(1) contrast(.9)}
+.p1 .cell.lk .dot{position:absolute;right:3px;bottom:3px;width:7px;height:7px;border-radius:50%;
+  background:var(--c);box-shadow:0 0 0 1.5px var(--face-hi)}
+.p1 .cell.lk .sec{font-size:15px;font-weight:800;color:var(--ink-3)}
+.p1 .cell.more{background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);
+  font-size:12px;font-weight:800;color:var(--ink-2)}
+.p1 .ft{margin-top:auto;display:flex;flex-direction:column;gap:5px}
+.p1 .ft-meta{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:800;color:var(--ink-2)}
+.p1 .ft-dots{display:flex;align-items:center;gap:4px}
+.p1 .ft-dots span{display:inline-flex;align-items:center;gap:2px}
+.p1 .ft-dots i{width:6px;height:6px;border-radius:50%;display:inline-block}
+
+/* =====================================================================
+   PROPUESTA 2 · Podio + mosaico
+   ===================================================================== */
+.p2{padding:10px;gap:7px;color:var(--ink);
+  background:radial-gradient(140% 55% at 50% 0%, color-mix(in srgb,var(--top-rar,var(--v1)) 20%,transparent), transparent 65%),
+             linear-gradient(180deg,var(--face-hi) 0%,var(--face) 100%)}
+.p2.is-plat{background:radial-gradient(140% 60% at 50% 0%, rgba(52,152,214,.30), transparent 68%),
+             linear-gradient(180deg,var(--face-hi) 0%,var(--face) 100%)}
+.p2 .hd{display:flex;align-items:center;justify-content:space-between;height:22px}
+.p2 .cnt{display:flex;align-items:baseline;gap:3px;line-height:1}
+.p2 .cnt svg{width:13px;height:13px;color:var(--top-rar,var(--f1));align-self:center;margin-right:2px}
+.p2 .cnt b{font-size:19px;font-weight:800;color:var(--ink)}
+.p2 .cnt small{font-size:12px;font-weight:700;color:var(--ink-2)}
+.p2 .hero-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.p2 .hero-slot{aspect-ratio:1;border-radius:13px;position:relative;overflow:hidden;
+  transition:transform 180ms var(--e-bounce)}
+.p2 .hero-slot:hover{transform:scale(1.05);z-index:4}
+.p2 .hero-slot.ok{background:linear-gradient(145deg,color-mix(in srgb,var(--c) 75%,#fff),var(--c));padding:2.5px;
+  box-shadow:0 6px 14px -4px color-mix(in srgb,var(--c) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.75)}
+.p2 .hero-slot.ok .art{width:100%;height:100%;border-radius:10.5px;overflow:hidden;position:relative}
+.p2 .hero-slot.ok .art::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,transparent 45%);pointer-events:none}
+.p2 .hero-slot.ok svg{width:100%;height:100%;display:block}
+.p2 .hero-slot .rpill{position:absolute;right:5px;bottom:5px;padding:1px 5px;border-radius:999px;
+  font-size:10px;font-weight:800;color:#fff;background:color-mix(in srgb,var(--c) 88%,#0b0d14);
+  box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+.p2 .hero-slot.lk{background:var(--glass-in);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 45%,var(--line));display:grid;place-items:center}
+.p2 .hero-slot.lk .art{position:absolute;inset:0;opacity:.22;filter:grayscale(1)}
+.p2 .hero-slot.lk .lk-b{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;
+  background:var(--glass-chip);display:grid;place-items:center;color:var(--ink-2);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.p2 .hero-slot.lk .lk-b svg{width:13px;height:13px}
+.p2 .mini-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.p2 .mcell{aspect-ratio:1;border-radius:8px;overflow:hidden;position:relative;display:grid;place-items:center;
+  transition:transform 150ms var(--e-bounce)}
+.p2 .mcell:hover{transform:scale(1.1);z-index:4}
+.p2 .mcell.ok{background:var(--c);padding:1.8px;box-shadow:0 2px 6px -1px color-mix(in srgb,var(--c) 45%,transparent)}
+.p2 .mcell.ok .art{width:100%;height:100%;border-radius:6.5px;overflow:hidden}
+.p2 .mcell.ok svg{width:100%;height:100%;display:block}
+.p2 .mcell.lk{background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line)}
+.p2 .mcell.lk .art{width:100%;height:100%;opacity:.26;filter:grayscale(1)}
+.p2 .mcell.lk .dot{position:absolute;right:2.5px;bottom:2.5px;width:6px;height:6px;border-radius:50%;
+  background:var(--c);box-shadow:0 0 0 1.2px var(--face-hi)}
+.p2 .mcell.lk .sec{font-size:14px;font-weight:800;color:var(--ink-3)}
+.p2 .mcell.more{background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);font-size:11px;font-weight:800;color:var(--ink-2)}
+.p2 .ft{margin-top:auto;display:flex;flex-direction:column;gap:4px}
+.p2 .ft-l{display:flex;justify-content:space-between;gap:6px;font-size:11px;font-weight:800;color:var(--ink-2);white-space:nowrap}
+
+/* =====================================================================
+   PROPUESTA 3 · Mosaico puro (3x4 iconos grandes)
+   ===================================================================== */
+.p3{padding:9px 10px 8px;gap:7px;color:var(--ink);
+  background:linear-gradient(180deg,var(--face-hi) 0%,var(--face) 100%)}
+.p3 .big-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;align-content:start}
+.p3 .bcell{aspect-ratio:1;border-radius:11px;overflow:hidden;position:relative;display:grid;place-items:center;
+  transition:transform 160ms var(--e-bounce)}
+.p3 .bcell:hover{transform:scale(1.07);z-index:4}
+.p3 .bcell.ok{box-shadow:0 4px 10px -3px color-mix(in srgb,var(--c) 50%,rgba(0,0,0,.3)),0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent)}
+.p3 .bcell.ok .art{width:100%;height:100%}
+.p3 .bcell.ok svg{width:100%;height:100%;display:block}
+.p3 .bcell.ok .bar-b{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--c);
+  box-shadow:0 -2px 8px color-mix(in srgb,var(--c) 75%,transparent)}
+.p3 .bcell.ok::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.24) 0%,transparent 42%)}
+.p3 .bcell.lk{background:var(--glass-in);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,var(--line))}
+.p3 .bcell.lk .art{width:100%;height:100%;opacity:.22;filter:grayscale(1)}
+.p3 .bcell.lk .bar-b{position:absolute;left:6px;right:6px;bottom:3px;height:2.5px;border-radius:99px;background:var(--c);opacity:.6}
+.p3 .bcell.lk .lk-i{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--glass-chip);
+  display:grid;place-items:center;color:var(--ink-2);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.p3 .bcell.lk .lk-i svg{width:11px;height:11px}
+.p3 .bcell.lk .sec{position:absolute;font-size:18px;font-weight:800;color:var(--ink-3)}
+.p3 .bcell.more{background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);
+  font-size:14px;font-weight:800;color:var(--ink-2)}
+.p3 .dock{margin-top:auto;height:28px;border-radius:10px;padding:0 8px;
+  display:flex;align-items:center;gap:7px;background:var(--glass-chip);
+  box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+.p3 .dock .n{font-size:13px;font-weight:800;color:var(--ink);white-space:nowrap}
+.p3 .dock .n small{font-size:11px;font-weight:700;color:var(--ink-2)}
+.p3 .dock .rbar{flex:1;height:6px}
+.p3 .dock .p{font-size:11px;font-weight:800;color:var(--f1);white-space:nowrap}
+.p3 .dock .plat-ico{width:18px;height:18px;flex:none;display:grid;place-items:center}
+.p3 .dock .plat-ico svg{width:18px;height:18px}
+
+/* =====================================================================
+   PROPUESTA 4 · Estanterías por rareza (Bandas de color)
+   ===================================================================== */
+.p4{padding:9px;gap:5px;color:var(--ink);
+  background:linear-gradient(180deg,var(--face-hi) 0%,var(--face) 100%)}
+.p4 .hd{display:flex;align-items:center;justify-content:space-between;height:22px;padding:0 2px}
+.p4 .cnt{display:flex;align-items:baseline;gap:3px;line-height:1}
+.p4 .cnt svg{width:13px;height:13px;color:var(--f1);align-self:center;margin-right:2px}
+.p4 .cnt b{font-size:18px;font-weight:800}
+.p4 .cnt small{font-size:12px;font-weight:700;color:var(--ink-2)}
+.p4 .shelves{flex:1;display:flex;flex-direction:column;gap:4px;min-height:0}
+.p4 .shelf{flex:1;min-height:0;border-radius:10px;padding:3px 6px 3px 9px;position:relative;overflow:hidden;
+  display:flex;align-items:center;gap:4px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,var(--glass-in)),var(--glass-in) 75%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,var(--line))}
+.p4 .shelf::before{content:'';position:absolute;left:0;top:3px;bottom:3px;width:3.5px;border-radius:0 3px 3px 0;background:var(--c)}
+.p4 .shelf.full{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 22%,var(--glass-in)),color-mix(in srgb,var(--c) 8%,var(--glass-in)))}
+.p4 .s-icos{display:flex;align-items:center;gap:3px;flex:1;min-width:0}
+.p4 .s-ico{width:27px;height:27px;border-radius:7px;overflow:hidden;flex:none;position:relative;display:grid;place-items:center;
+  transition:transform 150ms var(--e-bounce)}
+.p4 .s-ico:hover{transform:scale(1.12);z-index:4}
+.p4 .s-ico.ok{box-shadow:0 0 0 1.5px var(--c),0 2px 5px rgba(0,0,0,.22)}
+.p4 .s-ico.ok svg{width:100%;height:100%;display:block}
+.p4 .s-ico.lk{background:color-mix(in srgb,var(--face) 70%,transparent);box-shadow:inset 0 0 0 1px var(--line)}
+.p4 .s-ico.lk .art{width:100%;height:100%;opacity:.26;filter:grayscale(1)}
+.p4 .s-ico.lk .sec{font-size:12px;font-weight:800;color:var(--ink-3)}
+.p4 .s-num{font-size:11px;font-weight:800;color:var(--ink-2);white-space:nowrap;min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
+.p4 .shelf.full .s-num{color:var(--c)}
+.p4 .ft{margin-top:auto;padding-top:2px}
+
+/* =====================================================================
+   PROPUESTA 5 · Vitrina ahumada (Cristal oscuro retroiluminado)
+   ===================================================================== */
+.p5{padding:10px;gap:6px;color:#f1f4fa;
+  background:radial-gradient(125% 58% at 50% 0%, color-mix(in srgb,var(--top-rar,var(--g1)) 32%,#181c2b), #0e111a 72%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.p5.is-plat{background:radial-gradient(130% 60% at 50% 0%, rgba(52,152,214,.42), #0d1322 72%)}
+.p5 .hd{display:flex;align-items:center;justify-content:space-between;height:22px}
+.p5 .cnt{display:flex;align-items:baseline;gap:3px;line-height:1}
+.p5 .cnt svg{width:14px;height:14px;color:var(--top-rar,#60a5fa);align-self:center;margin-right:2px}
+.p5 .cnt b{font-size:20px;font-weight:800;color:#fff}
+.p5 .cnt small{font-size:13px;font-weight:700;color:rgba(235,240,255,.58)}
+.p5 .pct-dk{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;
+  font-size:11px;font-weight:800;color:#fff;background:rgba(255,255,255,.12);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.p5 .e-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;align-content:start}
+.p5 .cell{aspect-ratio:1;border-radius:8px;overflow:hidden;position:relative;display:grid;place-items:center;
+  transition:transform 160ms var(--e-bounce)}
+.p5 .cell:hover{transform:scale(1.1);z-index:4}
+.p5 .cell.ok{box-shadow:0 0 0 1.8px var(--c),0 4px 10px -2px color-mix(in srgb,var(--c) 62%,transparent)}
+.p5 .cell.ok svg{width:100%;height:100%;display:block}
+.p5 .cell.ok .pip{position:absolute;top:2.5px;right:2.5px;width:6px;height:6px;border-radius:50%;
+  background:var(--c);box-shadow:0 0 0 1.2px rgba(10,12,20,.75)}
+.p5 .cell.empty-slot{background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.p5 .cell.more{background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
+  font-size:12px;font-weight:800;color:rgba(255,255,255,.85)}
+.p5 .sep{display:flex;align-items:center;gap:6px;margin-top:auto;padding:2px 0 1px}
+.p5 .sep::before,.p5 .sep::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.14)}
+.p5 .sep span{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(225,232,250,.55);white-space:nowrap}
+.p5 .lk-row{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.p5 .cell.lk{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 38%,rgba(255,255,255,.12))}
+.p5 .cell.lk .art{width:100%;height:100%;opacity:.28;filter:grayscale(1)}
+.p5 .cell.lk .dot{position:absolute;right:3px;bottom:3px;width:6px;height:6px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.2px #0e111a}
+.p5 .cell.lk .sec{font-size:14px;font-weight:800;color:rgba(255,255,255,.55)}
+.p5 .rbar{background:rgba(255,255,255,.12);margin-top:2px}
+
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 200ms,color 200ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+.wrap{max-width:1240px;margin:0 auto;padding:18px 16px 40px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;padding:14px 18px;border-radius:18px;
+  background:rgba(255,255,255,.86);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22)}
+body.page-dark .bar{background:rgba(30,34,43,.88);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16)}
+.bar-t{display:flex;flex-direction:column;gap:3px;margin-right:auto;min-width:240px}
+.bar-t h1{margin:0;font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bar-t p{margin:0;font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.rec-pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#3253c5;color:#fff}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg button{appearance:none;border:0;background:transparent;color:inherit;font:700 12.5px/1 var(--round);
+  height:28px;padding:0 11px;border-radius:999px;cursor:pointer;opacity:.76;transition:background 120ms,opacity 120ms,color 120ms}
+.seg button:hover{opacity:1}
+.seg button.on{background:#3253c5;color:#fff;opacity:1}
+
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:10px 16px;border-radius:14px;
+  background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(95,110,135,.16);font-size:12.5px;font-weight:700}
+body.page-dark .legend{background:rgba(30,34,43,.58);box-shadow:inset 0 0 0 1px rgba(200,210,235,.12)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+.sec-h{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;opacity:.72;margin:22px 0 12px}
+
+/* Showcase 3 estados a tamaño real 200x280 */
+.tray{border-radius:22px;padding:28px 20px;position:relative;overflow:hidden;
+  background:radial-gradient(110% 90% at 15% 0%,rgba(154,75,216,.14),transparent 55%),
+             radial-gradient(110% 90% at 88% 100%,rgba(0,160,216,.14),transparent 55%),#eceef2;
+  box-shadow:inset 0 0 0 1px rgba(95,110,135,.2)}
+.tray[data-theme=dark]{
+  background:radial-gradient(110% 90% at 15% 0%,rgba(154,75,216,.20),transparent 55%),
+             radial-gradient(110% 90% at 88% 100%,rgba(63,99,224,.18),transparent 55%),#14161c;
+  box-shadow:inset 0 0 0 1px rgba(200,210,235,.14)}
+.cards-row{display:flex;flex-wrap:wrap;justify-content:center;gap:32px;align-items:flex-start}
+.card-col{display:flex;flex-direction:column;align-items:center;gap:12px}
+.card-lbl{text-align:center}
+.card-lbl b{display:block;font-size:14px;font-weight:800}
+.card-lbl small{font-size:12px;font-weight:600;opacity:.72}
+
+/* En contexto: Ficha del juego (franja superior real 1280x530 escalable) */
+.ctx-outer{width:100%;overflow:hidden;border-radius:22px;box-shadow:0 0 0 1px rgba(95,110,135,.24),0 22px 48px -20px rgba(0,0,0,.35)}
+.ctx-fit{position:relative;width:100%;overflow:hidden}
+.ctx-stage{position:absolute;left:0;top:0;width:1280px;height:524px;transform-origin:0 0;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,#f8f9fb 0%,#eceef2 55%,#e2e5ea 100%)}
+.ctx-stage[data-theme=dark]{background:radial-gradient(120% 90% at 50% 0%,#232631 0%,#16181e 60%,#0f1115 100%)}
+.ctx-blob{position:absolute;border-radius:50%;pointer-events:none;filter:blur(40px);opacity:.42}
+.ctx-top{position:absolute;left:22px;right:24px;top:12px;height:60px;display:flex;align-items:center;gap:16px}
+.ctx-ava{width:56px;height:56px;--r:16px;--bw:5px;flex:none}
+.ctx-ava .face{width:100%;height:100%;border-radius:12px;background:var(--gf);display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px}
+.ctx-crumb{height:40px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:700;color:var(--ink-2)}
+.ctx-crumb b{color:var(--f1)}
+.ctx-clock{margin-left:auto;font-size:20px;font-weight:700;color:var(--ink-2)}
+.ctx-banner{position:absolute;left:64px;top:88px;width:922px;height:280px;--r:32px;--bw:10px}
+.ctx-banner .face{position:relative;width:100%;height:100%;border-radius:24px;overflow:hidden;background:#16192c}
+.ctx-chips{position:absolute;left:36px;top:22px;display:flex;gap:10px;z-index:4}
+.ctx-chip{height:34px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:800;color:#fff;
+  background:rgba(34,42,58,.78);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 6px 14px -6px rgba(0,0,0,.5)}
+.ctx-chip.st{background:linear-gradient(180deg,#f04e63,#d92c44)}
+.ctx-title{position:absolute;left:36px;bottom:24px;z-index:4;font-size:44px;font-weight:800;color:#fff;
+  text-shadow:0 4px 16px rgba(0,0,0,.6);letter-spacing:-.02em}
+.ctx-ach{position:absolute;left:1016px;top:88px}
+.ctx-play{position:absolute;left:64px;top:388px;width:290px;height:112px;--r:30px;--bw:8px}
+.ctx-play .face{width:100%;height:100%;border-radius:24px;background:var(--gf);color:#fff;display:flex;align-items:center;gap:18px;padding:0 24px}
+.ctx-play .pi{width:50px;height:50px;border-radius:50%;background:linear-gradient(180deg,#fff,#dfe3e9);display:grid;place-items:center;color:var(--f1)}
+.ctx-play b{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.ctx-play small{font-size:14px;opacity:.88;font-weight:600}
+.ctx-panel{position:absolute;top:388px;height:112px;border-radius:28px;padding:14px 22px;display:flex;flex-direction:column;justify-content:center}
+.ctx-hrs{left:378px;width:400px}
+.ctx-wk{left:802px;width:414px}
+.ctx-sub{font-size:14px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
+.ctx-odo{display:flex;align-items:baseline;gap:5px;font-size:34px;font-weight:800;color:var(--ink)}
+.ctx-odo span{display:inline-grid;place-items:center;width:36px;height:44px;border-radius:10px;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line)}
+.ctx-odo small{font-size:15px;color:var(--ink-2);margin:0 4px 0 1px}
+.ctx-bars{display:flex;align-items:flex-end;gap:14px;height:44px}
+.ctx-bars i{flex:1;border-radius:6px;background:var(--line-2)}
+.ctx-bars i.on{background:linear-gradient(180deg,var(--v1),var(--v2))}
+
+.note{margin-top:14px;font-size:13px;opacity:.8;line-height:1.45}
+@media (max-width:640px){
+  .cards-row{gap:20px}
+  .bar{padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="bar-t">
+      <h1>Propuesta 2 · Podio + mosaico</h1>
+      <p>Tus 2 logros más raros en tamaño protagonista (78 px) con su %, más mosaico 4×2 debajo con conseguidos y faltantes</p>
+    </div>
+    <div class="ctrls">
+      <div class="seg" id="themeSeg">
+        <button class="on" data-t="light">Claro</button>
+        <button data-t="dark">Noche ahumada</button>
+      </div>
+      <div class="seg" id="focusSeg">
+        <button class="on" data-f="0">Reposo</button>
+        <button data-f="1">Foco mando</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span style="opacity:.7">Rareza oficial (§3.4):</span>
+    <span><i style="background:#9A4BD8"></i>Legendario (&lt;5 %)</span>
+    <span><i style="background:#E8384F"></i>Ultra raro (5–12 %)</span>
+    <span><i style="background:#F27A1A"></i>Raro (12–25 %)</span>
+    <span><i style="background:#3BB54A"></i>Poco común (25–50 %)</span>
+    <span><i style="background:#00A0D8"></i>Común (≥50 %)</span>
+  </div>
+
+  <div class="sec-h">Primer plano a tamaño real (200 × 280 px) · Tres estados</div>
+  <div class="tray app-surface" id="tray" data-theme="light">
+    <div class="cards-row" id="cardsRow"></div>
+  </div>
+
+  <div class="sec-h">En contexto dentro de la ficha del juego (1280 × 720)</div>
+  <div class="ctx-outer">
+    <div class="ctx-fit" id="ctxFit">
+      <div class="ctx-stage app-surface" id="ctxStage" data-theme="light">
+        <div class="ctx-blob" style="left:-40px;top:-60px;width:460px;height:460px;background:#9A4BD8"></div>
+        <div class="ctx-blob" style="right:-30px;top:40px;width:420px;height:420px;background:#3F63E0"></div>
+        <div class="ctx-top">
+          <div class="glass ctx-ava"><div class="face">P</div></div>
+          <div class="pill ctx-crumb"><span>Inicio</span><span style="opacity:.45">/</span><span>Juegos</span><span style="opacity:.45">/</span><b>Metaphor: ReFantazio</b></div>
+          <div class="ctx-clock">21:40</div>
+        </div>
+        <div class="glass ctx-banner">
+          <div class="face">
+            <svg viewBox="0 0 922 280" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">
+  <defs>
+    <linearGradient id="hsky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#191b38"/>
+      <stop offset=".45" stop-color="#2e245c"/>
+      <stop offset="1" stop-color="#0f1526"/>
+    </linearGradient>
+    <radialGradient id="hmoon" cx="72%" cy="32%" r="34%">
+      <stop offset="0" stop-color="#fde68a" stop-opacity=".85"/>
+      <stop offset=".35" stop-color="#a78bfa" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hfade" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#080a12" stop-opacity=".72"/>
+      <stop offset=".55" stop-color="#080a12" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="922" height="280" fill="url(#hsky)"/>
+  <rect width="922" height="280" fill="url(#hmoon)"/>
+  <circle cx="670" cy="88" r="46" fill="#fef3c7" opacity=".88"/>
+  <path d="M0 220 L140 140 L260 198 L410 112 L550 185 L710 128 L922 210 L922 280 L0 280 Z" fill="#171633"/>
+  <path d="M0 245 L190 175 L340 225 L520 156 L680 218 L850 170 L922 215 L922 280 L0 280 Z" fill="#101124"/>
+  <g fill="#fff" opacity=".7"><circle cx="140" cy="52" r="1.5"/><circle cx="230" cy="38" r="1.2"/><circle cx="380" cy="64" r="1.8"/><circle cx="510" cy="42" r="1.3"/><circle cx="810" cy="54" r="1.6"/></g>
+  <rect width="922" height="280" fill="url(#hfade)"/>
+</svg>
+            <div class="ctx-chips">
+              <span class="ctx-chip st">En marcha</span>
+              <span class="ctx-chip">Salió el 11 oct 2024</span>
+            </div>
+            <div class="ctx-title">Metaphor: ReFantazio</div>
+          </div>
+        </div>
+        <div class="ctx-ach" id="ctxAch"></div>
+        <div class="glass ctx-play">
+          <div class="face">
+            <span class="pi"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg></span>
+            <div><b>Jugar</b><small>Con Steam</small></div>
+          </div>
+        </div>
+        <div class="pill ctx-panel ctx-hrs">
+          <div class="ctx-sub">Horas jugadas · 28 sesiones</div>
+          <div class="ctx-odo"><span>0</span><span>6</span><span>4</span><small>h</small><span>3</span><span>5</span><small>min</small></div>
+        </div>
+        <div class="pill ctx-panel ctx-wk">
+          <div class="ctx-sub">Últimos 7 días · 8 h 20 min · 5 sesiones</div>
+          <div class="ctx-bars">
+            <i style="height:14px" class="on"></i><i style="height:6px"></i><i style="height:28px" class="on"></i>
+            <i style="height:20px" class="on"></i><i style="height:6px"></i><i style="height:36px" class="on"></i><i style="height:42px" class="on"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note"><strong>Por qué funciona:</strong> Celebra tus mayores hazañas en grande (se reconocen desde el sofá) sin renunciar al mosaico de colección debajo. Pasa el ratón por cualquier icono para ver su nombre y rareza; cambia entre Claro / Noche ahumada o Reposo / Foco mando arriba.</p>
+</div>
+<script>
+
+const ACH_ART = {
+  crown: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3c1b6e"/><stop offset="1" stop-color="#190b34"/></linearGradient><linearGradient id="m${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe799"/><stop offset="1" stop-color="#d48c1c"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="30" r="22" fill="#9A4BD8" opacity=".28"/><path d="M12 44L16 20l10 10 6-14 6 14 10-10 4 24z" fill="url(#m${g})" stroke="#fff3c4" stroke-width="1.5" stroke-linejoin="round"/><rect x="14" y="44" width="36" height="6" rx="3" fill="#b86e12"/><circle cx="32" cy="14" r="3" fill="#e9b8ff"/><circle cx="15" cy="19" r="2.4" fill="#ffe799"/><circle cx="49" cy="19" r="2.4" fill="#ffe799"/><path d="M32 28l3 6-3 6-3-6z" fill="#c084fc"/></svg>`,
+
+  dragon: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4d1239"/><stop offset="1" stop-color="#17071e"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="32" r="24" fill="#d946ef" opacity=".22"/><path d="M16 46c4-14 12-26 24-28-4 6-3 10 2 11 5 1 8-2 10-6 1 11-5 20-16 24-7 2-14 2-20-1z" fill="#f43f5e"/><path d="M22 42c4-10 10-18 19-21-2 6-1 10 3 12-6 5-13 8-22 9z" fill="#fda4af" opacity=".7"/><circle cx="39" cy="24" r="2.2" fill="#fef08a"/><path d="M26 16l6 4-4 4zM36 12l5 5-5 3z" fill="#fb7185"/></svg>`,
+
+  sword: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a1423"/><stop offset="1" stop-color="#1e0a12"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="36" cy="28" r="20" fill="#fb7185" opacity=".22"/><path d="M48 12l4 4-24 24-4-4z" fill="#e2e8f0"/><path d="M48 12l4 4-24 24-2-2z" fill="#94a3b8"/><path d="M18 34l12 12-4 4-12-12z" fill="#f59e0b"/><path d="M14 44l6 6-5 4-5-5z" fill="#78350f"/><circle cx="44" cy="18" r="2" fill="#fff"/></svg>`,
+
+  phoenix: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b1a1a"/><stop offset="1" stop-color="#22090c"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="32" r="22" fill="#f97316" opacity=".28"/><path d="M32 12c4 6 3 12 0 16 8-7 16-8 20-3-6 5-9 10-8 16-6-2-9-1-12 5-3-6-6-7-12-5 1-6-2-11-8-16 4-5 12-4 20 3-3-4-4-10 0-16z" fill="#fb923c"/><path d="M32 22c3 4 2 8 0 11 4-3 9-3 11 0-4 3-5 6-5 9-3-1-5 0-6 3-1-3-3-4-6-3 0-3-1-6-5-9 2-3 7-3 11 0-2-3-3-7 0-11z" fill="#fde047"/></svg>`,
+
+  crystal: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4c1d95"/><stop offset="1" stop-color="#171132"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><polygon points="32,8 46,24 38,54 26,54 18,24" fill="#a855f7"/><polygon points="32,8 46,24 32,32 18,24" fill="#e9d5ff" opacity=".8"/><polygon points="32,32 46,24 38,54 32,54" fill="#7e22ce"/><path d="M14 18l3 3M50 18l-3 3M48 44l3 2" stroke="#f5d0fe" stroke-width="2" stroke-linecap="round"/></svg>`,
+
+  flame: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a2709"/><stop offset="1" stop-color="#220c05"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M33 10c6 10 14 14 14 26a15 15 0 0 1-30 0c0-8 5-14 9-18 0 5 2 8 5 9-2-6-1-12 2-17z" fill="#f97316"/><path d="M32 24c4 6 8 9 8 15a8 8 0 0 1-16 0c0-5 3-8 5-10 0 3 1 4 3 5-1-3-1-7 0-10z" fill="#fde047"/></svg>`,
+
+  chalice: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#69330c"/><stop offset="1" stop-color="#241206"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M18 14h28v11a14 14 0 0 1-28 0z" fill="#fbbf24"/><path d="M18 18h-6a6 6 0 0 0 6 10M46 18h6a6 6 0 0 1-6 10" fill="none" stroke="#f59e0b" stroke-width="3"/><rect x="29" y="38" width="6" height="10" fill="#d97706"/><rect x="20" y="48" width="24" height="5" rx="2.5" fill="#fbbf24"/><path d="M23 17h6v10a8 8 0 0 1-6-5z" fill="#fef3c7" opacity=".55"/></svg>`,
+
+  moon: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e295a"/><stop offset="1" stop-color="#0b1026"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M38 14a18 18 0 1 0 12 31 15 15 0 0 1-12-31z" fill="#fde68a"/><circle cx="44" cy="20" r="2.2" fill="#fff"/><circle cx="48" cy="30" r="1.5" fill="#93c5fd"/><circle cx="18" cy="18" r="1.4" fill="#e0e7ff"/></svg>`,
+
+  sun: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3a0b"/><stop offset="1" stop-color="#2b1407"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="32" r="13" fill="#fbbf24"/><g stroke="#fde047" stroke-width="3.2" stroke-linecap="round"><path d="M32 10v5M32 49v5M10 32h5M49 32h5M16 16l4 4M44 44l4 4M48 16l-4 4M20 44l-4 4"/></g><circle cx="28" cy="28" r="4" fill="#fef9c3" opacity=".7"/></svg>`,
+
+  shield: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#134e31"/><stop offset="1" stop-color="#082016"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M32 10l18 7v14c0 12-8 20-18 24-10-4-18-12-18-24V17z" fill="#34d399" stroke="#d1fae5" stroke-width="2"/><path d="M32 10l18 7v14c0 12-8 20-18 24z" fill="#059669" opacity=".55"/><path d="M32 22l5 8-5 9-5-9z" fill="#ecfdf5"/></svg>`,
+
+  leaf: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16532e"/><stop offset="1" stop-color="#092115"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M16 46C14 26 28 14 50 14c-1 22-14 36-34 32z" fill="#4ade80"/><path d="M16 48L44 20" stroke="#ecfdf5" stroke-width="2.5" stroke-linecap="round"/><path d="M26 38l8-1M33 31l1-8" stroke="#bbf7d0" stroke-width="2" stroke-linecap="round"/></svg>`,
+
+  key: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c4a3c"/><stop offset="1" stop-color="#0c201b"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="24" cy="26" r="10" fill="none" stroke="#fde047" stroke-width="4.5"/><path d="M31 33l19 19M43 45l5-5M48 50l4-4" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="26" r="3" fill="#fef08a"/></svg>`,
+
+  potion: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12473f"/><stop offset="1" stop-color="#091d1d"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><rect x="27" y="12" width="10" height="7" rx="2" fill="#cbd5e1"/><path d="M28 19v6l-11 16a12 12 0 0 0 10 18h10a12 12 0 0 0 10-18L36 25v-6z" fill="#2dd4bf" stroke="#ccfbf1" stroke-width="2"/><path d="M20 39h24a10 10 0 0 1-7 16H27a10 10 0 0 1-7-16z" fill="#0d9488"/><circle cx="27" cy="45" r="2.2" fill="#ccfbf1"/><circle cx="35" cy="48" r="1.6" fill="#ccfbf1"/></svg>`,
+
+  book: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#143a66"/><stop offset="1" stop-color="#09182e"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><rect x="16" y="13" width="32" height="38" rx="4" fill="#38bdf8"/><rect x="16" y="13" width="7" height="38" rx="2" fill="#0284c7"/><rect x="27" y="21" width="15" height="3.5" rx="1.5" fill="#e0f2fe"/><rect x="27" y="28" width="11" height="3" rx="1.5" fill="#bae6fd"/><circle cx="35" cy="41" r="4" fill="#fde047"/></svg>`,
+
+  compass: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f3e60"/><stop offset="1" stop-color="#081a2c"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="32" r="20" fill="#0c4a6e" stroke="#7dd3fc" stroke-width="3"/><polygon points="32,16 37,32 32,48 27,32" fill="#f87171"/><polygon points="32,48 37,32 27,32" fill="#e0f2fe"/><circle cx="32" cy="32" r="3" fill="#0f172a"/></svg>`,
+
+  feather: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#154770"/><stop offset="1" stop-color="#0a1d36"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M16 50c4-18 16-32 34-36-2 16-12 28-26 32l-8 4z" fill="#60a5fa"/><path d="M16 50L45 19" stroke="#eff6ff" stroke-width="2.4" stroke-linecap="round"/><path d="M29 36l9-2M35 29l7-2" stroke="#bfdbfe" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+
+  peak: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e4976"/><stop offset="1" stop-color="#0c1d33"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><polygon points="8,50 28,18 46,50" fill="#38bdf8"/><polygon points="28,50 42,26 56,50" fill="#0284c7"/><polygon points="28,18 22,28 28,26 33,28" fill="#f0f9ff"/><circle cx="48" cy="18" r="4" fill="#fde68a"/></svg>`,
+
+  pearl: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d4a66"/><stop offset="1" stop-color="#071e2d"/></linearGradient><radialGradient id="p${g}" cx="35%" cy="32%" r="65%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#bae6fd"/><stop offset="1" stop-color="#38bdf8"/></radialGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M12 40c6-12 34-12 40 0-4 9-12 13-20 13s-16-4-20-13z" fill="#0284c7"/><circle cx="32" cy="31" r="13" fill="url(#p${g})"/></svg>`,
+
+  gear: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c3e5a"/><stop offset="1" stop-color="#121a28"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="32" r="14" fill="none" stroke="#93c5fd" stroke-width="7" stroke-dasharray="6 4"/><circle cx="32" cy="32" r="11" fill="#38bdf8"/><circle cx="32" cy="32" r="5" fill="#0f172a"/></svg>`,
+
+  lantern: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4e2e10"/><stop offset="1" stop-color="#1c1108"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="34" r="19" fill="#fbbf24" opacity=".24"/><rect x="22" y="21" width="20" height="24" rx="5" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/><path d="M26 16h12M25 49h14" stroke="#d97706" stroke-width="3.5" stroke-linecap="round"/><path d="M32 27c2 3 4 5 4 8a4 4 0 0 1-8 0c0-3 2-5 4-8z" fill="#fffbeb"/></svg>`,
+
+  helm: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#471d38"/><stop offset="1" stop-color="#1b0b18"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><path d="M18 36a14 14 0 0 1 28 0v12H18z" fill="#e2e8f0"/><path d="M23 36h18v4H23zM30 36h4v12h-4z" fill="#1e293b"/><path d="M18 28c-6-4-8-10-4-14 4 4 7 6 10 8M46 28c6-4 8-10 4-14-4 4-7 6-10 8" fill="#fb7185"/></svg>`,
+
+  star: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3c2668"/><stop offset="1" stop-color="#140d29"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><polygon points="32,10 38,24 53,26 42,36 45,51 32,44 19,51 22,36 11,26 26,24" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+
+  rose: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a1326"/><stop offset="1" stop-color="#1f0710"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><circle cx="32" cy="26" r="12" fill="#f43f5e"/><circle cx="29" cy="24" r="7" fill="#fb7185"/><circle cx="34" cy="26" r="4" fill="#ffe4e6"/><path d="M32 38v15M32 45c5-2 8-5 9-8M32 48c-5-2-8-4-9-7" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/></svg>`,
+
+  owl: (g) => `<svg viewBox="0 0 64 64"><defs><linearGradient id="g${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19424f"/><stop offset="1" stop-color="#0b1c24"/></linearGradient></defs><rect width="64" height="64" fill="url(#g${g})"/><ellipse cx="32" cy="36" rx="15" ry="17" fill="#38bdf8"/><circle cx="26" cy="30" r="5" fill="#fff"/><circle cx="38" cy="30" r="5" fill="#fff"/><circle cx="26" cy="30" r="2.3" fill="#0f172a"/><circle cx="38" cy="30" r="2.3" fill="#0f172a"/><polygon points="32,33 35,38 29,38" fill="#fbbf24"/></svg>`
+};
+
+const PLAT_CROWN = `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="pcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f4fd"/><stop offset=".35" stop-color="#9ad0ef"/><stop offset=".7" stop-color="#3498d6"/><stop offset="1" stop-color="#0a69ad"/></linearGradient></defs><path d="M7 16.8L8.4 16.4C11.4 20.4 13 24.5 15.5 24.5C18.2 24.5 19.8 15.5 24 11.2C28.2 15.5 29.8 24.5 32.5 24.5C35 24.5 36.6 20.4 39.6 16.4L41 16.8L37.5 36H10.5Z" fill="url(#pcg)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><circle cx="24" cy="9.6" r="3.3" fill="url(#pcg)" stroke="#fff" stroke-width="1.2"/><circle cx="7.5" cy="15.2" r="2.8" fill="url(#pcg)" stroke="#fff" stroke-width="1.2"/><circle cx="40.5" cy="15.2" r="2.8" fill="url(#pcg)" stroke="#fff" stroke-width="1.2"/><rect x="9.5" y="34.5" width="29" height="6.5" rx="3.25" fill="url(#pcg)" stroke="#fff" stroke-width="1.3"/><path d="M24 19.8Q25.4 24.2 29.4 25.8Q25.4 27.4 24 31.8Q22.6 27.4 18.6 25.8Q22.6 24.2 24 19.8Z" fill="#fff"/></svg>`;
+
+const TROPHY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6"/></svg>`;
+const LOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+
+// 3 escenarios realistas compartidos por todas las propuestas
+const SCENARIOS = {
+  mid: {
+    label: 'En marcha',
+    game: 'Metaphor: ReFantazio',
+    total: 30,
+    unlocked: 18,
+    // tier: 0=Legendario, 1=Ultra raro, 2=Raro, 3=Poco común, 4=Común
+    items: [
+      { id:'c1', name:'Rey de la fantasía', tier:0, pct:2.4, earned:true, icon:'crown' },
+      { id:'c2', name:'Cazador del dragón rojo', tier:0, pct:3.9, earned:false, hidden:true, icon:'dragon' },
+      { id:'u1', name:'Espada del alba', tier:1, pct:7.8, earned:true, icon:'sword' },
+      { id:'u2', name:'Cenizas del fénix', tier:1, pct:9.1, earned:true, icon:'phoenix' },
+      { id:'u3', name:'Yelmo del torneo', tier:1, pct:10.6, earned:false, icon:'helm' },
+      { id:'u4', name:'Rosa carmesí', tier:1, pct:11.4, earned:false, icon:'rose' },
+      { id:'r1', name:'Llama eterna', tier:2, pct:14.2, earned:true, icon:'flame' },
+      { id:'r2', name:'Cáliz del rey', tier:2, pct:16.8, earned:true, icon:'chalice' },
+      { id:'r3', name:'Eclipse de verano', tier:2, pct:19.5, earned:true, icon:'sun' },
+      { id:'r4', name:'Vigía nocturno', tier:2, pct:22.1, earned:true, icon:'lantern' },
+      { id:'r5', name:'Estrella astral', tier:2, pct:23.4, earned:false, icon:'star' },
+      { id:'r6', name:'Cristal del vacío', tier:2, pct:24.8, earned:false, icon:'crystal' },
+      { id:'p1', name:'Escudo de la guardia', tier:3, pct:28.4, earned:true, icon:'shield' },
+      { id:'p2', name:'Hoja del bosque', tier:3, pct:32.0, earned:true, icon:'leaf' },
+      { id:'p3', name:'Llave del santuario', tier:3, pct:36.5, earned:true, icon:'key' },
+      { id:'p4', name:'Elixir ancestral', tier:3, pct:41.2, earned:true, icon:'potion' },
+      { id:'p5', name:'Búho sabio', tier:3, pct:44.8, earned:false, icon:'owl' },
+      { id:'p6', name:'Luna plateada', tier:3, pct:47.1, earned:false, icon:'moon' },
+      { id:'m1', name:'Crónica del viaje', tier:4, pct:54.3, earned:true, icon:'book' },
+      { id:'m2', name:'Brújula de plata', tier:4, pct:61.0, earned:true, icon:'compass' },
+      { id:'m3', name:'Pluma del mensajero', tier:4, pct:68.2, earned:true, icon:'feather' },
+      { id:'m4', name:'Cima helada', tier:4, pct:73.5, earned:true, icon:'peak' },
+      { id:'m5', name:'Perla del océano', tier:4, pct:79.4, earned:true, icon:'pearl' },
+      { id:'m6', name:'Engranaje de bronce', tier:4, pct:84.1, earned:true, icon:'gear' },
+      { id:'m7', name:'Primer despertar', tier:4, pct:91.8, earned:true, icon:'lantern' },
+      { id:'m8', name:'Camino al trono', tier:4, pct:58.2, earned:false, icon:'crown' },
+      { id:'m9', name:'Eco del pasado', tier:4, pct:63.5, earned:false, icon:'moon' },
+      { id:'m10', name:'Pacto sellado', tier:4, pct:67.9, earned:false, icon:'key' },
+      { id:'m11', name:'Senda oculta', tier:4, pct:71.0, earned:false, hidden:true, icon:'star' },
+      { id:'m12', name:'Mercader viajero', tier:4, pct:76.2, earned:false, icon:'compass' },
+    ]
+  },
+  early: {
+    label: 'Recién empezado',
+    game: 'Hollow Knight',
+    total: 36,
+    unlocked: 4,
+    items: [
+      { id:'e1', name:'Abrazo del vacío', tier:0, pct:2.1, earned:false, hidden:true, icon:'crystal' },
+      { id:'e2', name:'Corazón de acero', tier:0, pct:3.4, earned:false, icon:'crown' },
+      { id:'e3', name:'Pureza', tier:1, pct:6.8, earned:false, icon:'sword' },
+      { id:'e4', name:'Ritual completo', tier:1, pct:9.5, earned:false, icon:'dragon' },
+      { id:'e5', name:'Velo de sombras', tier:1, pct:11.2, earned:false, hidden:true, icon:'rose' },
+      { id:'e6', name:'Llama del cazador', tier:2, pct:18.4, earned:true, icon:'flame' },
+      { id:'e7', name:'Cáliz antiguo', tier:2, pct:21.0, earned:false, icon:'chalice' },
+      { id:'e8', name:'Escudo del caballero', tier:3, pct:34.2, earned:true, icon:'shield' },
+      { id:'e9', name:'Llave simple', tier:3, pct:39.8, earned:false, icon:'key' },
+      { id:'e10', name:'Alma curativa', tier:3, pct:45.1, earned:false, icon:'potion' },
+      { id:'e11', name:'Primer mapa', tier:4, pct:72.6, earned:true, icon:'compass' },
+      { id:'e12', name:'Diario del viajero', tier:4, pct:88.3, earned:true, icon:'book' },
+      { id:'e13', name:'Pluma de cartógrafo', tier:4, pct:65.0, earned:false, icon:'feather' },
+      { id:'e14', name:'Cima de cristal', tier:4, pct:58.9, earned:false, icon:'peak' },
+      { id:'e15', name:'Perla pálida', tier:4, pct:54.2, earned:false, icon:'pearl' },
+      { id:'e16', name:'Linterna de lumélula', tier:4, pct:62.4, earned:false, icon:'lantern' },
+    ]
+  },
+  plat: {
+    label: 'Platino (100 %)',
+    game: 'Persona 3 Reload',
+    total: 24,
+    unlocked: 24,
+    items: [
+      { id:'x1', name:'El tonto completo', tier:0, pct:3.1, earned:true, icon:'crown' },
+      { id:'x2', name:'Segador vencido', tier:0, pct:4.4, earned:true, icon:'dragon' },
+      { id:'x3', name:'Espada de la hora oscura', tier:1, pct:6.9, earned:true, icon:'sword' },
+      { id:'x4', name:'Fénix renacido', tier:1, pct:8.7, earned:true, icon:'phoenix' },
+      { id:'x5', name:'Yelmo de Tartarus', tier:1, pct:11.1, earned:true, icon:'helm' },
+      { id:'x6', name:'Cristal lunar', tier:2, pct:14.8, earned:true, icon:'crystal' },
+      { id:'x7', name:'Llama azul', tier:2, pct:17.2, earned:true, icon:'flame' },
+      { id:'x8', name:'Cáliz del destino', tier:2, pct:20.4, earned:true, icon:'chalice' },
+      { id:'x9', name:'Alba dorada', tier:2, pct:23.9, earned:true, icon:'sun' },
+      { id:'x10', name:'Guardián del vínculo', tier:3, pct:28.1, earned:true, icon:'shield' },
+      { id:'x11', name:'Brote de primavera', tier:3, pct:33.6, earned:true, icon:'leaf' },
+      { id:'x12', name:'Llave del cuarto terciopelo', tier:3, pct:38.2, earned:true, icon:'key' },
+      { id:'x13', name:'Elixir de fusión', tier:3, pct:44.0, earned:true, icon:'potion' },
+      { id:'x14', name:'Búho nocturno', tier:3, pct:48.5, earned:true, icon:'owl' },
+      { id:'x15', name:'Compendio iniciado', tier:4, pct:56.0, earned:true, icon:'book' },
+      { id:'x16', name:'Rumbo a la cima', tier:4, pct:64.2, earned:true, icon:'compass' },
+      { id:'x17', name:'Pluma del destino', tier:4, pct:71.8, earned:true, icon:'feather' },
+      { id:'x18', name:'Cima de la torre', tier:4, pct:78.4, earned:true, icon:'peak' },
+      { id:'x19', name:'Perla de Iwatodai', tier:4, pct:82.9, earned:true, icon:'pearl' },
+      { id:'x20', name:'Reloj de medianoche', tier:4, pct:89.5, earned:true, icon:'gear' },
+      { id:'x21', name:'Luz en la sombra', tier:4, pct:91.2, earned:true, icon:'lantern' },
+      { id:'x22', name:'Estrella fugaz', tier:4, pct:93.0, earned:true, icon:'star' },
+      { id:'x23', name:'Rosa azul', tier:4, pct:95.4, earned:true, icon:'rose' },
+      { id:'x24', name:'Despertar', tier:4, pct:98.1, earned:true, icon:'moon' },
+    ]
+  }
+};
+
+const TIER_NAMES = ['Legendario', 'Ultra raro', 'Raro', 'Poco común', 'Común'];
+const TIER_VARS = ['var(--rar-0)', 'var(--rar-1)', 'var(--rar-2)', 'var(--rar-3)', 'var(--rar-4)'];
+let _uid = 0;
+function artHtml(key) {
+  const fn = ACH_ART[key] || ACH_ART.star;
+  return fn(++_uid);
+}
+function fmtPct(p) {
+  return p.toFixed(1).replace('.', ',') + ' %';
+}
+function sortItems(items) {
+  const earned = items.filter(a => a.earned).sort((a,b) => a.tier - b.tier || a.pct - b.pct);
+  const locked = items.filter(a => !a.earned).sort((a,b) => a.tier - b.tier || a.pct - b.pct);
+  return { earned, locked };
+}
+function buildRarityBar(sc) {
+  // Calcula proporción real de cada rareza conseguida sobre el total
+  const counts = [0,0,0,0,0];
+  for (const a of sc.items) if (a.earned && a.tier < 5) counts[a.tier]++;
+  const earnedInList = counts.reduce((s,v)=>s+v, 0) || 1;
+  const pctTotal = Math.round((sc.unlocked / sc.total) * 100);
+  let segs = '';
+  for (let t = 0; t < 5; t++) {
+    if (!counts[t]) continue;
+    const w = (counts[t] / earnedInList) * pctTotal;
+    segs += `<i style="width:${w.toFixed(2)}%;background:${TIER_VARS[t]}"></i>`;
+  }
+  return `<div class="rbar">${segs}</div>`;
+}
+
+
+function renderCard(proposalId, scKey) {
+  const sc = SCENARIOS[scKey];
+  const pct = Math.round((sc.unlocked / sc.total) * 100);
+  const isPlat = sc.unlocked >= sc.total;
+  const { earned, locked } = sortItems(sc.items);
+  const topRar = earned.length ? TIER_VARS[earned[0].tier] : 'var(--v1)';
+  const missingCount = Math.max(0, sc.total - sc.unlocked);
+
+  const badge = isPlat
+    ? `<span class="plat-chip">${PLAT_CROWN}100 %</span>`
+    : `<span class="pct-tag">${pct} %</span>`;
+
+  if (proposalId === 1) {
+    // 1. Vitrina de rareza: 4x4 (16 celdas). Conseguidos primero por rareza, luego faltantes (si hay >16, reservamos al menos 3-4 faltantes visibles + "+N")
+    const MAX = 16;
+    let shownEarned = earned;
+    let shownLocked = locked;
+    let overflow = 0;
+
+    if (sc.total <= MAX) {
+      // caben todos
+    } else if (missingCount === 0) {
+      shownEarned = earned.slice(0, MAX - 1);
+      shownLocked = [];
+      overflow = sc.total - shownEarned.length;
+    } else {
+      // Reservamos hasta 4 huecos para faltantes (3 faltantes + "+N") para que siempre se vean logros por conseguir
+      const maxEarned = Math.min(earned.length, MAX - Math.min(missingCount, 4));
+      shownEarned = earned.slice(0, maxEarned);
+      const remSlots = MAX - shownEarned.length;
+      if (sc.total - shownEarned.length > remSlots) {
+        shownLocked = locked.slice(0, Math.max(1, remSlots - 1));
+        overflow = sc.total - shownEarned.length - shownLocked.length;
+      } else {
+        shownLocked = locked.slice(0, remSlots);
+      }
+    }
+
+    let cells = '';
+    for (const a of shownEarned) {
+      cells += `<div class="cell ok" style="--c:${TIER_VARS[a.tier]}" title="${a.name} · ${TIER_NAMES[a.tier]} (${fmtPct(a.pct)})"><div class="art">${artHtml(a.icon)}</div></div>`;
+    }
+    for (const a of shownLocked) {
+      const inner = a.hidden ? `<span class="sec">?</span>` : `<div class="art">${artHtml(a.icon)}</div>`;
+      cells += `<div class="cell lk" style="--c:${TIER_VARS[a.tier]}" title="${a.hidden ? 'Logro secreto' : a.name} · Por conseguir (${TIER_NAMES[a.tier]})">${inner}<span class="dot"></span></div>`;
+    }
+    if (overflow > 0) {
+      cells += `<div class="cell more" title="${overflow} logros más">+${overflow}</div>`;
+    }
+
+    // Conteo compacto por rareza conseguida
+    const tierCounts = [0,0,0,0,0];
+    for (const a of earned) if (a.tier < 5) tierCounts[a.tier]++;
+    const dots = tierCounts.map((n,t) => n ? `<span><i style="background:${TIER_VARS[t]}"></i>${n}</span>` : '').join('');
+
+    return `<div class="fc p1 ${isPlat ? 'is-plat' : ''}" style="--top-rar:${topRar}">
+      <div class="hd">
+        <div class="cnt">${TROPHY_SVG}<b>${sc.unlocked}</b><small>/${sc.total}</small></div>
+        ${badge}
+      </div>
+      <div class="grid">${cells}</div>
+      <div class="ft">
+        ${buildRarityBar(sc)}
+        <div class="ft-meta">
+          <div class="ft-dots">${dots}</div>
+          <span>${isPlat ? 'Completo' : `Faltan ${missingCount}`}</span>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if (proposalId === 2) {
+    // 2. Podio + mosaico: 2 grandes arriba (los 2 más raros conseguidos; si faltan, el más raro pendiente) + 4x2 abajo (8 celdas)
+    const heroes = [];
+    const restEarned = [...earned];
+    const restLocked = [...locked];
+    for (let i = 0; i < 2; i++) {
+      if (restEarned.length) heroes.push({ ...restEarned.shift(), heroOk: true });
+      else if (restLocked.length) heroes.push({ ...restLocked.shift(), heroOk: false });
+    }
+    let heroHtml = heroes.map(a => a.heroOk
+      ? `<div class="hero-slot ok" style="--c:${TIER_VARS[a.tier]}" title="${a.name} · ${TIER_NAMES[a.tier]} (${fmtPct(a.pct)})"><div class="art">${artHtml(a.icon)}</div><span class="rpill">${a.pct.toFixed(1).replace('.',',')}%</span></div>`
+      : `<div class="hero-slot lk" style="--c:${TIER_VARS[a.tier]}" title="${a.hidden ? 'Logro secreto' : a.name} · Por conseguir"><div class="art">${artHtml(a.icon)}</div><span class="lk-b">${LOCK_SVG}</span><span class="rpill" style="opacity:.75">${a.pct.toFixed(1).replace('.',',')}%</span></div>`
+    ).join('');
+
+    const MAX_M = 8;
+    let mE = restEarned;
+    let mL = restLocked;
+    let ov = 0;
+    const totalRem = sc.total - heroes.length;
+    if (totalRem > MAX_M) {
+      if (missingCount === 0) {
+        mE = restEarned.slice(0, MAX_M - 1);
+        mL = [];
+        ov = totalRem - mE.length;
+      } else {
+        const capE = Math.min(restEarned.length, MAX_M - Math.min(restLocked.length, 3));
+        mE = restEarned.slice(0, capE);
+        const rem = MAX_M - mE.length;
+        mL = restLocked.slice(0, Math.max(1, rem - 1));
+        ov = totalRem - mE.length - mL.length;
+      }
+    }
+    let mCells = '';
+    for (const a of mE) mCells += `<div class="mcell ok" style="--c:${TIER_VARS[a.tier]}" title="${a.name} · ${TIER_NAMES[a.tier]}"><div class="art">${artHtml(a.icon)}</div></div>`;
+    for (const a of mL) mCells += `<div class="mcell lk" style="--c:${TIER_VARS[a.tier]}" title="${a.hidden ? 'Logro secreto' : a.name} · Por conseguir">${a.hidden ? '<span class="sec">?</span>' : `<div class="art">${artHtml(a.icon)}</div>`}<span class="dot"></span></div>`;
+    if (ov > 0) mCells += `<div class="mcell more">+${ov}</div>`;
+
+    return `<div class="fc p2 ${isPlat ? 'is-plat' : ''}" style="--top-rar:${topRar}">
+      <div class="hd">
+        <div class="cnt">${TROPHY_SVG}<b>${sc.unlocked}</b><small>/${sc.total}</small></div>
+        ${badge}
+      </div>
+      <div class="hero-row">${heroHtml}</div>
+      <div class="mini-grid">${mCells}</div>
+      <div class="ft">
+        ${buildRarityBar(sc)}
+        <div class="ft-l">
+          <span>${earned.length >= 2 ? 'Más raros' : 'Destacados'}</span>
+          <span>${isPlat ? 'Platino' : `Faltan ${missingCount}`}</span>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if (proposalId === 3) {
+    // 3. Mosaico puro 3x4 (12 iconos grandes de 50px) + dock mínimo abajo
+    const MAX = 12;
+    let sE = earned, sL = locked, ov = 0;
+    if (sc.total > MAX) {
+      if (missingCount === 0) {
+        sE = earned.slice(0, MAX - 1); sL = []; ov = sc.total - sE.length;
+      } else {
+        const capE = Math.min(earned.length, MAX - Math.min(missingCount, 4));
+        sE = earned.slice(0, capE);
+        const rem = MAX - sE.length;
+        sL = locked.slice(0, Math.max(1, rem - 1));
+        ov = sc.total - sE.length - sL.length;
+      }
+    }
+    let cells = '';
+    for (const a of sE) {
+      cells += `<div class="bcell ok" style="--c:${TIER_VARS[a.tier]}" title="${a.name} · ${TIER_NAMES[a.tier]} (${fmtPct(a.pct)})"><div class="art">${artHtml(a.icon)}</div><i class="bar-b"></i></div>`;
+    }
+    for (const a of sL) {
+      cells += `<div class="bcell lk" style="--c:${TIER_VARS[a.tier]}" title="${a.hidden ? 'Logro secreto' : a.name} · Por conseguir">${a.hidden ? `<span class="sec">?</span>` : `<div class="art">${artHtml(a.icon)}</div><span class="lk-i">${LOCK_SVG}</span>`}<i class="bar-b"></i></div>`;
+    }
+    if (ov > 0) cells += `<div class="bcell more">+${ov}</div>`;
+
+    return `<div class="fc p3">
+      <div class="big-grid">${cells}</div>
+      <div class="dock">
+        <span class="n">${sc.unlocked}<small>/${sc.total}</small></span>
+        ${buildRarityBar(sc)}
+        ${isPlat ? `<span class="plat-ico" title="Platino">${PLAT_CROWN}</span>` : `<span class="p">${pct}%</span>`}
+      </div>
+    </div>`;
+  }
+
+  if (proposalId === 4) {
+    // 4. Estanterías por rareza: 5 bandas (Violeta -> Azul), cada una con conseguidos izq + faltantes der + fracción
+    let shelves = '';
+    for (let t = 0; t < 5; t++) {
+      const inT = sc.items.filter(a => a.tier === t);
+      if (!inT.length) continue;
+      const eT = inT.filter(a => a.earned);
+      const lT = inT.filter(a => !a.earned);
+      const full = eT.length === inT.length;
+      // Mostrar hasta 4 iconos: priorizar conseguidos + al menos 1 faltante si hay
+      const maxShow = 4;
+      let showE = eT.slice(0, lT.length ? Math.min(eT.length, maxShow - 1) : maxShow);
+      let showL = lT.slice(0, maxShow - showE.length);
+      let icos = '';
+      for (const a of showE) icos += `<div class="s-ico ok" title="${a.name} · ${TIER_NAMES[t]}">${artHtml(a.icon)}</div>`;
+      for (const a of showL) icos += `<div class="s-ico lk" title="${a.hidden ? 'Secreto' : a.name} · Falta">${a.hidden ? '<span class="sec">?</span>' : `<div class="art">${artHtml(a.icon)}</div>`}</div>`;
+      shelves += `<div class="shelf ${full ? 'full' : ''}" style="--c:${TIER_VARS[t]}" title="${TIER_NAMES[t]}: ${eT.length} de ${inT.length}">
+        <div class="s-icos">${icos}</div>
+        <span class="s-num">${eT.length}/${inT.length}</span>
+      </div>`;
+    }
+
+    return `<div class="fc p4">
+      <div class="hd">
+        <div class="cnt">${TROPHY_SVG}<b>${sc.unlocked}</b><small>/${sc.total}</small></div>
+        ${badge}
+      </div>
+      <div class="shelves">${shelves}</div>
+      <div class="ft">${buildRarityBar(sc)}</div>
+    </div>`;
+  }
+
+  // 5. Vitrina ahumada: cristal oscuro retroiluminado, conseguidos arriba (hasta 12, o 16 si platino) + fila dedicada "Por conseguir" (4) abajo
+  if (isPlat) {
+    const show = earned.slice(0, 15);
+    const ov = sc.total - show.length;
+    let cells = show.map(a => `<div class="cell ok" style="--c:${TIER_VARS[a.tier]}" title="${a.name} · ${TIER_NAMES[a.tier]}">${artHtml(a.icon)}<i class="pip"></i></div>`).join('');
+    if (ov > 0) cells += `<div class="cell more">+${ov}</div>`;
+    return `<div class="fc p5 is-plat" style="--top-rar:#3498d6">
+      <div class="hd">
+        <div class="cnt">${TROPHY_SVG}<b>${sc.unlocked}</b><small>/${sc.total}</small></div>
+        <span class="plat-chip">${PLAT_CROWN}100 %</span>
+      </div>
+      <div class="e-grid">${cells}</div>
+      <div class="sep"><span>Colección completa</span></div>
+      ${buildRarityBar(sc)}
+    </div>`;
+  } else {
+    const MAX_E = 12;
+    let sE = earned.slice(0, earned.length > MAX_E ? MAX_E - 1 : MAX_E);
+    const ovE = earned.length > MAX_E ? earned.length - sE.length : 0;
+    let eCells = sE.map(a => `<div class="cell ok" style="--c:${TIER_VARS[a.tier]}" title="${a.name} · ${TIER_NAMES[a.tier]}">${artHtml(a.icon)}<i class="pip"></i></div>`).join('');
+    if (ovE > 0) eCells += `<div class="cell more">+${ovE}</div>`;
+    // Si tiene pocos conseguidos (ej. 4), completar hasta 8 huecos suaves para mantener armonía visual
+    const minSlots = earned.length <= 4 ? 8 : 12;
+    const filledCount = sE.length + (ovE > 0 ? 1 : 0);
+    for (let i = filledCount; i < minSlots; i++) {
+      eCells += `<div class="cell empty-slot"></div>`;
+    }
+
+    const sL = locked.slice(0, missingCount > 4 ? 3 : 4);
+    const ovL = missingCount > 4 ? missingCount - sL.length : 0;
+    let lCells = sL.map(a => `<div class="cell lk" style="--c:${TIER_VARS[a.tier]}" title="${a.hidden ? 'Secreto' : a.name} · Falta (${TIER_NAMES[a.tier]})">${a.hidden ? '<span class="sec">?</span>' : `<div class="art">${artHtml(a.icon)}</div>`}<span class="dot"></span></div>`).join('');
+    if (ovL > 0) lCells += `<div class="cell more">+${ovL}</div>`;
+
+    return `<div class="fc p5" style="--top-rar:${topRar}">
+      <div class="hd">
+        <div class="cnt">${TROPHY_SVG}<b>${sc.unlocked}</b><small>/${sc.total}</small></div>
+        <span class="pct-dk">${pct} %</span>
+      </div>
+      <div class="e-grid">${eCells}</div>
+      <div class="sep"><span>Por conseguir · ${missingCount}</span></div>
+      <div class="lk-row">${lCells}</div>
+      ${buildRarityBar(sc)}
+    </div>`;
+  }
+}
+
+
+const PID = 2;
+let theme = 'light';
+let focused = false;
+
+function paint() {
+  const tray = document.getElementById('tray');
+  const ctx = document.getElementById('ctxStage');
+  tray.setAttribute('data-theme', theme);
+  ctx.setAttribute('data-theme', theme);
+  document.body.classList.toggle('page-dark', theme === 'dark');
+
+  const row = document.getElementById('cardsRow');
+  row.innerHTML = ['mid', 'early', 'plat'].map(k => {
+    const sc = SCENARIOS[k];
+    const fCls = focused ? ' f' : '';
+    return `<div class="card-col">
+      <div class="glass dcover${fCls}"><div class="face">${renderCard(PID, k)}</div></div>
+      <div class="card-lbl"><b>${sc.label}</b><small>${sc.game} · ${sc.unlocked}/${sc.total}</small></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('ctxAch').innerHTML =
+    `<div class="glass dcover${focused ? ' f' : ''}"><div class="face">${renderCard(PID, 'mid')}</div></div>`;
+}
+
+function fitCtx() {
+  const fit = document.getElementById('ctxFit');
+  const st = document.getElementById('ctxStage');
+  const w = fit.clientWidth;
+  const s = w / 1280;
+  fit.style.height = Math.round(524 * s) + 'px';
+  st.style.transform = `scale(${s})`;
+}
+
+document.getElementById('themeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  theme = b.dataset.t;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+  paint();
+});
+document.getElementById('focusSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  focused = b.dataset.f === '1';
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+  paint();
+});
+window.addEventListener('resize', fitCtx);
+paint();
+fitCtx();
+</script>
+</body>
+</html>

@@ -640,8 +640,8 @@
   .qm-pill { width: 240px; padding: 12px 14px; border-radius: 14px; background: rgba(22, 26, 38, .9); border: 1px solid rgba(255, 255, 255, .22); color: #fff; }
   .qm-sub { font-size: 11px; opacity: .82; margin-top: 4px; }
   .qm-bar { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .16); overflow: hidden; margin-top: 8px; }
-  .qm-bar i { display: block; height: 100%; width: 72%; background: linear-gradient(90deg, #f59e0b, #ef4444); animation: qmFill 1.8s ease-in-out infinite alternate; transform-origin: left; }
-  @keyframes qmFill { from { width: 24%; } to { width: 92%; } }
+  .qm-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #f59e0b, #ef4444); will-change: transform; animation: qmFill 1.8s ease-in-out infinite alternate; transform-origin: left; }
+  @keyframes qmFill { from { transform: scaleX(.24); } to { transform: scaleX(.92); } }
 
   /* Magpie */
   .split-box { width: 316px; height: 166px; border-radius: 12px; overflow: hidden; display: flex; box-shadow: 0 10px 22px rgba(0, 0, 0, .22); border: 1px solid var(--line); }

@@ -220,7 +220,7 @@
                 class:locked={!m.earned}
                 class:secret={m.secret}
                 style={m.earned && m.ti < 5 ? `--c:var(--rar-${m.ti})` : ''}
-                title={m.a?.displayName ?? ''}
+                title={m.secret ? 'Logro secreto' : (m.a?.displayName ?? '')}
               >
                 {#if m.secret}
                   <span>?</span>

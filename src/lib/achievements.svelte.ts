@@ -227,6 +227,21 @@ export function toggleRevealSecret(apiName: string) {
   achState.revealedSecrets = next;
 }
 
+export function toggleRevealAllSecrets() {
+  const hiddenLocked = achState.list.filter((a) => a.hidden && !a.earned);
+  if (hiddenLocked.length === 0) return;
+  const allShown = hiddenLocked.every((a) => achState.revealedSecrets.has(a.apiName));
+  if (allShown) {
+    achState.revealedSecrets = new Set();
+    blip(800);
+    toast('Logros secretos ocultos', 1500);
+  } else {
+    achState.revealedSecrets = new Set(hiddenLocked.map((a) => a.apiName));
+    blip(1400);
+    toast('Todos los logros secretos revelados', 1500);
+  }
+}
+
 export function formatUnlockDate(epoch?: number | null): string {
   if (!epoch) return 'Bloqueado';
   const d = new Date(epoch * 1000);
@@ -286,6 +301,8 @@ export function achievementsCmd(c: string) {
     const cur = filtered[achState.selectedIdx];
     if (cur && cur.hidden && !cur.earned) {
       toggleRevealSecret(cur.apiName);
+    } else {
+      toggleRevealAllSecrets();
     }
   } else if (c === 'y') {
     if (achState.gameId) {

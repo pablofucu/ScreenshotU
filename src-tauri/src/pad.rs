@@ -642,7 +642,8 @@ pub fn spawn(app: AppHandle) {
                 let audio_wins = audio_fired && (!fired || audio_mask.count_ones() > mask.count_ones());
                 if audio_wins {
                     crate::outputs::cycle_with_feedback(&app, pressing);
-                } else {
+                } else if !(crate::client::is_paired(&app) && crate::client::moonlight_in_foreground()) {
+                    // Con Moonlight en primer plano en un PC cliente, el mando ya llega al host y su combo captura alli.
                     crate::snap::trigger_from_pad(&app, pressing);
                 }
             }

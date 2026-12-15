@@ -738,6 +738,7 @@ export interface Backend {
   thumb(path: string, signal?: AbortSignal): Promise<string>;
   /** URL de la imagen original (para el visor). */
   fullUrl(path: string): string;
+  previewUrl(path: string): string;
   /** URL de un grafismo (hero, logo) sin miniaturizar; cambia al recargar los grafismos. */
   artUrl(path: string): string;
   /** Fuerza a releer los grafismos (nueva URL). */

@@ -2,6 +2,8 @@
 // elegida (miniatura, restaurar, fijar, menú) y la comparación de sus archivos con los de ahora. «Dónde guarda»
 // (ubicaciones detectadas con Ludusavi o por el motor, o añadidas a mano) es un cajón que se abre desde la cabecera.
 import { IS_TAURI, IS_TABLET, backend } from './backend';
+import { installedHere, isClient } from './clientgames';
+import { pickLocalSaveFolder } from './clientsync.svelte';
 import { blip } from './sound';
 import { CONFIRM_MS } from './confirm';
 import { app } from './store.svelte';
@@ -56,7 +58,8 @@ export type SaveRow =
   | { k: 'loc'; i: number }
   | { k: 'adddir' }
   | { k: 'addfile' }
-  | { k: 'import' };
+  | { k: 'import' }
+  | { k: 'localdir' };
 
 /** Dónde está el foco: lista de copias, tabla de archivos, menú ⋯ o cajón de ubicaciones. */
 export type SavesFocus = 'list' | 'table' | 'menu' | 'locs';
@@ -147,8 +150,12 @@ export function savesRows(): SaveRow[] {
   const out: SaveRow[] = [];
   if (!i.manifestGames && i.hasExe) out.push({ k: 'download' });
   i.locs.forEach((_, n) => out.push({ k: 'loc', i: n }));
-  // En la tablet no se pueden añadir carpetas ni archivos del PC.
-  if (!IS_TABLET) out.push({ k: 'adddir' }, { k: 'addfile' }, { k: 'import' });
+  // En la tablet y en un PC cliente no se pueden añadir carpetas ni archivos del PC principal.
+  if (!IS_TABLET && !isClient()) out.push({ k: 'adddir' }, { k: 'addfile' }, { k: 'import' });
+  else if (!IS_TABLET && isClient()) {
+    const t = app.lib.platforms.flatMap((p) => p.titles).find((x) => x.gameId === i.gameId || x.id === i.gameId);
+    if (t && installedHere(t)) out.push({ k: 'localdir' });
+  }
   return out;
 }
 
@@ -215,6 +222,7 @@ export function rowHelp(r: SaveRow | undefined): string {
       return `${p.files} archivos de ${fmtAgo(p.createdMs).toLowerCase()} → ${to || 'el registro'}${p.gameId !== i.gameId ? ` · OJO: es de «${p.gameName}», otro juego` : ''}${p.localNewer ? ' · OJO: lo de aquí es más reciente' : ''}`;
     }
     case 'addfile': return 'Para juegos que guardan en un único archivo.';
+    case 'localdir': return 'Si este juego guarda en una ruta especial en este equipo cliente, indícala para sincronizar partidas en 1 clic.';
   }
 }
 
@@ -226,7 +234,7 @@ export function menuItems(): Array<{ id: MenuId; label: string }> {
   return [
     { id: 'note', label: c.note ? 'Cambiar la nota…' : 'Escribir nota…' },
     { id: 'pin', label: c.pinned ? 'Quitar de fijadas' : 'Fijar' },
-    ...(IS_TABLET ? [] : [
+    ...(IS_TABLET || isClient() ? [] : [
       { id: 'export' as const, label: 'Exportar .zip…' },
       { id: 'open' as const, label: 'Abrir en el explorador' },
     ]),
@@ -341,6 +349,8 @@ async function act(r: SaveRow) {
       await reloadSaves();
     } else if (r.k === 'import') {
       await importCopy();
+    } else if (r.k === 'localdir') {
+      await pickLocalSaveFolder(i.gameId, i.name);
     } else {
       const p = r.k === 'adddir' ? await backend.pickFolder('Carpeta de partidas') : await pickFile();
       if (!p) return;
@@ -592,7 +602,7 @@ export function savesCmd(c: string) {
     else if (c === 'down') { sv.row = Math.min(rows.length - 1, sv.row + 1); disarm(); blip(880); }
     else if (c === 'a' && r) void act(r);
     else if (c === 'x' && r) void removeManual(r);
-    else if (c === 'y' && !IS_TABLET) void reveal(r);
+    else if (c === 'y' && !IS_TABLET && !isClient()) void reveal(r);
     else if (c === 'b' || c === 'lb' || c === 'left') { closeLocs(); blip(520); }
     return;
   }

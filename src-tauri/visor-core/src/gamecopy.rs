@@ -134,13 +134,13 @@ pub fn parse_range(h: &str, len: u64) -> Option<(u64, u64)> {
 
 /* ------------------------------ cliente ------------------------------ */
 
-fn agent() -> ureq::Agent {
-    // Sin limite total (un archivo puede tardar mucho), pero sin quedarse colgado si el host deja de responder.
+fn shared_agent() -> ureq::Agent {
+    // Un solo agente reutilizado con Keep-Alive: evita crear miles de conexiones TCP y agotar puertos efimeros.
     ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(5)).timeout_read(Duration::from_secs(30)).build()
 }
 
-fn get(addr: &str, token: &str, version: &str, path: &str) -> ureq::Request {
-    agent()
+fn get_with(agent: &ureq::Agent, addr: &str, token: &str, version: &str, path: &str) -> ureq::Request {
+    agent
         .get(&format!("http://{}{path}", crate::remote_client::normalize_addr(addr)))
         .set("Authorization", &format!("Bearer {token}"))
         .set("X-Visor-Api", &crate::remote::API_REV.to_string())
@@ -174,7 +174,8 @@ fn enc(s: &str) -> String {
 
 /// Lista de archivos de un juego del host.
 pub fn fetch_list(addr: &str, token: &str, version: &str, id: &str) -> Result<CopyList> {
-    let r = get(addr, token, version, &format!("/api/v1/install/list?id={}", enc(id))).call().map_err(err_msg)?;
+    let agent = shared_agent();
+    let r = get_with(&agent, addr, token, version, &format!("/api/v1/install/list?id={}", enc(id))).call().map_err(err_msg)?;
     r.into_json().context("lista de archivos del juego")
 }
 
@@ -195,46 +196,79 @@ fn part_path(p: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// Descarga en `dest` los archivos de `list` que falten o tengan otro tamaño. Reanuda los `.visor-part`.
-pub fn download(
+fn set_file_mtime(p: &Path, mtime_ms: i64) {
+    if mtime_ms <= 0 {
+        return;
+    }
+    if let Ok(f) = fs::OpenOptions::new().write(true).open(p) {
+        let t = std::time::UNIX_EPOCH + Duration::from_millis(mtime_ms as u64);
+        let _ = f.set_modified(t);
+    }
+}
+
+fn download_one(
+    agent: &ureq::Agent,
     addr: &str,
     token: &str,
     version: &str,
-    list: &CopyList,
+    game_id: &str,
+    f: &CopyFile,
     dest: &Path,
     cancel: &AtomicBool,
-    mut progress: impl FnMut(Progress),
+    buf: &mut [u8],
+    on_bytes: &impl Fn(u64),
 ) -> Result<()> {
-    let mut pr = Progress { total: list.total, files: list.files.len(), ..Default::default() };
-    let mut buf = vec![0u8; 256 * 1024];
-    for f in &list.files {
+    if cancel.load(Ordering::Relaxed) {
+        bail!("Copia cancelada");
+    }
+    let rel = crate::backup::safe_rel(&f.f).ok_or_else(|| anyhow!("ruta no válida en la lista: {}", f.f))?;
+    let target = dest.join(rel);
+    if let Ok(md) = fs::metadata(&target) {
+        // Si ya existe con el mismo tamano y fecha compatible (margen 2 s por sistemas de archivos), se omite.
+        let mtime_ok = f.mtime <= 0 || (crate::scan::mtime_ms(&md) - f.mtime).abs() <= 2000;
+        if md.is_file() && md.len() == f.size && mtime_ok {
+            on_bytes(f.size);
+            return Ok(());
+        }
+    }
+    if let Some(d) = target.parent() {
+        fs::create_dir_all(d).with_context(|| format!("no se pudo crear {}", d.display()))?;
+    }
+    let part = part_path(&target);
+    let mut credited = 0u64;
+    let mut last_err: Option<anyhow::Error> = None;
+    for attempt in 0..3 {
         if cancel.load(Ordering::Relaxed) {
             bail!("Copia cancelada");
         }
-        let rel = crate::backup::safe_rel(&f.f).ok_or_else(|| anyhow!("ruta no válida en la lista: {}", f.f))?;
-        let target = dest.join(rel);
-        if fs::metadata(&target).is_ok_and(|m| m.is_file() && m.len() == f.size) {
-            pr.done += f.size;
-            pr.files_done += 1;
-            progress(pr);
-            continue;
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(300 * attempt as u64));
         }
-        if let Some(d) = target.parent() {
-            fs::create_dir_all(d).with_context(|| format!("no se pudo crear {}", d.display()))?;
+        let mut have = match fs::metadata(&part) {
+            Ok(md) if md.is_file() => {
+                // Si el archivo del host cambio despues de empezar `.visor-part`, reiniciar desde 0.
+                let host_newer = f.mtime > 0 && crate::scan::mtime_ms(&md) + 2000 < f.mtime;
+                if host_newer || md.len() > f.size { 0 } else { md.len() }
+            }
+            _ => 0,
+        };
+        if have > credited {
+            on_bytes(have - credited);
+            credited = have;
         }
-        let part = part_path(&target);
-        let mut have = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-        if have > f.size {
-            have = 0;
-        }
-        let base = pr.done;
         if have < f.size || f.size == 0 {
-            let path = format!("/api/v1/install/file?id={}&f={}", enc(&list.id), enc(&f.f));
-            let mut req = get(addr, token, version, &path);
+            let path = format!("/api/v1/install/file?id={}&f={}", enc(game_id), enc(&f.f));
+            let mut req = get_with(agent, addr, token, version, &path);
             if have > 0 {
                 req = req.set("Range", &format!("bytes={have}-"));
             }
-            let r = req.call().map_err(err_msg)?;
+            let r = match req.call() {
+                Ok(r) => r,
+                Err(e) => {
+                    last_err = Some(err_msg(e));
+                    continue;
+                }
+            };
             let mut out = if r.status() == 206 && have > 0 {
                 fs::OpenOptions::new().append(true).open(&part)?
             } else {
@@ -243,34 +277,130 @@ pub fn download(
             };
             let mut rd = r.into_reader();
             let mut got = have;
+            let mut io_failed = false;
             loop {
                 if cancel.load(Ordering::Relaxed) {
-                    out.flush()?;
+                    let _ = out.flush();
                     bail!("Copia cancelada");
                 }
-                let n = rd.read(&mut buf)?;
-                if n == 0 {
-                    break;
+                match rd.read(buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        out.write_all(&buf[..n])?;
+                        got += n as u64;
+                        if got > credited {
+                            on_bytes((got - credited).min(f.size.saturating_sub(credited)));
+                            credited = got.min(f.size);
+                        }
+                    }
+                    Err(e) => {
+                        let _ = out.flush();
+                        last_err = Some(anyhow!("error leyendo {}: {e}", f.f));
+                        io_failed = true;
+                        break;
+                    }
                 }
-                out.write_all(&buf[..n])?;
-                got += n as u64;
-                pr.done = base + got.min(f.size);
-                progress(pr);
             }
             out.flush()?;
             drop(out);
+            if io_failed {
+                continue;
+            }
             if got != f.size {
-                bail!("{} llegó incompleto ({got} de {} bytes)", f.f, f.size);
+                last_err = Some(anyhow!("{} llegó incompleto ({got} de {} bytes)", f.f, f.size));
+                continue;
             }
         }
         if target.exists() {
             fs::remove_file(&target).with_context(|| format!("no se pudo reemplazar {}", target.display()))?;
         }
         fs::rename(&part, &target)?;
-        pr.done = base + f.size;
-        pr.files_done += 1;
-        progress(pr);
+        set_file_mtime(&target, f.mtime);
+        if f.size > credited {
+            on_bytes(f.size - credited);
+        }
+        return Ok(());
     }
+    Err(last_err.unwrap_or_else(|| anyhow!("No se pudo descargar {}", f.f)))
+}
+
+/// Descarga en `dest` los archivos de `list` que falten o hayan cambiado. Reutiliza conexiones Keep-Alive,
+/// descarga hasta 4 archivos en paralelo, reintenta fallos transitorios y reanuda los `.visor-part`.
+pub fn download(
+    addr: &str,
+    token: &str,
+    version: &str,
+    list: &CopyList,
+    dest: &Path,
+    cancel: &AtomicBool,
+    mut progress: impl FnMut(Progress) + Send,
+) -> Result<()> {
+    use std::sync::atomic::{AtomicU64, AtomicUsize};
+    use std::sync::Mutex;
+
+    let total_files = list.files.len();
+    let total_bytes = list.total;
+    if total_files == 0 {
+        progress(Progress { done: 0, total: 0, files_done: 0, files: 0 });
+        return Ok(());
+    }
+    let workers = total_files.min(4);
+    let next_idx = AtomicUsize::new(0);
+    let done_bytes = AtomicU64::new(0);
+    let done_files = AtomicUsize::new(0);
+    let first_err: Mutex<Option<anyhow::Error>> = Mutex::new(None);
+    let progress_cb = Mutex::new(&mut progress);
+    let emit = || {
+        if let Ok(mut cb) = progress_cb.try_lock() {
+            cb(Progress {
+                done: done_bytes.load(Ordering::Relaxed).min(total_bytes),
+                total: total_bytes,
+                files_done: done_files.load(Ordering::Relaxed),
+                files: total_files,
+            });
+        }
+    };
+
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| {
+                let agent = shared_agent();
+                let mut buf = vec![0u8; 256 * 1024];
+                loop {
+                    if cancel.load(Ordering::Relaxed) || first_err.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+                        break;
+                    }
+                    let i = next_idx.fetch_add(1, Ordering::Relaxed);
+                    if i >= total_files {
+                        break;
+                    }
+                    let f = &list.files[i];
+                    let r = download_one(&agent, addr, token, version, &list.id, f, dest, cancel, &mut buf, &|delta| {
+                        done_bytes.fetch_add(delta, Ordering::Relaxed);
+                        emit();
+                    });
+                    match r {
+                        Ok(()) => {
+                            done_files.fetch_add(1, Ordering::Relaxed);
+                            emit();
+                        }
+                        Err(e) => {
+                            let mut g = first_err.lock().unwrap_or_else(|e| e.into_inner());
+                            if g.is_none() {
+                                *g = Some(e);
+                            }
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    if let Some(e) = first_err.into_inner().unwrap_or_else(|e| e.into_inner()) {
+        return Err(e);
+    }
+    progress(Progress { done: total_bytes, total: total_bytes, files_done: total_files, files: total_files });
     Ok(())
 }
 

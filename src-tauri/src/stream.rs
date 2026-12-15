@@ -55,11 +55,15 @@ struct Session {
     device: String,
     /// Tipo del dispositivo que esta en streaming (`"tablet"`, `"pc"` o `""` si no se conoce).
     device_kind: String,
+    /// Nombre visible del dispositivo que juega (`""` = el propio PC principal).
+    device_name: String,
+    /// Resolucion y FPS anunciados por el cliente de streaming (`SUNSHINE_CLIENT_*`).
+    client_res: Option<(u32, u32, u32)>,
 }
 
 impl Session {
     const fn new() -> Self {
-        Self { phase: Phase::Idle, streamed: false, game: None, started_ms: 0, shots: 0, last: None, close_asked: None, pending: None, epoch: 0, stream_app: None, device: String::new(), device_kind: String::new() }
+        Self { phase: Phase::Idle, streamed: false, game: None, started_ms: 0, shots: 0, last: None, close_asked: None, pending: None, epoch: 0, stream_app: None, device: String::new(), device_kind: String::new(), device_name: String::new(), client_res: None }
     }
 
     fn reset_idle(&mut self) {
@@ -70,6 +74,8 @@ impl Session {
         self.pending = None;
         self.device.clear();
         self.device_kind.clear();
+        self.device_name.clear();
+        self.client_res = None;
         self.epoch += 1;
     }
 
@@ -106,6 +112,8 @@ impl Session {
         self.streamed = false;
         self.device.clear();
         self.device_kind.clear();
+        self.device_name.clear();
+        self.client_res = None;
         self.shots = 0;
         self.close_asked = None;
         self.epoch += 1;
@@ -385,12 +393,23 @@ fn app_installed(app: &AppHandle) -> bool {
 /// `device`: id del dispositivo que juega (se guarda en la partida). `device_kind`: `"tablet"` o `"pc"`.
 pub fn launch(app: &AppHandle, game: Game, device: String, device_kind: String) -> Result<Value, String> {
     if let Some(a) = app.state::<AppState>().active.lock().unwrap().as_ref() {
-        return Err(format!("Ya hay un juego en marcha: {}", a.name));
+        let who = crate::remote::device_label(&app.state::<AppState>(), &a.device);
+        return Err(if who.is_empty() {
+            format!("Ya hay un juego en marcha: {}", a.name)
+        } else {
+            format!("El PC principal está en uso: {who} juega a {}", a.name)
+        });
     }
+    let dev_name = crate::remote::device_label(&app.state::<AppState>(), &device);
     let epoch = {
         let mut s = session();
         if s.phase != Phase::Idle {
-            return Err("Ya se está abriendo un juego".to_string());
+            let gname = s.game.as_ref().map(|(_, n)| n.as_str()).unwrap_or("un juego");
+            return Err(if s.device_name.is_empty() {
+                format!("Ya se está abriendo {gname}")
+            } else {
+                format!("El PC principal está en uso: {} está abriendo {gname}", s.device_name)
+            });
         }
         s.epoch += 1;
         s.phase = Phase::Pending;
@@ -399,6 +418,8 @@ pub fn launch(app: &AppHandle, game: Game, device: String, device_kind: String) 
         s.pending = Some(game.clone());
         s.device = device;
         s.device_kind = device_kind;
+        s.device_name = dev_name;
+        s.client_res = None;
         s.epoch
     };
     let app = app.clone();
@@ -413,7 +434,7 @@ pub fn launch(app: &AppHandle, game: Game, device: String, device_kind: String) 
             }
             if let Some(g) = take_pending(epoch) {
                 reset_idle();
-                notice(&app, &g.id, "La tablet no llegó a conectar; no se abre el juego", false);
+                notice(&app, &g.id, "El dispositivo no llegó a conectar; no se abre el juego", false);
             }
         });
         session().stream_app = Some("Juego actual".to_string());
@@ -428,7 +449,7 @@ pub fn launch(app: &AppHandle, game: Game, device: String, device_kind: String) 
             }
         }
         if let Some(g) = take_pending(epoch) {
-            launch_now(&app, g, FALLBACK_WAIT);
+            launch_now(&app, g, FALLBACK_WAIT, None);
         }
     });
     Ok(json!({ "app": null }))
@@ -466,18 +487,32 @@ fn spawn_apollo_close(was_app: Option<String>) {
     });
 }
 
-/// Espera la pantalla virtual (hasta `wait`), la deja asentar y abre el juego en ella. Bloquea: va en un hilo.
-fn launch_now(app: &AppHandle, game: Game, wait: Duration) {
+/// Espera la pantalla virtual (hasta `wait`), la deja asentar a la resolucion pedida y abre el juego en ella.
+fn launch_now(app: &AppHandle, game: Game, wait: Duration, expected_res: Option<(u32, u32)>) {
     let t0 = Instant::now();
     let mut screen = crate::display::virtual_monitor();
     while screen.is_none() && t0.elapsed() < wait {
-        std::thread::sleep(Duration::from_millis(500));
+        std::thread::sleep(Duration::from_millis(250));
         screen = crate::display::virtual_monitor();
     }
     if screen.is_some() {
-        // Apollo aun ajusta la resolucion nada mas crearla.
-        std::thread::sleep(Duration::from_millis(1500));
-        screen = crate::display::virtual_monitor();
+        // Si conocemos la resolucion del cliente (`SUNSHINE_CLIENT_WIDTH/HEIGHT`), esperar a que Apollo la aplique
+        // en vez de dormir 1500 ms a ciegas.
+        if let Some((ew, eh)) = expected_res {
+            let settle = Instant::now();
+            while settle.elapsed() < Duration::from_millis(2500) {
+                screen = crate::display::virtual_monitor();
+                if screen.as_ref().is_some_and(|m| m.size() == (ew, eh)) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(150));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            screen = crate::display::virtual_monitor();
+        } else {
+            std::thread::sleep(Duration::from_millis(1200));
+            screen = crate::display::virtual_monitor();
+        }
     } else {
         notice(app, &game.id, "No apareció la pantalla virtual: el juego se abre en el monitor del PC", false);
     }
@@ -496,16 +531,18 @@ fn launch_now(app: &AppHandle, game: Game, wait: Duration) {
 }
 
 /// La tablet conecto (llama el ayudante de Apollo): abre el juego pendiente o reengancha el que ya esta en marcha.
-pub fn session_start(app: &AppHandle, _w: u32, _h: u32, _fps: u32) -> Result<Value, String> {
-    let (phase, epoch) = {
-        let s = session();
-        (s.phase, s.epoch)
+pub fn session_start(app: &AppHandle, w: u32, h: u32, fps: u32) -> Result<Value, String> {
+    let expected_res = (w > 0 && h > 0).then_some((w, h));
+    let (phase, epoch, kind) = {
+        let mut s = session();
+        s.client_res = (w > 0 && h > 0).then_some((w, h, fps));
+        (s.phase, s.epoch, s.device_kind.clone())
     };
     match phase {
         Phase::Pending => {
             if let Some(g) = take_pending(epoch) {
                 let a = app.clone();
-                std::thread::spawn(move || launch_now(&a, g, Duration::from_secs(10)));
+                std::thread::spawn(move || launch_now(&a, g, Duration::from_secs(10), expected_res));
             }
         }
         Phase::Starting => {}
@@ -550,7 +587,10 @@ pub fn session_start(app: &AppHandle, _w: u32, _h: u32, _fps: u32) -> Result<Val
             spawn_cursor_reconcile(app.clone(), new_epoch);
         }
     }
-    crate::stream_touch::start();
+    // Solo instalar el gancho tactil cuando el cliente es tablet (o desconocido); en PC no se necesita.
+    if kind != "pc" {
+        crate::stream_touch::start();
+    }
     Ok(json!({ "ok": true, "state": session_json()["state"] }))
 }
 
@@ -637,6 +677,32 @@ pub fn helper_main() -> Option<i32> {
             }
         }
     }
+}
+
+/// Comprueba si `caller_device_id` puede cerrar o cancelar la sesion en marcha.
+/// Ningun cliente puede cerrar la partida de otro dispositivo emparejado.
+pub fn can_control_session(app: &AppHandle, caller_device_id: &str) -> Result<(), String> {
+    let owner = {
+        let s = session();
+        if s.phase != Phase::Idle && !s.device.is_empty() {
+            Some(s.device.clone())
+        } else {
+            None
+        }
+    }
+    .or_else(|| {
+        let st = app.state::<AppState>();
+        let a = st.active.lock().unwrap();
+        a.as_ref().filter(|x| !x.device.is_empty()).map(|x| x.device.clone())
+    });
+    if let Some(dev) = owner {
+        if dev != caller_device_id {
+            let st = app.state::<AppState>();
+            let who = crate::remote::device_label(&st, &dev);
+            return Err(format!("El PC principal está en uso por {who}"));
+        }
+    }
+    Ok(())
 }
 
 /// La tablet no llego a abrir Artemis: se descarta el juego pendiente.
@@ -726,7 +792,7 @@ pub fn session_json() -> Value {
         Phase::Playing => "playing",
     };
     let elapsed = if s.started_ms > 0 && matches!(s.phase, Phase::Starting | Phase::Playing) { ((now_ms() - s.started_ms) / 1000).max(0) } else { 0 };
-    json!({ "state": state, "game": s.game.as_ref().map(|(id, name)| json!({ "id": id, "name": name })), "streamed": s.streamed, "last": s.last, "app": s.stream_app, "elapsedSeconds": elapsed })
+    json!({ "state": state, "game": s.game.as_ref().map(|(id, name)| json!({ "id": id, "name": name })), "streamed": s.streamed, "last": s.last, "app": s.stream_app, "elapsedSeconds": elapsed, "deviceId": s.device, "deviceName": s.device_name, "deviceKind": s.device_kind, "clientRes": s.client_res.map(|(w, h, fps)| json!({ "width": w, "height": h, "fps": fps })) })
 }
 
 #[cfg(test)]

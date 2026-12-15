@@ -188,7 +188,7 @@ pub fn library_restart(app: AppHandle, state: State<'_, AppState>) -> Result<(),
 }
 
 /// Espacio libre para el usuario en el disco de `p` (o de su primera carpeta existente).
-fn free_space(p: &Path) -> Option<u64> {
+pub(crate) fn free_space(p: &Path) -> Option<u64> {
     let mut d = p;
     while !d.exists() {
         d = d.parent()?;

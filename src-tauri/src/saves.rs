@@ -449,3 +449,158 @@ pub fn after_session(app: &AppHandle, game: &Game) {
         let _ = app.emit("saves-copied", ev);
     });
 }
+
+/* ------------------------------------------------------------------ */
+/* Sincronización de partidas entre PCs en 1 clic (Ola 3)               */
+/* ------------------------------------------------------------------ */
+
+pub(crate) fn local_now_ms() -> i64 {
+    now_ms()
+}
+
+pub(crate) fn local_stamp() -> String {
+    stamp()
+}
+
+pub(crate) fn local_detect(state: &AppState, g: &Game) -> core::Detection {
+    let m = manifest(state);
+    detect(&state.db, m.as_deref(), g)
+}
+
+pub(crate) fn local_enabled_locs(state: &AppState, g: &Game) -> Vec<(String, LocKind)> {
+    enabled_locs(&local_detect(state, g).locs)
+}
+
+pub(crate) fn local_here_locs(state: &AppState, g: &Game) -> Vec<(String, LocKind)> {
+    let m = manifest(state);
+    here_locs(&state.db, m.as_deref(), g)
+}
+
+fn resolve_game_for_sync(state: &AppState, id: &str) -> Result<Game, String> {
+    game_of(state, id).or_else(|_| crate::installs::resolve_game(state, id).ok_or_else(|| "Ese juego no está en el PC principal".to_string()))
+}
+
+/// Prepara y devuelve la copia `.zip` más reciente de un juego en el host (si hay cambios locales, crea una copia al vuelo).
+pub fn host_latest_zip(state: &AppState, id: &str) -> Result<Option<visor_core::remote::SaveLatest>, String> {
+    let g = resolve_game_for_sync(state, id)?;
+    let dir = archive::game_dir(&saves_root(state), &g.id, &g.name);
+    let locs = local_enabled_locs(state, &g);
+    if !locs.is_empty() {
+        let s = stamp();
+        let req = CopyReq {
+            dir: &dir,
+            game_id: &g.id,
+            game_name: &g.name,
+            locs: &locs,
+            kind: CopyKind::Auto,
+            now_ms: now_ms(),
+            stamp: &s,
+            skip_if_same: true,
+        };
+        if let Ok(Some(_)) = archive::create(&req) {
+            archive::prune(&dir, archive::KEEP_AUTO);
+        }
+    }
+    let Some(c) = archive::list(&dir).into_iter().next() else {
+        return Ok(None);
+    };
+    Ok(Some(visor_core::remote::SaveLatest { zip: PathBuf::from(c.file), created_ms: c.created_ms, files: c.files }))
+}
+
+/// Recibe un `.zip` de partidas enviado por un PC cliente, lo guarda como copia y opcionalmente lo restaura en el host.
+pub fn host_receive_zip(app: &AppHandle, device_name: &str, id: &str, bytes: &[u8], restore: bool, force: bool) -> Result<serde_json::Value, String> {
+    let st = app.state::<AppState>();
+    let g = resolve_game_for_sync(&st, id)?;
+    let dir = archive::game_dir(&saves_root(&st), &g.id, &g.name);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo preparar la carpeta de partidas: {e}"))?;
+
+    let s = stamp();
+    let tmp = dir.join(format!(".tmp-upload-{}-{}.zip", std::process::id(), now_ms()));
+    std::fs::write(&tmp, bytes).map_err(|e| format!("No se pudo guardar la copia recibida: {e}"))?;
+
+    let here = local_here_locs(&st, &g);
+    let plan = match archive::plan_import(&tmp, &here) {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("La copia recibida no es válida: {e:#}"));
+        }
+    };
+
+    let mut name = format!("{s}-manual.zip");
+    let mut n = 2;
+    while dir.join(&name).exists() {
+        name = format!("{s}-manual-{n}.zip");
+        n += 1;
+    }
+    let dest = dir.join(&name);
+    if let Err(e) = std::fs::rename(&tmp, &dest) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("No se pudo archivar la copia recibida: {e}"));
+    }
+    let note = if device_name.trim().is_empty() { "Desde otro PC".to_string() } else { format!("Desde {}", device_name.trim()) };
+    let _ = archive::set_meta(&dir, &dest, Some(&note), None);
+
+    if !restore {
+        return Ok(serde_json::json!({
+            "saved": true,
+            "restored": false,
+            "hostNewer": false,
+            "file": dest.to_string_lossy(),
+            "files": plan.files,
+        }));
+    }
+
+    if st.active.lock().unwrap().as_ref().is_some_and(|a| a.id == g.id) {
+        return Ok(serde_json::json!({
+            "saved": true,
+            "restored": false,
+            "hostNewer": false,
+            "gameRunning": true,
+            "file": dest.to_string_lossy(),
+            "message": "Copia guardada en el PC principal, pero el juego está abierto allí: ciérralo para restaurarla",
+        }));
+    }
+
+    if plan.local_newer && !force {
+        return Ok(serde_json::json!({
+            "saved": true,
+            "restored": false,
+            "hostNewer": true,
+            "newestHostMs": plan.newest_local_ms,
+            "newestClientMs": plan.newest_copy_ms,
+            "files": plan.files,
+            "file": dest.to_string_lossy(),
+        }));
+    }
+
+    let can_map = plan.locs.iter().any(|l| l.kind == LocKind::Registry || l.to.is_some());
+    if !can_map {
+        return Ok(serde_json::json!({
+            "saved": true,
+            "restored": false,
+            "hostNewer": false,
+            "file": dest.to_string_lossy(),
+            "message": "Copia guardada en el PC principal (no se encontró una ubicación local para restaurar automáticamente)",
+        }));
+    }
+
+    let rep = archive::restore_import(&dest, &dir, &here, now_ms(), &stamp()).map_err(|e| format!("{e:#}"))?;
+    let _ = app.emit(
+        "saves-copied",
+        SavesCopied {
+            id: g.id.clone(),
+            name: g.name.clone(),
+            message: format!("Partida de {} recibida desde {}", g.name, if device_name.trim().is_empty() { "otro PC" } else { device_name.trim() }),
+            error: false,
+        },
+    );
+    Ok(serde_json::json!({
+        "saved": true,
+        "restored": true,
+        "hostNewer": false,
+        "files": rep.files,
+        "registry": rep.registry,
+        "file": dest.to_string_lossy(),
+    }))
+}

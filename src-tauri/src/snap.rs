@@ -169,17 +169,28 @@ fn save_grabbed(app: &AppHandle, cfg: &visor_core::config::Config, active: Optio
 
     // A que juego pertenece: el lanzado desde el visor; si no, el del proceso capturado si esta dentro de
     // la carpeta de un juego conocido; si no, «Sin clasificar».
-    let (platform_id, wanted, display) = match active {
-        Some(a) => (a.platform, a.folder, a.name),
+    let (game_id, platform_id, wanted, display) = match active {
+        Some(a) => (Some(a.id), a.platform, a.folder, a.name),
         None => {
             let games_list = st.games.lock().unwrap();
             let hit = g.fg_pid.and_then(exe_of).and_then(|exe| games::game_for_exe(&games_list, &exe).cloned());
             match hit {
-                Some(game) => (game.platform, game.folder, game.name),
-                None => (UNCLASSIFIED_PLATFORM.to_string(), UNCLASSIFIED_FOLDER.to_string(), UNCLASSIFIED_FOLDER.to_string()),
+                Some(game) => (Some(game.id), game.platform, game.folder, game.name),
+                None => (None, UNCLASSIFIED_PLATFORM.to_string(), UNCLASSIFIED_FOLDER.to_string(), UNCLASSIFIED_FOLDER.to_string()),
             }
         }
     };
+
+    // En un PC cliente jugando en local: guardar en cola local y subir automaticamente al PC principal.
+    if crate::client::is_paired(app) && cfg.root.as_deref().is_none_or(|r| r.trim().is_empty()) {
+        if let Some(gid) = game_id.as_deref() {
+            let (width, height, rgba) = (g.width, g.height, g.rgba);
+            let saved_path = crate::client::queue_local_shot(app, gid, &wanted, at, width, height, rgba)?;
+            let shown = saved_path.to_string_lossy().into_owned();
+            remember(&shown);
+            return Ok(Saved { path: shown, name: display, platform_id, folder: wanted });
+        }
+    }
 
     // Destino en la biblioteca: Raiz/<Plataforma>/<Juego>.
     let mut why = String::new();

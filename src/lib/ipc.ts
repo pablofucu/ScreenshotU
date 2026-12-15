@@ -23,8 +23,16 @@ export interface ClientMode { host: string; hostName: string }
 
 let local: Mod | null = null;
 let remote: Mod | null = null;
+let remoteThumbSrc: ((path: string) => string) | null = null;
+let remotePreviewSrc: ((path: string) => string) | null = null;
+const endpointChangeHooks = new Set<() => void>();
+/** Avisa cuando cambia la dirección activa del PC principal (p. ej. LAN ↔ Tailscale). */
+export const onEndpointChanged = (fn: () => void) => { endpointChangeHooks.add(fn); };
 /** Datos del PC principal cuando este equipo es cliente (null = este equipo tiene la biblioteca). */
 export let clientMode: ClientMode | null = null;
+let reprobeFn: ((force: boolean) => Promise<boolean>) | null = null;
+/** Re-sondea las direcciones del PC principal (LAN ↔ Tailscale) y devuelve true si cambió. */
+export const reprobeClientEndpoint = (force = true) => (reprobeFn ? reprobeFn(force) : Promise.resolve(false));
 
 async function detect() {
   const [core, ev] = await Promise.all([import('@tauri-apps/api/core'), import('@tauri-apps/api/event')]);
@@ -38,17 +46,46 @@ async function detect() {
     if (ep) info = await core.invoke<{ hostName: string }>('client_info');
   } catch (e) { console.warn('client_endpoint', e); }
   if (!ep) return;
-  // Con varias direcciones del PC principal (casa y Tailscale) puede cambiar la que contesta.
-  setInterval(() => {
-    core.invoke<Endpoint | null>('client_endpoint').then((e) => { if (e) ep = e; }).catch(() => {});
-  }, 60_000);
   const [{ setEndpointProvider }, rc, rev, sc, ctrl, store] = await Promise.all([
     import('./remote/config'), import('./remote/core'), import('./remote/event'),
     import('./remote/session_close'), import('./controller.svelte'), import('./store.svelte'),
   ]);
   const name = info.hostName || ep.base.replace(/^https?:\/\//, '');
-  setEndpointProvider(() => ({ base: ep!.base, code: ep!.token, name }));
+  setEndpointProvider(() => ({ base: ep!.base, code: ep!.token, name, id: ep!.hostId || undefined }));
   rc.setClientPc(name);
+  let unpairedSignaled = false;
+  const markUnpaired = () => {
+    if (unpairedSignaled) return;
+    unpairedSignaled = true;
+    void core.invoke('client_mark_unpaired').catch(() => {});
+  };
+  rc.setOnUnpaired(markUnpaired);
+  rev.setOnEventUnpaired(markUnpaired);
+  let reprobing: Promise<boolean> | null = null;
+  const refreshEp = (force: boolean): Promise<boolean> => {
+    if (reprobing) return reprobing;
+    reprobing = core.invoke<Endpoint | null>('client_endpoint', { force })
+      .then((next) => {
+        if (!next) return false;
+        const changed = next.base !== ep!.base || next.token !== ep!.token;
+        ep = next;
+        if (changed) {
+          clientMode = { host: ep.base, hostName: name };
+          endpointChangeHooks.forEach((fn) => fn());
+        }
+        return changed;
+      })
+      .catch(() => false)
+      .finally(() => { reprobing = null; });
+    return reprobing;
+  };
+  reprobeFn = refreshEp;
+  rc.setOnNetFail(() => refreshEp(true));
+  // Con varias direcciones del PC principal (casa y Tailscale) puede cambiar la que contesta.
+  setInterval(() => { void refreshEp(false); }, 60_000);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => { void refreshEp(true); });
+  }
   let streamApp = '';
   let localPlayingId: string | null = null;
   // «Jugar» desde aquí: el PC principal lanza el juego y este equipo abre Moonlight con el stream.
@@ -64,10 +101,13 @@ async function detect() {
     }
   });
   remote = { invoke: rc.invoke, convertFileSrc: rc.convertFileSrc, listen: rev.listen };
+  remoteThumbSrc = rc.thumbSrc;
+  remotePreviewSrc = rc.previewSrc;
   clientMode = { host: ep.base, hostName: name };
   const syncRemoteSession = async () => {
     try {
-      const r = await fetch(`${ep!.base}/api/v1/session`, { headers: { Authorization: `Bearer ${ep!.token}` } });
+      const r = await fetch(`${ep!.base}/api/v1/session`, { headers: { Authorization: `Bearer ${ep!.token}`, 'X-Visor-Api': '3' } });
+      if (r.status === 401) { markUnpaired(); return; }
       if (!r.ok) return;
       const u = sc.remotePlayingFromSession(await r.json());
       if (u.app !== null) streamApp = u.app;
@@ -82,7 +122,8 @@ async function detect() {
   };
   void local!.listen<{ id?: string }>('game-started', (ev) => { localPlayingId = ev.payload?.id || '__local__'; });
   void local!.listen('game-exited', () => { localPlayingId = null; });
-  void rev.listen('game-exited', () => {
+  // Inmediato (sin retener mientras la ventana esté oculta detrás de Moonlight).
+  void rev.listenImmediate('game-exited', () => {
     streamApp = '';
     void core.invoke('client_close_stream').catch(() => {});
   });
@@ -114,6 +155,21 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
 /** URL de un archivo (en modo cliente, del PC principal). Usar tras `await ready`. */
 export function convertFileSrc(path: string, protocol?: string): string {
   return (remote ?? local)?.convertFileSrc(path, protocol) ?? path;
+}
+
+/** URL de un archivo guardado en el disco LOCAL de este equipo (p. ej. espejo local de miniaturas en modo cliente). */
+export function localConvertFileSrc(path: string, protocol?: string): string {
+  return local?.convertFileSrc(path, protocol) ?? path;
+}
+
+/** URL directa de miniatura (solo en modo cliente remoto; null en local). */
+export function remoteThumbUrl(path: string): string | null {
+  return remoteThumbSrc ? remoteThumbSrc(path) : null;
+}
+
+/** URL de vista previa 1920 px (solo en modo cliente remoto; null en local). */
+export function remotePreviewUrl(path: string): string | null {
+  return remotePreviewSrc ? remotePreviewSrc(path) : null;
 }
 
 /** En modo cliente escucha los eventos de los dos lados (los del juego vienen del PC principal). */

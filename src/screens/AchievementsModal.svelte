@@ -3,10 +3,13 @@
   // anillo, progreso por rareza y el logro más fácil que falta; a la derecha, la lista agrupada por rareza con la
   // descripción, la rareza (nombre, porcentaje y barra) y la fecha. Arriba/abajo recorren la lista.
   import { app } from '../lib/store.svelte';
+  import { untrack } from 'svelte';
+  import { backend, decodeImg, thumbNow } from '../lib/backend';
   import {
     achState,
     getFilteredAchievements,
     toggleRevealSecret,
+    toggleRevealAllSecrets,
     formatUnlockDate,
     getRankTier,
     VARIANT_NAMES,
@@ -14,7 +17,6 @@
   import type { Achievement } from '../lib/types';
   import Hints from '../components/Hints.svelte';
   import TopBar from '../components/TopBar.svelte';
-  import Thumb from '../components/Thumb.svelte';
   import AchMedal from '../components/AchMedal.svelte';
   import { GLYPH } from '../lib/icons';
 
@@ -46,6 +48,37 @@
   const fmtPct = (p: number) => p.toFixed(1).replace('.', ',') + ' %';
 
   const summary = $derived(achState.summary);
+  const titleObj = $derived.by(() => {
+    const id = achState.gameId;
+    if (id) {
+      for (const p of app.lib.platforms) {
+        const found = p.titles.find((t) => t.gameId === id || t.dir === id || t.id === id);
+        if (found) return found;
+      }
+    }
+    return app.platform?.titles[app.t] ?? null;
+  });
+
+  // Cabecera panorámica: hero del juego con su logo. Sin hero, primera captura (nítida) o portada desenfocada.
+  const heroUrl = $derived(titleObj?.hero ? (app.artVer, backend.artUrl(titleObj.hero)) : null);
+  const logoUrl = $derived(titleObj?.logo ? (app.artVer, backend.artUrl(titleObj.logo)) : null);
+  let heroBad = $state('');
+  let logoBad = $state('');
+  const showHero = $derived(!!heroUrl && heroBad !== heroUrl);
+  const showLogo = $derived(!!logoUrl && logoBad !== logoUrl);
+  const fbPath = $derived(titleObj?.shots[0]?.path ?? titleObj?.cover ?? achState.coverPath ?? null);
+  const fbBlur = $derived(!titleObj?.shots[0]);
+  let fb = $state(untrack(() => (showHero || !fbPath ? '' : (thumbNow(fbPath) ?? ''))));
+  $effect(() => {
+    const src = showHero ? null : fbPath;
+    if (!src) { fb = ''; return; }
+    const known = thumbNow(src);
+    if (known) { fb = known; return; }
+    const ctl = new AbortController();
+    backend.thumb(src, ctl.signal).then(async (u) => { await decodeImg(u); if (!ctl.signal.aborted) fb = u; }, () => {});
+    return () => ctl.abort();
+  });
+
   const all = $derived(achState.list as Ach[]);
   const total = $derived(summary?.total ?? all.length);
   const unlocked = $derived(summary?.unlocked ?? all.filter((a) => a.earned).length);
@@ -58,6 +91,10 @@
   const selected = $derived(achState.selectedIdx >= 0 ? (filtered[achState.selectedIdx] ?? null) : null);
 
   const rareOwned = $derived(all.filter((a) => a.earned && tierOf(a) <= 1).length);
+  const hiddenLocked = $derived(all.filter((a) => a.hidden && !a.earned));
+  const allSecretsRevealed = $derived(
+    hiddenLocked.length > 0 && hiddenLocked.every((a) => achState.revealedSecrets.has(a.apiName))
+  );
   const hasPct = $derived(all.some((a) => typeof a.rarityPct === 'number'));
   const lastAt = $derived(all.reduce((m, a) => (a.earned && (a.unlockedAt ?? 0) > m ? (a.unlockedAt ?? 0) : m), 0));
 
@@ -122,8 +159,16 @@
 
   <aside class="ac-side glass-in">
     <div class="ac-cov">
-      {#if achState.coverPath}<Thumb path={achState.coverPath} />{/if}
-      <b>{achState.gameTitle || 'Detalles'}</b>
+      {#if showHero}
+        <img class="ac-hero" alt="" src={heroUrl} draggable="false" onerror={() => (heroBad = heroUrl ?? '')} />
+      {:else if fb}
+        <div class="ac-fb" class:blur={fbBlur} style="background-image:url({fb})"></div>
+      {/if}
+      {#if showLogo}
+        <img class="ac-logo" alt={achState.gameTitle || 'Detalles'} src={logoUrl} draggable="false" onerror={() => (logoBad = logoUrl ?? '')} />
+      {:else}
+        <b>{achState.gameTitle || 'Detalles'}</b>
+      {/if}
     </div>
 
     <div class="ac-sum">
@@ -192,6 +237,11 @@
       <button class="chip" class:on={achState.tab === 'locked'} type="button" onclick={() => setTab('locked')}>
         Pendientes <small>{total - unlocked}</small>
       </button>
+      {#if hiddenLocked.length > 0}
+        <button class="chip" class:on={allSecretsRevealed} type="button" onclick={toggleRevealAllSecrets}>
+          {allSecretsRevealed ? 'Ocultar secretos' : 'Revelar secretos'} <small>{hiddenLocked.length}</small>
+        </button>
+      {/if}
       <span class="ac-ord">De más raro a más común</span>
       <span class="ac-cnt">{selected ? achState.selectedIdx + 1 : 0}/{filtered.length}</span>
     </nav>
@@ -247,7 +297,7 @@
               </div>
               <div class="ac-tx">
                 <b>{secret ? 'Logro secreto' : a.displayName}{#if a.hidden && !a.earned && !secret}<span class="ac-rev">Secreto revelado</span>{/if}</b>
-                <span>{secret ? 'Pulsa X para ver la descripción.' : a.description}</span>
+                <span>{secret ? 'Pulsa X para ver la descripción.' : (a.description || 'Sin descripción')}</span>
               </div>
               <div class="ac-rr">
                 {#if a.statMax && !a.earned}
@@ -275,7 +325,11 @@
     list={[
       ...(selected ? [] : ([['A', 'Seleccionar', 'a']] as [string, string, string][])),
       ['LB/RB', 'Filtro', 'lb'],
-      ...(selected?.hidden && !selected.earned ? ([['X', isSecretHidden(selected) ? 'Revelar secreto' : 'Ocultar secreto', 'x']] as [string, string, string][]) : []),
+      ...(selected?.hidden && !selected.earned
+        ? ([['X', isSecretHidden(selected) ? 'Revelar secreto' : 'Ocultar secreto', 'x']] as [string, string, string][])
+        : hiddenLocked.length > 0
+          ? ([['X', allSecretsRevealed ? 'Ocultar secretos' : 'Revelar secretos', 'x']] as [string, string, string][])
+          : []),
       ['Y', 'Tarjeta (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? summary?.variant ?? 1] ?? '') + ')', 'y'],
       ['B', selected ? 'Quitar selección' : 'Cerrar', 'b'],
     ]}
@@ -322,18 +376,43 @@
     overflow: hidden;
     background: linear-gradient(160deg, color-mix(in srgb, var(--g1, var(--acc)) 50%, var(--face)), var(--g2, var(--acc)));
   }
-  .ac-cov :global(img) {
+  .ac-hero {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
+  }
+  .ac-fb {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+  }
+  .ac-fb.blur {
+    inset: -14px;
+    filter: blur(10px) brightness(0.85) saturate(1.15);
   }
   .ac-cov::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, transparent 40%, rgba(15, 20, 30, 0.6));
+    background: linear-gradient(180deg, rgba(15, 20, 30, 0.08) 25%, rgba(15, 20, 30, 0.62));
+  }
+  .ac-logo {
+    position: absolute;
+    left: 14px;
+    bottom: 10px;
+    z-index: 1;
+    max-width: calc(100% - 28px);
+    max-height: 66px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    object-position: left bottom;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.55));
+    pointer-events: none;
   }
   .ac-cov b {
     position: absolute;

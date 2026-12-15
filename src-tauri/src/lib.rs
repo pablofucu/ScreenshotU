@@ -1102,23 +1102,63 @@ pub(crate) fn is_test_env() -> bool {
             .unwrap_or(false)
 }
 
-/// Desactiva SkiaGraphite en WebView2 (Windows): en Chromium 158+ sobre NVIDIA/4K provoca paradas de >100 ms
-/// y parpadeos con backdrop-filter y composición de capas; Ganesh sigue acelerado por GPU y es estable.
+/// Estabiliza la composición GPU de WebView2 en Windows (especialmente en TV 4K @ 60 Hz sobre NVIDIA):
+/// - `SkiaGraphite`: en Chromium 158+ sobre NVIDIA/4K provoca paradas de >100 ms y parpadeos con backdrop-filter;
+///   GaneshGL sigue acelerado por GPU y es estable.
+/// - `DelegatedCompositing` y `DirectCompositionSoftwareOverlays`: evita promociones/demociones dinámicas de
+///   planos MPO/DComp en capas con backdrop-filter o animaciones, manteniendo DirectComposition activo para
+///   las ventanas transparentes (overlay, menú rápido, miniatura, logros).
+/// - `--disable-lcd-text`: usa suavizado en escala de grises uniforme en todas las capas, eliminando el parpadeo
+///   de subpíxeles ClearType sobre señales HDMI YCbCr 4:2:0 (TV 4K a 60 Hz) y los saltos ClearType ↔ escala de
+///   grises al promover/demover capas GPU.
+/// - `--disable-partial-swap`: presenta el fotograma completo del swapchain DXGI para evitar parpadeos por
+///   rectángulos sucios parciales en bordes de `backdrop-filter` (margen de 144 px a DPR 3) y capas escaladas.
+#[cfg(any(windows, test))]
+fn merge_webview2_args(cur: &str) -> String {
+    const DISABLE_FEATURES: &[&str] = &[
+        "SkiaGraphite",
+        "DelegatedCompositing",
+        "DirectCompositionSoftwareOverlays",
+    ];
+    const EXTRA_FLAGS: &[&str] = &["--disable-lcd-text", "--disable-partial-swap"];
+
+    let mut tokens: Vec<String> = cur.split_whitespace().map(str::to_string).collect();
+
+    if let Some(tok) = tokens.iter_mut().find(|t| t.starts_with("--disable-features=")) {
+        let existing: Vec<&str> = tok["--disable-features=".len()..]
+            .split(',')
+            .filter(|s| !s.is_empty())
+            .collect();
+        let mut merged: Vec<String> = existing.iter().map(|s| (*s).to_string()).collect();
+        for &feat in DISABLE_FEATURES {
+            if !existing.contains(&feat) {
+                merged.push(feat.to_string());
+            }
+        }
+        *tok = format!("--disable-features={}", merged.join(","));
+    } else {
+        tokens.push(format!("--disable-features={}", DISABLE_FEATURES.join(",")));
+    }
+
+    for &flag in EXTRA_FLAGS {
+        let enable_alt = flag.replacen("--disable-", "--enable-", 1);
+        if !tokens.iter().any(|t| t == flag || t == &enable_alt) {
+            tokens.push(flag.to_string());
+        }
+    }
+
+    tokens.join(" ")
+}
+
 #[cfg(windows)]
 fn configure_webview2_args() {
     const KEY: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
-    const FLAG: &str = "--disable-features=SkiaGraphite";
     let cur = std::env::var(KEY).unwrap_or_default();
-    if cur.contains("SkiaGraphite") {
-        return;
+    let next = merge_webview2_args(&cur);
+    if next != cur {
+        // Seguro aquí: se llama al inicio de `run()` antes de crear WebView2 ni hilos propios.
+        std::env::set_var(KEY, next);
     }
-    let next = if cur.trim().is_empty() {
-        FLAG.to_string()
-    } else {
-        format!("{} {}", cur.trim(), FLAG)
-    };
-    // Seguro aquí: se llama al inicio de `run()` antes de crear WebView2 ni hilos propios.
-    std::env::set_var(KEY, next);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1143,10 +1183,13 @@ pub fn run() {
                     // El del menu necesita tambien saber cuando se suelta: mantenerlo fuerza el cierre del juego.
                     if is(&menu) {
                         match event.state() {
-                            ShortcutState::Pressed =>
-                                if !quickmenu::idle_trigger(app) {
+                            ShortcutState::Pressed => {
+                                if crate::client::is_paired(app) && crate::client::moonlight_in_foreground() {
+                                    crate::client::toggle_remote_overlay(app);
+                                } else if !quickmenu::idle_trigger(app) {
                                     quickmenu::trigger_down(app, quickmenu::Src::Key, 0)
-                                },
+                                }
+                            }
                             ShortcutState::Released => quickmenu::trigger_up(app, quickmenu::Src::Key),
                         }
                         return;
@@ -1166,7 +1209,11 @@ pub fn run() {
                         match event.state() {
                             ShortcutState::Pressed => {
                                 if !CAPTURE_HELD.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                                    snap::trigger(app);
+                                    if crate::client::is_paired(app) && crate::client::moonlight_in_foreground() {
+                                        crate::client::trigger_remote_capture(app);
+                                    } else {
+                                        snap::trigger(app);
+                                    }
                                 }
                             }
                             ShortcutState::Released => {
@@ -1326,10 +1373,13 @@ pub fn run() {
                 remote: Mutex::new(None),
                 remote_error: Mutex::new(None),
             });
-            // Servidor para la app movil, si esta activado.
+            let is_client = client::ClientCfg::load(&app.state::<AppState>().config_dir).is_some();
+            // Servidor para la app movil y servicios del host: solo cuando este equipo no esta en modo cliente.
             stream::init(app.handle());
-            remote::forward_events(app.handle());
-            remote::apply(app.handle());
+            if !is_client {
+                remote::forward_events(app.handle());
+                remote::apply(app.handle());
+            }
             install_panic_hook(app.state::<AppState>().config_dir.clone());
             // Si el visor se cerro con el juego en pausa, el juego sigue congelado.
             quickmenu::recover(app.handle());
@@ -1338,7 +1388,7 @@ pub fn run() {
                 eprintln!("{e}");
             }
             // Copia automatica de la base (cada 7 dias, se conservan 5), en segundo plano para no retrasar el arranque.
-            if auto_backup {
+            if auto_backup && !is_client {
                 std::thread::spawn(move || {
                     // Nunca durante una partida: espera a que termine.
                     while quiet::in_game() {
@@ -1351,7 +1401,7 @@ pub fn run() {
             if !is_test_env {
                 client::spawn_sync(app.handle().clone());
             }
-            if !is_test_env {
+            if !is_test_env && !is_client {
                 nintendo::sync::spawn(app.handle().clone());
                 nintendo::album::spawn(app.handle().clone());
             }
@@ -1508,6 +1558,7 @@ pub fn run() {
             remote::set_device_name,
             client::client_info,
             client::client_endpoint,
+            client::client_add_addr,
             client::client_discover,
             client::client_pair_request,
             client::client_pair_wait,
@@ -1526,8 +1577,15 @@ pub fn run() {
             client::client_remove_game,
             client::client_sync,
             client::client_copy_info,
+            client::client_copy_dest_info,
             client::client_copy_game,
             client::client_copy_cancel,
+            client::client_pull_save,
+            client::client_push_save,
+            client::client_local_saves_info,
+            client::client_local_saves_add,
+            client::client_thumb_local,
+            client::client_thumb_mirror,
             magpie_status,
             fg::fg_hardware_info,
             fg::fg_scan_game,
@@ -1647,4 +1705,36 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod webview2_args_tests {
+    use super::merge_webview2_args;
+
+    #[test]
+    fn empty_env_sets_all_stability_flags() {
+        let out = merge_webview2_args("");
+        assert_eq!(
+            out,
+            "--disable-features=SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays --disable-lcd-text --disable-partial-swap"
+        );
+    }
+
+    #[test]
+    fn merges_into_existing_disable_features_without_duplicates() {
+        let out = merge_webview2_args("--disable-features=Foo,SkiaGraphite --foo=bar");
+        assert_eq!(
+            out,
+            "--disable-features=Foo,SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays --foo=bar --disable-lcd-text --disable-partial-swap"
+        );
+        assert_eq!(merge_webview2_args(&out), out);
+    }
+
+    #[test]
+    fn respects_explicit_enable_override() {
+        let out = merge_webview2_args("--enable-lcd-text");
+        assert!(out.contains("--enable-lcd-text"));
+        assert!(!out.contains("--disable-lcd-text"));
+        assert!(out.contains("--disable-partial-swap"));
+    }
 }

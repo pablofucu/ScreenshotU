@@ -390,7 +390,7 @@
     background: var(--glass-chip);
     backdrop-filter: blur(10px);
     box-shadow: inset 0 1px 0 var(--glass-top), 0 0 0 1px var(--line), 0 2px 6px rgba(15, 23, 42, 0.05);
-    transition: all 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
     color: var(--ink-2);
   }
   .tsearch:hover {

@@ -21,7 +21,7 @@ put('Juegos escalados (Magpie)', ['magpieexe', 'magpie']);
 put('Este PC', ['connname', 'connon']);
 put('Dispositivos', ['conndev', 'connrename', 'connrevoke', 'connadd']);
 put('Avanzado', ['connport', 'connaddrs', 'connapp', 'conncreds', 'conncredsclear', 'conncursor']);
-put('Otros PCs', ['pcuse', 'pcmode', 'pcmoon', 'pcwake', 'pcunpair']);
+put('Otros PCs', ['pcuse', 'pcmode', 'pcaddr', 'pcstream', 'pcmoon', 'pcsync', 'pcwake', 'pcunpair']);
 // Biblioteca
 put('Carpeta', ['root', 'rescan']);
 put('Juegos', ['addgame', 'hidden', 'showhidden']);
@@ -64,7 +64,7 @@ const ICONS: Record<string, string> = {
   capsound: 'speaker', cappeek: 'eye', caprumble: 'rumble', caponly: 'camera', magpieexe: 'folder', magpie: 'expand',
   connname: 'pc', connon: 'wifi', conndev: 'tablet', connrename: 'pencil', connrevoke: 'trash', connadd: 'plus',
   connport: 'plug', connaddrs: 'wifi', connapp: 'play', conncreds: 'lock', conncredsclear: 'trash', conncursor: 'cursor',
-  pcuse: 'pc', pcmode: 'link', pcmoon: 'play', pcwake: 'power', pcunpair: 'close',
+  pcuse: 'pc', pcmode: 'wifi', pcaddr: 'plus', pcstream: 'link', pcmoon: 'play', pcsync: 'reload', pcwake: 'power', pcunpair: 'close',
   root: 'folder', rescan: 'reload', addgame: 'plus', hidden: 'eyeOff', showhidden: 'eye',
   savesauto: 'save', ludusavi: 'download', inputmouse: 'mouse', inputkeys: 'key',
   backup: 'shield', backupmedia: 'image', restore: 'history', autobackup: 'clock',
@@ -89,7 +89,7 @@ export const iconOf = (id: string): string => ICONS[id] ?? (id.startsWith('map_'
 const ACTION: Record<string, string> = {
   rescan: 'Escanear', addgame: 'Añadir', backup: 'Crear copia', restore: 'Elegir copia', sgdbnow: 'Buscar', sgdbgame: 'Elegir juego',
   connadd: 'Añadir', connrename: 'Renombrar', connrevoke: 'Quitar', conncredsclear: 'Olvidar', connapp: 'Crear',
-  pcuse: 'Elegir PC', pcwake: 'Encender', pcunpair: 'Desconectar',
+  pcuse: 'Elegir PC', pcmode: 'Reconectar', pcaddr: 'Añadir', pcstream: 'Emparejar', pcsync: 'Sincronizar', pcwake: 'Encender', pcunpair: 'Desconectar',
   ankitest: 'Probar', ankicreate: 'Crear', phrasesreview: 'Repasar',
   ntimport: 'Importar', ntalbumnow: 'Traer', minimize: 'Minimizar', quit: 'Salir', tabdisc: 'Desconectar',
   gmrefresh: 'Actualizar', gmwinmode: 'Abrir', gmwinquiet: 'Abrir',
@@ -99,7 +99,7 @@ const ACTION: Record<string, string> = {
 /** Acciones que cierran, borran o desconectan: van en rojo. */
 const DANGER = new Set(['quit', 'tabdisc', 'pcunpair', 'connrevoke', 'conncredsclear', 'fg_optiremove']);
 /** Filas que solo informan: no tienen nada que abrir. */
-const INFO = new Set(['tabpc', 'tabstate', 'connaddrs', 'pcmode', 'fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter']);
+const INFO = new Set(['tabpc', 'tabstate', 'connaddrs', 'fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter']);
 
 export type Control =
   | { kind: 'switch'; on: boolean; extra: string }
@@ -176,7 +176,7 @@ const PREVIEW: Record<string, PreviewKind> = {
   connapp: 'conn_net', conncreds: 'conn_net', conncredsclear: 'conn_net',
   conndev: 'conn_dev', connrename: 'conn_dev', connrevoke: 'conn_dev',
   connadd: 'conn_pair', conncursor: 'conn_cursor',
-  pcuse: 'conn_dev', pcmode: 'conn_dev', pcmoon: 'conn_dev', pcwake: 'conn_dev', pcunpair: 'conn_dev',
+  pcuse: 'conn_dev', pcmode: 'conn_dev', pcaddr: 'conn_dev', pcstream: 'conn_dev', pcmoon: 'conn_dev', pcsync: 'conn_dev', pcwake: 'conn_dev', pcunpair: 'conn_dev',
   // Biblioteca
   root: 'lib_tree', addgame: 'lib_tree',
   hidden: 'lib_hidden', showhidden: 'lib_hidden',

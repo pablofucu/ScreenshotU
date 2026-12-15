@@ -56,6 +56,8 @@
   import UseOtherPc from './components/UseOtherPc.svelte';
   import AudioMenu from './components/AudioMenu.svelte';
   import ResumePill from './components/ResumePill.svelte';
+  import CopyModal from './components/CopyModal.svelte';
+  import { copying, copyPct, fmtSpeed, openCopyModal } from './lib/clientsync.svelte';
 
   let w = $state(1280);
   let h = $state(720);
@@ -297,7 +299,8 @@
           {:else if app.overlay === 'status'}<StatusBar />
           {:else if app.overlay === 'release'}<ReleasePicker />
           {:else if app.overlay === 'achievements'}<AchievementsModal />
-          {:else if app.overlay === 'search'}<Search />{/if}
+          {:else if app.overlay === 'search'}<Search />
+          {:else if app.overlay === 'copy'}<CopyModal />{/if}
         </div>
       {/key}
     {/if}
@@ -311,6 +314,20 @@
   {#if error}<div class="note pill" style="left:50%;top:330px">No se pudo iniciar: {error}</div>{/if}
   {#if IS_TABLET}<ResumePill />{/if}
   {#if !IS_TABLET}<PairRequest /><UseOtherPc />{/if}
+  {#if !IS_TABLET && copying.id && app.overlay !== 'copy'}
+    <button
+      type="button"
+      class="cpfloat"
+      title="Ver progreso de descarga"
+      onclick={() => openCopyModal(copying.id, copying.name)}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
+      <span class="cpfname">{copying.name}</span>
+      <b>{copyPct()} %</b>
+      {#if fmtSpeed(copying.speedBps)}<small>{fmtSpeed(copying.speedBps)}</small>{/if}
+      <i class="cpfbar" style="width:{copyPct()}%"></i>
+    </button>
+  {/if}
   {#if IS_TABLET && !remoteStatus.online}
     <!-- Tablet: el PC no responde; se enseñan los últimos datos guardados y los cambios esperan para enviarse. -->
     <div class="offpill" role="status" style="position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 16px;border-radius:var(--r-pill);background:rgba(40,46,58,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 24px -10px rgba(0,0,0,.5);color:var(--on);font-size:var(--t-m);font-weight:700;z-index:49;pointer-events:none;white-space:nowrap">Sin conexión{lastSyncLabel() ? ` · datos de ${lastSyncLabel()}` : ''}{remoteStatus.pending ? ` · ${remoteStatus.pending} cambio${remoteStatus.pending === 1 ? '' : 's'} por enviar` : ''}</div>

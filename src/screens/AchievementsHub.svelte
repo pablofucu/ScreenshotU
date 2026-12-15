@@ -578,7 +578,7 @@
   .ah-game {
     --r: var(--r-m);
     --bw: 4px;
-    aspect-ratio: 1 / 1.05;
+    aspect-ratio: 2 / 3;
   }
   .ah-gface {
     position: relative;

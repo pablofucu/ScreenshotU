@@ -104,7 +104,7 @@ export function connRow(id: ConnId): { l: string; v: string; d: string } {
     case 'connname':
       return { l: 'Nombre de este PC', v: i?.name || '…', d: 'Cómo lo ven la tablet y los otros PCs al buscarlo en la red. Pulsa A para cambiarlo con el teclado en pantalla.' };
     case 'connon':
-      return { l: 'Permitir conexiones', v: yn(app.config.remoteEnabled), d: 'Deja que las tablets y los otros PCs de casa vean la biblioteca, las estadísticas y las capturas (solo lectura: nadie puede cambiar ni borrar nada desde fuera). La primera vez Windows puede pedir permiso en el cortafuegos: permite redes privadas.' };
+      return { l: 'Permitir conexiones', v: yn(app.config.remoteEnabled), d: 'Deja que las tablets y los otros PCs emparejados vean y gestionen la biblioteca, las estadísticas, las capturas y el streaming. La primera vez Windows puede pedir permiso en el cortafuegos: permite redes privadas.' };
     case 'conndev': {
       const l = live();
       const d = cur();

@@ -729,6 +729,15 @@
   }
   .tube.is-today {
     box-shadow: inset 0 0 0 2.5px var(--v1), 0 0 18px -4px color-mix(in srgb, var(--v1) 42%, transparent);
+  }
+  .tube.is-today::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 27px;
+    border: 2.5px solid var(--v1);
+    pointer-events: none;
+    will-change: transform, opacity;
     animation: todayPulse 2.4s ease-in-out infinite;
   }
   .tube.is-free {
@@ -861,11 +870,13 @@
   .top-ic.wait :global(svg) {
     opacity: 0.5;
     stroke-dasharray: 3 3;
+    will-change: transform, opacity;
     animation: waitBreath 2.4s ease-in-out infinite;
   }
   .moon-bob {
     display: block;
     transform-origin: 50% 50%;
+    will-change: transform;
     animation: moonBob 3s ease-in-out var(--fdl, 0s) infinite;
     filter: drop-shadow(0 0 4px color-mix(in srgb, var(--am) 45%, transparent));
   }
@@ -879,6 +890,7 @@
     box-shadow: 0 0 6px var(--v1);
     pointer-events: none;
     opacity: 0;
+    will-change: transform, opacity;
     animation: embr var(--ed) ease-out var(--edl) infinite;
   }
   .emb.tip {
@@ -1003,15 +1015,15 @@
     100% { opacity: 0; transform: translate(var(--ex), -52px) scale(0.2); }
   }
   @keyframes todayPulse {
-    0%, 100% { box-shadow: inset 0 0 0 2.5px var(--v1), 0 0 0 0 color-mix(in srgb, var(--v1) 40%, transparent); }
-    50% { box-shadow: inset 0 0 0 2.5px var(--v1), 0 0 0 7px color-mix(in srgb, var(--v1) 0%, transparent); }
+    0% { transform: scale(0.92, 0.96); opacity: 0.5; }
+    50%, 100% { transform: scale(1.06, 1.03); opacity: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .seg,
     .paid-fill,
     .top-ic,
     .dtag,
-    .tube.is-today,
+    .tube.is-today::before,
     .moon-bob,
     .top-ic.wait :global(svg),
     .emb {

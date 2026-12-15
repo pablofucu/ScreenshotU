@@ -316,7 +316,7 @@
   .tinted .bsh h3,.tinted .bsh.lit h3{font:800 25px/1.15 var(--round);padding:2px 1px;color:transparent;
     background:linear-gradient(115deg,var(--f1),var(--f2),var(--f1));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;
     filter:drop-shadow(0 1px 0 rgba(255,255,255,.95)) drop-shadow(0 2px 3px color-mix(in srgb,var(--f2) 35%,transparent))}
-  .tinted .bsh.lit h3{animation:shelfSheen 6s linear infinite}
+  .tinted .bsh.lit h3{background-position:0 0}
   .tinted .bsh.soft h3{background:none;color:var(--ink-2);filter:none;font-size:var(--t-xl)}
   .tinted .tag,.tinted .bsh .m{font:800 var(--t-s) var(--round)}
   .tinted .bsh.soft .tag{background:var(--glass-chip);color:var(--ink-2);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--g1) 55%,transparent)}
