@@ -12367,99 +12367,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "Mejoras de logros: Captura e imágenes",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-11T17:07:19+01:00",
-      "ref": "MDL/Captura e imágenes"
-    },
-    {
-      "text": "Mejoras de logros: Spoilers",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-11T17:10:29+01:00",
-      "ref": "MDL/Spoilers"
-    },
-    {
-      "text": "📺 Parpadeo definitivo en TV 4K: Diagnóstico 4K",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-15T03:12:37+01:00",
-      "ref": "PDE/Diagnóstico 4K"
-    },
-    {
-      "text": "📺 Parpadeo definitivo en TV 4K: Motor WebView2 y GPU",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-15T03:17:19+01:00",
-      "ref": "PDE/Motor WebView2 y GPU"
-    },
-    {
-      "text": "📺 Parpadeo definitivo en TV 4K: Estabilidad visual en 4K",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-15T03:17:20+01:00",
-      "ref": "PDE/Estabilidad visual en 4K"
-    },
-    {
-      "text": "📺 Parpadeo definitivo en TV 4K: Verificación",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-15T03:23:44+01:00",
-      "ref": "PDE/Verificación"
-    },
-    {
-      "text": "📡 Mejoras streaming y multi-PC: Cimientos remotos",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-15T20:25:05+01:00",
-      "ref": "MSY/Cimientos remotos"
-    },
-    {
-      "text": "📡 Mejoras streaming y multi-PC: Red, streaming y copia",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-15T20:29:08+01:00",
-      "ref": "MSY/Red, streaming y copia"
-    },
-    {
-      "text": "📡 Mejoras streaming y multi-PC: Biblioteca rápida y panel cliente",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-15T20:32:02+01:00",
-      "ref": "MSY/Biblioteca rápida y panel cliente"
-    },
-    {
-      "text": "🚀 Ola 3 multi-PC y descargas: Protocolo y servidor",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-15T20:43:13+01:00",
-      "ref": "OMP/Protocolo y servidor"
-    },
-    {
-      "text": "🚀 Ola 3 multi-PC y descargas: Cliente PC y espejo",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-15T20:45:50+01:00",
-      "ref": "OMP/Cliente PC y espejo"
-    },
-    {
-      "text": "🚀 Ola 3 multi-PC y descargas: Interfaz de descargas y partidas",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-15T20:48:59+01:00",
-      "ref": "OMP/Interfaz de descargas y partidas"
-    },
-    {
-      "text": "🚀 Ola 3 multi-PC y descargas: Verificación y versión",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-15T20:51:20+01:00",
-      "ref": "OMP/Verificación y versión"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -13402,6 +13310,106 @@
       ],
       "sha": "017214be0ed97396917111e36b6e1b0c3edbe70d",
       "tag": "v2.21.0"
+    },
+    {
+      "version": "2.22.0",
+      "at": "2026-12-15T20:51:44+01:00",
+      "by": "agy",
+      "news": [
+        {
+          "text": "Mejoras de logros: Captura e imágenes",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-11T17:07:19+01:00",
+          "ref": "MDL/Captura e imágenes"
+        },
+        {
+          "text": "Mejoras de logros: Spoilers",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-11T17:10:29+01:00",
+          "ref": "MDL/Spoilers"
+        },
+        {
+          "text": "📺 Parpadeo definitivo en TV 4K: Diagnóstico 4K",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-15T03:12:37+01:00",
+          "ref": "PDE/Diagnóstico 4K"
+        },
+        {
+          "text": "📺 Parpadeo definitivo en TV 4K: Motor WebView2 y GPU",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-15T03:17:19+01:00",
+          "ref": "PDE/Motor WebView2 y GPU"
+        },
+        {
+          "text": "📺 Parpadeo definitivo en TV 4K: Estabilidad visual en 4K",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-15T03:17:20+01:00",
+          "ref": "PDE/Estabilidad visual en 4K"
+        },
+        {
+          "text": "📺 Parpadeo definitivo en TV 4K: Verificación",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-15T03:23:44+01:00",
+          "ref": "PDE/Verificación"
+        },
+        {
+          "text": "📡 Mejoras streaming y multi-PC: Cimientos remotos",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-15T20:25:05+01:00",
+          "ref": "MSY/Cimientos remotos"
+        },
+        {
+          "text": "📡 Mejoras streaming y multi-PC: Red, streaming y copia",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-15T20:29:08+01:00",
+          "ref": "MSY/Red, streaming y copia"
+        },
+        {
+          "text": "📡 Mejoras streaming y multi-PC: Biblioteca rápida y panel cliente",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-15T20:32:02+01:00",
+          "ref": "MSY/Biblioteca rápida y panel cliente"
+        },
+        {
+          "text": "🚀 Ola 3 multi-PC y descargas: Protocolo y servidor",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-15T20:43:13+01:00",
+          "ref": "OMP/Protocolo y servidor"
+        },
+        {
+          "text": "🚀 Ola 3 multi-PC y descargas: Cliente PC y espejo",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-15T20:45:50+01:00",
+          "ref": "OMP/Cliente PC y espejo"
+        },
+        {
+          "text": "🚀 Ola 3 multi-PC y descargas: Interfaz de descargas y partidas",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-15T20:48:59+01:00",
+          "ref": "OMP/Interfaz de descargas y partidas"
+        },
+        {
+          "text": "🚀 Ola 3 multi-PC y descargas: Verificación y versión",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-15T20:51:20+01:00",
+          "ref": "OMP/Verificación y versión"
+        }
+      ],
+      "sha": "ff05be2ae3ac80d4a45310f31bf06f6758af6a10",
+      "tag": "v2.22.0"
     }
   ]
 }
