@@ -12184,7 +12184,7 @@
     }
   ],
   "next_ask": 34,
-  "next_tweak": 21,
+  "next_tweak": 22,
   "tweaks": [
     {
       "id": "R-1",
@@ -12364,6 +12364,15 @@
       "at": "2026-12-11T14:43:24+01:00",
       "commits": [
         "5657de37234c7204eec64cc08900b334f897398a"
+      ]
+    },
+    {
+      "id": "R-21",
+      "title": "Corregido el parpadeo y la desaparición de iconos/textos en TV 4K reduciendo las capas GPU, pasando las manchas de fondo a canvas y simplificando los flags de WebView2",
+      "by": "antigravity",
+      "at": "2026-12-16T02:18:45+01:00",
+      "commits": [
+        "2ad245de369fef2f467ea110704a51fe15775a7e"
       ]
     }
   ],
@@ -13410,6 +13419,21 @@
       ],
       "sha": "ff05be2ae3ac80d4a45310f31bf06f6758af6a10",
       "tag": "v2.22.0"
+    },
+    {
+      "version": "2.22.1",
+      "at": "2026-12-16T02:18:46+01:00",
+      "by": "antigravity",
+      "news": [
+        {
+          "text": "Corregido el parpadeo y la desaparición de iconos, textos e imágenes en TV 4K reduciendo las capas GPU y simplificando la composición de WebView2",
+          "kind": "arreglo",
+          "by": "antigravity",
+          "at": "2026-12-16T02:18:46+01:00"
+        }
+      ],
+      "sha": "2ad245de369fef2f467ea110704a51fe15775a7e",
+      "tag": "v2.22.1"
     }
   ]
 }
