@@ -616,7 +616,6 @@
     z-index: 1;
     display: grid;
     grid-template-columns: repeat(var(--n), 1fr);
-    transform: translateZ(0);
   }
   .gs-tslide {
     position: absolute;
@@ -627,7 +626,6 @@
     border-radius: var(--r-s);
     background: var(--gf);
     box-shadow: inset 0 1px 0 var(--hl-ring), var(--sh-1);
-    will-change: transform;
     transform: translateX(calc(var(--ti) * 100%));
     transition: transform var(--d-2) var(--e-bounce);
     pointer-events: none;
@@ -706,7 +704,6 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    transform: translateZ(0);
   }
   .gs-rslide {
     position: absolute;
@@ -719,7 +716,6 @@
     box-shadow: inset 0 1.5px 0 var(--hl-ring), var(--ring);
     pointer-events: none;
     z-index: 0;
-    will-change: transform;
     transition: transform var(--d-2) var(--e-bounce), background var(--d-1) var(--e-soft);
   }
   .gs-rslide.danger {
@@ -942,7 +938,6 @@
   }
   .gs-fg-track {
     position: relative;
-    will-change: transform;
     transition: transform var(--d-2) var(--e-soft);
   }
   .gs-row.dis {

@@ -5,7 +5,8 @@
   import { learnKeydown } from './lib/learn.svelte';
   import { boot, onKeyDown, onScreenClick, onScreenDblClick, onScreenMove, startGamepad, startMouse, hideToast, cmd, intro, calm } from './lib/controller.svelte';
   import { buildBackground } from './lib/bg';
-  import { bl, lerpH, rbGrad, variablesCSS } from './lib/atmos';
+  import { bl, rbGrad, variablesCSS } from './lib/atmos';
+  import BgBlobs from './components/BgBlobs.svelte';
   import { parallaxFor } from './lib/juice';
   import { LEAVE_MS, cancelAnims, fadeOut, hold, leave, menuIn, menuOut, motionOn } from './lib/motion';
   import { IS_TABLET } from './lib/backend';
@@ -78,12 +79,12 @@
 
   let atmosKey = -1;
 
-  // Los acentos de la interfaz (--g1..--on) se aplican una vez en #stage y las hojas que cambian de color usan
-  // transición CSS; las manchas del fondo (.bg-blobs) cruzan opacidad entre dos búferes en GPU sin rAF ni repintados 4K.
+  // Atmósfera de interfaz (tokens --acc/--f1/etc.) y manchas de fondo en un único <canvas> (BgBlobs):
+  // evita 18 capas DOM animadas + doble búfer dentro de scale(4) que disparaban el límite de capas GPU en 4K.
   let atmosCss = $state('');
   let ghostCss = $state('');
-  let blobBufs = $state<[string, string]>(['', '']);
-  let blobActive = $state<0 | 1>(0);
+  let blobH1 = $state(200);
+  let blobH2 = $state(225);
   let blobDur = $state(700);
   let lastBgKey = '';
   function applyUiAtmos(h1: number, h2: number) {
@@ -92,10 +93,6 @@
       .filter(([k]) => k !== '--b1' && k !== '--b2' && k !== '--b3')
       .map(([k, v]) => `${k}:${v}`)
       .join(';');
-  }
-  function blobVars(h1: number, h2: number) {
-    const mid = lerpH(h1, h2, 0.5);
-    return `--b1:${bl(h1)};--b2:${bl(h2)};--b3:${bl(mid)}`;
   }
   function ghostVars(h1: number, h2: number) {
     return `--bg1:${bl(h1)};--bg2:${bl(h2)}`;
@@ -108,12 +105,12 @@
     const jump = key !== atmosKey;
     atmosKey = key;
     const bgKey = `${target.h1.toFixed(1)},${target.h2.toFixed(1)}`;
-    const bv = blobVars(target.h1, target.h2);
     if (!lastBgKey) {
       lastBgKey = bgKey;
       ghostCss = ghostVars(target.h1, target.h2);
-      blobBufs = [bv, bv];
-      blobActive = 0;
+      blobDur = 0;
+      blobH1 = target.h1;
+      blobH2 = target.h2;
       return;
     }
     if (jump) ghostCss = ghostVars(target.h1, target.h2);
@@ -121,15 +118,9 @@
     lastBgKey = bgKey;
     const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const behindOverlay = untrack(() => !!(app.overlay || app.audioMenu || app.osk.open));
-    if (reduced || IS_TABLET || behindOverlay) {
-      blobDur = 0;
-      blobBufs = [bv, bv];
-      return;
-    }
-    blobDur = jump ? 240 : 700;
-    const nxt: 0 | 1 = untrack(() => (blobActive === 0 ? 1 : 0));
-    blobBufs[nxt] = bv;
-    blobActive = nxt;
+    blobDur = reduced || IS_TABLET || behindOverlay ? 0 : (jump ? 240 : 700);
+    blobH1 = target.h1;
+    blobH2 = target.h2;
   });
   // Va después del efecto anterior: un cambio de pantalla sin cambio de color no cuenta para el siguiente.
   $effect(() => { atmosKey = app.animKey; });
@@ -160,8 +151,9 @@
     const init = app.atmosTarget;
     applyUiAtmos(init.h1, init.h2);
     ghostCss = ghostVars(init.h1, init.h2);
-    const bv0 = blobVars(init.h1, init.h2);
-    blobBufs = [bv0, bv0];
+    blobDur = 0;
+    blobH1 = init.h1;
+    blobH2 = init.h2;
     lastBgKey = `${init.h1.toFixed(1)},${init.h2.toFixed(1)}`;
     const tagNode = (el: HTMLElement) => {
       if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
@@ -252,10 +244,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : 'acercar'} style="{stageTransform}{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
   <div class="bg" style={ghostCss}>
-    <div class="bg-blobs-host" style="--bdur:{blobDur}ms">
-      <div class="bg-blobs" class:on={blobActive === 0} style={blobBufs[0]}>{@html bg.blobs}</div>
-      <div class="bg-blobs" class:on={blobActive === 1} style={blobBufs[1]}>{@html bg.blobs}</div>
-    </div>
+    <BgBlobs h1={blobH1} h2={blobH2} dur={blobDur} dark={app.config.theme === 'dark'} paused={!!(app.overlay || app.audioMenu || app.osk.open)} />
     <div class="bg-layer bg-ghosts" style="transform:translate3d({bgPar.gx}px,{bgPar.gy}px,0)">{@html bg.ghosts}</div>
     <div class="bg-layer bg-bokeh" style="transform:translate3d({bgPar.bx}px,{bgPar.by}px,0)">{@html bg.bokeh}</div>
   </div>

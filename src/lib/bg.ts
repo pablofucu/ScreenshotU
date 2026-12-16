@@ -1,5 +1,27 @@
 import { rng } from './rng';
 
+export interface BlobSpec {
+  x: number;
+  y: number;
+  size: number;
+  colorIdx: 0 | 1 | 2;
+  delay: number;
+}
+
+/** Especificación determinista (semilla 42) de las 9 manchas del fondo a 1/4 de resolución (320×180). */
+export function blobSpecs(): BlobSpec[] {
+  const r = rng(42);
+  const out: BlobSpec[] = [];
+  for (let i = 0; i < 9; i++) {
+    const size = (180 + r() * 260) / 4;
+    const x = (r() * 1180 - 100) / 4;
+    const y = (r() * 640 - 100) / 4;
+    const delay = r() * 20;
+    out.push({ x, y, size, colorIdx: (i % 3) as 0 | 1 | 2, delay });
+  }
+  return out;
+}
+
 /** Fondo del mockup: manchas, iconos fantasma y bokeh en capas con semilla fija (42). */
 export function buildBackground(): { blobs: string; ghosts: string; bokeh: string } {
   const r = rng(42);

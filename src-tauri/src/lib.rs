@@ -1102,25 +1102,17 @@ pub(crate) fn is_test_env() -> bool {
             .unwrap_or(false)
 }
 
-/// Estabiliza la composición GPU de WebView2 en Windows (especialmente en TV 4K @ 60 Hz sobre NVIDIA):
-/// - `SkiaGraphite`: en Chromium 158+ sobre NVIDIA/4K provoca paradas de >100 ms y parpadeos con backdrop-filter;
-///   GaneshGL sigue acelerado por GPU y es estable.
-/// - `DelegatedCompositing` y `DirectCompositionSoftwareOverlays`: evita promociones/demociones dinámicas de
-///   planos MPO/DComp en capas con backdrop-filter o animaciones, manteniendo DirectComposition activo para
-///   las ventanas transparentes (overlay, menú rápido, miniatura, logros).
+/// Estabiliza el renderizado GPU de WebView2 en Windows (especialmente en TV 4K @ 60 Hz sobre NVIDIA):
+/// - `SkiaGraphite`: en Chromium 158+ sobre NVIDIA/4K provoca paradas, ~310 MB más de VRAM y parpadeos con
+///   backdrop-filter; GaneshGL sigue acelerado por GPU y es estable.
 /// - `--disable-lcd-text`: usa suavizado en escala de grises uniforme en todas las capas, eliminando el parpadeo
 ///   de subpíxeles ClearType sobre señales HDMI YCbCr 4:2:0 (TV 4K a 60 Hz) y los saltos ClearType ↔ escala de
 ///   grises al promover/demover capas GPU.
-/// - `--disable-partial-swap`: presenta el fotograma completo del swapchain DXGI para evitar parpadeos por
-///   rectángulos sucios parciales en bordes de `backdrop-filter` (margen de 144 px a DPR 3) y capas escaladas.
+/// Se mantienen DirectComposition y partial-swap nativos de WebView2 (desactivarlos empeora la gestión de tiles).
 #[cfg(any(windows, test))]
 fn merge_webview2_args(cur: &str) -> String {
-    const DISABLE_FEATURES: &[&str] = &[
-        "SkiaGraphite",
-        "DelegatedCompositing",
-        "DirectCompositionSoftwareOverlays",
-    ];
-    const EXTRA_FLAGS: &[&str] = &["--disable-lcd-text", "--disable-partial-swap"];
+    const DISABLE_FEATURES: &[&str] = &["SkiaGraphite"];
+    const EXTRA_FLAGS: &[&str] = &["--disable-lcd-text"];
 
     let mut tokens: Vec<String> = cur.split_whitespace().map(str::to_string).collect();
 
@@ -1714,10 +1706,7 @@ mod webview2_args_tests {
     #[test]
     fn empty_env_sets_all_stability_flags() {
         let out = merge_webview2_args("");
-        assert_eq!(
-            out,
-            "--disable-features=SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays --disable-lcd-text --disable-partial-swap"
-        );
+        assert_eq!(out, "--disable-features=SkiaGraphite --disable-lcd-text");
     }
 
     #[test]
@@ -1725,7 +1714,7 @@ mod webview2_args_tests {
         let out = merge_webview2_args("--disable-features=Foo,SkiaGraphite --foo=bar");
         assert_eq!(
             out,
-            "--disable-features=Foo,SkiaGraphite,DelegatedCompositing,DirectCompositionSoftwareOverlays --foo=bar --disable-lcd-text --disable-partial-swap"
+            "--disable-features=Foo,SkiaGraphite --foo=bar --disable-lcd-text"
         );
         assert_eq!(merge_webview2_args(&out), out);
     }
@@ -1735,6 +1724,6 @@ mod webview2_args_tests {
         let out = merge_webview2_args("--enable-lcd-text");
         assert!(out.contains("--enable-lcd-text"));
         assert!(!out.contains("--disable-lcd-text"));
-        assert!(out.contains("--disable-partial-swap"));
+        assert!(out.contains("SkiaGraphite"));
     }
 }

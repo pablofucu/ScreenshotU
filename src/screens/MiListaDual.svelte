@@ -228,7 +228,6 @@
     aspect-ratio: 2 / 3;
     box-sizing: border-box;
     border-radius: var(--r-s);
-    will-change: transform;
     transition: transform 0.15s;
   }
   .it.f .cv { transform: scale(1.03); }

@@ -131,7 +131,7 @@
   .k{font-size:var(--t-xs);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cn{display:flex;align-items:flex-end;gap:var(--s-1);margin:2px 0 var(--s-2)}
   .flm{width:26px;height:32px;margin:0 2px 6px 0;stroke:var(--c);fill:color-mix(in srgb,var(--c) 16%,transparent);transform-origin:50% 90%;
-    will-change:transform;transform:translateZ(0);animation:rflick 1.6s ease-in-out infinite;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--c) 55%,transparent))}
+    animation:rflick 1.6s ease-in-out infinite;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--c) 55%,transparent))}
   .nw{display:inline-block;height:48px;overflow:hidden;vertical-align:bottom}
   .rnum{display:block;font-size:48px;font-weight:800;line-height:48px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
     background:linear-gradient(120deg,var(--ci),color-mix(in srgb,var(--ci) 72%,var(--c2)));-webkit-background-clip:text;background-clip:text;color:transparent}

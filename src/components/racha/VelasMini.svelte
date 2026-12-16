@@ -131,7 +131,7 @@
   .mtb{position:relative;width:20px;height:78px;border-radius:7px;background:color-mix(in srgb,var(--ink-3) 14%,transparent);
     overflow:visible;box-shadow:inset 0 0 0 1px var(--line)}
   .col.td .mtb{box-shadow:inset 0 0 0 2px var(--c)}
-  .col.td .mtb::after{content:'';position:absolute;inset:-4px;border-radius:11px;border:2px solid var(--c);pointer-events:none;will-change:transform,opacity;animation:vpulse 2.2s ease-in-out infinite}
+  .col.td .mtb::after{content:'';position:absolute;inset:-4px;border-radius:11px;border:2px solid var(--c);pointer-events:none;animation:vpulse 2.2s ease-in-out infinite}
   .mtb.met{box-shadow:inset 0 0 0 1px var(--line),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .col.td .mtb.met{box-shadow:inset 0 0 0 2px var(--c),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .mtb-well{position:absolute;inset:2px;border-radius:5px;overflow:hidden}
@@ -148,10 +148,10 @@
   .top-ic{position:absolute;left:50%;z-index:5;pointer-events:none;transform:translateX(-50%);transform-origin:50% 100%}
   .top-ic svg{display:block;overflow:visible}
   .cnd svg{stroke:var(--c);fill:color-mix(in srgb,var(--c) 18%,transparent);transform-origin:50% 95%;
-    animation:vflick var(--fd,1.4s) ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 65%,transparent))}
+    animation:vflick var(--fd,1.4s) ease-in-out var(--fdl,0s) infinite;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 65%,transparent))}
   .top-ic.moon svg{stroke:var(--am);fill:color-mix(in srgb,var(--am) 28%,var(--tint-base));
-    animation:vbob 3s ease-in-out var(--fdl,0s) infinite;will-change:transform;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--am) 55%,transparent))}
-  .top-ic.wait svg{stroke:var(--c);fill:none;opacity:.55;stroke-dasharray:3 3;will-change:transform,opacity;transform:translateZ(0);animation:vbreath 2.4s ease-in-out infinite}
+    animation:vbob 3s ease-in-out var(--fdl,0s) infinite;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--am) 55%,transparent))}
+  .top-ic.wait svg{stroke:var(--c);fill:none;opacity:.55;stroke-dasharray:3 3;animation:vbreath 2.4s ease-in-out infinite}
   .top-ic.on{animation:vign .42s cubic-bezier(.34,1.32,.64,1) var(--ig,0s) both}
   @keyframes vgrow{from{transform:scaleY(0)}}
   @keyframes vign{0%{opacity:0;transform:translateX(-50%) scale(0)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
