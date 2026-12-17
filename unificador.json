@@ -13248,50 +13248,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "🏆 Tarjeta de logros en ficha: Propuestas",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-16T04:50:27+01:00",
-      "ref": "TDL/Propuestas"
-    },
-    {
-      "text": "🎮 Motor de mandos DualSense y Nexus: Motor y drivers",
-      "kind": "fase",
-      "by": "agy",
-      "at": "2026-12-16T20:18:22+01:00",
-      "ref": "MDM/Motor y drivers"
-    },
-    {
-      "text": "🎮 Motor de mandos DualSense y Nexus: DualSense, luz y sensaciones",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-16T20:42:12+01:00",
-      "ref": "MDM/DualSense, luz y sensaciones"
-    },
-    {
-      "text": "🎮 Motor de mandos DualSense y Nexus: Editor completo y Nintendo",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-16T20:58:49+01:00",
-      "ref": "MDM/Editor completo y Nintendo"
-    },
-    {
-      "text": "🎮 Pulido y pruebas de mandos: Navegación y base",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-17T00:11:57+01:00",
-      "ref": "PYP/Navegación y base"
-    },
-    {
-      "text": "🎮 Pulido y pruebas de mandos: Luz y sensaciones",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-17T02:14:22+01:00",
-      "ref": "PYP/Luz y sensaciones"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -14349,6 +14306,57 @@
       ],
       "sha": "2ad245de369fef2f467ea110704a51fe15775a7e",
       "tag": "v2.22.1"
+    },
+    {
+      "version": "2.23.0",
+      "at": "2026-12-17T02:46:06+01:00",
+      "by": "ia",
+      "news": [
+        {
+          "text": "🏆 Tarjeta de logros en ficha: Propuestas",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-16T04:50:27+01:00",
+          "ref": "TDL/Propuestas"
+        },
+        {
+          "text": "🎮 Motor de mandos DualSense y Nexus: Motor y drivers",
+          "kind": "fase",
+          "by": "agy",
+          "at": "2026-12-16T20:18:22+01:00",
+          "ref": "MDM/Motor y drivers"
+        },
+        {
+          "text": "🎮 Motor de mandos DualSense y Nexus: DualSense, luz y sensaciones",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-16T20:42:12+01:00",
+          "ref": "MDM/DualSense, luz y sensaciones"
+        },
+        {
+          "text": "🎮 Motor de mandos DualSense y Nexus: Editor completo y Nintendo",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-16T20:58:49+01:00",
+          "ref": "MDM/Editor completo y Nintendo"
+        },
+        {
+          "text": "🎮 Pulido y pruebas de mandos: Navegación y base",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-17T00:11:57+01:00",
+          "ref": "PYP/Navegación y base"
+        },
+        {
+          "text": "🎮 Pulido y pruebas de mandos: Luz y sensaciones",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-17T02:14:22+01:00",
+          "ref": "PYP/Luz y sensaciones"
+        }
+      ],
+      "sha": "bec37bd96f755ae86e00efddaa1264c053bb152e",
+      "tag": "v2.23.0"
     }
   ],
   "next_idea": 2,
