@@ -1092,7 +1092,7 @@ export async function checkNexusResumeOnBoot() {
     const pending = await nexusHasPendingCheckpoint();
     if (!pending) return;
     if (app.overlay !== 'settings') openSettings();
-    const idx = settingSections().findIndex((s) => s.name === 'Motor de mandos');
+    const idx = settingSections().findIndex((s) => s.name === 'Mandos');
     if (idx >= 0) setSection(idx);
     openNexusWizard(true);
   } catch {
@@ -1215,7 +1215,7 @@ export function padGameRows(): PadGameRow[] {
       help: 'Escanea binarios locales (libScePad/SDL/DSX), consulta PCGamingWiki cacheado y aplica el perfil por categoría (Ratón en Novelas, Giroscopio en Switch, DualSense en PC).',
     },
   ];
-  if (info.mode === 'native' || info.effectiveMode === 'native') {
+  if (info.mode === 'native') {
     rows.push({
       id: 'bt_policy',
       l: 'En Bluetooth (modo nativo)',
@@ -1289,7 +1289,7 @@ export async function padGameAct(t: Title | undefined, id: PadGameRowId, dir: nu
   }
   if (id === 'open_wizard') {
     openSettings();
-    const idx = settingSections().findIndex((s) => s.name === 'Motor de mandos');
+    const idx = settingSections().findIndex((s) => s.name === 'Mandos');
     if (idx >= 0) setSection(idx);
     openNexusWizard(false);
   }

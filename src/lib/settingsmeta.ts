@@ -5,61 +5,99 @@
  * que tienen menos filas, se quedan con los títulos que les tocan sin listas aparte. */
 const GROUP: Record<string, string> = {};
 const put = (g: string, ids: string[]) => { for (const id of ids) GROUP[id] = g; };
-// General
-put('Interfaz', ['sound', 'fullscreen', 'monitor', 'oncursor']);
-put('Audio', ['audioout', 'audiocombo', 'audiohotkey']);
-// Apariencia
-put('Aspecto', ['theme']);
-put('Pantallas', ['view', 'shotsview', 'shotsorder', 'collstyle']);
+// 1.1 General y apariencia
+put('Aspecto', ['theme', 'sub_vistas', 'sub_sgdb']);
+put('Pantalla', ['fullscreen', 'monitor', 'oncursor']);
+put('Audio e interfaz', ['sound', 'sub_audio', 'audioout']);
+// Submenú: Vistas y galerías
+put('Vistas y galerías', ['view', 'collstyle', 'shotsview', 'shotsorder']);
+// Submenú: Grafismos (SteamGridDB)
 put('Grafismos · SteamGridDB', ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame']);
-// Mando
-put('Atajo de captura', ['combo', 'mouse', 'hotkey']);
-put('Menú sobre el juego', ['qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause']);
-put('Al capturar', ['capsound', 'cappeek', 'caprumble', 'caponly']);
-put('Juegos escalados (Magpie)', ['magpieexe', 'magpie']);
-// Conexiones
-put('Este PC', ['connname', 'connon']);
-put('Dispositivos', ['conndev', 'connrename', 'connrevoke', 'connadd']);
-put('Avanzado', ['connport', 'connaddrs', 'connapp', 'conncreds', 'conncredsclear', 'conncursor']);
-put('Otros PCs', ['pcuse', 'pcmode', 'pcaddr', 'pcstream', 'pcmoon', 'pcsync', 'pcwake', 'pcunpair']);
-// Biblioteca
-put('Carpeta', ['root', 'rescan']);
-put('Juegos', ['addgame', 'hidden', 'showhidden']);
-put('Partidas', ['savesauto', 'ludusavi']);
-put('Estadísticas', ['inputmouse', 'inputkeys']);
-put('Copia de seguridad', ['backup', 'backupmedia', 'restore', 'autobackup']);
-put('Metas diarias', ['goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
-put('Traducción · DeepSeek', ['dskey', 'dsmodel']);
-put('Anki', ['ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle']);
-put('Campos de la nota de Anki', ['map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio']);
-put('Lectura', ['rechotkey', 'phrasesreview']);
-// Mi lista
-put('Juegos parados', ['liststalled', 'liststalleddays', 'liststalledact']);
+// Submenú: Audio del sistema
+put('Audio del sistema', ['audiocombo', 'audiohotkey']);
+
+// 1.2 Biblioteca y actividad
+put('Biblioteca', ['root', 'rescan', 'addgame', 'hidden', 'showhidden']);
+put('Actividad y seguimiento', ['sub_milista', 'sub_goals', 'sub_input']);
+put('Partidas y copias de seguridad', ['sub_saves', 'sub_backup']);
+// Submenú: Mi lista
 put('Jugando', ['listautoplay']);
-// Nintendo
-put('Tiempo de juego', ['ntaccount', 'ntmin', 'ntimport']);
-put('Álbum de capturas', ['ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow']);
-// Acerca de
-put('Aplicación', ['update', 'bgtray', 'bgstart', 'minimize', 'quit']);
-put('PC conectado', ['tabpc', 'tabstate', 'tabdisc']);
-// Modo partida
-put('Modo partida', ['gmenabled', 'gmwallpaper', 'gmboost', 'gmrelaunch']);
-put('Windows', ['gmwinmode', 'gmwinquiet']);
-put('Programas abiertos', ['gmrefresh']);
-// Frame Generation
-put('Hardware y pantalla', ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter']);
+put('Juegos parados', ['liststalled', 'liststalleddays', 'liststalledact']);
+// Submenú: Metas diarias
+put('Metas diarias', ['goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+// Submenú: Estadísticas de entrada
+put('Estadísticas de entrada', ['inputmouse', 'inputkeys']);
+// Submenú: Partidas guardadas (Ludusavi)
+put('Partidas guardadas', ['savesauto', 'ludusavi']);
+// Submenú: Copias de seguridad del visor
+put('Copias de seguridad', ['autobackup', 'backupmedia', 'backup', 'restore']);
+
+// 1.3 Capturas y menú rápido
+put('Menú rápido', ['sub_qm_shortcuts', 'qmpause', 'qmhold']);
+put('Capturas de pantalla', ['sub_cap_shortcuts', 'caponly', 'cappeek', 'capsound', 'caprumble']);
+// Submenús de atajos
+put('Atajos de apertura', ['qmpad', 'qmkey', 'qmmouse']);
+put('Atajos de captura', ['combo', 'hotkey', 'mouse']);
+
+// 1.4 Mandos
+put('Motor Nexus', ['nx_engine', 'nx_panel', 'nx_default_mode']);
+put('Personalización y accesorios', ['sub_nx_light', 'sub_nx_profiles', 'nx_nintendo']);
+put('Compatibilidad y red', ['sub_nx_hidhide', 'nx_network']);
+put('Instalación y mantenimiento', ['nx_wizard', 'sub_nx_diag']);
+// Submenús de Mandos
+put('Luz y sensaciones', ['nx_sensations', 'nx_lightbar', 'nx_lightbar_flash']);
+put('Perfiles y controles avanzados', ['nx_editor', 'nx_swipe_profiles', 'nx_osk_global']);
+put('Ocultación y Steam Input', ['nx_hidhide', 'nx_reclaim_auto', 'nx_reclaim_now', 'nx_pad_bridge']);
+put('Diagnóstico y reparación', ['nx_diagnostics', 'nx_selftest', 'nx_restart', 'nx_repair', 'nx_log']);
+
+// 1.5 Rendimiento e imagen
+put('Optimización en partida', ['gmenabled', 'sub_gm_config']);
+put('Fluidez y escalado', ['sub_fg', 'sub_magpie']);
+// Submenús de Modo partida
+put('Al iniciar un juego', ['gmboost', 'gmwallpaper', 'gmrelaunch', 'sub_gm_apps']);
+put('Ajustes de Windows', ['gmwinmode', 'gmwinquiet']);
+put('Programas en segundo plano', ['gmrefresh']);
+// Submenús de Frame Generation
+put('Motores', ['sub_fg_ls', 'sub_fg_opti']);
+put('Hardware y diagnóstico', ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_refresh']);
 put('Lossless Scaling', ['fg_lsexe', 'fg_lstask', 'fg_lsrestore']);
 put('OptiScaler', ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove']);
-put('Diagnóstico', ['fg_refresh']);
-// Motor de mandos
-put('Tus mandos', ['nx_panel', 'nx_engine', 'nx_wizard']);
-put('Luz y sensaciones', ['nx_lightbar', 'nx_lightbar_flash', 'nx_sensations', 'nx_editor', 'nx_nintendo', 'nx_swipe_profiles', 'nx_osk_global']);
-put('Modo y convivencia', ['nx_default_mode', 'nx_pad_bridge']);
-put('Ocultación y Steam Input', ['nx_hidhide', 'nx_reclaim_auto', 'nx_reclaim_now']);
-put('Red y diagnóstico', ['nx_network', 'nx_diagnostics']);
-put('Mantenimiento', ['nx_restart', 'nx_selftest', 'nx_repair', 'nx_log']);
+// Submenú: Escalado con Magpie
+put('Escalado con Magpie', ['magpieexe', 'magpie']);
 
-export const groupOf = (id: string): string => GROUP[id] ?? (id.startsWith('gmapp:') ? 'Programas abiertos' : '');
+// 1.6 Lectura e idioma
+put('Estudio y repaso', ['phrasesreview', 'rechotkey']);
+put('Traducción y tarjetas', ['sub_deepseek', 'sub_anki']);
+// Submenús de Lectura
+put('Traducción · DeepSeek', ['dskey', 'dsmodel']);
+put('Conexión y programa', ['ankitest', 'ankiurl', 'ankiauto', 'ankiexe']);
+put('Mazo y plantilla', ['ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'sub_anki_map']);
+put('Asignación de campos', ['map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio']);
+
+// 1.7 Conexiones y cuentas
+put('Red local y dispositivos', ['connon', 'connname', 'sub_conn_devs', 'sub_conn_net']);
+put('Streaming (Apollo y Moonlight)', ['sub_conn_apollo']);
+put('Otros equipos', ['pcuse']);
+put('Cuentas externas', ['sub_nintendo']);
+// Submenús de Conexiones (PC principal)
+put('Dispositivos vinculados', ['connadd', 'conndev', 'connrename', 'connrevoke']);
+put('Red avanzada', ['connport', 'connaddrs']);
+put('Servidor de streaming (Apollo)', ['connapp', 'conncreds', 'conncredsclear', 'conncursor']);
+// Submenú: Nintendo Switch
+put('Tiempo de juego', ['ntaccount', 'ntmin', 'ntimport']);
+put('Álbum de capturas (Switch 2)', ['ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow']);
+// PC cliente
+put('PC principal', ['pcmode', 'pcwake', 'pcsync', 'pcaddr', 'pcunpair']);
+put('Streaming (Moonlight)', ['pcstream', 'pcmoon']);
+// Tablet
+put('PC conectado', ['tabpc', 'tabstate', 'tabdisc']);
+
+// 1.8 Sistema
+put('Actualizaciones', ['update']);
+put('Windows', ['bgtray', 'bgstart']);
+put('Sesión', ['minimize', 'quit']);
+
+export const groupOf = (id: string): string => GROUP[id] ?? (id.startsWith('gmapp:') ? 'Programas en segundo plano' : '');
 
 /** Icono (clave de `SET_ICON` en icons.ts) de cada fila. */
 const ICONS: Record<string, string> = {
@@ -92,6 +130,13 @@ const ICONS: Record<string, string> = {
   nx_engine: 'power', nx_panel: 'pad', nx_wizard: 'pad', nx_lightbar: 'spark', nx_lightbar_flash: 'spark', nx_sensations: 'sliders', nx_editor: 'sliders', nx_nintendo: 'pad', nx_swipe_profiles: 'pad', nx_osk_global: 'note', nx_default_mode: 'pad', nx_pad_bridge: 'link',
   nx_hidhide: 'shield', nx_network: 'wifi', nx_diagnostics: 'checks',
   nx_reclaim_auto: 'reload', nx_reclaim_now: 'reload', nx_restart: 'reload', nx_selftest: 'checks', nx_repair: 'sliders', nx_log: 'note',
+  sub_vistas: 'grid', sub_sgdb: 'image', sub_audio: 'headphones',
+  sub_milista: 'list', sub_goals: 'target', sub_input: 'mouse', sub_saves: 'save', sub_backup: 'shield',
+  sub_qm_shortcuts: 'pad', sub_cap_shortcuts: 'camera',
+  sub_nx_light: 'spark', sub_nx_profiles: 'sliders', sub_nx_hidhide: 'shield', sub_nx_diag: 'checks',
+  sub_gm_config: 'sliders', sub_gm_apps: 'layers', sub_fg: 'fg', sub_fg_ls: 'fg', sub_fg_opti: 'download', sub_magpie: 'expand',
+  sub_deepseek: 'chip', sub_anki: 'cards', sub_anki_map: 'note',
+  sub_conn_devs: 'tablet', sub_conn_net: 'plug', sub_conn_apollo: 'play', sub_nintendo: 'console',
 };
 export const iconOf = (id: string): string => ICONS[id] ?? (id.startsWith('map_') ? 'note' : id.startsWith('gmapp:') ? 'layers' : 'sliders');
 
@@ -218,6 +263,14 @@ const PREVIEW: Record<string, PreviewKind> = {
   update: 'about_upd', minimize: 'about_upd', quit: 'about_upd',
   bgtray: 'about_tray', bgstart: 'about_tray',
   tabpc: 'conn_net', tabstate: 'conn_net', tabdisc: 'conn_net',
+  // Submenús
+  sub_vistas: 'titles', sub_sgdb: 'sgdb', sub_audio: 'audio',
+  sub_milista: 'stalled', sub_goals: 'goal', sub_input: 'lib_input', sub_saves: 'lib_saves', sub_backup: 'lib_backup',
+  sub_qm_shortcuts: 'pad', sub_cap_shortcuts: 'pad',
+  sub_nx_light: 'nx_lightbar', sub_nx_profiles: 'nx_route', sub_nx_hidhide: 'nx_drivers', sub_nx_diag: 'nx_lifecycle',
+  sub_gm_config: 'gm_main', sub_gm_apps: 'gm_app', sub_fg: 'fg_gpu', sub_fg_ls: 'fg_ls', sub_fg_opti: 'fg_opti', sub_magpie: 'magpie',
+  sub_deepseek: 'anki', sub_anki: 'anki', sub_anki_map: 'anki',
+  sub_conn_devs: 'conn_dev', sub_conn_net: 'conn_net', sub_conn_apollo: 'conn_net', sub_nintendo: 'nt_acc',
 };
 export const previewOf = (id: string): PreviewKind => {
   if (id.startsWith('gmapp:')) return 'gm_app';

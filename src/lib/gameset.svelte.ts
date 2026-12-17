@@ -1,6 +1,6 @@
 // «Ajustes del juego»: hoja lateral sobre la ficha con pestañas (Start, Y, clic derecho o Ajustes).
 // Cada fila ejecuta la acción a través de `menuAct`; Magpie, «Mover a otra categoría» y «Quitar» se resuelven aquí.
-import { app, type GameTab, type MenuItem } from './store.svelte';
+import { app, type GameSetState, type GameTab, type MenuItem } from './store.svelte';
 import { IS_TABLET } from './backend';
 import { blip } from './sound';
 import { confirmTwice } from './confirm';
@@ -17,16 +17,14 @@ export { copying };
 export const GAME_TABS: Array<[GameTab, string, string]> = [
   ['fic', 'Ficha', ICON.card],
   ['jug', 'Jugar', ICON.play],
-  ['dat', 'Datos', ICON.import],
-  ['ges', 'Gestión', ICON.sliders],
+  ['dat', 'Datos y gestión', ICON.import],
 ];
 
 /** Texto de ayuda cuando no hay una descripción más concreta de la fila. */
 export const TAB_HELP: Record<GameTab, string> = {
   fic: 'Estado, colecciones, fecha, imágenes y color de esta ficha.',
   jug: 'Opciones al lanzar el juego desde este equipo.',
-  dat: 'Archivos, capturas, partidas y lectura de este juego.',
-  ges: 'Cambiar de categoría o administrar la visibilidad en la biblioteca.',
+  dat: 'Partidas, capturas, lectura y gestión en la biblioteca.',
 };
 
 /** Filas de una pestaña según el tipo de juego y si es PC o tablet. */
@@ -37,7 +35,7 @@ export function gameTabItems(t: Title | undefined, tab: GameTab): MenuItem[] {
   const items: MenuItem[] = [];
   if (tab === 'fic') {
     if (!t.members && t.id) items.push('status', 'addcoll', 'release');
-    items.push('sgdb', 'accent');
+    items.push('sgdb', 'accent', 'reload');
   } else if (tab === 'jug') {
     if (canResume(t.gameId)) items.push('closegame');
     if (t.launchable && !!t.gameId && !t.members && !IS_TABLET && !isClient()) items.push('framegen', 'padmode');
@@ -47,13 +45,11 @@ export function gameTabItems(t: Title | undefined, tab: GameTab): MenuItem[] {
       if ((canCopyHere(t) && !installedHere(t)) || copying.id === t.id) items.push('copyhere');
       if (installedHere(t)) items.push('streamplay', 'syncpull', 'syncpush');
     }
-  } else if (tab === 'dat') {
-    if (t.hasFolder && !IS_TABLET && !isClient()) items.push('folder');
-    if (app.config.root && t.dir && !IS_TABLET && !isClient()) items.push('addshots');
+  } else {
     if (t.gameId && !t.members) items.push('saves');
     if (isNovel) items.push('phrases');
-    items.push('reload');
-  } else {
+    if (t.hasFolder && !IS_TABLET && !isClient()) items.push('folder');
+    if (app.config.root && t.dir && !IS_TABLET && !isClient()) items.push('addshots');
     if (t.gameId && t.removable && !t.members && app.config.platforms.length > 1) items.push('category');
     items.push(t.hidden ? 'unhide' : 'hide');
     if (t.removable) items.push('remove');
@@ -156,16 +152,26 @@ export function gameSetAct(item: MenuItem) {
 /** Otras categorías a las que se puede mover el juego. */
 export const otherPlatforms = () => app.config.platforms.filter((p) => p.id !== app.platform?.id);
 
+const fgSubOf = (list: GameSetState['list']): 'ls' | 'opti' | 'compat' | undefined =>
+  list === 'framegen_ls' ? 'ls' : list === 'framegen_opti' ? 'opti' : list === 'framegen_compat' ? 'compat' : undefined;
+
 export function gameSetListAct(i: number, dir = 0) {
   const g = app.gameSet;
   const t = curTitle();
   if (!t) return;
-  if (g.list === 'framegen') {
-    const rows = fgGameRows();
+  if (g.list === 'framegen' || g.list === 'framegen_ls' || g.list === 'framegen_opti' || g.list === 'framegen_compat') {
+    const sub = fgSubOf(g.list);
+    const rows = fgGameRows(sub);
     const row = rows[i];
     if (!row || row.disabled) return;
+    if (dir === 0 && (row.id === 'sub_fg_ls' || row.id === 'sub_fg_opti' || row.id === 'sub_fg_compat')) {
+      g.list = row.id === 'sub_fg_ls' ? 'framegen_ls' : row.id === 'sub_fg_opti' ? 'framegen_opti' : 'framegen_compat';
+      g.lrow = 0;
+      blip(1320);
+      return;
+    }
     void fgGameAct(t, row.id, dir).then(() => {
-      const nextLen = fgGameRows().length;
+      const nextLen = fgGameRows(sub).length;
       if (g.lrow >= nextLen) g.lrow = Math.max(0, nextLen - 1);
     });
   } else if (g.list === 'padmode') {
@@ -188,22 +194,22 @@ export function gameSetListAct(i: number, dir = 0) {
 export function gameSetCmd(c: string) {
   const g = app.gameSet;
   if (c === 'menu') { closeOverlay(); blip(520); return; }
-  if (g.list === 'framegen') {
-    const rows = fgGameRows();
+  if (g.list === 'framegen' || g.list === 'framegen_ls' || g.list === 'framegen_opti' || g.list === 'framegen_compat') {
+    const sub = fgSubOf(g.list);
+    const rows = fgGameRows(sub);
     const n = rows.length;
     const cur = rows[g.lrow];
+    const back = () => { g.list = sub ? 'framegen' : ''; g.lrow = 0; blip(520); };
     if (c === 'up') { g.lrow = Math.max(0, g.lrow - 1); blip(880); }
     else if (c === 'down') { g.lrow = Math.min(Math.max(0, n - 1), g.lrow + 1); blip(880); }
     else if (c === 'left' || c === 'right') {
       const dir = c === 'left' ? -1 : 1;
       if (cur?.kind === 'cycle') gameSetListAct(g.lrow, dir);
-      else if (cur?.kind === 'toggle') {
-        if ((dir > 0 && !fgGame.advOpen) || (dir < 0 && fgGame.advOpen)) gameSetListAct(g.lrow, 0);
-        else if (dir < 0) { g.list = ''; blip(520); }
-      } else if (c === 'left') { g.list = ''; blip(520); }
+      else if (cur?.kind === 'toggle' && dir > 0) gameSetListAct(g.lrow, 0);
+      else if (c === 'left') back();
     }
     else if (c === 'a') gameSetListAct(g.lrow, 0);
-    else if (c === 'b') { g.list = ''; blip(520); }
+    else if (c === 'b') back();
     return;
   }
   if (g.list === 'padmode') {

@@ -7,24 +7,57 @@ import {
 import { SET_ICON } from '../src/lib/icons.ts';
 
 // Filas de cada sección en el PC principal y en la tablet, en el orden de SETTING_SECTIONS (controller.svelte.ts).
-const READING = ['goalvn', 'goaljvn', 'goalpc', 'goalswitch', 'dskey', 'dsmodel', 'ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle',
-  'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'phrasesreview'];
 const SECTIONS: Record<string, string[]> = {
-  general: ['sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey'],
-  generalTablet: ['sound', 'oncursor', 'audioout'],
-  apariencia: ['theme', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame'],
-  mando: ['combo', 'mouse', 'hotkey', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'capsound', 'cappeek', 'caprumble', 'caponly', 'magpieexe', 'magpie'],
-  mandoTablet: ['capsound', 'cappeek', 'caprumble', 'caponly', 'magpie'],
-  motorMandos: ['nx_engine', 'nx_panel', 'nx_wizard', 'nx_lightbar', 'nx_lightbar_flash', 'nx_sensations', 'nx_editor', 'nx_nintendo', 'nx_swipe_profiles', 'nx_osk_global', 'nx_default_mode', 'nx_pad_bridge', 'nx_hidhide', 'nx_reclaim_auto', 'nx_reclaim_now', 'nx_restart', 'nx_selftest', 'nx_repair', 'nx_log'],
-  framegen: ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_lsexe', 'fg_lstask', 'fg_lsrestore', 'fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove', 'fg_refresh'],
-  conexiones: ['connname', 'connon', 'conndev', 'connrename', 'connrevoke', 'connadd', 'connport', 'connaddrs', 'connapp', 'conncreds', 'conncredsclear', 'conncursor', 'pcuse'],
-  conexionesCliente: ['pcmode', 'pcmoon', 'pcwake', 'pcunpair'],
-  biblioteca: ['root', 'rescan', 'addgame', 'hidden', 'showhidden', 'savesauto', 'ludusavi', 'inputmouse', 'inputkeys', 'backup', 'backupmedia', 'restore', 'autobackup', ...READING],
-  bibliotecaTablet: ['rescan', 'hidden', 'showhidden', 'savesauto', 'ludusavi', 'inputmouse', 'inputkeys', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch', 'dskey', 'dsmodel', 'phrasesreview'],
-  milista: ['liststalled', 'liststalleddays', 'liststalledact', 'listautoplay'],
-  nintendo: ['ntaccount', 'ntmin', 'ntimport', 'ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow'],
-  acerca: ['update', 'bgtray', 'bgstart', 'quit'],
-  acercaTablet: ['tabpc', 'tabstate', 'tabdisc'],
+  // 1.1 General y apariencia
+  general: ['theme', 'sub_vistas', 'sub_sgdb', 'fullscreen', 'monitor', 'oncursor', 'sound', 'sub_audio'],
+  generalTablet: ['theme', 'sub_vistas', 'sub_sgdb', 'sound', 'audioout'],
+  sub_vistas: ['view', 'collstyle', 'shotsview', 'shotsorder'],
+  sub_sgdb: ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame'],
+  sub_audio: ['audioout', 'audiocombo', 'audiohotkey'],
+  // 1.2 Biblioteca y actividad
+  biblioteca: ['root', 'rescan', 'addgame', 'hidden', 'showhidden', 'sub_milista', 'sub_goals', 'sub_input', 'sub_saves', 'sub_backup'],
+  bibliotecaCliente: ['hidden', 'showhidden', 'sub_milista', 'sub_goals', 'sub_input', 'sub_saves'],
+  sub_milista: ['listautoplay', 'liststalled', 'liststalleddays', 'liststalledact'],
+  sub_goals: ['goalvn', 'goaljvn', 'goalpc', 'goalswitch'],
+  sub_input: ['inputmouse', 'inputkeys'],
+  sub_saves: ['savesauto', 'ludusavi'],
+  sub_backup: ['autobackup', 'backupmedia', 'backup', 'restore'],
+  // 1.3 Capturas y menú rápido
+  capturas: ['sub_qm_shortcuts', 'qmpause', 'qmhold', 'sub_cap_shortcuts', 'caponly', 'cappeek', 'capsound', 'caprumble'],
+  capturasTablet: ['cappeek', 'capsound', 'caprumble'],
+  sub_qm_shortcuts: ['qmpad', 'qmkey', 'qmmouse'],
+  sub_cap_shortcuts: ['combo', 'hotkey', 'mouse'],
+  // 1.4 Mandos
+  mandos: ['nx_engine', 'nx_panel', 'nx_default_mode', 'sub_nx_light', 'sub_nx_profiles', 'nx_nintendo', 'sub_nx_hidhide', 'nx_network', 'nx_wizard', 'sub_nx_diag'],
+  sub_nx_light: ['nx_sensations', 'nx_lightbar', 'nx_lightbar_flash'],
+  sub_nx_profiles: ['nx_editor', 'nx_swipe_profiles', 'nx_osk_global'],
+  sub_nx_hidhide: ['nx_hidhide', 'nx_reclaim_auto', 'nx_reclaim_now', 'nx_pad_bridge'],
+  sub_nx_diag: ['nx_diagnostics', 'nx_selftest', 'nx_restart', 'nx_repair', 'nx_log'],
+  // 1.5 Rendimiento e imagen
+  rendimiento: ['gmenabled', 'sub_gm_config', 'sub_fg', 'sub_magpie'],
+  rendimientoCliente: ['sub_magpie'],
+  sub_gm_config: ['gmboost', 'gmwallpaper', 'gmrelaunch', 'sub_gm_apps', 'gmwinmode', 'gmwinquiet'],
+  sub_gm_apps: ['gmrefresh'],
+  sub_fg: ['sub_fg_ls', 'sub_fg_opti', 'fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_refresh'],
+  sub_fg_ls: ['fg_lsexe', 'fg_lstask', 'fg_lsrestore'],
+  sub_fg_opti: ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove'],
+  sub_magpie: ['magpieexe', 'magpie'],
+  // 1.6 Lectura e idioma
+  lectura: ['phrasesreview', 'rechotkey', 'sub_deepseek', 'sub_anki'],
+  lecturaTablet: ['phrasesreview', 'sub_deepseek'],
+  sub_deepseek: ['dskey', 'dsmodel'],
+  sub_anki: ['ankitest', 'ankiurl', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'sub_anki_map'],
+  sub_anki_map: ['map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio'],
+  // 1.7 Conexiones y cuentas
+  conexiones: ['connon', 'connname', 'sub_conn_devs', 'sub_conn_net', 'sub_conn_apollo', 'pcuse', 'sub_nintendo'],
+  conexionesCliente: ['pcmode', 'pcwake', 'pcsync', 'pcaddr', 'pcunpair', 'pcstream', 'pcmoon'],
+  conexionesTablet: ['tabpc', 'tabstate', 'tabdisc'],
+  sub_conn_devs: ['connadd', 'conndev', 'connrename', 'connrevoke'],
+  sub_conn_net: ['connport', 'connaddrs'],
+  sub_conn_apollo: ['connapp', 'conncreds', 'conncredsclear', 'conncursor'],
+  sub_nintendo: ['ntaccount', 'ntmin', 'ntimport', 'ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow'],
+  // 1.8 Sistema
+  sistema: ['update', 'bgtray', 'bgstart', 'minimize', 'quit'],
 };
 
 test('cada fila tiene grupo e icono existente', () => {

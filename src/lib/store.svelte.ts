@@ -136,7 +136,7 @@ export interface PickerState { q: string; ids: string[]; filter: 'all' | 'sel'; 
 /** «Añadir a una colección»: juego (índice en la categoría) y fila elegida. */
 export interface AddCollState { ti: number; row: number }
 /** Pestañas de «Ajustes del juego». */
-export type GameTab = 'fic' | 'jug' | 'dat' | 'ges';
+export type GameTab = 'fic' | 'jug' | 'dat';
 export interface GameSetState {
   /** Índice del juego en la categoría (app.t). */
   title: number;
@@ -144,8 +144,8 @@ export interface GameSetState {
   /** false = el foco está en las pestañas; true = en las filas. */
   inRows: boolean;
   row: number;
-  /** Lista de opciones abierta dentro del panel (Magpie, Frame Generation, Mando o categorías). */
-  list: '' | 'magpie' | 'category' | 'framegen' | 'padmode';
+  /** Lista de opciones abierta dentro del panel (Magpie, Frame Generation, submenús FG, Mando o categorías). */
+  list: '' | 'magpie' | 'category' | 'framegen' | 'framegen_ls' | 'framegen_opti' | 'framegen_compat' | 'padmode';
   lrow: number;
   /** «Quitar»: pulsa A otra vez. */
   confirm: boolean;

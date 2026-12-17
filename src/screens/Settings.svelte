@@ -3,7 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { variablesCSS } from '../lib/atmos';
   import {
-    closeSettings, dropRestore, rowHasArrows, setNav, setSection, settingsAct, settingSections, type SettingId,
+    closeSettings, dropRestore, popSubmenu, rowHasArrows, secRows, setNav, setSection, settingsAct, settingSections, type SettingId,
   } from '../lib/controller.svelte';
   import { ic, SET_ICON } from '../lib/icons';
   import { controlOf, groupOf, iconOf, layoutRows, scrollToRow } from '../lib/settingsmeta';
@@ -11,7 +11,7 @@
   import { comboLabel, hotkeyLabel, mouseLabel } from '../lib/learn.svelte';
   import { sg, sgdbKeyLabel } from '../lib/sgdb.svelte';
   import { nt, nintendoInit, nintendoStateLabel, minLabel } from '../lib/nintendo.svelte';
-  import { albumAccountRow, albumAutoRow, albumInit, albumKeyRow, albumNowRow } from '../lib/album.svelte';
+  import { al, albumAccountRow, albumAutoRow, albumInit, albumKeyRow, albumNowRow } from '../lib/album.svelte';
   import { ludusaviLabel } from '../lib/saves.svelte';
   import { lb } from '../lib/library.svelte';
   import { isReadingId, readingRow } from '../lib/reading.svelte';
@@ -20,7 +20,7 @@
   import AddDevice from '../components/AddDevice.svelte';
   import { devicesRow, disarmDevices, isDevicesId } from '../lib/devices.svelte';
   import { gameModeInit, gameModeRow, isGameModeId } from '../lib/gamemode.svelte';
-  import { fgGlobalInit, fgSettingRow, isFgSettingId } from '../lib/framegen.svelte';
+  import { fgGlobal, fgGlobalInit, fgSettingRow, isFgSettingId } from '../lib/framegen.svelte';
   import { closeDiagnosticsPanel, closeGlobalOsk, closeLightbarPanel, closeNetworkPanel, closeNexusPanel, closeNexusWizard, closeNintendoPanel, closeProfileEditor, closeSensationsLab, isNexusSettingId, nexusInit, nexusSettingRow, nx } from '../lib/nexus.svelte';
   import NexusDriverWizard from '../components/NexusDriverWizard.svelte';
   import NexusControllerPanel from '../components/NexusControllerPanel.svelte';
@@ -113,6 +113,147 @@
     ntalbumauto: () => albumAutoRow(),
     ntalbumnow: () => albumNowRow(),
     sgdbgame: () => ({ l: 'Cambiar grafismos de un juego…', v: '', d: 'Elige otra portada, hero o logo de SteamGridDB o una imagen del PC (View) para un juego, o corrige el juego que se encontró si no era el bueno.' }),
+    // Submenús
+    sub_vistas: () => ({
+      l: 'Vistas y galerías',
+      v: `${app.config.titlesView === 'grid' ? 'Cuadrícula' : 'Carrusel'} · ${app.config.collectionsStyle === 'multi' ? 'Multicolor' : 'Aurora'}`,
+      d: 'Configura cómo se muestran tus juegos, colecciones y capturas de pantalla.',
+    }),
+    sub_sgdb: () => ({
+      l: 'Grafismos (SteamGridDB)',
+      v: app.config.sgdbKey ? 'Conectado' : 'Sin clave',
+      d: 'Descarga y personaliza portadas, fondos (hero) y logos automáticamente o por juego.',
+    }),
+    sub_audio: () => {
+      const cur = app.audioOutputs.find((o) => o.default);
+      return {
+        l: 'Audio del sistema',
+        v: cur ? cur.name : 'Sin salida',
+        d: 'Selecciona la salida de audio de Windows y define atajos para alternar entre altavoces y auriculares.',
+      };
+    },
+    sub_milista: () => ({
+      l: 'Mi lista',
+      v: `Auto: ${yn(app.config.listAutoPlay)} · ${app.config.listStalled ? `${app.config.listStalledDays} d` : 'Sin avisos'}`,
+      d: 'Automatiza el paso a «Jugando» y recibe avisos cuando llevas tiempo sin tocar un título.',
+    }),
+    sub_goals: () => {
+      const n = [app.config.goalVn, app.config.goalJvn, app.config.goalPc, app.config.goalSwitch].filter((m) => m > 0).length;
+      return { l: 'Metas diarias', v: `${n} ${n === 1 ? 'activa' : 'activas'}`, d: 'Fija objetivos diarios de tiempo de juego o lectura por categoría.' };
+    },
+    sub_input: () => ({
+      l: 'Estadísticas de entrada',
+      v: app.config.inputMouse && app.config.inputKeys ? 'Ratón y teclado' : app.config.inputMouse ? 'Solo ratón' : app.config.inputKeys ? 'Solo teclado' : 'Desactivadas',
+      d: 'Registra el uso de ratón y teclado durante tus partidas lanzadas desde Visor.',
+    }),
+    sub_saves: () => ({
+      l: 'Partidas guardadas (Ludusavi)',
+      v: `Auto: ${yn(app.config.savesAuto)}`,
+      d: 'Gestiona el respaldo automático de partidas al cerrar cada juego y la base de rutas de Ludusavi.',
+    }),
+    sub_backup: () => ({
+      l: 'Copias de seguridad del visor',
+      v: app.config.autoBackup ? 'Auto cada 7 d' : 'Manual',
+      d: 'Exporta, programa o restaura respaldos completos de la base de datos y configuración de Visor.',
+    }),
+    sub_qm_shortcuts: () => ({
+      l: 'Atajos de apertura',
+      v: [comboLabel(app.config.overlayCombo) !== 'Desactivado' ? 'Mando' : '', hotkeyLabel(app.config.overlayHotkey) !== 'Desactivado' ? 'Teclado' : '', mouseLabel(app.config.overlayMouse) !== 'Desactivado' ? 'Ratón' : ''].filter(Boolean).join(' · ') || 'Sin atajos',
+      d: 'Configura con qué botones abrir el Menú rápido superpuesto mientras juegas.',
+    }),
+    sub_cap_shortcuts: () => ({
+      l: 'Atajos de captura',
+      v: [comboLabel(app.config.captureCombo) !== 'Desactivado' ? 'Mando' : '', hotkeyLabel(app.config.captureHotkey) !== 'Desactivado' ? 'Teclado' : '', mouseLabel(app.config.captureMouse) !== 'Desactivado' ? 'Ratón' : ''].filter(Boolean).join(' · ') || 'Sin atajos',
+      d: 'Define los atajos globales para tomar capturas con mando, teclado o ratón.',
+    }),
+    sub_nx_light: () => ({
+      l: 'Luz y sensaciones',
+      v: 'DualSense / DS4',
+      d: 'Ajusta la barra de luz, los gatillos adaptativos, la vibración y el Audio Haptics.',
+    }),
+    sub_nx_profiles: () => ({
+      l: 'Perfiles y controles avanzados',
+      v: 'Editor · Táctil · OSK',
+      d: 'Crea remapeos, curvas, macros, gestos en el panel táctil y abre el teclado en pantalla.',
+    }),
+    sub_nx_hidhide: () => ({
+      l: 'Ocultación y Steam Input',
+      v: nx.drivers?.hidHideInstalled ? 'HidHide OK' : 'Sin instalar',
+      d: 'Evita la doble entrada ocultando mandos físicos con HidHide y resuelve conflictos con Steam Input.',
+    }),
+    sub_nx_diag: () => ({
+      l: 'Diagnóstico y reparación',
+      v: 'Pruebas · Reinicio · Logs',
+      d: 'Herramientas avanzadas para comprobar latencia, lecturas en vivo, copias y reparar servicios del motor.',
+    }),
+    sub_gm_config: () => ({
+      l: 'Configurar Modo partida',
+      v: `Prioridad · ${Object.keys(app.config.gameMode?.rules ?? {}).length} apps`,
+      d: 'Ajusta prioridad de CPU, Wallpaper Engine, apps en segundo plano y accesos a Windows.',
+    }),
+    sub_gm_apps: () => ({
+      l: 'Programas en segundo plano',
+      v: `${Object.keys(app.config.gameMode?.rules ?? {}).length} configuradas`,
+      d: 'Elige qué aplicaciones abiertas bajar de prioridad, pausar o cerrar al empezar a jugar.',
+    }),
+    sub_fg: () => ({
+      l: 'Frame Generation',
+      v: `${fgGlobal.hw?.primaryGpu ? fgGlobal.hw.primaryGpu.name.replace(/^NVIDIA GeForce |^AMD Radeon /, '') : 'GPU'} · ${fgGlobal.packages?.optiscaler ? 'OptiScaler' : 'Paquetes'}`,
+      d: 'Gestiona Lossless Scaling, OptiScaler y comprueba la compatibilidad de tu hardware.',
+    }),
+    sub_fg_ls: () => ({
+      l: 'Lossless Scaling',
+      v: fgSettingRow('fg_lsexe').v,
+      d: 'Ruta del programa, tarea sin avisos UAC y restauración de configuración.',
+    }),
+    sub_fg_opti: () => ({
+      l: 'OptiScaler',
+      v: fgGlobal.packages?.optiscaler ? fgGlobal.packages.optiscaler.version : 'Sin descargar',
+      d: 'Descarga y actualiza OptiScaler, OptiPatcher y la base de compatibilidad por juego.',
+    }),
+    sub_magpie: () => ({
+      l: 'Escalado con Magpie',
+      v: app.magpieStatus?.exe ? 'Auto' : 'No encontrado',
+      d: 'Configura el ejecutable de Magpie y cómo se guardan las capturas en juegos escalados.',
+    }),
+    sub_deepseek: () => ({
+      l: 'Traducción (DeepSeek)',
+      v: app.config.deepseekKey ? 'Configurado' : 'Sin clave',
+      d: 'Configura tu clave y el modelo de IA para traducciones y análisis de frases.',
+    }),
+    sub_anki: () => ({
+      l: 'Anki',
+      v: app.config.ankiDeck || 'Sin configurar',
+      d: 'Conecta Visor con AnkiConnect para enviar vocabulario, frases, capturas y audio en un clic.',
+    }),
+    sub_anki_map: () => ({
+      l: 'Asignación de campos',
+      v: 'Campos personalizados',
+      d: 'Asigna cada dato de Visor al campo correspondiente de tu tipo de nota personalizado.',
+    }),
+    sub_conn_devs: () => {
+      const n = connView.list.filter((d) => !d.revoked).length;
+      return {
+        l: 'Dispositivos vinculados',
+        v: `${n} ${n === 1 ? 'dispositivo' : 'dispositivos'}`,
+        d: 'Añade nuevos equipos mediante PIN o código QR, renómbralos o revoca su acceso.',
+      };
+    },
+    sub_conn_net: () => ({
+      l: 'Red avanzada',
+      v: `Puerto ${connView.info?.port ?? 4888}`,
+      d: 'Consulta las direcciones IP detectadas y cambia el puerto de conexión.',
+    }),
+    sub_conn_apollo: () => ({
+      l: 'Servidor de streaming (Apollo)',
+      v: connView.apollo?.installed ? 'Configurado' : connView.apollo?.found ? 'Sin configurar' : 'No encontrado',
+      d: 'Vincula Apollo para emparejar Moonlight automáticamente y lanzar el «Juego actual» en remoto.',
+    }),
+    sub_nintendo: () => ({
+      l: 'Nintendo Switch',
+      v: `${nt.connected ? 'Cuenta OK' : 'Sin cuenta'} · ${al.st.connected ? 'Álbum OK' : 'Álbum'}`,
+      d: 'Importa tu historial de tiempo de juego y descarga capturas desde el álbum de Switch 2.',
+    }),
   };
 
   function row(id: SettingId): Row {
@@ -128,7 +269,8 @@
   $effect(() => { if (!clientMode) { void nintendoInit(); void albumInit(); gameModeInit(); fgGlobalInit(); } nexusInit(); });
   const sections = $derived(settingSections());
   const sec = $derived(sections[app.setSec] ?? sections[0]);
-  const rows = $derived(sec.rows.map((id) => ({ id, ...row(id) })));
+  const sub = $derived(setNav.subStack.at(-1));
+  const rows = $derived(secRows().map((id) => ({ id, ...row(id) })));
   const focused = $derived(rows[app.setRow]);
   // Al cerrar Ajustes con un asistente abierto, se cierra también.
   $effect(() => () => { if (connView.wizard) closeWizard(); if (nx.wizardOpen) closeNexusWizard(); if (nx.panelOpen) closeNexusPanel(); if (nx.lightbarOpen) closeLightbarPanel(); if (nx.sensationsOpen) closeSensationsLab(); if (nx.editorOpen) closeProfileEditor(); if (nx.nintendoOpen) closeNintendoPanel(); if (nx.networkOpen) closeNetworkPanel(); if (nx.diagnosticsOpen) closeDiagnosticsPanel(); if (nx.globalOskOpen) closeGlobalOsk(); });
@@ -144,13 +286,15 @@
   const L = $derived(layoutRows(view.map((r) => r.g), RH, HH));
   let off = $state(0);
   let prevSec = -1;
+  let prevSubDepth = 0;
   const maxOff = () => Math.max(0, L.total - VIEW);
   const setOff = (o: number) => { off = Math.max(0, Math.min(maxOff(), Math.round(o))); };
   $effect(() => {
     const s = app.setSec;
+    const d = setNav.subStack.length;
     const i = app.setRow;
     let curOff = untrack(() => off);
-    if (s !== prevSec) { prevSec = s; curOff = 0; }
+    if (s !== prevSec || d !== prevSubDepth) { prevSec = s; prevSubDepth = d; curOff = 0; }
     const y = L.y[i];
     if (y === undefined) { if (untrack(() => off) !== 0) off = 0; return; }
     const first = i === 0 || view[i - 1]?.g !== view[i]?.g;
@@ -160,7 +304,6 @@
   });
 
   const vars = (s: { h1: number; h2: number }) => Object.entries(variablesCSS(s.h1, s.h2)).map(([k, v]) => `${k}:${v}`).join(';');
-  const SEC_ICON: Record<string, string> = { General: 'sliders', Apariencia: 'palette', Mando: 'pad', 'Motor de mandos': 'console', 'Modo partida': 'chip', 'Frame Gen': 'fg', Conexiones: 'wifi', Biblioteca: 'folder', 'Mi lista': 'list', Nintendo: 'console', 'Acerca de': 'info' };
   const I = (k: string) => ic(SET_ICON[k] ?? SET_ICON.sliders);
   const dark = $derived(app.config.theme === 'dark');
   const aLabel = $derived(!fctl || setNav.zone === 'menu' ? 'Entrar' : fctl.ctl.kind === 'switch' || fctl.ctl.kind === 'cycle' || fctl.ctl.kind === 'seg' ? 'Cambiar' : fctl.ctl.kind === 'action' ? fctl.ctl.label : 'Abrir');
@@ -248,12 +391,12 @@
   <div class="st-wrap" class:menu={setNav.zone === 'menu'} style={vars(sec)}>
     <div class="glass st-rail">
       <div class="face">
-        <span class="st-mslide" style="transform:translateY({app.setSec * 54}px)" aria-hidden="true"></span>
+        <span class="st-mslide" style="transform:translateY({app.setSec * 58}px)" aria-hidden="true"></span>
         <div class="st-mwrap">
           {#each sections as s, k (s.name)}
             <button type="button" class="st-mrow" class:on={app.setSec === k} style={vars(s)} onclick={() => { setSection(k); setNav.zone = 'menu'; }}>
-              <span class="st-sq">{@html I(SEC_ICON[s.name] ?? 'sliders')}</span>
-              <span class="st-mn">{s.name}</span>
+              <span class="st-sq">{@html I(s.icon)}</span>
+              <span class="st-mn">{s.rail}</span>
             </button>
           {/each}
         </div>
@@ -262,7 +405,15 @@
 
     <div class="glass st-body">
       <div class="face">
-        <div class="st-head"><span class="st-head-dot"></span><h3>{sec.name}</h3><small>{rows.length} {rows.length === 1 ? 'ajuste' : 'ajustes'}</small></div>
+        <div class="st-head">
+          {#if sub}
+            <button type="button" class="st-back" onclick={popSubmenu} title="Volver">{@html I('chevL')}</button>
+          {:else}
+            <span class="st-head-dot"></span>
+          {/if}
+          <h3>{sub ? sub.title : sec.name}</h3>
+          <small>{rows.length} {rows.length === 1 ? 'ajuste' : 'ajustes'}</small>
+        </div>
         <div class="st-rows-wrap">
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div class="st-rows" style="height:{VIEW}px" onwheel={wheel} onpointerdown={rowsDown} onclickcapture={rowsClick}>
@@ -317,12 +468,12 @@
     <div class="glass st-prev">
       <div class="face">
         {#if fctl}
-          <SettingPreview id={fctl.id} label={fctl.l} value={fctl.v} desc={fctl.d} ctl={fctl.ctl} secName={sec.name} zone={setNav.zone} />
+          <SettingPreview id={fctl.id} label={fctl.l} value={fctl.v} desc={fctl.d} ctl={fctl.ctl} secName={sub ? sub.title : sec.name} zone={setNav.zone} />
         {/if}
       </div>
     </div>
   </div>
-  {#if nx.wizardOpen}<NexusDriverWizard />{:else if nx.panelOpen}<NexusControllerPanel />{:else if nx.lightbarOpen}<NexusLightbarPanel />{:else if nx.sensationsOpen}<NexusSensationsLab />{:else if nx.editorOpen}<NexusProfileEditor />{:else if nx.nintendoOpen}<NexusNintendoPanel />{:else if nx.networkOpen}<NexusNetworkPanel />{:else if nx.diagnosticsOpen}<NexusDiagnosticsPanel />{:else if nx.globalOskOpen}<GlobalOsk />{:else if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', aLabel, 'a'], ['B', setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
+  {#if nx.wizardOpen}<NexusDriverWizard />{:else if nx.panelOpen}<NexusControllerPanel />{:else if nx.lightbarOpen}<NexusLightbarPanel />{:else if nx.sensationsOpen}<NexusSensationsLab />{:else if nx.editorOpen}<NexusProfileEditor />{:else if nx.nintendoOpen}<NexusNintendoPanel />{:else if nx.networkOpen}<NexusNetworkPanel />{:else if nx.diagnosticsOpen}<NexusDiagnosticsPanel />{:else if nx.globalOskOpen}<GlobalOsk />{:else if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', aLabel, 'a'], ['B', setNav.subStack.length ? 'Volver' : setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
   {#if app.learn}<Learn />{/if}
 </div>
 
@@ -337,9 +488,9 @@
   .st-body .face { padding: 20px 22px 0 18px; }
   .st-prev .face { padding: 20px 22px; }
 
-  /* Riel compacto de secciones + Cápsula viva: 11×50px + 10×4px = 590px dentro de 596px (.face) sin pisar la banda inferior. */
+  /* Riel compacto de secciones + Cápsula viva: 8×54px + 7×4px = 460px dentro de 596px (.face). */
   .st-mslide {
-    position: absolute; left: 9px; right: 9px; top: 12px; height: 50px; z-index: 0;
+    position: absolute; left: 9px; right: 9px; top: 12px; height: 54px; z-index: 0;
     border-radius: 15px;
     background: color-mix(in srgb, var(--v1) 14%, var(--glass-chip));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 25%, transparent);
@@ -358,8 +509,8 @@
   .st-wrap.menu .st-mslide::before { opacity: 0; }
   .st-mwrap { position: relative; z-index: 1; display: flex; flex-direction: column; }
   .st-mrow {
-    position: relative; flex: none; height: 50px; margin-bottom: 4px; padding: 0 4px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    position: relative; flex: none; height: 54px; margin-bottom: 4px; padding: 0 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 0; border-radius: 15px; background: transparent; font: inherit; color: var(--ink-2); cursor: pointer;
   }
   .st-mrow:last-child { margin-bottom: 0; }
@@ -386,7 +537,10 @@
   /* Lista */
   .st-head { display: flex; align-items: center; gap: 10px; margin: 0 4px 10px; }
   .st-head-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gv); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v1) 22%, transparent); flex: none; }
-  .st-head h3 { margin: 0; font-size: var(--t-2xl); font-weight: 800; color: var(--ink); }
+  .st-back { width: 32px; height: 32px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--glass-chip); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; flex: none; transition: transform var(--d-1), background var(--d-1); }
+  .st-back:hover { background: var(--gf); color: var(--on); transform: scale(1.06); }
+  .st-back :global(svg) { width: 18px; height: 18px; }
+  .st-head h3 { margin: 0; font-size: var(--t-2xl); font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .st-head small { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--ink-2); background: var(--glass-in); padding: 4px 10px; border-radius: 999px; }
   .st-rows-wrap { position: relative; }
   .st-rows { position: relative; overflow: hidden; touch-action: none; margin: -6px -10px 0; padding: 6px 10px 0; box-sizing: content-box; }

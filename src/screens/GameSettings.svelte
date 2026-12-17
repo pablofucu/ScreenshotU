@@ -36,11 +36,12 @@
     void fgGame.loading;
     return fgGameRowSummary();
   });
+  const isFgList = $derived(g.list === 'framegen' || g.list === 'framegen_ls' || g.list === 'framegen_opti' || g.list === 'framegen_compat');
+  const fgSub = $derived(g.list === 'framegen_ls' ? 'ls' : g.list === 'framegen_opti' ? 'opti' : g.list === 'framegen_compat' ? 'compat' : undefined);
   const fgRows = $derived.by(() => {
     void fgGame.tick;
-    void fgGame.advOpen;
     void fgGame.busy;
-    return fgGameRows();
+    return fgGameRows(fgSub);
   });
   const fgOv = $derived(fgGame.overview);
   const fgHealth = $derived(fgHealthBadge(fgOv?.lastHealth));
@@ -355,7 +356,13 @@
     ? MAGPIE_ORDER.map((m) => ({ l: MAGPIE_LABEL[m], s: MAGPIE_DESC[m] ?? '', on: m === magpie.mode }))
     : otherPlatforms().map((p) => ({ l: `Mover a ${p.name}`, s: 'Conserva partidas, capturas y estado', on: false })));
   const listTitle = $derived(
-    g.list === 'framegen' ? 'Frame Generation' : g.list === 'padmode' ? 'Mando (DualSense)' : g.list === 'magpie' ? 'Escalado con Magpie' : 'Mover a otra categoría',
+    g.list === 'framegen' ? 'Frame Generation'
+      : g.list === 'framegen_ls' ? 'Avanzado · Lossless Scaling'
+      : g.list === 'framegen_opti' ? 'Avanzado · OptiScaler'
+      : g.list === 'framegen_compat' ? 'Compatibilidad y diagnóstico'
+      : g.list === 'padmode' ? 'Mando (DualSense)'
+      : g.list === 'magpie' ? 'Escalado con Magpie'
+      : 'Mover a otra categoría',
   );
 
   function padRowIcon(id: PadGameRowId): string {
@@ -369,7 +376,7 @@
     if (id === 'opti_install') return ICON.import;
     if (id === 'opti_repair') return ICON.reload;
     if (id === 'switch_ls') return ICON.scale;
-    if (id === 'adv_toggle') return ICON.sliders;
+    if (id === 'sub_fg_ls' || id === 'sub_fg_opti' || id === 'sub_fg_compat' || id === 'adv_toggle') return ICON.sliders;
     return ICON.fg;
   }
 
@@ -383,7 +390,7 @@
 
   $effect(() => {
     const el = fgViewport;
-    if (!el || g.list !== 'framegen') return;
+    if (!el || !isFgList) return;
     const measure = () => { fgViewH = Math.max(128, el.clientHeight); };
     measure();
     const ro = new ResizeObserver(measure);
@@ -392,7 +399,7 @@
   });
 
   $effect(() => {
-    if (g.list !== 'framegen') { fgOff = 0; return; }
+    if (!isFgList) { fgOff = 0; return; }
     const i = g.lrow;
     const top = i * FG_ROW_H;
     const bot = top + 58 + 8;
@@ -409,17 +416,17 @@
     fgOff = Math.max(0, Math.min(fgMaxOff, Math.round(fgOff + e.deltaY * 0.6)));
   }
 
-  const focusedFgRow = $derived(g.list === 'framegen' ? fgRows[g.lrow] : null);
+  const focusedFgRow = $derived(isFgList ? fgRows[g.lrow] : null);
   const focusedPadRow = $derived(g.list === 'padmode' ? padRows[g.lrow] : null);
   const focusedItem = $derived(rows[g.row]);
   const focusedInfo = $derived(focusedItem ? info(focusedItem) : null);
   const focusedDanger = $derived(
-    g.list === 'framegen'
+    isFgList
       ? !!focusedFgRow?.danger
       : !g.list && (focusedItem === 'remove' || (focusedItem === 'closegame' && g.confirm)),
   );
   const hintsList = $derived<Array<[string, string, string?]>>(
-    g.list === 'framegen'
+    isFgList
       ? (focusedFgRow?.kind === 'cycle'
           ? [['←→', 'Cambiar'], ['A', 'Siguiente', 'a'], ['B', 'Volver', 'b']]
           : [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']])
@@ -464,14 +471,14 @@
         {/if}
       </div>
 
-      {#if g.list === 'framegen'}
+      {#if isFgList}
         <div class="gs-subbar">
-          <button type="button" class="gs-back" onclick={() => { g.list = ''; }}>
-            {@html ICON.chevL}<span>{tabName}</span>
+          <button type="button" class="gs-back" onclick={() => { g.list = fgSub ? 'framegen' : ''; g.lrow = 0; }}>
+            {@html ICON.chevL}<span>{fgSub ? 'Frame Generation' : tabName}</span>
           </button>
           <h3 class="gs-subtit">{listTitle}</h3>
         </div>
-        {#if fgBanner}
+        {#if fgBanner && !fgSub}
           <div class="gs-fg-card glass-in">
             <div class="gs-fg-top">
               <span class="gs-fg-plan">{fgBanner.planTxt}</span>
@@ -681,8 +688,8 @@
       {/if}
 
       <div class="gs-ctx glass-in">
-        <b>{g.list === 'framegen' ? (focusedFgRow ? `Frame Generation · ${focusedFgRow.l}` : listTitle) : g.list === 'padmode' ? (focusedPadRow ? `Mando · ${focusedPadRow.l}` : listTitle) : g.list ? listTitle : (focusedInfo ? `${tabName} · ${focusedInfo.l.replace('…', '')}` : tabName)}</b>
-        <p>{g.list === 'framegen' ? (focusedFgRow?.help ?? 'Configura OptiScaler o Lossless Scaling para este juego.') : g.list === 'padmode' ? (focusedPadRow?.help ?? 'Elige cómo recibe el juego tu DualSense y cómo convive con Visor.') : g.list ? (g.list === 'magpie' ? 'Pulsa A para aplicar el modo o B para volver sin cambios.' : 'El juego y sus capturas pasarán a la categoría elegida.') : (focusedInfo?.help ?? TAB_HELP[g.tab])}</p>
+        <b>{isFgList ? (focusedFgRow ? `${listTitle} · ${focusedFgRow.l}` : listTitle) : g.list === 'padmode' ? (focusedPadRow ? `Mando · ${focusedPadRow.l}` : listTitle) : g.list ? listTitle : (focusedInfo ? `${tabName} · ${focusedInfo.l.replace('…', '')}` : tabName)}</b>
+        <p>{isFgList ? (focusedFgRow?.help ?? 'Configura OptiScaler o Lossless Scaling para este juego.') : g.list === 'padmode' ? (focusedPadRow?.help ?? 'Elige cómo recibe el juego tu DualSense y cómo convive con Visor.') : g.list ? (g.list === 'magpie' ? 'Pulsa A para aplicar el modo o B para volver sin cambios.' : 'El juego y sus capturas pasarán a la categoría elegida.') : (focusedInfo?.help ?? TAB_HELP[g.tab])}</p>
       </div>
     </div>
   </div>

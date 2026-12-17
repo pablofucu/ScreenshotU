@@ -182,6 +182,9 @@ export type FgGameRowId =
   | 'opti_uninstall'
   | 'switch_ls'
   | 'adv_toggle'
+  | 'sub_fg_ls'
+  | 'sub_fg_opti'
+  | 'sub_fg_compat'
   | 'adv_flow'
   | 'adv_capture'
   | 'adv_queue'
@@ -335,7 +338,7 @@ export function cycleGameFgEngine(t: Title | undefined, dir: -1 | 1) {
   void saveGamePref(t, cur);
 }
 
-export function fgGameRows(): FgGameRow[] {
+export function fgGameRows(sub?: 'ls' | 'opti' | 'compat'): FgGameRow[] {
   const ov = fgGame.overview;
   const p = ov?.pref ?? defaultPref();
   const isEmu = ov?.isEmulator ?? false;
@@ -343,6 +346,155 @@ export function fgGameRows(): FgGameRow[] {
   const online = p.advanced.onlineMultiplayer;
   const optiBlocked = isEmu || hasAc || online;
   const resolved = ov?.plan.backend ?? 'disabled';
+  const adv = p.advanced;
+
+  if (sub === 'ls') {
+    const lsRows: FgGameRow[] = [
+      {
+        id: 'adv_flow',
+        l: 'Escala de flujo (LSFG 3.1)',
+        s: 'Resolución del flujo óptico (50 % en 4K, 75 % en 1440p, 100 % en 1080p)',
+        v: adv.lsFlowScale == null ? 'Automático' : `${adv.lsFlowScale} %`,
+        help: 'Resolución interna del cálculo de movimiento; bajarla ahorra GPU en resoluciones altas.',
+        kind: 'cycle',
+      },
+      {
+        id: 'adv_capture',
+        l: 'API de captura',
+        s: 'DXGI (menor latencia) o WGC (recomendado con Dual GPU en Win11 24H2)',
+        v: CAPTURE_LABEL[adv.lsCaptureApi],
+        help: 'Método que usa Lossless Scaling para capturar la imagen del juego (WGC suele ir mejor en ventana).',
+        kind: 'cycle',
+      },
+      {
+        id: 'adv_queue',
+        l: 'Cola de fotogramas (Queue Target)',
+        s: '0 = mínima latencia, 1 o 2 = más suave si hay micro-tirones',
+        v: adv.lsQueueTarget == null ? 'Automático' : String(adv.lsQueueTarget),
+        help: '0 prioriza la menor latencia posible; 1 o 2 suavizan el ritmo si hay micro-tirones.',
+        kind: 'cycle',
+      },
+      {
+        id: 'adv_delay',
+        l: 'Retardo de activación',
+        s: 'Segundos de estabilización con foco antes de activar Lossless Scaling',
+        v: `${adv.lsDelaySecs} s`,
+        help: 'Espera unos segundos tras lanzar el juego antes de activar Lossless para evitar pantallas negras en intros.',
+        kind: 'cycle',
+      },
+    ];
+    if (p.mode === 'unlock30_60') {
+      lsRows.push({
+        id: 'adv_unlock_mult',
+        l: 'Multiplicador de desbloqueo',
+        s: 'Factor de multiplicación usado en el modo de desbloqueo de 30/60 FPS',
+        v: `${adv.lsUnlockMultiplier}×`,
+        help: 'Usa 2× para pasar de 30→60 o 60→120 FPS, o 3× para 30→90 / 40→120 FPS.',
+        kind: 'cycle',
+      });
+    }
+    if (ov?.hw.dualGpuCapable || adv.lsDualGpuId != null) {
+      const gpuName = adv.lsDualGpuId != null
+        ? (ov?.hw.gpus.find((g) => g.index === adv.lsDualGpuId)?.name ?? `GPU #${adv.lsDualGpuId}`)
+        : 'GPU principal';
+      lsRows.push({
+        id: 'adv_dual_gpu',
+        l: 'GPU secundaria (Dual GPU)',
+        s: 'Descarga la generación de fotogramas en una segunda gráfica dedicada',
+        v: adv.lsDualGpuId == null ? 'Desactivado' : gpuName,
+        help: 'Delega el cálculo de Lossless Scaling en una segunda gráfica dedicada para no restar rendimiento al juego.',
+        kind: 'cycle',
+      });
+    }
+    lsRows.push({
+      id: 'adv_draw_fps',
+      l: 'Mostrar contador de FPS',
+      s: 'Superpone en pantalla los FPS reales y los generados por Lossless Scaling',
+      v: adv.lsDrawFps ? 'Sí' : 'No',
+      help: 'Superpone en pantalla los FPS reales y los generados por Lossless Scaling.',
+      kind: 'cycle',
+    });
+    return lsRows;
+  }
+
+  if (sub === 'opti') {
+    return [
+      {
+        id: 'adv_opti_dll',
+        l: 'DLL de inyección',
+        s: 'Nombre del archivo con el que OptiScaler se carga en el juego',
+        v: OPTI_DLL_LABEL[adv.optiDll],
+        help: 'Nombre del archivo con el que OptiScaler se carga en el juego. Cambia solo si el modo automático no engancha.',
+        kind: 'cycle',
+      },
+      {
+        id: 'adv_opti_fg',
+        l: 'Motor OptiScaler FG',
+        s: 'OptiFG (FSR3 universal DX12), Nukem (DLSS-G→FSR3) o Sin FG',
+        v: OPTI_FG_LABEL[adv.optiFgType],
+        help: 'Elige el backend de generación de fotogramas o limita OptiScaler únicamente al reescalado.',
+        kind: 'cycle',
+      },
+      {
+        id: 'adv_opti_hudfix',
+        l: 'Corrección de interfaz (HUDfix)',
+        s: 'Evita parpadeos o estelas en menús, subtítulos y minimapas',
+        v: adv.optiHudfix == null ? 'Automático' : (adv.optiHudfix ? 'Activado' : 'Desactivado'),
+        help: 'Evita parpadeos o estelas en menús, subtítulos y minimapas durante la generación de fotogramas.',
+        kind: 'cycle',
+      },
+      {
+        id: 'adv_opti_patcher',
+        l: 'Activar OptiPatcher (.asi)',
+        s: 'Mejora el soporte en tarjetas AMD e Intel',
+        v: adv.optiPatcher ? 'Sí' : 'No',
+        help: 'Activa el complemento opcional para mejorar el soporte en tarjetas AMD e Intel.',
+        kind: 'cycle',
+      },
+      {
+        id: 'adv_opti_flip',
+        l: 'Desactivar Flip Metering',
+        s: 'Mitigación si notas tirones irregulares en el ritmo de fotogramas',
+        v: adv.optiDisableFlipMetering ? 'Sí' : 'No',
+        help: 'Desactiva DisableFlipMetering si notas tirones irregulares en el ritmo de fotogramas.',
+        kind: 'cycle',
+      },
+    ];
+  }
+
+  if (sub === 'compat') {
+    const cRows: FgGameRow[] = [];
+    if (!isEmu) {
+      cRows.push({
+        id: 'adv_online',
+        l: 'Juego online o competitivo',
+        s: 'Bloquea la inyección de OptiScaler y el forzado de ventana',
+        v: adv.onlineMultiplayer ? 'Sí' : 'No',
+        help: 'Bloquea la inyección de OptiScaler y el forzado de ventana para evitar problemas con sistemas Anti-Cheat.',
+        kind: 'cycle',
+      });
+    }
+    cRows.push(
+      {
+        id: 'adv_borderless',
+        l: 'Forzar ventana sin bordes',
+        s: hasAc || online ? 'Bloqueado por Anti-Cheat / modo online' : 'Convierte el juego a ventana sin bordes para Lossless Scaling',
+        v: hasAc || online ? 'Bloqueado' : (adv.lsForceBorderless ? 'Sí' : 'No'),
+        help: 'Convierte el juego a ventana sin bordes para que Lossless Scaling pueda capturarlo correctamente.',
+        kind: 'cycle',
+        disabled: hasAc || online,
+      },
+      {
+        id: 'adv_health',
+        l: 'Monitor de salud (F1–F7)',
+        s: 'Supervisión en tiempo real del rendimiento y diagnóstico de Frame Gen',
+        v: adv.healthMonitor ? 'Sí' : 'No',
+        help: 'Activa la supervisión en tiempo real del rendimiento y diagnóstico de Frame Generation.',
+        kind: 'cycle',
+      },
+    );
+    return cRows;
+  }
 
   const engineSub = p.engine === 'off'
     ? 'Desactivado por defecto · opt-in juego a juego'
@@ -459,155 +611,35 @@ export function fgGameRows(): FgGameRow[] {
     });
   }
 
-  // Sección Avanzado (colapsada por defecto).
-  rows.push({
-    id: 'adv_toggle',
-    l: fgGame.advOpen ? 'Avanzado (ocultar)' : 'Avanzado',
-    s: fgGame.advOpen
-      ? 'Flow Scale, captura, Queue Target, DLL OptiScaler, HUDfix y más'
-      : 'Oculto por defecto · pulsa A para ajustes finos de LSFG y OptiScaler',
-    v: fgGame.advOpen ? 'Abierto' : 'Cerrado',
-    help: 'Los valores automáticos ya se adaptan a tu monitor y GPU. Abre Avanzado solo si necesitas ajustar parámetros técnicos.',
-    kind: 'toggle',
-  });
-
-  if (fgGame.advOpen) {
-    const adv = p.advanced;
-    rows.push(
-      {
-        id: 'adv_flow',
-        l: 'Flow Scale (LSFG 3.1)',
-        s: 'Resolución del flujo óptico (50 % en 4K, 75 % en 1440p, 100 % en 1080p)',
-        v: adv.lsFlowScale == null ? 'Automático' : `${adv.lsFlowScale} %`,
-        help: 'Bajar Flow Scale reduce el coste de GPU en 4K casi sin pérdida visual.',
-        kind: 'cycle',
-      },
-      {
-        id: 'adv_capture',
-        l: 'API de captura (LS)',
-        s: 'DXGI (menor latencia) o WGC (recomendado con Dual GPU en Win11 24H2)',
-        v: CAPTURE_LABEL[adv.lsCaptureApi],
-        help: 'En Automático elige WGC cuando hay Dual GPU en Windows 11 24H2+, y DXGI en el resto.',
-        kind: 'cycle',
-      },
-      {
-        id: 'adv_queue',
-        l: 'Queue Target (LS)',
-        s: 'Cola de fotogramas de Lossless Scaling (0 = mínima latencia, 2 = más suave)',
-        v: adv.lsQueueTarget == null ? 'Automático' : String(adv.lsQueueTarget),
-        help: 'En Automático usa 1 para Fixed y 2 para Adaptive FG cuando el ratio efectivo es inferior a 2×.',
-        kind: 'cycle',
-      },
-      {
-        id: 'adv_delay',
-        l: 'Retardo de disparo (LS)',
-        s: 'Segundos de estabilización con foco antes de activar Lossless Scaling',
-        v: `${adv.lsDelaySecs} s`,
-        help: 'Aumenta este valor si el juego tarda en pasar pantallas de carga o intros antes de dibujar el menú.',
-        kind: 'cycle',
-      },
-      {
-        id: 'adv_unlock_mult',
-        l: 'Multiplicador Desbloqueo',
-        s: 'Solo en modo «Desbloqueo 30/60» (2× o 3×)',
-        v: `${adv.lsUnlockMultiplier}×`,
-        help: 'Usa 2× para pasar de 30→60 o 60→120 FPS, o 3× para 30→90 / 40→120 FPS.',
-        kind: 'cycle',
-      },
-      {
-        id: 'adv_draw_fps',
-        l: 'Contador FPS de Lossless',
-        s: 'Muestra el contador propio de Lossless Scaling (DrawFps)',
-        v: adv.lsDrawFps ? 'Sí' : 'No',
-        help: 'El visor incluye su propio HUD nativo en el menú rápido; activa este solo para depuración.',
-        kind: 'cycle',
-      },
-    );
-
-    if (ov?.hw.dualGpuCapable || adv.lsDualGpuId != null) {
-      const gpuName = adv.lsDualGpuId != null
-        ? (ov?.hw.gpus.find((g) => g.index === adv.lsDualGpuId)?.name ?? `GPU #${adv.lsDualGpuId}`)
-        : 'GPU principal';
+  // Submenús de ajustes avanzados filtrados por motor activo.
+  if (p.engine !== 'off') {
+    if (resolved === 'losslessScaling' || p.engine === 'losslessScaling') {
       rows.push({
-        id: 'adv_dual_gpu',
-        l: 'Dual GPU (LSFG)',
-        s: 'Descarga la generación de fotogramas en una GPU secundaria',
-        v: adv.lsDualGpuId == null ? 'Desactivado' : gpuName,
-        help: 'Solo disponible cuando Windows detecta más de una GPU DXGI real.',
-        kind: 'cycle',
+        id: 'sub_fg_ls',
+        l: 'Avanzado · Lossless Scaling',
+        s: 'Escala de flujo, API de captura, cola de fotogramas, retardo, Dual GPU y contador FPS',
+        v: '',
+        help: 'Escala de flujo, API de captura, cola de fotogramas, retardo, Dual GPU y contador FPS.',
+        kind: 'toggle',
       });
     }
-
-    rows.push({
-      id: 'adv_borderless',
-      l: 'Forzar ventana sin bordes',
-      s: hasAc || online ? 'Bloqueado por Anti-Cheat / modo online' : 'Opt-in: ayuda si el juego usa pantalla completa exclusiva',
-      v: hasAc || online ? 'Bloqueado' : (adv.lsForceBorderless ? 'Sí' : 'No'),
-      help: 'Lossless Scaling requiere ventana sin bordes. Este ajuste nunca se aplica en juegos con Anti-Cheat u online.',
-      kind: 'cycle',
-      disabled: hasAc || online,
-    });
-
-    if (!isEmu) {
-      rows.push(
-        {
-          id: 'adv_opti_dll',
-          l: 'DLL de OptiScaler',
-          s: 'Nombre del proxy DLL a inyectar (dxgi, winmm o version)',
-          v: OPTI_DLL_LABEL[adv.optiDll],
-          help: 'Automático usa winmm.dll en Game Pass o si ya existe dxgi.dll (ReShade/mods), y dxgi.dll en el resto.',
-          kind: 'cycle',
-        },
-        {
-          id: 'adv_opti_fg',
-          l: 'Motor OptiScaler FG',
-          s: 'OptiFG (FSR3 universal DX12), Nukem (DLSS-G→FSR3) o Sin FG',
-          v: OPTI_FG_LABEL[adv.optiFgType],
-          help: 'Automático elige Nukem si detecta nvngx_dlssg.dll en el juego, u OptiFG en el resto.',
-          kind: 'cycle',
-        },
-        {
-          id: 'adv_opti_hudfix',
-          l: 'HUDfix (OptiScaler)',
-          s: 'Evita ghosting y parpadeo en textos e interfaz con OptiFG',
-          v: adv.optiHudfix == null ? 'Automático' : (adv.optiHudfix ? 'Activado' : 'Desactivado'),
-          help: 'Activado por defecto al usar OptiFG. Desactívalo solo si un juego concreta problemas de rendimiento con HUDfix.',
-          kind: 'cycle',
-        },
-        {
-          id: 'adv_opti_patcher',
-          l: 'OptiPatcher (.asi)',
-          s: 'Carga plugins/OptiPatcher.asi (útil en GPUs AMD/Intel sin DLSS)',
-          v: adv.optiPatcher ? 'Sí' : 'No',
-          help: 'Habilita LoadAsiPlugins=true en OptiScaler.ini y despliega OptiPatcher.asi.',
-          kind: 'cycle',
-        },
-        {
-          id: 'adv_opti_flip',
-          l: 'DisableFlipMetering',
-          s: 'Mitigación para tirones con G-Sync + FG en algunos drivers NVIDIA',
-          v: adv.optiDisableFlipMetering ? 'Sí' : 'No',
-          help: 'Solo actívalo si notas micro-stutter con G-Sync y OptiScaler.',
-          kind: 'cycle',
-        },
-        {
-          id: 'adv_online',
-          l: 'Juego online / competitivo',
-          s: 'Bloquea manualmente OptiScaler y forzado sin bordes por seguridad',
-          v: adv.onlineMultiplayer ? 'Sí' : 'No',
-          help: 'Actívalo en títulos multijugador aunque no se haya detectado Anti-Cheat local.',
-          kind: 'cycle',
-        },
-      );
+    if ((resolved === 'optiScaler' || p.engine === 'optiScaler') && !isEmu) {
+      rows.push({
+        id: 'sub_fg_opti',
+        l: 'Avanzado · OptiScaler',
+        s: 'DLL de inyección, motor FG, corrección de HUD, OptiPatcher y Flip Metering',
+        v: '',
+        help: 'DLL de inyección, motor FG, corrección de HUD, OptiPatcher y Flip Metering.',
+        kind: 'toggle',
+      });
     }
-
     rows.push({
-      id: 'adv_health',
-      l: 'Monitor de salud (F1–F7)',
-      s: 'Comprueba los primeros 30 s de partida y guarda resumen de FPS/VRAM',
-      v: adv.healthMonitor ? 'Sí' : 'No',
-      help: 'Detecta automáticamente si FG no enganchó, si falta headroom o si hay conflicto de overlays.',
-      kind: 'cycle',
+      id: 'sub_fg_compat',
+      l: 'Compatibilidad y diagnóstico',
+      s: 'Marca juegos online, fuerza ventana sin bordes y activa el monitor de salud en pantalla',
+      v: '',
+      help: 'Marca juegos online, fuerza ventana sin bordes y activa el monitor de salud en pantalla.',
+      kind: 'toggle',
     });
   }
 

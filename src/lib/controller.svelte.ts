@@ -23,17 +23,17 @@ import {
 import { shotLayout, type ShotLayout } from './shotlayout';
 import { tgrid, TZOOM_MAX } from './tgrid';
 import { EVO_KINDS, GMETRICS, SERIES_KINDS, addDays, catPerList, finishedYear } from './stats';
-import { nintendoCycleMin, nintendoImportCmd, nintendoToggleAccount, openNintendoImport } from './nintendo.svelte';
-import { albumAccountAct, albumEditKey, albumSyncNow, albumToggleAuto } from './album.svelte';
+import { nintendoCycleMin, nintendoImportCmd, nintendoToggleAccount, nt, openNintendoImport } from './nintendo.svelte';
+import { al, albumAccountAct, albumEditKey, albumSyncNow, albumToggleAuto } from './album.svelte';
 import { editSgdbKey, openSgdbPicker, openSgdbTitles, sgdbAuto, sgdbCmd, sgdbTitlesCmd, toggleSgdbAuto } from './sgdb.svelte';
 import { AUDIO_COMBO_PRESETS, AUDIO_HOTKEY_PRESETS, COMBO_PRESETS, HOTKEY_PRESETS, MOUSE_PRESETS, OVERLAY_COMBO_PRESETS, OVERLAY_HOTKEY_PRESETS, learnKeydown, learnMouse, onLearnKey, onLearnPad, startLearn } from './learn.svelte';
 import { READING_CYCLE, READING_ROWS, isReadingId, readingAct, type ReadingId } from './reading.svelte';
 import { checkUpdate, updateAct } from './updater.svelte';
-import { CONN_CYCLE, CONN_ROWS, connAct, disarmConnections, isConnId, refreshConnections, wizardCmd, type ConnId } from './connections.svelte';
+import { CONN_CYCLE, CONN_ROWS, connAct, connView, disarmConnections, isConnId, refreshConnections, wizardCmd, type ConnId } from './connections.svelte';
 import { DEVICES_CYCLE, devicesAct, devicesRows, isDevicesId, refreshDevices, type DevicesId } from './devices.svelte';
 import { gameModeAct, gameModeHasArrows, gameModeRows, isGameModeId, refreshGameMode, type GameModeId } from './gamemode.svelte';
 import { fgGame, fgSettingAct, fgSettingHasArrows, fgSettingsRows, isFgSettingId, loadGameFg, refreshFgGlobal, type FgSettingId } from './framegen.svelte';
-import { NEXUS_CYCLE, NEXUS_ROWS, checkNexusResumeOnBoot, isNexusSettingId, nexusSettingAct, nexusWizardCmd, refreshNexusDrivers, type NexusSettingId } from './nexus.svelte';
+import { NEXUS_CYCLE, NEXUS_ROWS, checkNexusResumeOnBoot, isNexusSettingId, nexusSettingAct, nexusWizardCmd, nx, refreshNexusDrivers, type NexusSettingId } from './nexus.svelte';
 import { clientMode } from './ipc';
 import { catRank } from './chiptone';
 import { openPhrases, phrasesCmd } from './phrases.svelte';
@@ -1924,6 +1924,15 @@ export function wake() {
 }
 
 /* ---------- ajustes ---------- */
+export type SubmenuId =
+  | 'sub_vistas' | 'sub_sgdb' | 'sub_audio'
+  | 'sub_milista' | 'sub_goals' | 'sub_input' | 'sub_saves' | 'sub_backup'
+  | 'sub_qm_shortcuts' | 'sub_cap_shortcuts'
+  | 'sub_nx_light' | 'sub_nx_profiles' | 'sub_nx_hidhide' | 'sub_nx_diag'
+  | 'sub_gm_config' | 'sub_gm_apps' | 'sub_fg' | 'sub_fg_ls' | 'sub_fg_opti' | 'sub_magpie'
+  | 'sub_deepseek' | 'sub_anki' | 'sub_anki_map'
+  | 'sub_conn_devs' | 'sub_conn_net' | 'sub_conn_apollo' | 'sub_nintendo';
+
 export type SettingId =
   | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
   | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'minimize' | 'quit'
@@ -1934,90 +1943,219 @@ export type SettingId =
   | 'savesauto' | 'ludusavi' | 'inputmouse' | 'inputkeys' | 'update'
   | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
   | 'tabpc' | 'tabstate' | 'tabdisc'
+  | SubmenuId
   | ReadingId | ConnId | DevicesId | GameModeId | FgSettingId | NexusSettingId;
-/** Filas de lectura que en la tablet no existen (Anki y atajo de grabación son del PC). */
-const TABLET_HIDDEN_READING = new Set<string>(['ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey']);
-/** Secciones de Ajustes (LB/RB las recorren). `h1`/`h2` forman el degradado en el espectro 360° (un solo verde). */
-export const SETTING_SECTIONS: Array<{ name: string; h1: number; h2: number; rows: SettingId[] }> = [
+
+export const SUBMENU_TITLE: Record<SubmenuId, string> = {
+  sub_vistas: 'Vistas y galerías',
+  sub_sgdb: 'Grafismos (SteamGridDB)',
+  sub_audio: 'Audio del sistema',
+  sub_milista: 'Mi lista',
+  sub_goals: 'Metas diarias',
+  sub_input: 'Estadísticas de entrada',
+  sub_saves: 'Partidas guardadas (Ludusavi)',
+  sub_backup: 'Copias de seguridad del visor',
+  sub_qm_shortcuts: 'Atajos de apertura',
+  sub_cap_shortcuts: 'Atajos de captura',
+  sub_nx_light: 'Luz y sensaciones',
+  sub_nx_profiles: 'Perfiles y controles avanzados',
+  sub_nx_hidhide: 'Ocultación y Steam Input',
+  sub_nx_diag: 'Diagnóstico y reparación',
+  sub_gm_config: 'Configurar Modo partida',
+  sub_gm_apps: 'Programas en segundo plano',
+  sub_fg: 'Frame Generation',
+  sub_fg_ls: 'Lossless Scaling',
+  sub_fg_opti: 'OptiScaler',
+  sub_magpie: 'Escalado con Magpie',
+  sub_deepseek: 'Traducción (DeepSeek)',
+  sub_anki: 'Anki',
+  sub_anki_map: 'Asignación de campos',
+  sub_conn_devs: 'Dispositivos vinculados',
+  sub_conn_net: 'Red avanzada',
+  sub_conn_apollo: 'Servidor de streaming (Apollo)',
+  sub_nintendo: 'Nintendo Switch',
+};
+export const isSubmenuId = (id: string): id is SubmenuId => id in SUBMENU_TITLE;
+
+/** Filas visibles dentro de cada submenú según el estado de la app. */
+export function submenuRows(id: SubmenuId): SettingId[] {
+  const hasSgdb = !!app.config.sgdbKey;
+  const hasDs = !!app.config.deepseekKey;
+  const ownAnki = !app.config.ankiModel || app.config.ankiModel === 'Visor · Japonés (propio)';
+  const hasDevs = connView.list.some((d) => !d.revoked);
+  switch (id) {
+    case 'sub_vistas': return ['view', 'collstyle', 'shotsview', 'shotsorder'];
+    case 'sub_sgdb': return hasSgdb ? ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame'] : ['sgdbkey', 'sgdbgame'];
+    case 'sub_audio': return ['audioout', 'audiocombo', 'audiohotkey'];
+    case 'sub_milista': return app.config.listStalled ? ['listautoplay', 'liststalled', 'liststalleddays', 'liststalledact'] : ['listautoplay', 'liststalled'];
+    case 'sub_goals': return ['goalvn', 'goaljvn', 'goalpc', 'goalswitch'];
+    case 'sub_input': return ['inputmouse', 'inputkeys'];
+    case 'sub_saves': return ['savesauto', 'ludusavi'];
+    case 'sub_backup': return ['autobackup', 'backupmedia', 'backup', 'restore'];
+    case 'sub_qm_shortcuts': return ['qmpad', 'qmkey', 'qmmouse'];
+    case 'sub_cap_shortcuts': return ['combo', 'hotkey', 'mouse'];
+    case 'sub_nx_light': return ['nx_sensations', 'nx_lightbar', 'nx_lightbar_flash'];
+    case 'sub_nx_profiles': return ['nx_editor', 'nx_swipe_profiles', 'nx_osk_global'];
+    case 'sub_nx_hidhide': return ['nx_hidhide', 'nx_reclaim_auto', 'nx_reclaim_now', 'nx_pad_bridge'];
+    case 'sub_nx_diag': return ['nx_diagnostics', 'nx_selftest', 'nx_restart', 'nx_repair', 'nx_log'];
+    case 'sub_gm_config': return app.config.gameMode?.enabled
+      ? ['gmboost', 'gmwallpaper', 'gmrelaunch', 'sub_gm_apps', 'gmwinmode', 'gmwinquiet']
+      : ['gmwinmode', 'gmwinquiet'];
+    case 'sub_gm_apps': return gameModeRows().filter((r) => r === 'gmrefresh' || r.startsWith('gmapp:'));
+    case 'sub_fg': return ['sub_fg_ls', 'sub_fg_opti', 'fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_refresh'];
+    case 'sub_fg_ls': return ['fg_lsexe', 'fg_lstask', 'fg_lsrestore'];
+    case 'sub_fg_opti': return fgSettingsRows().filter((r) => r === 'fg_optipkg' || r === 'fg_optipatcher' || r === 'fg_opticompat' || r === 'fg_optiremove');
+    case 'sub_magpie': return ['magpieexe', 'magpie'];
+    case 'sub_deepseek': return hasDs ? ['dskey', 'dsmodel'] : ['dskey'];
+    case 'sub_anki': {
+      const r: SettingId[] = ['ankitest', 'ankiurl', 'ankiauto'];
+      if (app.config.ankiAutostart) r.push('ankiexe');
+      r.push('ankideck', 'ankicreate', 'ankimodel');
+      if (ownAnki) r.push('ankistyle');
+      else r.push('sub_anki_map');
+      return r;
+    }
+    case 'sub_anki_map': return ['map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio'];
+    case 'sub_conn_devs': return hasDevs ? ['connadd', 'conndev', 'connrename', 'connrevoke'] : ['connadd'];
+    case 'sub_conn_net': return ['connport', 'connaddrs'];
+    case 'sub_conn_apollo': return connView.web?.hasCredentials ? ['connapp', 'conncreds', 'conncredsclear', 'conncursor'] : ['connapp', 'conncreds', 'conncursor'];
+    case 'sub_nintendo': {
+      const r: SettingId[] = ['ntaccount'];
+      if (nt.connected) r.push('ntmin', 'ntimport');
+      r.push('ntalbum');
+      if (al.st.connected || al.st.hasSecret || al.busy) r.push('ntalbumkey');
+      if (al.st.connected) r.push('ntalbumauto', 'ntalbumnow');
+      return r;
+    }
+  }
+}
+
+/** Secciones de Ajustes (LB/RB las recorren). `h1`/`h2` forman el degradado armonizado en el espectro 360°. */
+export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string; h1: number; h2: number; rows: SettingId[] }> = [
   {
-    name: 'General',
-    h1: 22, h2: 35,
-    // En la tablet no hay pantalla completa, monitor ni atajos de teclado/mando que aprender.
-    rows: IS_TABLET ? ['sound', 'oncursor', 'audioout'] : ['sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey'],
-  },
-  {
-    name: 'Apariencia',
-    h1: 50, h2: 63,
-    rows: [
-      'theme', 'view', 'shotsview', 'shotsorder', 'collstyle',
-      'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame',
-    ],
-  },
-  {
-    name: 'Mando',
-    h1: 78, h2: 66,
-    // En la tablet: sin aprender botones/atajos, sin elegir Magpie.exe y sin el servidor «Acceso desde el móvil».
-    // En un PC cliente tampoco hay servidor: el que vale es el del PC principal.
+    name: 'General y apariencia',
+    rail: 'General',
+    icon: 'sliders',
+    h1: 19, h2: 36,
     get rows(): SettingId[] {
       return IS_TABLET
-        ? ['capsound', 'cappeek', 'caprumble', 'caponly', 'magpie']
-        : [
-          'combo', 'mouse', 'hotkey',
-          'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause',
-          'capsound', 'cappeek', 'caprumble', 'caponly',
-          'magpieexe', 'magpie',
-        ];
+        ? ['theme', 'sub_vistas', 'sub_sgdb', 'sound', 'audioout']
+        : ['theme', 'sub_vistas', 'sub_sgdb', 'fullscreen', 'monitor', 'oncursor', 'sound', 'sub_audio'];
     },
   },
-  // Solo en el PC: Motor de mandos (DualSense / DS4Windows Nexus: VIIPER, USBIP, HidHide y Reclaim Steam Input).
-  ...(IS_TABLET ? [] : [{ name: 'Motor de mandos', h1: 184, h2: 198, rows: NEXUS_ROWS }]),
-  // Solo en el PC: Modo partida (apartar programas de fondo, Wallpaper Engine y prioridad del juego).
-  ...(IS_TABLET ? [] : [{ name: 'Modo partida', h1: 146, h2: 160, get rows(): SettingId[] { return gameModeRows(); } }]),
-  // Solo en el PC: Frame Generation (GPU/HAGS/VRR, Lossless Scaling y paquetes OptiScaler).
-  ...(IS_TABLET ? [] : [{ name: 'Frame Gen', h1: 204, h2: 218, get rows(): SettingId[] { return fgSettingsRows(); } }]),
-  // Solo en el PC: dispositivos emparejados y servidor (PC principal) o con qué PC está conectado (modo cliente).
-  ...(IS_TABLET ? [] : [{ name: 'Conexiones', h1: 236, h2: 250, get rows(): SettingId[] { return clientMode ? devicesRows() : [...CONN_ROWS, ...devicesRows()]; } }]),
   {
-    name: 'Biblioteca',
-    h1: 266, h2: 280,
-    // En la tablet (y en un PC cliente, cuya biblioteca está en el PC principal): sin carpeta de la biblioteca,
-    // añadir juegos, copias de seguridad ni Anki/atajos de lectura.
-    get rows(): SettingId[] { return IS_TABLET || clientMode
-      ? [
-        'rescan', 'hidden', 'showhidden',
-        'savesauto', 'ludusavi', 'inputmouse', 'inputkeys',
-        ...READING_ROWS.filter((r) => !TABLET_HIDDEN_READING.has(r)),
-      ]
-      : [
-        'root', 'rescan', 'addgame', 'hidden', 'showhidden',
-        'savesauto', 'ludusavi', 'inputmouse', 'inputkeys',
-        'backup', 'backupmedia', 'restore', 'autobackup',
-        ...READING_ROWS,
-      ]; },
+    name: 'Biblioteca y actividad',
+    rail: 'Biblioteca',
+    icon: 'folder',
+    h1: 50, h2: 66,
+    get rows(): SettingId[] {
+      const r: SettingId[] = [];
+      if (!IS_TABLET && !clientMode) r.push('root', 'rescan', 'addgame');
+      r.push('hidden');
+      if (app.lib.hidden.length > 0) r.push('showhidden');
+      r.push('sub_milista', 'sub_goals', 'sub_input', 'sub_saves');
+      if (!IS_TABLET && !clientMode) r.push('sub_backup');
+      return r;
+    },
   },
   {
-    name: 'Mi lista',
-    h1: 296, h2: 310,
-    rows: ['liststalled', 'liststalleddays', 'liststalledact', 'listautoplay'],
+    name: IS_TABLET ? 'Capturas' : 'Capturas y menú rápido',
+    rail: 'Capturas',
+    icon: 'camera',
+    h1: 78, h2: 94,
+    get rows(): SettingId[] {
+      return IS_TABLET
+        ? ['cappeek', 'capsound', 'caprumble']
+        : ['sub_qm_shortcuts', 'qmpause', 'qmhold', 'sub_cap_shortcuts', 'caponly', 'cappeek', 'capsound', 'caprumble'];
+    },
   },
-  // Solo en el PC: la cuenta y la sincronización viven allí.
-  ...(IS_TABLET ? [] : [{ name: 'Nintendo', h1: 328, h2: 342, rows: ['ntaccount', 'ntmin', 'ntimport', 'ntalbum', 'ntalbumkey', 'ntalbumauto', 'ntalbumnow'] as SettingId[] }]),
+  ...(IS_TABLET ? [] : [{
+    name: 'Mandos',
+    rail: 'Mandos',
+    icon: 'pad',
+    h1: 145, h2: 168,
+    get rows(): SettingId[] {
+      const nxOn = nx.engine?.engineRunning === true;
+      const r: SettingId[] = ['nx_engine'];
+      if (nxOn) r.push('nx_panel', 'nx_default_mode', 'sub_nx_light', 'sub_nx_profiles', 'nx_nintendo');
+      r.push('sub_nx_hidhide', 'nx_network', 'nx_wizard', 'sub_nx_diag');
+      return r;
+    },
+  }]),
+  ...(IS_TABLET ? [] : [{
+    name: 'Rendimiento e imagen',
+    rail: 'Rendimiento',
+    icon: 'fg',
+    h1: 192, h2: 214,
+    get rows(): SettingId[] {
+      return clientMode
+        ? ['sub_magpie']
+        : ['gmenabled', 'sub_gm_config', 'sub_fg', 'sub_magpie'];
+    },
+  }]),
   {
-    name: 'Acerca de',
-    h1: 356, h2: 10,
-    // En la tablet no hay actualizador ni cierre de la app: se enseña a qué PC está conectada.
-    rows: IS_TABLET ? ['tabpc', 'tabstate', 'tabdisc'] : ['update', 'bgtray', 'bgstart', 'minimize', 'quit'],
+    name: 'Lectura e idioma',
+    rail: 'Lectura',
+    icon: 'book',
+    h1: 232, h2: 254,
+    get rows(): SettingId[] {
+      return IS_TABLET
+        ? ['phrasesreview', 'sub_deepseek']
+        : ['phrasesreview', 'rechotkey', 'sub_deepseek', 'sub_anki'];
+    },
   },
+  {
+    name: 'Conexiones y cuentas',
+    rail: 'Conexiones',
+    icon: 'wifi',
+    h1: 268, h2: 288,
+    get rows(): SettingId[] {
+      if (IS_TABLET) return ['tabpc', 'tabstate', 'tabdisc'];
+      if (clientMode) return ['pcmode', 'pcwake', 'pcsync', 'pcaddr', 'pcunpair', 'pcstream', 'pcmoon'];
+      const r: SettingId[] = ['connon', 'connname'];
+      if (connView.info?.enabled) r.push('sub_conn_devs', 'sub_conn_net');
+      r.push('sub_conn_apollo', 'pcuse', 'sub_nintendo');
+      return r;
+    },
+  },
+  ...(IS_TABLET ? [] : [{
+    name: 'Sistema',
+    rail: 'Sistema',
+    icon: 'info',
+    h1: 306, h2: 332,
+    rows: ['update', 'bgtray', 'bgstart', 'minimize', 'quit'] as SettingId[],
+  }]),
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || NEXUS_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
-const HOST_ONLY_SECTIONS = new Set(['Modo partida', 'Frame Gen', 'Nintendo']);
-/** Secciones visibles de Ajustes (en modo PC cliente oculta las exclusivas del PC principal). */
-export const settingSections = () => (clientMode ? SETTING_SECTIONS.filter((s) => !HOST_ONLY_SECTIONS.has(s.name)) : SETTING_SECTIONS);
-/** Zona de foco en Ajustes: el menú de secciones o la lista de opciones. */
-export const setNav = $state({ zone: 'menu' as 'menu' | 'body' });
-const secRows = () => settingSections()[app.setSec]?.rows ?? [];
+/** Secciones visibles de Ajustes. */
+export const settingSections = () => SETTING_SECTIONS;
+/** Zona de foco en Ajustes y pila de submenús abiertos. */
+export const setNav = $state({
+  zone: 'menu' as 'menu' | 'body',
+  subStack: [] as Array<{ id: SubmenuId; title: string; row: number }>,
+});
+export const secRows = () => {
+  const top = setNav.subStack.at(-1);
+  return top ? submenuRows(top.id) : (settingSections()[app.setSec]?.rows ?? []);
+};
+export function openSubmenu(id: SubmenuId) {
+  dropRestore();
+  setNav.subStack = [...setNav.subStack, { id, title: SUBMENU_TITLE[id], row: app.setRow }];
+  app.setRow = 0;
+  setNav.zone = 'body';
+  blip(1320);
+}
+export function popSubmenu() {
+  if (!setNav.subStack.length) return;
+  dropRestore();
+  const prev = setNav.subStack.at(-1)!;
+  setNav.subStack = setNav.subStack.slice(0, -1);
+  app.setRow = prev.row;
+  setNav.zone = 'body';
+  blip(700);
+}
 
 
 async function refreshMagpieStatus() {
@@ -2168,11 +2306,13 @@ export function openSettings() {
   app.overlay = 'settings';
   app.setRow = 0;
   app.setSec = 0;
+  setNav.subStack = [];
   setNav.zone = 'menu';
   sfx.modal(true);
 }
 export function closeSettings() {
   dropRestore();
+  setNav.subStack = [];
   app.overlay = '';
   flushRefresh();
   sfx.modal(false);
@@ -2210,11 +2350,13 @@ export function setSection(i: number) {
   const n = settingSections().length;
   app.setSec = ((i % n) + n) % n;
   app.setRow = 0;
+  setNav.subStack = [];
 }
 
 export function settingsAct(id: SettingId | undefined, dir: number) {
   // dir: 0 = A / clic, -1 / +1 = izquierda / derecha
   if (id !== 'restore') dropRestore();
+  if (id && dir === 0 && isSubmenuId(id)) { openSubmenu(id); return; }
   if (id === 'root' && dir === 0) void openLibrary();
   else if (id === 'rescan' && dir === 0) void rescan();
   else if (id === 'addgame' && dir === 0) openAdd();
@@ -2348,17 +2490,17 @@ function overlayCmd(c: string) {
   if (c === 'up' || c === 'down') disarmConnections();
   if (c === 'up') {
     if (app.setRow > 0) app.setRow--;
-    else if (app.setSec > 0) { setSection(app.setSec - 1); app.setRow = secRows().length - 1; }
+    else if (!setNav.subStack.length && app.setSec > 0) { setSection(app.setSec - 1); app.setRow = secRows().length - 1; }
   } else if (c === 'down') {
     if (app.setRow < rows.length - 1) app.setRow++;
-    else if (app.setSec < settingSections().length - 1) setSection(app.setSec + 1);
+    else if (!setNav.subStack.length && app.setSec < settingSections().length - 1) setSection(app.setSec + 1);
   }
   else if (c === 'lb' || c === 'lt') { setSection(app.setSec - 1); blip(700); }
   else if (c === 'rb' || c === 'rt') { setSection(app.setSec + 1); blip(700); }
-  else if (c === 'left') { if (rowHasArrows(rows[app.setRow])) settingsAct(rows[app.setRow], -1); else { dropRestore(); setNav.zone = 'menu'; } }
+  else if (c === 'left') { if (rowHasArrows(rows[app.setRow])) settingsAct(rows[app.setRow], -1); else if (setNav.subStack.length) popSubmenu(); else { dropRestore(); setNav.zone = 'menu'; } }
   else if (c === 'right') settingsAct(rows[app.setRow], 1);
   else if (c === 'a') settingsAct(rows[app.setRow], 0);
-  else if (c === 'b') { dropRestore(); setNav.zone = 'menu'; }
+  else if (c === 'b') { if (setNav.subStack.length) popSubmenu(); else { dropRestore(); setNav.zone = 'menu'; } }
   else if (c === 'menu') closeSettings();
   if (c === 'up' || c === 'down') blip(880);
 }
