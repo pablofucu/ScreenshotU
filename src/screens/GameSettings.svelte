@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app, LIST_COLOR, STATUS_LABEL, type MenuItem } from '../lib/store.svelte';
-  import { ICON } from '../lib/icons';
+  import { ic, ICON, SET_ICON } from '../lib/icons';
   import { fmtDur } from '../lib/format';
   import { closeOverlay, closePrompt, MAGPIE_LABEL, MAGPIE_ORDER } from '../lib/controller.svelte';
   import {
@@ -11,6 +11,9 @@
   import {
     cycleGameFgEngine, fgGame, fgGameRows, fgGameRowSummary, fgHealthBadge, type FgGameRowId,
   } from '../lib/framegen.svelte';
+  import {
+    cycleGamePadMode, PAD_MODE_LABEL, padGame, padGameRows, padGameRowSummary, type PadGameRowId,
+  } from '../lib/nexus.svelte';
   import { platformCollections } from '../lib/coleccion.svelte';
   import { fmtRelease } from '../lib/release.svelte';
   import Hints from '../components/Hints.svelte';
@@ -41,6 +44,108 @@
   });
   const fgOv = $derived(fgGame.overview);
   const fgHealth = $derived(fgHealthBadge(fgOv?.lastHealth));
+  const padSummary = $derived.by(() => {
+    void padGame.tick;
+    void padGame.loading;
+    return padGameRowSummary();
+  });
+  const padRows = $derived.by(() => {
+    void padGame.tick;
+    void padGame.loading;
+    return padGameRows();
+  });
+  const padRoute = $derived.by(() => {
+    void padGame.tick;
+    const info = padGame.info;
+    const det = padGame.detect;
+    const mode = info?.mode ?? 'auto';
+    const eff = info?.effectiveMode ?? (app.config.nexusDefaultMode ?? 'immersive');
+    const conn = info?.dualSenseConnected ? (info.connectionType === 'BT' ? 'BT' : 'USB') : 'None';
+    const noHh = info ? !info.hidHideInstalled : false;
+    const btAudio = info?.btPolicy === 'audioHapticsBt';
+    const gyroDsu = !!det?.plan.gyroDsuEnabled;
+    const title = mode === 'auto'
+      ? (gyroDsu
+          ? `Automático · ${PAD_MODE_LABEL[eff]} + Giroscopio DSU`
+          : `Automático · ${PAD_MODE_LABEL[eff]}`)
+      : mode === 'native'
+        ? 'Ruta directa al juego'
+        : mode === 'playstation'
+          ? 'DualSense virtual + Mods DSX'
+          : mode === 'reading'
+            ? 'Lectura y ratón (sin háptica ni gatillos)'
+            : 'Emulación Xbox 360 + Motor Nexus';
+    const mid = eff === 'reading'
+      ? { t: 'Visor-Lectura', s: 'FakerInput · sin gatillos', warn: false }
+      : eff === 'native'
+        ? { t: 'HidHide pausado', s: 'Sin emulación VIIPER', warn: false }
+        : noHh
+          ? { t: 'Sin HidHide', s: 'Riesgo doble entrada', warn: true }
+          : eff === 'playstation'
+            ? { t: 'HidHide activo', s: gyroDsu ? 'DualSense + DSU' : 'DualSense virtual', warn: false }
+            : { t: 'HidHide activo', s: 'Salida Xbox 360', warn: false };
+    const out = eff === 'reading'
+      ? { t: 'Ratón + Visor', s: 'Cursor, clics y scroll' }
+      : eff === 'native'
+        ? { t: 'Juego + Visor', s: (info?.bridgeEnabled ?? true) ? 'Puente HID pad.rs' : 'Solo juego' }
+        : eff === 'playstation'
+          ? { t: 'Juego + Visor', s: gyroDsu ? 'Puente pad.rs · DSU 26760' : 'Puente pad.rs · DSX 6969' }
+          : { t: 'Juego + Visor', s: 'XInput deduplicado' };
+    const caps: Array<{ t: string; tone: '' | 'ok' | 'warn' }> =
+      eff === 'reading'
+        ? [
+            { t: 'Cursor en stick y touchpad', tone: 'ok' },
+            { t: 'Scroll L1/R1 · Clics X/O', tone: 'ok' },
+            { t: 'Gatillos y háptica apagados', tone: '' },
+            { t: 'Combos Visor OK', tone: 'ok' },
+          ]
+        : eff === 'native'
+          ? (conn === 'BT'
+              ? [
+                  { t: 'Gatillos del juego', tone: 'ok' },
+                  btAudio
+                    ? { t: 'Audio Haptics BT activo', tone: 'ok' }
+                    : { t: 'Sin háptica HD por BT', tone: 'warn' },
+                  { t: 'Combos Visor OK', tone: 'ok' },
+                  { t: 'Restauración segura', tone: 'ok' },
+                ]
+              : [
+                  { t: 'Háptica HD nativa', tone: 'ok' },
+                  { t: 'Gatillos reales', tone: 'ok' },
+                  { t: 'Altavoz USB', tone: 'ok' },
+                  { t: 'Combos Visor OK', tone: 'ok' },
+                ])
+          : eff === 'playstation'
+            ? [
+                { t: 'Iconos PlayStation', tone: 'ok' },
+                { t: gyroDsu ? 'Giroscopio DSU (26760)' : 'DSX UDP (6969)', tone: 'ok' },
+                { t: 'Remapeo y touchpad', tone: 'ok' },
+                { t: 'Combos Visor sin XInput', tone: 'ok' },
+              ]
+            : [
+                { t: '100 % compatible PC', tone: 'ok' },
+                { t: noHh ? 'Recomendado instalar HidHide' : 'Sin doble entrada', tone: noHh ? 'warn' : 'ok' },
+                { t: 'Trigger Lab y Audio Haptics', tone: '' },
+              ];
+    const connBadge = conn === 'USB'
+      ? { t: eff === 'native' ? 'USB · 100 % nativo' : 'USB · conectado', tone: 'ok' as const }
+      : conn === 'BT'
+        ? (eff === 'native' && !btAudio
+            ? { t: 'Bluetooth · sin háptica HD', tone: 'warn' as const }
+            : { t: 'Bluetooth · conectado', tone: 'ok' as const })
+        : { t: 'Sin DualSense conectado', tone: '' as const };
+    return {
+      modeLabel: PAD_MODE_LABEL[mode],
+      sessionActive: !!info?.sessionActive,
+      padName: info?.dualSenseConnected ? (info.dualSenseModel || 'DualSense') : 'DualSense',
+      connText: conn === 'USB' ? 'Cable USB' : conn === 'BT' ? 'Bluetooth' : 'En espera',
+      title,
+      mid,
+      out,
+      caps,
+      connBadge,
+    };
+  });
   const fgBanner = $derived.by(() => {
     const ov = fgOv;
     if (!ov) return null;
@@ -116,6 +221,13 @@
         v: fgSummary.value,
         kind: 'cycle',
         help: 'Pulsa ‹ › para elegir motor al instante, o A para abrir modos, OptiScaler, FPS Cap y Avanzado. Excluyente con Magpie.',
+      };
+      case 'padmode': return {
+        l: 'Mando (DualSense)',
+        s: padSummary.detail,
+        v: padSummary.value,
+        kind: 'cycle',
+        help: 'Pulsa ‹ › para cambiar el modo al instante (Automático, Nativo directo, Inmersivo o PlayStation / DSX), o A para ver la ruta viva y opciones Bluetooth.',
       };
       case 'magpie': return {
         l: 'Escalado con Magpie',
@@ -211,6 +323,7 @@
     reload: ICON.reload,
     closegame: ICON.power,
     framegen: ICON.fg,
+    padmode: ICON.pad,
     magpie: ICON.scale,
     setexe: ICON.folder,
     setdir: ICON.folder,
@@ -242,8 +355,14 @@
     ? MAGPIE_ORDER.map((m) => ({ l: MAGPIE_LABEL[m], s: MAGPIE_DESC[m] ?? '', on: m === magpie.mode }))
     : otherPlatforms().map((p) => ({ l: `Mover a ${p.name}`, s: 'Conserva partidas, capturas y estado', on: false })));
   const listTitle = $derived(
-    g.list === 'framegen' ? 'Frame Generation' : g.list === 'magpie' ? 'Escalado con Magpie' : 'Mover a otra categoría',
+    g.list === 'framegen' ? 'Frame Generation' : g.list === 'padmode' ? 'Mando (DualSense)' : g.list === 'magpie' ? 'Escalado con Magpie' : 'Mover a otra categoría',
   );
+
+  function padRowIcon(id: PadGameRowId): string {
+    if (id === 'bt_policy') return ICON.link;
+    if (id === 'open_wizard') return ic(SET_ICON.shield);
+    return ICON.pad;
+  }
 
   function fgRowIcon(id: FgGameRowId): string {
     if (id === 'opti_uninstall') return ICON.trash;
@@ -291,6 +410,7 @@
   }
 
   const focusedFgRow = $derived(g.list === 'framegen' ? fgRows[g.lrow] : null);
+  const focusedPadRow = $derived(g.list === 'padmode' ? padRows[g.lrow] : null);
   const focusedItem = $derived(rows[g.row]);
   const focusedInfo = $derived(focusedItem ? info(focusedItem) : null);
   const focusedDanger = $derived(
@@ -303,11 +423,15 @@
       ? (focusedFgRow?.kind === 'cycle'
           ? [['←→', 'Cambiar'], ['A', 'Siguiente', 'a'], ['B', 'Volver', 'b']]
           : [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']])
-      : g.list
-        ? [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']]
-        : focusedItem === 'magpie' || focusedItem === 'framegen'
-          ? [['←→', 'Cambiar'], ['LB/RB', 'Pestaña', 'rb'], ['A', 'Opciones', 'a'], ['B', 'Cerrar', 'b']]
-          : [['LB/RB', 'Pestaña', 'rb'], ['A', g.confirm ? 'Confirmar' : 'Elegir', 'a'], ['B', 'Cerrar', 'b']],
+      : g.list === 'padmode'
+        ? (focusedPadRow?.kind === 'cycle'
+            ? [['←→', 'Cambiar modo'], ['A', 'Siguiente', 'a'], ['B', 'Volver', 'b']]
+            : [['A', 'Abrir', 'a'], ['B', 'Volver', 'b']])
+        : g.list
+          ? [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']]
+          : focusedItem === 'magpie' || focusedItem === 'framegen' || focusedItem === 'padmode'
+            ? [['←→', 'Cambiar'], ['LB/RB', 'Pestaña', 'rb'], ['A', 'Opciones', 'a'], ['B', 'Cerrar', 'b']]
+            : [['LB/RB', 'Pestaña', 'rb'], ['A', g.confirm ? 'Confirmar' : 'Elegir', 'a'], ['B', 'Cerrar', 'b']],
   );
 
   const moved = makeMoved();
@@ -402,6 +526,77 @@
             </div>
           </div>
         </div>
+      {:else if g.list === 'padmode'}
+        <div class="gs-subbar">
+          <button type="button" class="gs-back" onclick={() => { g.list = ''; }}>
+            {@html ICON.chevL}<span>{tabName}</span>
+          </button>
+          <h3 class="gs-subtit">{listTitle}</h3>
+          <span class="gs-pad-conn" data-tone={padRoute.connBadge.tone}>{padRoute.connBadge.t}</span>
+        </div>
+        <div class="gs-pad-card glass-in">
+          <div class="gs-pad-top">
+            <span class="gs-pad-title">{padRoute.title}</span>
+            <span class="gs-pad-tags">
+              {#if padRoute.sessionActive}
+                <span class="gs-pad-live">En juego</span>
+              {/if}
+              <span class="gs-pad-tag">{padRoute.modeLabel}</span>
+            </span>
+          </div>
+          <div class="gs-pad-flow">
+            <div class="gs-pnode hi">
+              <b>{padRoute.padName}</b>
+              <small>{padRoute.connText}</small>
+            </div>
+            <span class="gs-parr" aria-hidden="true">→</span>
+            <div class="gs-pnode" class:warn={padRoute.mid.warn}>
+              <b>{padRoute.mid.t}</b>
+              <small>{padRoute.mid.s}</small>
+            </div>
+            <span class="gs-parr" aria-hidden="true">→</span>
+            <div class="gs-pnode hi">
+              <b>{padRoute.out.t}</b>
+              <small>{padRoute.out.s}</small>
+            </div>
+          </div>
+          <div class="gs-pad-caps">
+            {#each padRoute.caps as cap (cap.t)}
+              <span class="gs-pcap" data-tone={cap.tone}>{cap.t}</span>
+            {/each}
+          </div>
+        </div>
+        <div class="gs-rows">
+          {#if padRows.length}
+            <span class="gs-rslide" style="transform:translateY({g.lrow * 64}px)" aria-hidden="true"></span>
+          {/if}
+          <div class="gs-rlist">
+            {#each padRows as it, i (it.id)}
+              <button type="button" class="gs-row glass-in" class:f={g.lrow === i} class:warn={!!it.warn}
+                onmousemove={(e) => hoverList(e, i)} onclick={() => { g.lrow = i; gameSetListAct(i, 0); }}>
+                <span class="gs-ico">{@html padRowIcon(it.id)}</span>
+                <span class="gs-txt">
+                  <span class="gs-lbl">{it.l}</span>
+                  {#if it.s}<span class="gs-sub">{it.s}</span>{/if}
+                </span>
+                {#if it.kind === 'cycle'}
+                  <span class="gs-val">
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, -1); }}>‹</span>
+                    <span>{it.v}</span>
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, 1); }}>›</span>
+                  </span>
+                {:else}
+                  <span class="gs-val">
+                    <span>{it.v}</span>
+                    <span class="gs-chev">{@html ICON.chevR}</span>
+                  </span>
+                {/if}
+              </button>
+            {/each}
+          </div>
+        </div>
       {:else if g.list}
         <button type="button" class="gs-back" onclick={() => { g.list = ''; }}>
           {@html ICON.chevL}<span>{tabName}</span>
@@ -456,10 +651,10 @@
                 {#if d.kind === 'cycle'}
                   <span class="gs-val">
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; if (it === 'framegen') cycleGameFgEngine(t, -1); else cycleMagpie(-1); }}>‹</span>
+                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; if (it === 'framegen') cycleGameFgEngine(t, -1); else if (it === 'padmode') void cycleGamePadMode(t, -1); else cycleMagpie(-1); }}>‹</span>
                     <span>{d.v}</span>
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; if (it === 'framegen') cycleGameFgEngine(t, 1); else cycleMagpie(1); }}>›</span>
+                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.row = i; if (it === 'framegen') cycleGameFgEngine(t, 1); else if (it === 'padmode') void cycleGamePadMode(t, 1); else cycleMagpie(1); }}>›</span>
                   </span>
                 {:else if d.kind === 'status'}
                   <span class="gs-val">
@@ -486,8 +681,8 @@
       {/if}
 
       <div class="gs-ctx glass-in">
-        <b>{g.list === 'framegen' ? (focusedFgRow ? `Frame Generation · ${focusedFgRow.l}` : listTitle) : g.list ? listTitle : (focusedInfo ? `${tabName} · ${focusedInfo.l.replace('…', '')}` : tabName)}</b>
-        <p>{g.list === 'framegen' ? (focusedFgRow?.help ?? 'Configura OptiScaler o Lossless Scaling para este juego.') : g.list ? (g.list === 'magpie' ? 'Pulsa A para aplicar el modo o B para volver sin cambios.' : 'El juego y sus capturas pasarán a la categoría elegida.') : (focusedInfo?.help ?? TAB_HELP[g.tab])}</p>
+        <b>{g.list === 'framegen' ? (focusedFgRow ? `Frame Generation · ${focusedFgRow.l}` : listTitle) : g.list === 'padmode' ? (focusedPadRow ? `Mando · ${focusedPadRow.l}` : listTitle) : g.list ? listTitle : (focusedInfo ? `${tabName} · ${focusedInfo.l.replace('…', '')}` : tabName)}</b>
+        <p>{g.list === 'framegen' ? (focusedFgRow?.help ?? 'Configura OptiScaler o Lossless Scaling para este juego.') : g.list === 'padmode' ? (focusedPadRow?.help ?? 'Elige cómo recibe el juego tu DualSense y cómo convive con Visor.') : g.list ? (g.list === 'magpie' ? 'Pulsa A para aplicar el modo o B para volver sin cambios.' : 'El juego y sus capturas pasarán a la categoría elegida.') : (focusedInfo?.help ?? TAB_HELP[g.tab])}</p>
       </div>
     </div>
   </div>
@@ -960,5 +1155,141 @@
   .gs-row.f .gs-pill {
     background: color-mix(in srgb, var(--on) 22%, transparent);
     color: var(--on);
+  }
+  /* Tarjeta de ruta viva · Propuesta 1 (MDM-3) */
+  .gs-pad-conn {
+    margin-left: auto;
+    height: 24px;
+    padding: 0 var(--s-3);
+    border-radius: var(--r-pill);
+    display: inline-flex;
+    align-items: center;
+    font: 800 var(--t-xs)/1 var(--round);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--glass-chip);
+    color: var(--ink-2);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .gs-pad-conn[data-tone="ok"] {
+    background: color-mix(in srgb, var(--ok) 18%, var(--tint-base));
+    color: var(--ok-f);
+  }
+  .gs-pad-conn[data-tone="warn"] {
+    background: color-mix(in srgb, var(--warn) 24%, var(--tint-base));
+    color: var(--ink);
+  }
+  .gs-pad-card {
+    padding: var(--s-3) var(--s-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+    flex: none;
+  }
+  .gs-pad-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-2);
+  }
+  .gs-pad-title {
+    font: 800 var(--t-m)/1.2 var(--round);
+    color: var(--ink);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gs-pad-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+    flex: none;
+  }
+  .gs-pad-live {
+    padding: var(--s-1) var(--s-2);
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--ok) 20%, var(--tint-base));
+    color: var(--ok-f);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent);
+    font: 800 var(--t-xs)/1.1 var(--round);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .gs-pad-tag {
+    padding: var(--s-1) var(--s-3);
+    border-radius: var(--r-pill);
+    background: var(--gf);
+    color: var(--on);
+    font: 800 var(--t-xs)/1.1 var(--round);
+    flex: none;
+  }
+  .gs-pad-flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: center;
+    gap: var(--s-1);
+  }
+  .gs-pnode {
+    padding: var(--s-2) var(--s-3);
+    border-radius: var(--r-s);
+    background: var(--glass-chip);
+    box-shadow: inset 0 0 0 1px var(--line);
+    min-width: 0;
+  }
+  .gs-pnode.hi {
+    box-shadow: inset 0 0 0 1.5px var(--v1);
+    background: color-mix(in srgb, var(--v1) 12%, var(--glass-chip));
+  }
+  .gs-pnode.warn {
+    box-shadow: inset 0 0 0 1.5px var(--warn);
+    background: color-mix(in srgb, var(--warn) 16%, var(--glass-chip));
+  }
+  .gs-pnode b, .gs-pnode small {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gs-pnode b {
+    font: 800 var(--t-s)/1.2 var(--round);
+    color: var(--ink);
+  }
+  .gs-pnode small {
+    font: 500 var(--t-xs)/1.2 var(--round);
+    color: var(--ink-2);
+  }
+  .gs-parr {
+    font: 800 var(--t-m)/1 var(--round);
+    color: var(--v1);
+  }
+  .gs-pad-caps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1);
+  }
+  .gs-pcap {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 var(--s-2);
+    border-radius: var(--r-pill);
+    font: 700 var(--t-xs)/1 var(--round);
+    background: var(--glass-chip);
+    color: var(--ink-2);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .gs-pcap[data-tone="ok"] {
+    background: color-mix(in srgb, var(--ok) 15%, var(--tint-base));
+    color: var(--ok-f);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent);
+  }
+  .gs-pcap[data-tone="warn"] {
+    background: color-mix(in srgb, var(--warn) 22%, var(--tint-base));
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
+  }
+  .gs-row.warn {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent);
   }
 </style>

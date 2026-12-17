@@ -33,6 +33,7 @@ import { CONN_CYCLE, CONN_ROWS, connAct, disarmConnections, isConnId, refreshCon
 import { DEVICES_CYCLE, devicesAct, devicesRows, isDevicesId, refreshDevices, type DevicesId } from './devices.svelte';
 import { gameModeAct, gameModeHasArrows, gameModeRows, isGameModeId, refreshGameMode, type GameModeId } from './gamemode.svelte';
 import { fgGame, fgSettingAct, fgSettingHasArrows, fgSettingsRows, isFgSettingId, loadGameFg, refreshFgGlobal, type FgSettingId } from './framegen.svelte';
+import { NEXUS_CYCLE, NEXUS_ROWS, checkNexusResumeOnBoot, isNexusSettingId, nexusSettingAct, nexusWizardCmd, refreshNexusDrivers, type NexusSettingId } from './nexus.svelte';
 import { clientMode } from './ipc';
 import { catRank } from './chiptone';
 import { openPhrases, phrasesCmd } from './phrases.svelte';
@@ -44,7 +45,7 @@ import { libraryCmd, loadLibraryInfo, openLibrary } from './library.svelte';
 import { addCollCmd, collCmd, collFirst, openCollShots, collFormCmd, collKey, collTab, collValid, loadCollections, openAddColl, openCollForm, pickerCmd, resetColl, setCollFocus } from './coleccion.svelte';
 import { makeMoved } from './pointer';
 import { openRelease, rel, releaseCmd } from './release.svelte';
-import { achState, achievementsCmd, cycleCardVariant, loadGameAchievements, onRarityUpdated, openAchievementsModal } from './achievements.svelte';
+import { achState, achievementsCmd, loadGameAchievements, onRarityUpdated, openAchievementsModal } from './achievements.svelte';
 import { autoListConsole, buildBoard, checkStalled, listCmd, listFirst, listHas, listReveal, listTab, onLaunched, togglePin, openStatusBar, resetList, stalledCmd, statusBarCmd } from './milista.svelte';
 
 export const GRID_VIEW_H = 480;
@@ -1924,7 +1925,7 @@ export function wake() {
 
 /* ---------- ajustes ---------- */
 export type SettingId =
-  | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'achcardvariant' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
+  | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
   | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'minimize' | 'quit'
   | 'sgdbkey' | 'sgdbauto' | 'sgdbnow' | 'sgdbgame'
   | 'ntaccount' | 'ntmin' | 'ntimport'
@@ -1933,7 +1934,7 @@ export type SettingId =
   | 'savesauto' | 'ludusavi' | 'inputmouse' | 'inputkeys' | 'update'
   | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
   | 'tabpc' | 'tabstate' | 'tabdisc'
-  | ReadingId | ConnId | DevicesId | GameModeId | FgSettingId;
+  | ReadingId | ConnId | DevicesId | GameModeId | FgSettingId | NexusSettingId;
 /** Filas de lectura que en la tablet no existen (Anki y atajo de grabación son del PC). */
 const TABLET_HIDDEN_READING = new Set<string>(['ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey']);
 /** Secciones de Ajustes (LB/RB las recorren). `h1`/`h2` forman el degradado en el espectro 360° (un solo verde). */
@@ -1948,7 +1949,7 @@ export const SETTING_SECTIONS: Array<{ name: string; h1: number; h2: number; row
     name: 'Apariencia',
     h1: 50, h2: 63,
     rows: [
-      'theme', 'achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle',
+      'theme', 'view', 'shotsview', 'shotsorder', 'collstyle',
       'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame',
     ],
   },
@@ -1968,6 +1969,8 @@ export const SETTING_SECTIONS: Array<{ name: string; h1: number; h2: number; row
         ];
     },
   },
+  // Solo en el PC: Motor de mandos (DualSense / DS4Windows Nexus: VIIPER, USBIP, HidHide y Reclaim Steam Input).
+  ...(IS_TABLET ? [] : [{ name: 'Motor de mandos', h1: 184, h2: 198, rows: NEXUS_ROWS }]),
   // Solo en el PC: Modo partida (apartar programas de fondo, Wallpaper Engine y prioridad del juego).
   ...(IS_TABLET ? [] : [{ name: 'Modo partida', h1: 146, h2: 160, get rows(): SettingId[] { return gameModeRows(); } }]),
   // Solo en el PC: Frame Generation (GPU/HAGS/VRR, Lossless Scaling y paquetes OptiScaler).
@@ -2007,8 +2010,8 @@ export const SETTING_SECTIONS: Array<{ name: string; h1: number; h2: number; row
   },
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'achcardvariant', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
-export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
+export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || NEXUS_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
 const HOST_ONLY_SECTIONS = new Set(['Modo partida', 'Frame Gen', 'Nintendo']);
 /** Secciones visibles de Ajustes (en modo PC cliente oculta las exclusivas del PC principal). */
 export const settingSections = () => (clientMode ? SETTING_SECTIONS.filter((s) => !HOST_ONLY_SECTIONS.has(s.name)) : SETTING_SECTIONS);
@@ -2157,6 +2160,7 @@ export function openSettings() {
   void refreshSavesStatus();
   if (!IS_TABLET && !clientMode) void refreshGameMode();
   if (!IS_TABLET && !clientMode) void refreshFgGlobal();
+  if (!IS_TABLET) void refreshNexusDrivers(false);
   void refreshMonitor();
   void refreshAudio();
   if (!IS_TABLET) { void refreshDevices(); void refreshConnections(); }
@@ -2224,13 +2228,6 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'shotsview') toggleShotsView();
   else if (id === 'shotsorder') { void patchConfig({ shotsOrder: app.config.shotsOrder === 'oldest' ? 'recent' : 'oldest' }); blip(1320); }
   else if (id === 'collstyle') { void patchConfig({ collectionsStyle: app.config.collectionsStyle === 'aurora' ? 'multi' : 'aurora' }); blip(1320); }
-  else if (id === 'achcardvariant') {
-    const cur = app.config.achievementsCardVariant ?? 1;
-    const variants = [1, 2, 3, 4, 7, 8];
-    const nxt = cycleIn(variants, cur, dir || 1);
-    void patchConfig({ achievementsCardVariant: nxt });
-    blip(1320);
-  }
   else if (id === 'sound') { void patchConfig({ sound: !app.config.sound }); blip(1320); }
   else if (id === 'fullscreen') void toggleFullscreen();
   else if (id === 'monitor') { void refreshMonitor(dir || 1); blip(880); }
@@ -2302,6 +2299,7 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id && isDevicesId(id)) devicesAct(id, dir);
   else if (id && isGameModeId(id)) gameModeAct(id, dir);
   else if (id && isFgSettingId(id)) void fgSettingAct(id, dir);
+  else if (id && isNexusSettingId(id)) nexusSettingAct(id, dir);
 }
 
 function overlayCmd(c: string) {
@@ -2330,7 +2328,8 @@ function overlayCmd(c: string) {
     case 'achievements': achievementsCmd(c); return;
     case 'copy': copyModalCmd(c); return;
   }
-  // El asistente «Añadir dispositivo» (Ajustes › Conexiones) se lleva las órdenes mientras está abierto.
+  // Los asistentes modales de Ajustes se llevan las órdenes mientras están abiertos.
+  if (nexusWizardCmd(c)) return;
   if (wizardCmd(c)) return;
   // Menú (izquierda): arriba/abajo cambian de sección, derecha/A entran en la lista.
   // Lista (derecha): arriba/abajo recorren opciones; izquierda cambia el valor o, en acciones, vuelve al menú; B vuelve al menú.
@@ -2584,6 +2583,8 @@ export async function boot() {
   });
   // Comprobación silenciosa de actualizaciones unos segundos después de arrancar (solo en la app, no en el navegador).
   if (backend.isTauri) setTimeout(() => void checkUpdate(true), 8000);
+  // Si hubo un reinicio de Windows pendiente tras instalar usbip-win2, reanuda el asistente de drivers automáticamente.
+  if (!IS_TABLET) void checkNexusResumeOnBoot();
   setInterval(() => (app.now = new Date()), 20000);
 }
 
@@ -2698,12 +2699,7 @@ export function cmd(c: string) {
     case 'y':
       if (app.view === 'titles') void searchTitles();
       else if (app.view === 'detail') {
-        if (app.focus === 'dach') {
-          const t = app.platform?.titles[app.t];
-          if (t) void cycleCardVariant(t.gameId ?? t.dir);
-        } else {
-          bump(screenEl()?.querySelector('.fx.f'), 0, 0);
-        }
+        bump(screenEl()?.querySelector('.fx.f'), 0, 0);
       }
       else if (app.view === 'viewer') { app.vinfoMore = !app.vinfoMore; wake(); blip(700); }
       else if (app.view === 'shots') cycleSort();
@@ -3037,6 +3033,23 @@ const triggerState = { lt: false, rt: false };
 /** Estado XInput enviado desde Rust (`pad.rs`) para que el mando funcione sin depender de WebView2. */
 const rustPad = { connected: false, focused: false, buttons: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
 const isXInputId = (id: string) => /xinput/i.test(id);
+/** Mandos Sony/DualSense ya gestionados por `pad.rs` (evita doble lectura o ejes crudos BT 0x31 en WebView2). */
+const isRustManagedPad = (g: Gamepad) =>
+  isXInputId(g.id) || /054c|dualsense|wireless controller/i.test(g.id) || g.mapping !== 'standard';
+
+/** Convierte ejes de stick a dirección digital con bloqueo de eje dominante (evita disparos laterales al mover arriba/abajo). */
+function stickDirs(x: number, y: number, active: boolean): { up: boolean; down: boolean; left: boolean; right: boolean } {
+  if (!active) return { up: false, down: false, left: false, right: false };
+  const ax = Math.abs(x), ay = Math.abs(y);
+  const vert = ay > 0.55 && ay >= ax * 1.25;
+  const horiz = ax > 0.55 && ax >= ay * 1.25;
+  return {
+    up: vert && y < 0,
+    down: vert && y > 0,
+    left: horiz && x < 0,
+    right: horiz && x > 0,
+  };
+}
 
 function onMainPad(e: { connected: boolean; focused: boolean; buttons: number; lx: number; ly: number; rx: number; ry: number }) {
   rustPad.connected = e.connected;
@@ -3072,38 +3085,47 @@ function padState(pads: Gamepad[]): Record<string, boolean> {
 
   for (const p of pads) {
     const B = (i: number) => !!p.buttons[i]?.pressed, ax = p.axes || [];
-    const stickUp = !inViewerZoom && ax[1] < -0.55;
-    const stickDown = !inViewerZoom && ax[1] > 0.55;
-    const stickLeft = !inViewerZoom && ax[0] < -0.55;
-    const stickRight = !inViewerZoom && ax[0] > 0.55;
+    const sd = stickDirs(ax[0] ?? 0, ax[1] ?? 0, !inViewerZoom);
     const s: Record<string, boolean> = {
       a: B(0), b: B(1), x: B(2), y: B(3), lb: B(4), rb: B(5),
       lt: triggerState.lt, rt: triggerState.rt,
       view: B(8), menu: B(9),
-      up: B(12) || stickUp,
-      down: B(13) || stickDown,
-      left: B(14) || stickLeft,
-      right: B(15) || stickRight,
+      up: B(12) || sd.up,
+      down: B(13) || sd.down,
+      left: B(14) || sd.left,
+      right: B(15) || sd.right,
     };
     for (const k of PAD_KEYS) st[k] = st[k] || s[k];
   }
   if (rustPad.connected && rustPad.focused) {
     const b = rustPad.buttons;
-    const stickUp = !inViewerZoom && rustPad.ly < -0.55;
-    const stickDown = !inViewerZoom && rustPad.ly > 0.55;
-    const stickLeft = !inViewerZoom && rustPad.lx < -0.55;
-    const stickRight = !inViewerZoom && rustPad.lx > 0.55;
+    const sd = stickDirs(rustPad.lx, rustPad.ly, !inViewerZoom);
     const s: Record<string, boolean> = {
       a: (b & 0x1000) !== 0, b: (b & 0x2000) !== 0, x: (b & 0x4000) !== 0, y: (b & 0x8000) !== 0,
       lb: (b & 0x0100) !== 0, rb: (b & 0x0200) !== 0,
       lt: (b & 0x10000) !== 0, rt: (b & 0x20000) !== 0,
       view: (b & 0x0020) !== 0, menu: (b & 0x0010) !== 0,
-      up: (b & 0x0001) !== 0 || stickUp,
-      down: (b & 0x0002) !== 0 || stickDown,
-      left: (b & 0x0004) !== 0 || stickLeft,
-      right: (b & 0x0008) !== 0 || stickRight,
+      up: (b & 0x0001) !== 0 || sd.up,
+      down: (b & 0x0002) !== 0 || sd.down,
+      left: (b & 0x0004) !== 0 || sd.left,
+      right: (b & 0x0008) !== 0 || sd.right,
     };
     for (const k of PAD_KEYS) st[k] = st[k] || s[k];
+  }
+  // Bloqueo ortogonal para cruceta/stick en menús: si llegan vertical y horizontal a la vez (diagonal involuntaria
+  // al pulsar rápido abajo/arriba o izq/der), se conserva el eje ya activo y se descarta el perpendicular.
+  const hasV = !!(st.up || st.down);
+  const hasH = !!(st.left || st.right);
+  if (hasV && hasH) {
+    const heldH = !!(held.left || held.right);
+    const heldV = !!(held.up || held.down);
+    if (heldH && !heldV) {
+      st.up = false;
+      st.down = false;
+    } else {
+      st.left = false;
+      st.right = false;
+    }
   }
   return st;
 }
@@ -3159,7 +3181,7 @@ function poll(t: number) {
     if (raw) {
       for (let i = 0; i < raw.length; i++) {
         const g = raw[i];
-        if (g && g.connected && !(rustPad.connected && isXInputId(g.id))) pads.push(g);
+        if (g && g.connected && !(rustPad.connected && isRustManagedPad(g)) && g.mapping === 'standard') pads.push(g);
       }
     }
   } catch { pads = []; }

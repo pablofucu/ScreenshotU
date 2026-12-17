@@ -1,21 +1,29 @@
-<script lang="ts" module>
-  import type { Achievement, AchievementSummary } from '../../lib/types';
-  /** Juego de muestra para la tarjeta de logros (el que más logros tiene); se pide una vez mientras haya resultado. */
-  let achSample: Promise<{ gameId: string; summary: AchievementSummary; list: Achievement[] } | null> | null = null;
-</script>
-
 <script lang="ts">
   import { app } from '../../lib/store.svelte';
-  import { backend } from '../../lib/backend';
   import { ic, SET_ICON } from '../../lib/icons';
   import { comboButtons, hotkeyKeys, iconOf, monitorPos, previewOf, type Control } from '../../lib/settingsmeta';
   import { fmtDay } from '../../lib/format';
-  import AchievementCard from '../AchievementCard.svelte';
   import Thumb from '../Thumb.svelte';
   import PreviewPad from './PreviewPad.svelte';
   import { GOAL_COL, type GoalKey } from '../../lib/readgoals';
   import { gm } from '../../lib/gamemode.svelte';
   import { fgGlobal } from '../../lib/framegen.svelte';
+  import {
+    HAPTIC_INTENSITY_STEPS,
+    LIGHTBAR_MODE_DESC,
+    LIGHTBAR_MODE_LABEL,
+    SENSATION_PROFILES,
+    TRIGGER_PRESET_LABEL,
+    defaultSelfTestSteps,
+    detectHapticIntensity,
+    detectSensationProfile,
+    formatBatteryLabel,
+    lightbarSupportsSpeed,
+    nexusOutLabel,
+    nexusSummaryBadge,
+    nx,
+  } from '../../lib/nexus.svelte';
+  import type { NexusLightbarMode } from '../../lib/nexus';
   import { connView, deviceLine } from '../../lib/connections.svelte';
   import { lb } from '../../lib/library.svelte';
   import { nt, minLabel } from '../../lib/nintendo.svelte';
@@ -59,33 +67,6 @@
     return days;
   });
   const flatShots = $derived(shotSample.flatMap((d) => d.shots).slice(0, 8));
-
-  /* ---------- tarjeta de logros ---------- */
-  let ach = $state<{ gameId: string; summary: AchievementSummary; list: Achievement[] } | null>(null);
-  let achTried = $state(false);
-  $effect(() => {
-    if (kind !== 'achcard') return;
-    let dead = false;
-    achSample ??= backend.achievementsOverview().then(async (o) => {
-      const g = [...o.games].sort((a, b) => b.unlocked - a.unlocked)[0];
-      if (!g) return null;
-      const [summary, list] = await Promise.all([
-        backend.getAchievementsSummary(g.gameId, g.appId),
-        backend.getGameAchievements(g.gameId, g.appId).catch(() => [] as Achievement[]),
-      ]);
-      return summary ? { gameId: g.gameId, summary, list } : null;
-    }).catch(() => null);
-    void achSample.then((r) => {
-      if (!r) achSample = null;
-      if (!dead) { ach = r; achTried = true; }
-    });
-    return () => { dead = true; };
-  });
-  const achTitle = $derived.by(() => {
-    if (!ach) return null;
-    for (const p of app.lib.platforms) for (const t of p.titles) if ((t.gameId ?? t.dir) === ach.gameId) return t;
-    return null;
-  });
 
   /* ---------- atajos, audio, monitor ---------- */
   const comboId = $derived(id === 'audiocombo' ? app.config.audioCombo : id === 'qmpad' ? app.config.overlayCombo : app.config.captureCombo);
@@ -133,12 +114,13 @@
   const gmTotalMb = $derived(Math.round(gm.candidates.reduce((a, c) => a + c.memoryBytes, 0) / (1024 * 1024)));
 
   const caption: Record<string, string> = {
-    theme: 'Las dos a la vez', achcard: 'Ficha del juego', titles: 'Lista de juegos', shots: 'Capturas de un juego',
+    theme: 'Las dos a la vez', titles: 'Lista de juegos', shots: 'Capturas de un juego',
     coll: 'Pestaña de una colección', pad: 'Tu mando', keys: 'Tu teclado', mouse: 'Tu ratón', audio: 'Salidas de audio', monitor: 'Tus pantallas', goal: 'Anillo de Inicio',
     sound: 'Respuesta auditiva', fullscreen: 'Ventana del visor', oncursor: 'Arranque inteligente', sgdb: 'Portada · Hero · Logo',
     qm_hold: 'Cierre de emergencia', qm_pause: 'Menú sobre el juego', peek: 'Aviso en pantalla', rumble: 'Respuesta háptica', caponly: 'Captura segura', magpie: 'Escalado Magpie',
     gm_main: 'Recursos al jugar', gm_wall: 'Wallpaper Engine', gm_prio: 'Prioridad segura', gm_relaunch: 'Ciclo de partida', gm_win: 'Estado de Windows', gm_app: 'Acción por proceso',
     fg_gpu: 'Tu tarjeta gráfica', fg_mon: 'Telemetría real', fg_ls: 'Cadencia LSFG', fg_opti: 'Paquete verificado',
+    nx_overview: 'Tus mandos', nx_drivers: 'Salud de drivers', nx_route: 'Ruta del mando', nx_lifecycle: 'Ciclo de vida e IPC',
     conn_net: 'Red local', conn_dev: 'Dispositivo emparejado', conn_pair: 'Emparejamiento', conn_cursor: 'Pantalla en la tablet',
     lib_tree: 'Todo en un sitio', lib_hidden: 'Juegos ocultos', lib_saves: 'Historial de partidas', lib_backup: 'Archivo de copia', lib_input: 'Periféricos', anki: 'Tarjeta en Anki',
     stalled: 'Tarjeta al arrancar', autoplay: 'Flujo automático',
@@ -318,6 +300,299 @@
         <div class="pcard"><b>Inyección limpia</b><span class="chip on">dxgi.dll · HUDfix</span></div>
       </div>
 
+    {:else if kind === 'nx_overview'}
+      {@const eng = nx.engine}
+      {@const alive = !!eng?.engineRunning}
+      {@const drvBadge = nexusSummaryBadge(nx.drivers)}
+      {@const first = nx.controllers[0] ?? null}
+      {@const extraCount = Math.max(0, nx.controllers.length - 1)}
+      {@const defMode = app.config.nexusDefaultMode ?? 'immersive'}
+      {@const modeTxt = defMode === 'native' ? 'Nativo directo' : defMode === 'playstation' ? 'PlayStation / DSX' : 'Inmersivo'}
+      <div class="nx-ov">
+        <div class="nx-ov-bar">
+          <span class="chip" class:ok={alive} class:warn={!alive}>
+            {alive ? 'Motor activo' : 'Motor detenido'}
+          </span>
+          <span class="chip" class:ok={drvBadge.tone === 'ok'} class:warn={drvBadge.tone === 'warn'} class:bad={drvBadge.tone === 'bad'}>
+            {drvBadge.text}
+          </span>
+          {#if extraCount > 0}
+            <span class="chip on">+{extraCount} más</span>
+          {/if}
+        </div>
+
+        {#if first}
+          {@const bars = first.battery >= 88 ? 4 : first.battery >= 62 ? 3 : first.battery >= 36 ? 2 : first.battery >= 12 ? 1 : 0}
+          <div class="nx-ov-hero" style="--pad-light:{first.lightbarHex || 'var(--v1)'}">
+            <div class="nx-ov-glow" aria-hidden="true"></div>
+            <div class="nx-ov-top">
+              <div class="nx-ov-ico">{@html I('pad')}</div>
+              <div class="nx-ov-id">
+                <b>{first.displayName}</b>
+                <small>
+                  {first.connectionType === 'BT' ? 'Bluetooth' : 'USB'}
+                  · Ranura {first.slot + 1} · {nexusOutLabel(first.outputType)}
+                  {#if first.pollRateHz} · {first.pollRateHz} Hz{/if}
+                </small>
+              </div>
+            </div>
+            <div class="nx-ov-stats">
+              <div class="nx-ov-cell">
+                <small>Batería real</small>
+                <span class="nx-ov-bat" class:low={first.battery <= 20 && !first.charging} class:chg={first.charging}>
+                  <span class="nx-ov-bars" aria-hidden="true">
+                    <i class:on={bars >= 1}></i>
+                    <i class:on={bars >= 2}></i>
+                    <i class:on={bars >= 3}></i>
+                    <i class:on={bars >= 4}></i>
+                  </span>
+                  <b>{formatBatteryLabel(first)}</b>
+                </span>
+              </div>
+              <div class="nx-ov-cell">
+                <small>Perfil activo</small>
+                <b>{first.activeProfile || 'Default'}</b>
+              </div>
+            </div>
+          </div>
+        {:else}
+          <div class="nx-ov-empty">
+            <span class="nx-ov-eico">{@html I('pad')}</span>
+            <b>Sin mandos conectados</b>
+            <small>Enchufa tu DualSense, DS4 o Switch por USB o conéctalo por Bluetooth.</small>
+          </div>
+        {/if}
+
+        <div class="nx-ov-foot">
+          <span>Modo en Juegos PC</span>
+          <b>{modeTxt}</b>
+        </div>
+      </div>
+
+    {:else if kind === 'nx_drivers'}
+      {@const d = nx.drivers}
+      <div class="card-stack">
+        <div class="pcard">
+          <b>Alia5 VIIPER</b>
+          <span class="chip" class:ok={!!d?.viiperRunning} class:bad={!!d?.citrixConflict} class:warn={!!d && !d.citrixConflict && !d.viiperRunning}>
+            {!d ? 'Comprobando…' : d.citrixConflict ? 'Conflicto Citrix' : d.viiperRunning ? 'Activo' : d.viiperVerified ? 'Detenido' : 'Falta'}
+          </span>
+        </div>
+        <div class="pcard">
+          <b>usbip-win2</b>
+          <span class="chip" class:ok={!!d?.usbipReady} class:warn={!!d && !d.usbipReady}>
+            {!d ? '…' : d.usbipRebootRequired ? 'Reiniciar PC' : d.usbipReady ? (d.usbipVersion || 'Listo') : 'Falta'}
+          </span>
+        </div>
+        <div class="pcard">
+          <b>HidHide + Steam</b>
+          <span class="chip" class:ok={!!d?.hidHideInstalled && !!d?.hidePhysicalEnabled} class:on={!!d && !d.hidHideInstalled}>
+            {!d ? '…' : d.hidHideInstalled ? (d.hidePhysicalEnabled ? 'Activo' : 'Pausado') : 'Recomendado'}
+          </span>
+        </div>
+        <div class="pcard">
+          <b>FakerInput</b>
+          <span class="chip" class:ok={!!d?.fakerInputInstalled}>
+            {!d ? '…' : d.fakerInputInstalled ? (d.fakerInputVersion || 'Instalado') : 'Opcional'}
+          </span>
+        </div>
+      </div>
+
+    {:else if kind === 'nx_lifecycle'}
+      {@const eng = nx.engine}
+      {@const alive = !!eng?.sidecarRunning}
+      {@const recState = eng?.recoveryState ?? (alive ? 'ok' : 'stopped')}
+      {@const recCount = eng?.recoveryCount ?? 0}
+      {@const recMax = eng?.maxRecoveries ?? 3}
+      {@const lat = eng?.ipcLatencyMs ?? nx.selftest?.latencyMs ?? null}
+      {@const latTxt = lat != null ? `${lat.toFixed(1).replace('.', ',')} ms` : (alive ? 'OK' : '—')}
+      {@const upSec = Math.floor((eng?.uptimeMs ?? 0) / 1000)}
+      {@const upTxt = !alive ? '0 s' : upSec >= 3600 ? `${Math.floor(upSec / 3600)} h` : upSec >= 60 ? `${Math.floor(upSec / 60)} min` : `${upSec} s`}
+      {@const steps = nx.selftestSteps.length ? nx.selftestSteps : defaultSelfTestSteps()}
+      {@const isBad = recState === 'failed'}
+      {@const isWarn = recState === 'recovered' || recState === 'recovering'}
+      {@const testing = nx.busy === 'selftest' || nx.busy === 'restart'}
+      <div class="nx-lc">
+        <div class="nx-pipe-box">
+          <div class="nx-pipe-nodes">
+            <div class="nx-pnode">
+              <span class="nx-pico">{@html I('pc')}</span>
+              <b>Visor</b>
+              <small>Supervisor Rust</small>
+            </div>
+            <div class="nx-lanes">
+              <div class="nx-lane">
+                <div class="nx-llbl"><span>RPC · Named Pipe</span><span>{alive ? latTxt : 'Cerrado'}</span></div>
+                <div class="nx-lbar"><div class="nx-lfill" class:pulse={alive && !isBad} class:warn={isWarn} class:bad={isBad}></div></div>
+              </div>
+              <div class="nx-lane">
+                <div class="nx-llbl"><span>Eventos push</span><span>{eng?.eventPipeConnected ? 'Suscrito' : alive ? 'Enlazando' : 'Inactivo'}</span></div>
+                <div class="nx-lbar"><div class="nx-lfill" class:pulse={!!eng?.eventPipeConnected && !isBad} class:warn={isWarn} class:bad={isBad}></div></div>
+              </div>
+            </div>
+            <div class="nx-pnode" class:warn={isWarn} class:bad={isBad}>
+              <span class="nx-pico">{@html I('pad')}</span>
+              <b>Sidecar C#</b>
+              <small>Nexus {eng?.engineVersion || '1.0.2'}</small>
+            </div>
+          </div>
+          <div class="nx-pmeta">
+            <div class="nx-mcell"><small>PID</small><b>{alive && eng?.pid ? eng.pid : '—'}</b></div>
+            <div class="nx-mcell"><small>Encendido</small><b>{upTxt}</b></div>
+            <div class="nx-mcell"><small>Recuperaciones</small><b>{recCount} / {recMax}</b></div>
+          </div>
+        </div>
+
+        <div class="nx-suite">
+          <div class="nx-shead">
+            <b>Suite de comprobación segura</b>
+            <span class="chip" class:ok={!!nx.selftest?.ok && !testing} class:warn={!!nx.selftest && !nx.selftest.ok && !testing} class:on={testing}>
+              {testing
+                ? (nx.busy === 'restart' ? 'Reiniciando…' : 'Comprobando…')
+                : nx.selftest
+                  ? `${nx.selftest.passed}/${nx.selftest.total} · ${(nx.selftest.totalMs / 1000).toFixed(1).replace('.', ',')} s`
+                  : alive ? `En línea · ${latTxt}` : 'Sin probar'}
+            </span>
+          </div>
+          {#each steps as st, i (st.id)}
+            <div class="nx-srow">
+              <span class="nx-sl">
+                <span class="nx-sdot" class:ok={st.status === 'ok'} class:run={st.status === 'run'} class:warn={st.status === 'warn'} class:bad={st.status === 'bad'}>
+                  {st.status === 'ok' ? '✓' : st.status === 'bad' ? '✕' : st.status === 'warn' ? '!' : st.status === 'run' ? '•' : i + 1}
+                </span>
+                <span class="nx-stxt">{st.label}</span>
+              </span>
+              <span class="nx-sms">
+                {st.status === 'run'
+                  ? '…'
+                  : st.status === 'pending'
+                    ? '—'
+                    : st.durationMs >= 1000
+                      ? `${(st.durationMs / 1000).toFixed(1).replace('.', ',')} s`
+                      : `${st.durationMs < 10 ? st.durationMs.toFixed(1).replace('.', ',') : Math.round(st.durationMs)} ms`}
+              </span>
+            </div>
+          {/each}
+        </div>
+      </div>
+
+    {:else if kind === 'nx_lightbar'}
+      {@const cfg = nx.lightbar}
+      {@const m = (cfg?.mode ?? 'auto') as NexusLightbarMode}
+      {@const br = Math.round(cfg?.brightness ?? 100)}
+      {@const sp = cfg?.speed ?? 1.0}
+      {@const isPass = m === 'passthru'}
+      {@const isRb = !nx.lightbarFlashingHex && (m === 'rainbow' || (m === 'auto' && (cfg?.context ?? 'home') === 'home'))}
+      {@const isBr = !nx.lightbarFlashingHex && m === 'breathing'}
+      {@const col = nx.lightbarFlashingHex || `rgb(${cfg?.r ?? 0}, ${cfg?.g ?? 160}, ${cfg?.b ?? 216})`}
+      {@const dur = Math.max(0.45, 3.2 / Math.max(0.25, sp)).toFixed(2)}
+      <div class="nx-lb" style="--lb-col:{col};--lb-op:{isPass ? 0.45 : Math.max(0.24, br / 100)};--lb-dur:{dur}s">
+        <div class="nx-lb-stage">
+          <div class="nx-lb-glow" class:rainbow={isRb} class:breath={isBr} class:flash={!!nx.lightbarFlashingHex} class:pass={isPass} aria-hidden="true"></div>
+          <div class="nx-lb-shell" aria-hidden="true">
+            <span class="nx-lb-tube" class:rainbow={isRb} class:breath={isBr} class:flash={!!nx.lightbarFlashingHex} class:pass={isPass}></span>
+            <span class="nx-lb-pad"></span>
+            <span class="nx-lb-tube" class:rainbow={isRb} class:breath={isBr} class:flash={!!nx.lightbarFlashingHex} class:pass={isPass}></span>
+          </div>
+          <div class="nx-lb-mode">
+            <b>{LIGHTBAR_MODE_LABEL[m] ?? m}</b>
+            <small>{LIGHTBAR_MODE_DESC[m] ?? ''}</small>
+          </div>
+        </div>
+        <div class="nx-lb-stats">
+          <div class="nx-ov-cell">
+            <small>Brillo</small>
+            <b>{isPass ? 'Del juego' : `${br}%`}</b>
+          </div>
+          <div class="nx-ov-cell">
+            <small>Velocidad</small>
+            <b>{lightbarSupportsSpeed(m) ? `${sp.toFixed(sp % 1 === 0 ? 0 : 1).replace('.', ',')}×` : 'Fija'}</b>
+          </div>
+        </div>
+        <div class="nx-ov-foot">
+          <span>Destellos automáticos</span>
+          <b>Captura · Logros · Batería</b>
+        </div>
+      </div>
+
+    {:else if kind === 'nx_sensations'}
+      {@const profId = detectSensationProfile(nx.triggers, nx.haptics)}
+      {@const prof = SENSATION_PROFILES.find((p) => p.id === profId)}
+      {@const hId = detectHapticIntensity(nx.haptics)}
+      {@const hOpt = HAPTIC_INTENSITY_STEPS.find((s) => s.id === hId)}
+      {@const tlLabel = TRIGGER_PRESET_LABEL[nx.triggers.enabled ? nx.triggers.presetId : 'native'] ?? 'Personalizado'}
+      {@const lForce = nx.triggers.enabled && nx.triggers.leftActive ? nx.triggers.left.forcePercent : 0}
+      {@const rForce = nx.triggers.enabled && nx.triggers.rightActive ? nx.triggers.right.forcePercent : 0}
+      <div class="nx-lb">
+        <div class="nx-sn-stage">
+          <div class="nx-sn-trigs" aria-hidden="true">
+            <div class="nx-sn-t">
+              <span>L2</span>
+              <div class="nx-sn-bar"><i style="width:{lForce}%"></i></div>
+            </div>
+            <div class="nx-sn-t">
+              <span>R2</span>
+              <div class="nx-sn-bar"><i style="width:{rForce}%"></i></div>
+            </div>
+          </div>
+          <div class="nx-lb-mode">
+            <b>{prof ? prof.label : 'Personalizado'}</b>
+            <small>{prof ? prof.sub : `${tlLabel} · Audio Haptics ${nx.haptics.enabled ? `${nx.haptics.gainPercent}%` : 'apagado'}`}</small>
+          </div>
+        </div>
+        <div class="nx-lb-stats">
+          <div class="nx-ov-cell">
+            <small>Gatillos L2 / R2</small>
+            <b>{tlLabel}</b>
+          </div>
+          <div class="nx-ov-cell">
+            <small>Háptica HD</small>
+            <b>{hOpt?.label ?? 'Apagada'}</b>
+          </div>
+        </div>
+        <div class="nx-ov-foot">
+          <span>2 niveles</span>
+          <b>Sencillo · Modo avanzado</b>
+        </div>
+      </div>
+
+    {:else if kind === 'nx_route'}
+      {@const nat = nx.native}
+      {@const bridge = app.config.nexusPadBridge ?? true}
+      {@const defMode = app.config.nexusDefaultMode ?? 'immersive'}
+      <div class="card-stack">
+        <div class="pcard">
+          <div>
+            <b>{nat?.dualSenseConnected ? (nat.dualSenseModel || 'DualSense físico') : 'DualSense físico'}</b>
+            <small>{nat?.dualSenseConnected ? (nat.connectionType === 'BT' ? 'Conectado por Bluetooth' : 'Conectado por USB') : 'Conecta un mando para verlo en vivo'}</small>
+          </div>
+          <span class="chip" class:ok={!!nat?.dualSenseConnected}>
+            {nat?.dualSenseConnected ? (nat.connectionType === 'BT' ? 'BT' : 'USB') : 'En espera'}
+          </span>
+        </div>
+        <div class="pcard">
+          <div>
+            <b>Puente compartido pad.rs</b>
+            <small>Sin bloquear al juego · sin doble pulsación</small>
+          </div>
+          <span class="chip" class:ok={bridge} class:warn={!bridge}>{bridge ? 'Activo' : 'Solo XInput'}</span>
+        </div>
+        <div class="pcard">
+          <div>
+            <b>Modo por defecto (Juegos PC)</b>
+            <small>{defMode === 'native' ? 'Libera HidHide y VIIPER al lanzar' : defMode === 'playstation' ? 'DualSense virtual + puente pad.rs' : 'Xbox 360 + efectos Nexus'}</small>
+          </div>
+          <span class="chip on">{defMode === 'native' ? 'Nativo' : defMode === 'playstation' ? 'PS / DSX' : 'Inmersivo'}</span>
+        </div>
+        <div class="pcard">
+          <div>
+            <b>Al cerrar el juego</b>
+            <small>Restaura HidHide y checkpoint seguro</small>
+          </div>
+          <span class="chip ok">Auto</span>
+        </div>
+      </div>
+
     {:else if kind === 'conn_net'}
       {@const on = clientMode ? remoteStatus.online : app.config.remoteEnabled}
       <div class="radar-wrap">
@@ -467,15 +742,6 @@
           </div>
         {/each}
       </div>
-
-    {:else if kind === 'achcard'}
-      {#if ach}
-        <div class="achwrap"><div class="achscale">
-          <AchievementCard gameId={ach.gameId} title={achTitle?.name ?? ''} coverPath={achTitle?.cover ?? achTitle?.shots[0]?.path ?? null} summary={ach.summary} list={ach.list} />
-        </div></div>
-      {:else}
-        <div class="empty">{achTried ? 'Aún no hay logros en ningún juego' : 'Cargando un juego con logros…'}</div>
-      {/if}
 
     {:else if kind === 'titles'}
       {#if app.config.titlesView === 'grid'}
@@ -737,11 +1003,6 @@
   .m-row { display: flex; gap: 6px; } .m-row span { flex: 1; height: 22px; border-radius: 6px; background: var(--panel); }
   .tn { display: flex; align-items: center; gap: 6px; font-size: var(--t-s); font-weight: 800; color: var(--ink); }
 
-  /* Tarjeta de logros real, escalada; sin clics (abriría la lista de logros) */
-  .achwrap { width: 200px; height: 280px; scale: .86; pointer-events: none; }
-  .achscale { position: relative; width: 200px; height: 280px; }
-  .achscale :global(.dcover) { left: 0; top: 0; }
-
   /* Títulos y capturas con miniaturas reales */
   .cv, .sh { position: relative; overflow: hidden; border-radius: var(--r-xs); background: var(--line); }
   .cv :global(img), .sh :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -805,7 +1066,151 @@
   .gv { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .gv b { font-size: var(--t-2xl); font-weight: 800; color: var(--ink); } .gv small { font-size: var(--t-s); font-weight: 700; color: var(--ink-2); }
 
+  /* Portada viva de Motor de mandos (PYP-3) */
+  .nx-ov { width: 100%; display: flex; flex-direction: column; gap: var(--s-3); }
+  .nx-ov-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+  .nx-ov-hero {
+    position: relative; overflow: hidden; padding: var(--s-4);
+    border-radius: var(--r-m); background: var(--panel);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pad-light) 38%, var(--line));
+    display: flex; flex-direction: column; gap: var(--s-3);
+  }
+  .nx-ov-glow {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
+    background: var(--pad-light);
+    box-shadow: 0 0 18px 2px color-mix(in srgb, var(--pad-light) 65%, transparent);
+  }
+  .nx-ov-top { display: flex; align-items: center; gap: var(--s-3); padding-left: var(--s-2); }
+  .nx-ov-ico {
+    width: 44px; height: 44px; border-radius: var(--r-s); flex: none;
+    display: grid; place-items: center; background: var(--gv); color: var(--on);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .45);
+  }
+  .nx-ov-ico :global(svg) { width: var(--i-l); height: var(--i-l); filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
+  .nx-ov-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .nx-ov-id b { font: 800 var(--t-l)/1.2 var(--round); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nx-ov-id small { font: 500 var(--t-s)/1.3 var(--round); color: var(--ink-2); }
+  .nx-ov-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); padding-left: var(--s-2); }
+  .nx-ov-cell {
+    padding: var(--s-2) var(--s-3); border-radius: var(--r-s); background: var(--glass-in);
+    box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: var(--s-1); min-width: 0;
+  }
+  .nx-ov-cell small { font: 800 var(--t-xs)/1 var(--round); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
+  .nx-ov-cell b { font: 800 var(--t-m)/1.15 var(--round); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nx-ov-bat { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--ink); }
+  .nx-ov-bat.low { color: var(--bad); }
+  .nx-ov-bat.chg { color: var(--ok); }
+  .nx-ov-bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 13px; flex: none; }
+  .nx-ov-bars i { width: 4px; height: 100%; border-radius: 2px; background: var(--line-2); display: block; }
+  .nx-ov-bars i.on { background: currentColor; }
+  .nx-ov-empty {
+    padding: var(--s-5) var(--s-4); border-radius: var(--r-m); background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--line);
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s-2);
+  }
+  .nx-ov-eico { color: var(--ink-3); display: grid; place-items: center; }
+  .nx-ov-eico :global(svg) { width: 40px; height: 40px; }
+  .nx-ov-empty b { font: 800 var(--t-l)/1.2 var(--round); color: var(--ink); }
+  .nx-ov-empty small { font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); max-width: 280px; }
+  .nx-ov-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+    padding: var(--s-2) var(--s-3); border-radius: var(--r-s);
+    background: var(--panel); box-shadow: inset 0 0 0 1px var(--line);
+    font: 700 var(--t-s)/1.2 var(--round); color: var(--ink-2);
+  }
+  .nx-ov-foot b { color: var(--f1); font-weight: 800; }
+  :global(#stage[data-theme="dark"]) .nx-ov-foot b { color: var(--g1); }
+
+  /* Vista previa viva de barra de luz (PYP-5) */
+  .nx-lb { width: 100%; display: flex; flex-direction: column; gap: var(--s-3); }
+  .nx-lb-stage {
+    position: relative; overflow: hidden; padding: var(--s-4);
+    border-radius: var(--r-m); background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--line);
+    display: flex; flex-direction: column; align-items: center; gap: var(--s-3); text-align: center;
+  }
+  .nx-lb-glow {
+    position: absolute; left: 24px; right: 24px; top: 14px; height: 48px; border-radius: var(--r-pill);
+    background: var(--lb-col); opacity: calc(var(--lb-op) * .24); filter: blur(18px);
+    pointer-events: none; transition: background var(--d-2) var(--e-soft);
+  }
+  .nx-lb-glow.pass { opacity: 0; }
+  .nx-lb-shell {
+    position: relative; z-index: 1; display: flex; align-items: center; gap: var(--s-2);
+    padding: 8px 16px; border-radius: var(--r-pill);
+    background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .nx-lb-pad {
+    width: 112px; height: 34px; border-radius: 10px;
+    background: color-mix(in srgb, var(--ink) 8%, var(--tint-base));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .14), inset 0 0 0 1px var(--line);
+  }
+  .nx-lb-tube {
+    width: 44px; height: 8px; border-radius: var(--r-pill);
+    background: var(--lb-col); opacity: var(--lb-op);
+    box-shadow: 0 0 14px 2px color-mix(in srgb, var(--lb-col) 75%, transparent);
+    transition: background var(--d-2) var(--e-soft), opacity var(--d-2) var(--e-soft);
+  }
+  .nx-lb-tube.pass { background: repeating-linear-gradient(90deg, var(--ink-3) 0 6px, transparent 6px 12px); box-shadow: none; }
+  .nx-lb-tube.rainbow, .nx-lb-glow.rainbow { background: var(--rby); background-size: 200% 100%; animation: nx-lb-rb var(--lb-dur) linear infinite; }
+  .nx-lb-tube.breath, .nx-lb-glow.breath { animation: nx-lb-breath var(--lb-dur) ease-in-out infinite; }
+  .nx-lb-tube.flash, .nx-lb-glow.flash { animation: nx-lb-flash 420ms ease-in-out 3; }
+  @keyframes nx-lb-rb { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+  @keyframes nx-lb-breath { 0%, 100% { opacity: .16; } 50% { opacity: var(--lb-op); } }
+  @keyframes nx-lb-flash { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+  .nx-lb-mode { display: flex; flex-direction: column; gap: 2px; position: relative; z-index: 1; }
+  .nx-lb-mode b { font: 800 var(--t-l)/1.2 var(--round); color: var(--ink); }
+  .nx-lb-mode small { font: 500 var(--t-s)/1.3 var(--round); color: var(--ink-2); }
+  .nx-lb-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .nx-sn-stage {
+    padding: 14px 14px 12px; border-radius: var(--r-m);
+    background: var(--panel); box-shadow: inset 0 0 0 1px var(--line);
+    display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  }
+  .nx-sn-trigs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .nx-sn-t { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+  .nx-sn-t span { font: 800 var(--t-xs)/1 var(--round); color: var(--ink-2); letter-spacing: .04em; }
+  .nx-sn-bar { height: 7px; border-radius: var(--r-pill); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .nx-sn-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--gv); transition: width var(--d-2) var(--e-soft); }
+
+  /* Ciclo de vida e IPC (MDM-4 · Pulso de canal vivo) */
+  .nx-lc { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .nx-pipe-box { padding: 10px 11px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .nx-pipe-nodes { display: grid; grid-template-columns: 84px 1fr 88px; align-items: center; gap: 8px; }
+  .nx-pnode { padding: 7px 6px; border-radius: var(--r-s); background: var(--glass-in); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+  .nx-pico { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--gv); color: var(--on); }
+  .nx-pico :global(svg) { width: 14px; height: 14px; }
+  .nx-pnode.warn .nx-pico { background: var(--warn); color: var(--ink); }
+  .nx-pnode.bad .nx-pico { background: var(--bad-f); color: var(--on); }
+  .nx-pnode b { font-size: 11px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+  .nx-pnode small { font-size: 9.5px; font-weight: 700; color: var(--ink-2); line-height: 1.1; }
+  .nx-lanes { display: flex; flex-direction: column; gap: 6px; }
+  .nx-lane { display: flex; flex-direction: column; gap: 3px; }
+  .nx-llbl { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 800; color: var(--ink-2); }
+  .nx-lbar { position: relative; height: 5px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+  .nx-lfill { position: absolute; inset: 0; width: 0; border-radius: var(--r-pill); background: var(--gv); transition: width var(--d-2) var(--e-soft); }
+  .nx-lfill.pulse { width: 100%; background: linear-gradient(90deg, transparent, var(--v1), var(--g1), transparent); background-size: 200% 100%; animation: nx-flow 1.4s linear infinite; }
+  .nx-lfill.warn { width: 100%; background: var(--warn); animation: none; }
+  .nx-lfill.bad { width: 24%; background: var(--bad); animation: none; }
+  @keyframes nx-flow { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+  .nx-pmeta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .nx-mcell { padding: 4px 6px; border-radius: 9px; background: var(--glass-in); text-align: center; }
+  .nx-mcell small { display: block; font-size: 9.5px; font-weight: 700; color: var(--ink-2); }
+  .nx-mcell b { display: block; font-size: 11.5px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .nx-suite { padding: 8px 10px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 4px; }
+  .nx-shead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
+  .nx-shead b { font-size: 11.5px; font-weight: 800; color: var(--ink); }
+  .nx-srow { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; border-radius: 8px; background: var(--glass-in); font-size: 11px; font-weight: 700; color: var(--ink); }
+  .nx-sl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .nx-stxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nx-sdot { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 800; color: var(--on); background: var(--ink-3); flex: none; }
+  .nx-sdot.ok { background: var(--ok-f); }
+  .nx-sdot.run { background: var(--f1); }
+  .nx-sdot.warn { background: var(--warn); color: var(--ink); }
+  .nx-sdot.bad { background: var(--bad-f); }
+  .nx-sms { font-size: 10.5px; font-weight: 800; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
   @media (prefers-reduced-motion: reduce) {
-    .waves.on i, .cur-float, .qm-bar i, .frm.gen, .link-line.on::after { animation: none; }
+    .waves.on i, .cur-float, .qm-bar i, .frm.gen, .link-line.on::after, .nx-lfill.pulse { animation: none; }
   }
 </style>

@@ -9,6 +9,7 @@
   import { invoke, reprobeClientEndpoint } from '../lib/ipc';
   import { remoteStatus } from '../lib/remote/status.svelte';
   import LogoAnimado from './LogoAnimado.svelte';
+  import { formatBatteryLabel, nx } from '../lib/nexus.svelte';
 
   // `pad`: el botón de audio entra en la navegación del mando (arriba desde el contenido de la pantalla).
   let { crumbs, dots = 0, dot = 0, pad = false, avatar = true }: { crumbs: string[]; dots?: number; dot?: number; pad?: boolean; avatar?: boolean } = $props();
@@ -81,6 +82,19 @@
     wasPad = on;
     return () => clearTimeout(padT);
   });
+  const primaryPad = $derived(nx.controllers[0] ?? null);
+  const padBars = $derived(
+    primaryPad
+      ? (primaryPad.battery >= 88 ? 4 : primaryPad.battery >= 62 ? 3 : primaryPad.battery >= 36 ? 2 : primaryPad.battery >= 12 ? 1 : 0)
+      : 0,
+  );
+  const padTitle = $derived(
+    primaryPad
+      ? `${primaryPad.displayName} (${primaryPad.connectionType === 'BT' ? 'Bluetooth' : 'USB'}) · ${formatBatteryLabel(primaryPad)}`
+      : app.padConnected
+        ? 'Mando conectado'
+        : 'Sin mando',
+  );
 </script>
 
 <div class="top">
@@ -132,8 +146,20 @@
       </div>
     {/if}
     <span>{clock.d} <small>({clock.w})</small></span><span>{clock.t}</span>
-    <span class="batt" class:off={!app.padConnected} class:pop={padBounce} title={app.padConnected ? 'Mando conectado' : 'Sin mando'}>
-      <svg width="30" height="20" viewBox="0 0 30 20"><rect x="1" y="3" width="28" height="14" rx="7" fill={app.padConnected ? 'var(--acc)' : 'var(--ink-3)'} /><circle cx="8" cy="10" r="3" fill="var(--on)" /><circle cx="22" cy="10" r="2" fill="var(--on)" /></svg>
+    <span class="batt" class:off={!app.padConnected && !primaryPad} class:pop={padBounce} class:low={!!primaryPad && primaryPad.battery <= 20 && !primaryPad.charging} class:chg={!!primaryPad?.charging} title={padTitle}>
+      <svg width="30" height="20" viewBox="0 0 30 20"><rect x="1" y="3" width="28" height="14" rx="7" fill={(app.padConnected || primaryPad) ? 'var(--acc)' : 'var(--ink-3)'} /><circle cx="8" cy="10" r="3" fill="var(--on)" /><circle cx="22" cy="10" r="2" fill="var(--on)" /></svg>
+      {#if primaryPad}
+        <span class="batt-bars" aria-hidden="true">
+          <i class:on={padBars >= 1}></i>
+          <i class:on={padBars >= 2}></i>
+          <i class:on={padBars >= 3}></i>
+          <i class:on={padBars >= 4}></i>
+        </span>
+        <span class="batt-pct">{primaryPad.batteryBand || `${primaryPad.battery}%`}</span>
+        {#if primaryPad.charging}
+          <svg class="batt-chg" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-label="Cargando"><path d="M9.5 1 3 9h4.5L6.5 15 13 7H8.5L9.5 1z"/></svg>
+        {/if}
+      {/if}
     </span>
   </div>
 </div>
@@ -156,6 +182,15 @@
   .audbtn :global(svg) { width: 22px; height: 22px; }
   .audbtn.armed { opacity: 1; color: var(--on); background: var(--bad); }
   .audbtn:hover, .audbtn.open, .audbtn.f { opacity: 1; color: var(--acc); background: var(--glass-in); }
+  .batt { display: inline-flex; align-items: center; gap: 5px; }
+  .batt-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+  .batt-bars i { width: 3px; height: 100%; border-radius: 1.5px; background: var(--edge); display: block; }
+  .batt-bars i.on { background: var(--ink-2); }
+  .batt.low .batt-bars i.on, .batt.low .batt-pct { color: var(--bad); background: var(--bad); }
+  .batt.low .batt-pct { background: transparent; }
+  .batt.chg .batt-bars i.on { background: var(--ok); }
+  .batt.chg .batt-chg { color: var(--ok); }
+  .batt-pct { font: 800 12px/1 var(--round); color: var(--ink-2); }
   .netpill {
     display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px;
     border: 1px solid var(--line); border-radius: 999px; background: var(--glass-in);

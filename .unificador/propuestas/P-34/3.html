@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 3 · Consola 2x2 con pestaña guiada (MDM-2)</title>
+<style>
+  :root { --round: "Segoe UI Rounded", "Nunito", ui-rounded, system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--round); background: #101319; color: #e6e9f0; min-height: 100vh; }
+
+  .demo-bar {
+    position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 16px; background: rgba(18, 22, 30, .94); border-bottom: 1px solid rgba(255,255,255,.1); font-size: 13px;
+  }
+  .demo-bar strong { font-weight: 800; color: #fff; margin-right: 4px; }
+  .demo-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .demo-sep { width: 1px; height: 20px; background: rgba(255,255,255,.14); margin: 0 4px; }
+  .dbtn {
+    height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(255,255,255,.06); color: #cfd6e4; font: 700 12px/1 var(--round); cursor: pointer;
+  }
+  .dbtn:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .dbtn.on { background: #0082a3; border-color: #38d0f2; color: #fff; }
+
+  .canvas-wrap { display: flex; justify-content: center; align-items: flex-start; padding: 20px 14px 36px; overflow-x: auto; }
+
+  #stage {
+    position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; border-radius: 18px;
+    box-shadow: 0 28px 80px rgba(0,0,0,.55);
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+    --panel:rgba(255,255,255,.78);--scrim:rgba(20,26,36,.42);
+    --glass-in:rgba(255,255,255,.58);--glass-chip:rgba(255,255,255,.82);
+    --pill-top:rgba(255,255,255,.84);--pill-bot:rgba(255,255,255,.54);
+    --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.65);--tint-base:#fff;
+    --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on:#fff;
+    --g1:#4fd2ee;--g2:#17a8cc;--f1:#007594;--f2:#005a74;--gf:linear-gradient(180deg,var(--f1),var(--f2));
+    --v1:#00b4d8;--v2:#008eb4;--gv:linear-gradient(135deg,var(--v1),var(--v2));
+    --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+    --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;
+    --d-2:200ms;--e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+    --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+    --sh-1:0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+    --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+    color: var(--ink);
+    background:
+      radial-gradient(640px 440px at 14% 18%, color-mix(in srgb, var(--g1) 34%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 80%, color-mix(in srgb, #79a7ff 28%, transparent), transparent 68%),
+      linear-gradient(160deg, #edf2f8 0%, #dde5f0 100%);
+  }
+  #stage[data-theme="dark"] {
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+    --panel:rgba(30,34,43,.84);--scrim:rgba(0,0,0,.62);
+    --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.84);
+    --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);
+    --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--tint-base:#262a33;
+    --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 55%,transparent);
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+    --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+    background:
+      radial-gradient(660px 460px at 14% 18%, color-mix(in srgb, var(--v1) 20%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 82%, color-mix(in srgb, #3F63E0 18%, transparent), transparent 68%),
+      linear-gradient(160deg, #161922 0%, #101219 100%);
+  }
+
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .ic.l { width: 28px; height: 28px; }
+  .glass { border-radius: var(--r-l); background: var(--panel); backdrop-filter: blur(14px) saturate(1.65); box-shadow: var(--sh-3), inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring); }
+  .glass-in { border-radius: var(--r-m); background: var(--glass-in); box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line); }
+  .pill { border-radius: var(--r-pill); background: linear-gradient(180deg, var(--pill-top), var(--pill-bot)); box-shadow: var(--sh-1), inset 0 1px 0 var(--hl); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill);
+    font: 700 var(--t-m)/1 var(--round); color: var(--ink-2); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer;
+    transition: transform var(--d-2) var(--e-bounce);
+  }
+  .chip.on { color: #fff; background: var(--gf); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 0 0 1px color-mix(in srgb,var(--f2) 55%,white); }
+  .b-main {
+    display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; border: 0; border-radius: var(--r-pill);
+    font: 800 var(--t-l)/1 var(--round); color: #fff; background: var(--gf); cursor: pointer;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.5), 0 12px 20px -12px color-mix(in srgb,var(--f2) 70%,black);
+  }
+  .b-main:hover { transform: scale(1.04); box-shadow: var(--ring); }
+  .b-soft { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-pill); font: 700 var(--t-m)/1 var(--round); color: var(--ink); cursor: pointer; }
+
+  .tag { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font: 800 var(--t-xs)/1 var(--round); text-transform: uppercase; letter-spacing: .04em; background: var(--glass-chip); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 18%, var(--tint-base)); color: var(--ok-f); }
+  #stage[data-theme="dark"] .tag.ok { color: #7ce388; }
+  .tag.warn { background: color-mix(in srgb, var(--warn) 22%, var(--tint-base)); color: #7a5800; }
+  #stage[data-theme="dark"] .tag.warn { color: #ffd75e; }
+  .tag.bad { background: color-mix(in srgb, var(--bad) 18%, var(--tint-base)); color: var(--bad-f); }
+  #stage[data-theme="dark"] .tag.bad { color: #ff8796; }
+  .tag.acc { background: color-mix(in srgb, var(--f1) 14%, var(--tint-base)); color: var(--f1); }
+  #stage[data-theme="dark"] .tag.acc { color: var(--g1); }
+
+  .scrim { position: absolute; inset: 0; background: var(--scrim); display: flex; flex-direction: column; align-items: center; padding-top: 24px; }
+  .wiz { width: 1232px; height: 620px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .head h1 { margin: 0; font: 800 var(--t-2xl)/1.1 var(--round); }
+  .tabs { display: flex; align-items: center; gap: 8px; }
+
+  /* Pestaña A: Rejilla 2x2 limpia con nivel en cada tarjeta */
+  .grid-2x2 { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; }
+  .tile {
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; cursor: pointer;
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .tile:hover, .tile.f { transform: scale(1.02); box-shadow: var(--ring), inset 0 1px 0 var(--hl-ring); }
+  .t-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .t-title { display: flex; align-items: center; gap: 12px; }
+  .t-ico { width: 44px; height: 44px; border-radius: 14px; background: var(--gv); color: #fff; display: grid; place-items: center; flex: none; }
+  .t-ico.soft { background: color-mix(in srgb, var(--v1) 18%, var(--tint-base)); color: var(--f1); }
+  #stage[data-theme="dark"] .t-ico.soft { color: var(--g1); }
+  .t-title b { display: block; font: 800 18px/1.15 var(--round); }
+  .t-title small { font: 800 var(--t-xs)/1 var(--round); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+  .tile p { margin: 0; font: 500 var(--t-m)/1.38 var(--round); color: var(--ink-2); }
+  .t-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .t-act { height: 32px; padding: 0 14px; border-radius: var(--r-pill); display: inline-flex; align-items: center; font: 700 var(--t-s)/1 var(--round); color: var(--f1); background: color-mix(in srgb, var(--f1) 12%, var(--tint-base)); }
+  #stage[data-theme="dark"] .t-act { color: var(--g1); }
+  .sw { width: 40px; height: 22px; border-radius: var(--r-pill); background: var(--line-2); position: relative; display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .sw i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .sw.on { background: var(--f1); } .sw.on i { transform: translateX(18px); }
+
+  /* Pestaña B: Guía paso a paso grande */
+  .guided { flex: 1; display: grid; grid-template-columns: 320px 1fr; gap: 18px; min-height: 0; }
+  .stepper { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .st-item {
+    padding: 12px 14px; border-radius: var(--r-s); display: flex; align-items: center; gap: 12px;
+    font: 700 var(--t-m)/1.2 var(--round); color: var(--ink-2);
+  }
+  .st-item.cur { background: color-mix(in srgb, var(--f1) 14%, var(--tint-base)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--f1) 35%, transparent); }
+  .st-num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 800 13px/1 var(--round); background: var(--line-2); color: var(--ink); flex: none; }
+  .st-item.done .st-num { background: var(--ok-f); color: #fff; }
+  .st-item.cur .st-num { background: var(--f1); color: #fff; }
+  .stage-box { padding: 26px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .stage-box h2 { margin: 0; font: 800 26px/1.2 var(--round); }
+  .stage-box p { margin: 0; font: 500 16px/1.45 var(--round); color: var(--ink-2); max-width: 640px; }
+  .pbar { height: 12px; border-radius: var(--r-pill); background: var(--line-2); overflow: hidden; max-width: 560px; }
+  .pbar i { display: block; height: 100%; background: var(--gv); border-radius: var(--r-pill); }
+  .callout { padding: 14px 16px; border-radius: var(--r-m); background: color-mix(in srgb, var(--v1) 12%, var(--tint-base)); font: 500 var(--t-m)/1.4 var(--round); color: var(--ink); }
+
+  /* Pie común */
+  .foot-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 2px; }
+  .foot-l { display: flex; align-items: center; gap: 10px; }
+
+  .hints { position: absolute; left: 24px; right: 24px; bottom: 0; height: 64px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; }
+  .hint { display: inline-flex; align-items: center; gap: 8px; font: 700 var(--t-l)/1 var(--round); color: var(--ink); }
+  .btn-g { min-width: 28px; height: 28px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; font: 800 13px/1 var(--round); color: #fff; }
+  .btn-g.a { background: var(--ok-f); } .btn-g.b { background: var(--bad-f); } .btn-g.lt { background: var(--ink); }
+  .hidden { display: none !important; }
+  @media (max-width: 1320px) { .canvas-wrap { justify-content: flex-start; } }
+</style>
+</head>
+<body>
+  <div class="demo-bar">
+    <strong>Propuesta 3 · Consola 2×2 con pestaña guiada</strong>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="themeBtns">
+      <button class="dbtn on" data-theme="light">Claro</button>
+      <button class="dbtn" data-theme="dark">Noche ahumada</button>
+    </div>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="tabBtns">
+      <button class="dbtn on" data-tab="grid">Pestaña: Componentes</button>
+      <button class="dbtn" data-tab="guide">Pestaña: Guía paso a paso</button>
+    </div>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="sceneBtns">
+      <button class="dbtn on" data-scene="first">Primera vez</button>
+      <button class="dbtn" data-scene="reboot">Reinicio pendiente</button>
+      <button class="dbtn" data-scene="ready">Todo listo</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <div id="stage" data-theme="light">
+      <div class="scrim">
+        <section class="glass wiz">
+          <div class="head">
+            <div>
+              <h1>Asistente de drivers</h1>
+            </div>
+            <div class="tabs">
+              <button type="button" class="chip on" id="cGrid">Componentes (4)</button>
+              <button type="button" class="chip" id="cGuide">Guía paso a paso</button>
+            </div>
+          </div>
+
+          <!-- Pestaña A: Rejilla 2x2 -->
+          <div class="grid-2x2" id="pGrid">
+            <div class="glass-in tile f">
+              <div class="t-top">
+                <div class="t-title">
+                  <span class="t-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg></span>
+                  <div><small>Esencial · 1</small><b>Alia5 VIIPER</b></div>
+                </div>
+                <span class="tag warn" id="tV">Falta</span>
+              </div>
+              <p>Bus virtual autenticado (Xbox 360, DS4, DualSense y Edge). Descarga directa desde GitHub con comprobación SHA-256.</p>
+              <div class="t-foot">
+                <span style="font:700 13px/1 var(--round);color:var(--ink-2)" id="mV">127.0.0.1:32442</span>
+                <span class="t-act" id="aV">Instalar</span>
+              </div>
+            </div>
+
+            <div class="glass-in tile">
+              <div class="t-top">
+                <div class="t-title">
+                  <span class="t-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2v13M8 6l4-4 4 4M6 15a2 2 0 1 0 4 0M14 15a2 2 0 1 0 4 0M8 17v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2"/></svg></span>
+                  <div><small>Esencial · 2</small><b>usbip-win2</b></div>
+                </div>
+                <span class="tag warn" id="tU">Falta</span>
+              </div>
+              <p>Driver USB virtual del kernel (v0.9.8.1+). Si Windows pide reiniciar, guardamos un checkpoint y continuamos al volver.</p>
+              <div class="t-foot">
+                <span style="font:700 13px/1 var(--round);color:var(--ink-2)" id="mU">Comprueba conflicto Citrix</span>
+                <span class="t-act" id="aU">Instalar</span>
+              </div>
+            </div>
+
+            <div class="glass-in tile">
+              <div class="t-top">
+                <div class="t-title">
+                  <span class="t-ico soft"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg></span>
+                  <div><small>Recomendado · DualSense</small><b>HidHide y Reclaim Steam</b></div>
+                </div>
+                <span class="tag acc" id="tH">Recomendado</span>
+              </div>
+              <p>Oculta el mando físico para evitar doble entrada y recupera el control si Steam Input lo atrapa, sin cerrar Steam.</p>
+              <div class="t-foot">
+                <span style="font:700 13px/1 var(--round);color:var(--ink)">Reclaim automático <span class="sw on" id="swS"><i></i></span></span>
+                <span class="t-act" id="aH">Instalar HidHide</span>
+              </div>
+            </div>
+
+            <div class="glass-in tile">
+              <div class="t-top">
+                <div class="t-title">
+                  <span class="t-ico soft"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></span>
+                  <div><small>Opcional avanzado</small><b>FakerInput</b></div>
+                </div>
+                <span class="tag" id="tF">Opcional</span>
+              </div>
+              <p>Emulación de teclado y ratón en kernel para juegos con antitrampas y para el futuro teclado en pantalla global.</p>
+              <div class="t-foot">
+                <span style="font:700 13px/1 var(--round);color:var(--ink-2)">No obligatorio para empezar</span>
+                <span class="t-act" id="aF">Instalar</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pestaña B: Guía paso a paso -->
+          <div class="guided hidden" id="pGuide">
+            <div class="glass-in stepper">
+              <div class="st-item done"><span class="st-num">✓</span><span>1 · Alia5 VIIPER</span></div>
+              <div class="st-item cur"><span class="st-num">2</span><span>2 · Driver usbip-win2</span></div>
+              <div class="st-item"><span class="st-num">3</span><span>3 · HidHide y Steam</span></div>
+              <div class="st-item"><span class="st-num">4</span><span>4 · FakerInput (opcional)</span></div>
+            </div>
+            <div class="glass-in stage-box">
+              <span class="tag acc" style="align-self:flex-start">Paso 2 de 4 · Esencial</span>
+              <h2 id="gTitle">Instalar driver usbip-win2 (v0.9.8.1)</h2>
+              <p id="gDesc">Descargamos el instalador oficial y comprobamos su huella SHA-256 antes de abrirlo. Windows te pedirá permiso de administrador (UAC).</p>
+              <div class="pbar"><i id="gBar" style="width:65%"></i></div>
+              <div class="callout" id="gNote">Si Windows devuelve código de reinicio (3010), guardamos el progreso de forma atómica y reanudamos este paso automáticamente al iniciar sesión.</div>
+            </div>
+          </div>
+
+          <div class="foot-bar">
+            <div class="foot-l">
+              <button type="button" class="b-soft pill">Reparar broker</button>
+              <button type="button" class="b-soft pill">Ver registro redactado</button>
+            </div>
+            <button type="button" class="b-main" id="mBtn">Configurar todo</button>
+          </div>
+        </section>
+
+        <div class="hints">
+          <span class="hint"><span class="btn-g lt">LT/RT</span>Cambiar pestaña</span>
+          <span class="hint"><span class="btn-g a">A</span>Activar / Instalar</span>
+          <span class="hint"><span class="btn-g b">B</span>Cerrar</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+function setTab(t) {
+  const g = t === 'grid';
+  document.getElementById('pGrid').classList.toggle('hidden', !g);
+  document.getElementById('pGuide').classList.toggle('hidden', g);
+  document.getElementById('cGrid').classList.toggle('on', g);
+  document.getElementById('cGuide').classList.toggle('on', !g);
+  document.querySelectorAll('#tabBtns .dbtn').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+}
+document.getElementById('cGrid').onclick = () => setTab('grid');
+document.getElementById('cGuide').onclick = () => setTab('guide');
+document.querySelectorAll('#tabBtns .dbtn').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.querySelectorAll('#themeBtns .dbtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#themeBtns .dbtn').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+});
+document.querySelectorAll('.tile').forEach(c => c.onclick = () => {
+  document.querySelectorAll('.tile').forEach(x => x.classList.remove('f')); c.classList.add('f');
+});
+document.getElementById('swS').onclick = e => { e.stopPropagation(); e.currentTarget.classList.toggle('on'); };
+const SC = {
+  first:  { v:['Falta','warn','Instalar'], u:['Falta','warn','Instalar'], h:['Recomendado','acc','Instalar HidHide'], f:['Opcional','','Instalar'], b:'Configurar todo', gt:'Instalar driver usbip-win2 (v0.9.8.1)', gp:65 },
+  reboot: { v:['Listo','ok','Listo'], u:['Reiniciar PC','warn','Reiniciar'], h:['Recomendado','acc','Al volver'], f:['Opcional','','Instalar'], b:'Reiniciar Windows ahora', gt:'Reinicio pendiente de Windows', gp:80 },
+  ready:  { v:['Listo','ok','Reparar'], u:['Listo','ok','Verificar'], h:['Activo','ok','Recuperar ahora'], f:['Instalado','ok','Verificar'], b:'Comprobar de nuevo', gt:'Todo verificado y listo para jugar', gp:100 },
+};
+function tag(id, t, c) { const e = document.getElementById(id); e.textContent = t; e.className = 'tag' + (c ? ' ' + c : ''); }
+document.querySelectorAll('#sceneBtns .dbtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#sceneBtns .dbtn').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  const s = SC[b.dataset.scene];
+  tag('tV', s.v[0], s.v[1]); document.getElementById('aV').textContent = s.v[2];
+  tag('tU', s.u[0], s.u[1]); document.getElementById('aU').textContent = s.u[2];
+  tag('tH', s.h[0], s.h[1]); document.getElementById('aH').textContent = s.h[2];
+  tag('tF', s.f[0], s.f[1]); document.getElementById('aF').textContent = s.f[2];
+  document.getElementById('mBtn').textContent = s.b;
+  document.getElementById('gTitle').textContent = s.gt;
+  document.getElementById('gBar').style.width = s.gp + '%';
+});
+</script>
+</body>
+</html>

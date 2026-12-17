@@ -1290,15 +1290,32 @@ pub fn on_launch(app: AppHandle, game: Game) {
                         };
 
                         let st2 = app_clone.state::<AppState>();
-                        let mut ach = st2
+                        let loaded_list = st2
                             .db
                             .with(|c| core::achievements_load(c, &app_id))
                             .ok()
-                            .and_then(|l| l.into_iter().find(|a| a.api_name == api_name))
+                            .unwrap_or_default();
+                        let is_platinum = !loaded_list.is_empty()
+                            && loaded_list.iter().all(|a| a.earned || a.api_name == api_name);
+                        let mut ach = loaded_list
+                            .into_iter()
+                            .find(|a| a.api_name == api_name)
                             .unwrap_or(fallback);
                         inline_ach_icons(&mut ach);
                         st2.db.with(|c| core::apply_rarity(c, &app_id, std::slice::from_mut(&mut ach)));
                         crate::achpop::show(&app_clone, &ach);
+                        let flash_kind = if is_platinum {
+                            "achievement_platinum"
+                        } else {
+                            match ach.rarity_tier {
+                                4 => "achievement_legendary",
+                                3 => "achievement_epic",
+                                2 => "achievement_rare",
+                                1 => "achievement_uncommon",
+                                _ => "achievement_common",
+                            }
+                        };
+                        crate::nexus::flash_if_running(&app_clone, flash_kind);
 
                         let _ = app_clone.emit(
                             "achievement-unlocked",

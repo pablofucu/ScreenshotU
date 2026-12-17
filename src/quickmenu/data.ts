@@ -11,6 +11,7 @@ import type {
   LsSessionPhase,
   PartidaStatus,
 } from '../lib/types';
+import type { QuickMenuPadSummary } from '../lib/nexus';
 import { localDay, dayStart, type GoalKey } from '../lib/readgoals';
 
 export interface QuickMenuState {
@@ -41,6 +42,7 @@ export interface QuickMenuState {
   hud?: HudState | null;
   partida?: PartidaStatus | null;
   pads: number;
+  padNexus?: QuickMenuPadSummary | null;
   gen?: number;
 }
 

@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 1 · Estación DualSense (Asistente de drivers MDM-2)</title>
+<style>
+  :root { --round: "Segoe UI Rounded", "Nunito", ui-rounded, system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--round); background: #101319; color: #e6e9f0; min-height: 100vh; }
+
+  /* Barra externa de demo (fuera del lienzo 1280x720) */
+  .demo-bar {
+    position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 16px; background: rgba(18, 22, 30, .94); border-bottom: 1px solid rgba(255,255,255,.1);
+    font-size: 13px;
+  }
+  .demo-bar strong { font-weight: 800; color: #fff; margin-right: 4px; }
+  .demo-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .demo-sep { width: 1px; height: 20px; background: rgba(255,255,255,.14); margin: 0 4px; }
+  .dbtn {
+    height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(255,255,255,.06); color: #cfd6e4; font: 700 12px/1 var(--round); cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .dbtn:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .dbtn.on { background: #0082a3; border-color: #38d0f2; color: #fff; }
+
+  .canvas-wrap {
+    display: flex; justify-content: center; align-items: flex-start; padding: 20px 14px 36px;
+    overflow-x: auto;
+  }
+
+  /* Lienzo real 1280x720 con tokens oficiales de Visor (src/tokens.css) */
+  #stage {
+    position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; border-radius: 18px;
+    box-shadow: 0 28px 80px rgba(0,0,0,.55);
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+    --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.78);--scrim:rgba(20,26,36,.42);
+    --glass-top:rgba(255,255,255,.76);--glass-mid:rgba(255,255,255,.34);--glass-bot:rgba(225,234,246,.24);
+    --glass-in:rgba(255,255,255,.58);--glass-chip:rgba(255,255,255,.82);
+    --pill-top:rgba(255,255,255,.84);--pill-bot:rgba(255,255,255,.54);
+    --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.65);--tint-base:#fff;
+    --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on:#fff;
+    /* Acento cian DualSense (tramo propio de «Motor de mandos», h=184-198) */
+    --g1:#4fd2ee;--g2:#17a8cc;--grad:linear-gradient(135deg,var(--g1),var(--g2));
+    --f1:#007594;--f2:#005a74;--gf:linear-gradient(180deg,var(--f1),var(--f2));
+    --v1:#00b4d8;--v2:#008eb4;--gv:linear-gradient(135deg,var(--v1),var(--v2));
+    --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+    --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+    --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+    --d-1:120ms;--d-2:200ms;--d-3:300ms;
+    --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+    --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+    --sh-1:0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+    --sh-2:0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black);
+    --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+    color: var(--ink);
+    background:
+      radial-gradient(640px 440px at 14% 18%, color-mix(in srgb, var(--g1) 34%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 80%, color-mix(in srgb, #79a7ff 28%, transparent), transparent 68%),
+      linear-gradient(160deg, #edf2f8 0%, #dde5f0 100%);
+  }
+  #stage[data-theme="dark"] {
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+    --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.84);--scrim:rgba(0,0,0,.62);
+    --glass-top:rgba(60,66,80,.66);--glass-mid:rgba(36,40,50,.46);--glass-bot:rgba(20,22,28,.40);
+    --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.84);
+    --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);
+    --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--tint-base:#262a33;
+    --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 55%,transparent);
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+    --sh-2:0 0 0 1px color-mix(in srgb,var(--g1) 55%,white),0 0 30px 4px color-mix(in srgb,var(--g1) 45%,transparent),0 22px 34px -16px rgba(0,0,0,.8);
+    --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+    background:
+      radial-gradient(660px 460px at 14% 18%, color-mix(in srgb, var(--v1) 20%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 82%, color-mix(in srgb, #3F63E0 18%, transparent), transparent 68%),
+      linear-gradient(160deg, #161922 0%, #101219 100%);
+  }
+
+  /* Componentes base de Visor */
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .ic.s { width: 16px; height: 16px; }
+  .ic.l { width: 28px; height: 28px; }
+  .glass {
+    position: relative; border-radius: var(--r-l);
+    background: linear-gradient(180deg, var(--glass-top), var(--glass-mid) 52%, var(--glass-bot));
+    backdrop-filter: blur(14px) saturate(1.65); -webkit-backdrop-filter: blur(14px) saturate(1.65);
+    box-shadow: var(--sh-1), inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring);
+  }
+  .glass-in {
+    border-radius: var(--r-m); background: var(--glass-in);
+    box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+  }
+  .pill {
+    border-radius: var(--r-pill);
+    background: linear-gradient(180deg, var(--pill-top), var(--pill-bot));
+    box-shadow: var(--sh-1), inset 0 1px 0 var(--hl);
+  }
+  .b-main {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+    height: 44px; padding: 0 var(--s-5); border: 0; border-radius: var(--r-pill);
+    font: 800 var(--t-l)/1 var(--round); color: var(--on); background: var(--gf); cursor: pointer;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.5), 0 0 0 1px color-mix(in srgb,var(--f2) 55%,white), 0 12px 20px -12px color-mix(in srgb,var(--f2) 70%,black);
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .b-main:hover, .b-main.f { transform: scale(1.04); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), var(--ring); }
+  .b-soft {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+    height: 40px; padding: 0 var(--s-4); border: 0; border-radius: var(--r-pill);
+    font: 700 var(--t-m)/1 var(--round); color: var(--ink); cursor: pointer;
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .b-soft:hover, .b-soft.f { transform: scale(1.04); box-shadow: var(--ring); }
+
+  /* Barra superior (y: 0..76) */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 76px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s-5);
+  }
+  .tb-left { display: flex; align-items: center; gap: var(--s-4); }
+  .avatar {
+    width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--gv); color: #fff; font: 800 22px/1 var(--round);
+    box-shadow: var(--sh-1), inset 0 2px 0 rgba(255,255,255,.55);
+  }
+  .crumb {
+    height: 40px; padding: 0 var(--s-4); display: inline-flex; align-items: center; gap: 10px;
+    font: 800 var(--t-xl)/1 var(--round); color: var(--ink);
+  }
+  .crumb .sep { color: var(--ink-3); font-weight: 700; }
+  .crumb .sub { color: var(--f1); }
+  #stage[data-theme="dark"] .crumb .sub { color: var(--g1); }
+  .tb-right { display: flex; align-items: center; gap: var(--s-3); font: 800 20px/1 var(--round); color: var(--ink); }
+  .bat-pill {
+    height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px;
+    font: 700 var(--t-s)/1 var(--round); color: var(--ink-2);
+  }
+
+  /* Banda inferior (y: 656..720) */
+  .hints {
+    position: absolute; left: 24px; right: 24px; bottom: 0; height: 64px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 18px;
+  }
+  .hint { display: inline-flex; align-items: center; gap: 8px; font: 700 var(--t-l)/1 var(--round); color: var(--ink); }
+  .btn-g {
+    min-width: 28px; height: 28px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center;
+    font: 800 13px/1 var(--round); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.22);
+  }
+  .btn-g.a { background: var(--ok-f); }
+  .btn-g.b { background: var(--bad-f); }
+  .btn-g.x { background: #0078b8; }
+  .btn-g.y { background: var(--warn); color: #2b303a; }
+
+  /* ======== VISTA 1: ASISTENTE (MODAL ESTACIÓN DUALSENSE) ======== */
+  .scrim {
+    position: absolute; inset: 0; background: var(--scrim); display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start; padding-top: 24px;
+  }
+  .wiz {
+    width: 1232px; height: 620px; padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-4);
+    background: var(--panel); box-shadow: var(--sh-3), inset 0 1.5px 0 var(--hl);
+  }
+  .wiz-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+  .wiz-title { display: flex; align-items: center; gap: var(--s-3); }
+  .wiz-ico {
+    width: 46px; height: 46px; border-radius: var(--r-m); background: var(--gv); color: #fff;
+    display: grid; place-items: center; box-shadow: inset 0 1.5px 0 rgba(255,255,255,.45);
+  }
+  .wiz-ico svg { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.28)); }
+  .wiz-title h1 { margin: 0; font: 800 var(--t-2xl)/1.15 var(--round); color: var(--ink); }
+  .wiz-title p { margin: 2px 0 0; font: 500 var(--t-s)/1.3 var(--round); color: var(--ink-2); }
+  .wiz-badges { display: flex; align-items: center; gap: var(--s-2); }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+    border-radius: var(--r-pill); font: 800 var(--t-xs)/1 var(--round); letter-spacing: .04em; text-transform: uppercase;
+    background: var(--glass-chip); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 18%, var(--tint-base)); color: var(--ok-f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent); }
+  #stage[data-theme="dark"] .tag.ok { color: #7ce388; }
+  .tag.warn { background: color-mix(in srgb, var(--warn) 22%, var(--tint-base)); color: #7a5800; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent); }
+  #stage[data-theme="dark"] .tag.warn { color: #ffd75e; }
+  .tag.bad { background: color-mix(in srgb, var(--bad) 18%, var(--tint-base)); color: var(--bad-f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent); }
+  #stage[data-theme="dark"] .tag.bad { color: #ff8796; }
+  .tag.acc { background: color-mix(in srgb, var(--f1) 14%, var(--tint-base)); color: var(--f1); }
+  #stage[data-theme="dark"] .tag.acc { color: var(--g1); }
+
+  .wiz-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr; gap: var(--s-4); }
+
+  /* Columna izquierda: 3 niveles de componentes */
+  .levels { display: flex; flex-direction: column; gap: var(--s-3); overflow: hidden; }
+  .lvl-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font: 800 var(--t-xs)/1 var(--round); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2);
+    padding: 0 4px;
+  }
+  .cards-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+
+  .drv {
+    position: relative; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+    cursor: pointer; text-align: left; border: 0; color: inherit;
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .drv:hover, .drv.f { transform: scale(1.025); box-shadow: var(--ring), inset 0 1px 0 var(--hl-ring); z-index: 2; }
+  .drv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .drv-name { display: flex; align-items: center; gap: 10px; font: 800 var(--t-l)/1.2 var(--round); color: var(--ink); }
+  .dot-ico {
+    width: 34px; height: 34px; border-radius: var(--r-s); display: grid; place-items: center;
+    background: color-mix(in srgb, var(--v1) 16%, var(--tint-base)); color: var(--f1);
+  }
+  #stage[data-theme="dark"] .dot-ico { color: var(--g1); }
+  .drv-desc { margin: 0; font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); }
+  .drv-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 2px; }
+  .drv-meta { font: 700 var(--t-s)/1 var(--round); color: var(--ink-2); }
+  .drv-act {
+    height: 30px; padding: 0 12px; border-radius: var(--r-pill); display: inline-flex; align-items: center; gap: 6px;
+    font: 700 var(--t-s)/1 var(--round); color: var(--f1); background: color-mix(in srgb, var(--f1) 12%, var(--tint-base));
+  }
+  #stage[data-theme="dark"] .drv-act { color: var(--g1); }
+
+  /* Tarjeta ancha HidHide + Reclaim Steam */
+  .drv-wide { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: center; }
+  .steam-box {
+    padding: 10px 12px; border-radius: var(--r-s);
+    background: color-mix(in srgb, var(--f1) 8%, var(--tint-base));
+    box-shadow: inset 0 0 0 1px var(--line);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .steam-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .steam-row b { font: 700 var(--t-s)/1.2 var(--round); color: var(--ink); }
+  .sw { width: 42px; height: 24px; border-radius: var(--r-pill); background: var(--line-2); position: relative; transition: background .2s; flex: none; }
+  .sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s var(--e-bounce); }
+  .sw.on { background: var(--f1); }
+  .sw.on i { transform: translateX(18px); }
+
+  /* Alerta Citrix */
+  .alert-bad {
+    padding: 12px 14px; border-radius: var(--r-m); display: flex; align-items: flex-start; gap: 12px;
+    background: color-mix(in srgb, var(--bad) 14%, var(--tint-base));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent);
+  }
+  .alert-bad svg { color: var(--bad); flex: none; margin-top: 2px; }
+  .alert-bad b { display: block; font: 800 var(--t-m)/1.2 var(--round); color: var(--bad-f); }
+  #stage[data-theme="dark"] .alert-bad b { color: #ff8796; }
+  .alert-bad p { margin: 3px 0 0; font: 500 var(--t-s)/1.35 var(--round); color: var(--ink); }
+
+  /* Columna derecha: Estación de estado + guía viva */
+  .station {
+    padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-4);
+  }
+  .ring-box { display: flex; align-items: center; gap: var(--s-4); }
+  .ring-svg { width: 92px; height: 92px; flex: none; }
+  .ring-track { fill: none; stroke: var(--line-2); stroke-width: 9; }
+  .ring-prog { fill: none; stroke: var(--v1); stroke-width: 9; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--v1) 50%, transparent)); transition: stroke-dashoffset .4s var(--e-soft); }
+  .ring-prog.warn { stroke: var(--warn); filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--warn) 50%, transparent)); }
+  .ring-prog.bad { stroke: var(--bad); filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--bad) 50%, transparent)); }
+  .ring-prog.ok { stroke: var(--ok); filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--ok) 45%, transparent)); }
+  .ring-num { font: 800 22px/1 var(--round); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+  .st-txt h2 { margin: 0; font: 800 var(--t-xl)/1.2 var(--round); color: var(--ink); }
+  .st-txt p { margin: 4px 0 0; font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); }
+
+  .guide-card {
+    flex: 1; padding: 14px 16px; border-radius: var(--r-m);
+    background: color-mix(in srgb, var(--tint-base) 52%, transparent);
+    box-shadow: inset 0 0 0 1px var(--line);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .guide-card h3 { margin: 0; font: 800 var(--t-m)/1.2 var(--round); color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .guide-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .guide-list li { display: flex; align-items: center; gap: 10px; font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); }
+  .step-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 800 11px/1 var(--round); flex: none; background: var(--line-2); color: var(--ink); }
+  .step-dot.done { background: var(--ok-f); color: #fff; }
+  .step-dot.cur { background: var(--f1); color: #fff; }
+  .step-dot.warn { background: var(--warn); color: #2a2f38; }
+
+  .pbar { height: 10px; border-radius: var(--r-pill); background: var(--line-2); overflow: hidden; }
+  .pbar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--gv); transition: width .35s var(--e-soft); }
+
+  .station-actions { display: flex; flex-direction: column; gap: var(--s-2); margin-top: auto; }
+  .sec-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+
+  /* ======== VISTA 2: NUEVA SECCIÓN EN AJUSTES («MOTOR DE MANDOS») ======== */
+  .st-wrap {
+    position: absolute; left: 24px; right: 24px; top: 88px; height: 556px;
+    display: grid; grid-template-columns: 236px 1fr 370px; gap: var(--s-4);
+  }
+  .st-rail, .st-body, .st-prev { padding: var(--s-4); display: flex; flex-direction: column; min-height: 0; }
+  .rail-item {
+    height: 44px; padding: 0 12px; border-radius: var(--r-m); display: flex; align-items: center; gap: 12px;
+    font: 700 var(--t-m)/1 var(--round); color: var(--ink-2);
+  }
+  .rail-item.on {
+    background: var(--glass-in); color: var(--ink); font-weight: 800;
+    box-shadow: var(--ring), inset 0 1px 0 var(--hl-ring);
+  }
+  .rail-sq { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff; flex: none; }
+  .rail-sq svg { width: 16px; height: 16px; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.28)); }
+  .st-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .st-head h2 { margin: 0; font: 800 var(--t-xl)/1 var(--round); }
+  .st-head small { margin-left: auto; font: 700 var(--t-s)/1 var(--round); color: var(--ink-2); }
+  .grp-t { font: 800 var(--t-xs)/1 var(--round); text-transform: uppercase; letter-spacing: .07em; color: var(--ink-2); margin: 10px 6px 6px; }
+  .srow {
+    height: 50px; padding: 0 14px; border-radius: var(--r-m); display: flex; align-items: center; gap: 12px;
+    font: 700 var(--t-m)/1.1 var(--round); color: var(--ink); margin-bottom: 4px; cursor: pointer;
+  }
+  .srow.f { background: var(--glass-in); box-shadow: var(--ring); }
+  .srow .val { margin-left: auto; font: 700 var(--t-s)/1 var(--round); color: var(--ink-2); }
+  .srow .act-pill {
+    padding: 6px 12px; border-radius: var(--r-pill); font: 800 var(--t-s)/1 var(--round);
+    background: var(--gf); color: #fff;
+  }
+  .pv-cap { display: flex; align-items: center; gap: 8px; font: 800 var(--t-xs)/1 var(--round); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin-bottom: 12px; }
+  .pv-cap i { width: 8px; height: 8px; border-radius: 50%; background: var(--v1); }
+  .pv-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+  .pv-mini { display: flex; align-items: center; justify-content: space-between; font: 700 var(--t-s)/1.2 var(--round); }
+  .pv-help { margin: 0; font: 500 var(--t-s)/1.45 var(--round); color: var(--ink-2); }
+
+  .hidden { display: none !important; }
+  @media (max-width: 1320px) {
+    .canvas-wrap { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+  <div class="demo-bar">
+    <strong>Propuesta 1 · Estación DualSense</strong>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="themeBtns">
+      <button class="dbtn on" data-theme="light">Claro</button>
+      <button class="dbtn" data-theme="dark">Noche ahumada</button>
+    </div>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="viewBtns">
+      <button class="dbtn on" data-view="wizard">Asistente de drivers</button>
+      <button class="dbtn" data-view="settings">Ajustes › Motor de mandos</button>
+    </div>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="sceneBtns">
+      <button class="dbtn on" data-scene="first">Primera vez</button>
+      <button class="dbtn" data-scene="installing">Instalando USBIP</button>
+      <button class="dbtn" data-scene="reboot">Reinicio pendiente</button>
+      <button class="dbtn" data-scene="citrix">Conflicto Citrix</button>
+      <button class="dbtn" data-scene="ready">Todo listo</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <div id="stage" data-theme="light">
+      <!-- Barra superior estándar Visor -->
+      <header class="topbar">
+        <div class="tb-left">
+          <div class="avatar">P</div>
+          <div class="pill crumb">
+            <span>Ajustes</span>
+            <span class="sep">›</span>
+            <span class="sub">Motor de mandos</span>
+          </div>
+        </div>
+        <div class="tb-right">
+          <div class="pill bat-pill">
+            <svg class="ic s" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><path d="M6 10v4M10 10v4M14 10v4"/></svg>
+            <span>DualSense · 88 %</span>
+          </div>
+          <span>14:42</span>
+        </div>
+      </header>
+
+      <!-- VISTA 1: MODAL ASISTENTE ESTACIÓN DUALSENSE -->
+      <div id="viewWizard" class="scrim">
+        <section class="glass wiz" aria-label="Asistente de drivers del motor de mandos">
+          <div class="wiz-head">
+            <div class="wiz-title">
+              <div class="wiz-ico">
+                <svg class="ic l" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258A4 4 0 0 0 17.32 5Z"/></svg>
+              </div>
+              <div>
+                <h1>Asistente de drivers y mandos</h1>
+                <p>Prepara el bus virtual para DualSense, evita la doble entrada con Steam y activa funciones avanzadas.</p>
+              </div>
+            </div>
+            <div class="wiz-badges">
+              <span class="tag acc">SHA-256 verificado</span>
+              <span class="tag" id="topBadge">2 pendientes</span>
+            </div>
+          </div>
+
+          <div class="wiz-grid">
+            <!-- Columna izquierda: 3 niveles -->
+            <div class="levels">
+              <div id="citrixAlert" class="alert-bad hidden">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <div>
+                  <b>Conflicto detectado: Citrix USB Monitor está activo</b>
+                  <p>Puede provocar pantallazos al crear mandos virtuales. Desactiva el filtro USB de Citrix o desinstálalo antes de iniciar VIIPER.</p>
+                </div>
+              </div>
+
+              <div class="lvl-head"><span>1 · Esencial · Bus virtual</span><span>Obligatorio para emular mandos</span></div>
+              <div class="cards-2">
+                <button type="button" class="glass-in drv f" data-card="viiper">
+                  <div class="drv-top">
+                    <span class="drv-name">
+                      <span class="dot-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg></span>
+                      Alia5 VIIPER
+                    </span>
+                    <span class="tag" id="bViiper">Falta</span>
+                  </div>
+                  <p class="drv-desc">Servidor local que crea mandos virtuales Xbox 360, DS4 y DualSense sin tocar Windows.</p>
+                  <div class="drv-foot">
+                    <span class="drv-meta" id="mViiper">127.0.0.1:32442 · Sin instalar</span>
+                    <span class="drv-act" id="aViiper">Instalar</span>
+                  </div>
+                </button>
+
+                <button type="button" class="glass-in drv" data-card="usbip">
+                  <div class="drv-top">
+                    <span class="drv-name">
+                      <span class="dot-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2v13M8 6l4-4 4 4M6 15a2 2 0 1 0 4 0M14 15a2 2 0 1 0 4 0M8 17v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2"/></svg></span>
+                      usbip-win2
+                    </span>
+                    <span class="tag" id="bUsbip">Falta</span>
+                  </div>
+                  <p class="drv-desc">Driver USB virtual (v0.9.8.1+). Pide permiso de Windows y puede requerir un reinicio.</p>
+                  <div class="drv-foot">
+                    <span class="drv-meta" id="mUsbip">Driver del kernel · Sin instalar</span>
+                    <span class="drv-act" id="aUsbip">Instalar</span>
+                  </div>
+                </button>
+              </div>
+
+              <div class="lvl-head"><span>2 · Recomendado · Sin doble entrada con Steam</span><span>Clave para DualSense</span></div>
+              <div class="glass-in drv drv-wide" data-card="hidhide" tabindex="0">
+                <div>
+                  <div class="drv-top" style="margin-bottom:6px">
+                    <span class="drv-name">
+                      <span class="dot-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg></span>
+                      HidHide
+                    </span>
+                    <span class="tag" id="bHid">Recomendado</span>
+                  </div>
+                  <p class="drv-desc">Oculta el mando físico a los juegos y deja visible solo el virtual. Visor entra solo en su lista blanca.</p>
+                  <div class="drv-foot" style="margin-top:8px">
+                    <span class="drv-meta" id="mHid">Lista blanca automática de Visor</span>
+                    <span class="drv-act" id="aHid">Instalar</span>
+                  </div>
+                </div>
+                <div class="steam-box">
+                  <div class="steam-row">
+                    <b>Reclaim Steam Input</b>
+                    <span class="sw on" id="swSteam"><i></i></span>
+                  </div>
+                  <p class="drv-desc" id="mSteam">Recupera el mando cuando Steam lo atrapa, sin cerrar Steam.</p>
+                  <div style="display:flex;justify-content:flex-end">
+                    <span class="drv-act" id="aSteam">Recuperar ahora</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lvl-head"><span>3 · Opcional avanzado</span><span>Solo para antitrampas y teclado en pantalla</span></div>
+              <button type="button" class="glass-in drv" data-card="faker" style="flex-direction:row;align-items:center;gap:14px">
+                <span class="dot-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></span>
+                <div style="flex:1">
+                  <div class="drv-top">
+                    <span class="drv-name" style="font-size:15px">FakerInput</span>
+                    <span class="tag" id="bFaker">Opcional</span>
+                  </div>
+                  <p class="drv-desc">Teclado y ratón a nivel de kernel para juegos con antitrampas y el futuro teclado en pantalla global.</p>
+                </div>
+                <span class="drv-act" id="aFaker">Instalar</span>
+              </button>
+            </div>
+
+            <!-- Columna derecha: Estación de estado + guía paso a paso viva -->
+            <aside class="glass-in station">
+              <div class="ring-box">
+                <svg class="ring-svg" viewBox="0 0 100 100">
+                  <circle class="ring-track" cx="50" cy="50" r="40"/>
+                  <circle class="ring-prog" id="ringArc" cx="50" cy="50" r="40" stroke-dasharray="251.3" stroke-dashoffset="188"/>
+                  <text class="ring-num" id="ringTxt" x="50" y="50">0/2</text>
+                </svg>
+                <div class="st-txt">
+                  <h2 id="stTitle">Faltan los drivers base</h2>
+                  <p id="stSub">Se descargan con firma SHA-256 verificada. Todo en un par de minutos.</p>
+                </div>
+              </div>
+
+              <div class="guide-card">
+                <h3 id="guideHead">
+                  <svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+                  Plan de instalación guiada
+                </h3>
+                <div class="pbar hidden" id="progWrap"><i id="progFill" style="width:62%"></i></div>
+                <ul class="guide-list" id="guideList"></ul>
+              </div>
+
+              <div class="station-actions">
+                <button type="button" class="b-main" id="mainBtn">Configurar todo</button>
+                <div class="sec-row">
+                  <button type="button" class="b-soft pill" id="repairBtn">
+                    <svg class="ic s" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/></svg>
+                    Reparar broker
+                  </button>
+                  <button type="button" class="b-soft pill">
+                    <svg class="ic s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+                    Ver registro
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <div class="hints">
+          <span class="hint"><span class="btn-g a">A</span>Activar / Instalar</span>
+          <span class="hint"><span class="btn-g x">X</span>Configurar todo</span>
+          <span class="hint"><span class="btn-g y">Y</span>Comprobar de nuevo</span>
+          <span class="hint"><span class="btn-g b">B</span>Cerrar</span>
+        </div>
+      </div>
+
+      <!-- VISTA 2: NUEVA SECCIÓN EN AJUSTES («MOTOR DE MANDOS») -->
+      <div id="viewSettings" class="hidden">
+        <div class="st-wrap">
+          <nav class="glass st-rail">
+            <div class="rail-item"><span class="rail-sq" style="background:linear-gradient(135deg,#f28a2e,#d66210)"><svg class="ic" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/></svg></span>General</div>
+            <div class="rail-item"><span class="rail-sq" style="background:linear-gradient(135deg,#e6ba19,#c89600)"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></span>Apariencia</div>
+            <div class="rail-item"><span class="rail-sq" style="background:linear-gradient(135deg,#8fc93a,#659e1a)"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="4"/></svg></span>Mando</div>
+            <div class="rail-item on"><span class="rail-sq" style="background:var(--gv)"><svg class="ic" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.6L2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3l-.7-7.4A4 4 0 0 0 17.32 5Z"/></svg></span>Motor de mandos</div>
+            <div class="rail-item"><span class="rail-sq" style="background:linear-gradient(135deg,#33b868,#1e8e4c)"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></span>Modo partida</div>
+            <div class="rail-item"><span class="rail-sq" style="background:linear-gradient(135deg,#28a8f0,#0d7cc4)"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span>Frame Gen</div>
+            <div class="rail-item"><span class="rail-sq" style="background:linear-gradient(135deg,#5274ee,#3352c4)"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14 0"/></svg></span>Conexiones</div>
+            <div class="rail-item"><span class="rail-sq" style="background:linear-gradient(135deg,#9b5be6,#7335c4)"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/></svg></span>Biblioteca</div>
+          </nav>
+
+          <main class="glass st-body">
+            <div class="st-head">
+              <h2>Motor de mandos</h2>
+              <small>7 ajustes</small>
+            </div>
+            <div class="grp-t">Motor Nexus</div>
+            <div class="srow f">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+              <span>Motor de mandos activo</span>
+              <span class="val">En espera · 1 mando</span>
+              <span class="sw on"><i></i></span>
+            </div>
+            <div class="srow" id="openWizRow">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/></svg>
+              <span>Asistente de drivers (VIIPER, USBIP, HidHide)</span>
+              <span class="val" id="setWizVal">Faltan 2</span>
+              <span class="act-pill">Abrir</span>
+            </div>
+            <div class="grp-t">Ocultación y Steam Input</div>
+            <div class="srow">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+              <span>Ocultar mandos físicos con HidHide</span>
+              <span class="val">Recomendado</span>
+              <span class="sw on"><i></i></span>
+            </div>
+            <div class="srow">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg>
+              <span>Reclaim Steam Input automático</span>
+              <span class="val">Sin cerrar Steam</span>
+              <span class="sw on"><i></i></span>
+            </div>
+            <div class="srow">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 3v6h6"/></svg>
+              <span>Recuperar mando de Steam ahora</span>
+              <span class="val">Listo</span>
+              <span class="drv-act">Ejecutar</span>
+            </div>
+            <div class="grp-t">Mantenimiento</div>
+            <div class="srow">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+              <span>Reparar broker VIIPER</span>
+              <span class="val">1 clic</span>
+              <span class="drv-act">Reparar</span>
+            </div>
+            <div class="srow">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span>Abrir registro de instalación (redactado)</span>
+              <span class="val">setup.log</span>
+              <span class="drv-act">Abrir</span>
+            </div>
+          </main>
+
+          <aside class="glass st-prev">
+            <div class="pv-cap"><i></i>Vista previa · Salud de drivers</div>
+            <div class="glass-in pv-card">
+              <div class="pv-mini"><span>Alia5 VIIPER</span><span class="tag" id="pvV">Falta</span></div>
+              <div class="pv-mini"><span>usbip-win2</span><span class="tag" id="pvU">Falta</span></div>
+              <div class="pv-mini"><span>HidHide + Steam</span><span class="tag" id="pvH">Recomendado</span></div>
+              <div class="pv-mini"><span>FakerInput</span><span class="tag" id="pvF">Opcional</span></div>
+            </div>
+            <p class="pv-help">Activa el motor integrado de mandos para DualSense, DualSense Edge, DS4 y Switch. El asistente descarga cada pieza verificando su firma SHA-256 y reanuda solo si Windows pide reiniciar.</p>
+          </aside>
+        </div>
+        <div class="hints">
+          <span class="hint"><span class="btn-g a">A</span>Abrir / Cambiar</span>
+          <span class="hint"><span class="btn-g b">B</span>Volver</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const SCENES = {
+  first: {
+    topBadge: ['2 esenciales pendientes', 'warn'],
+    citrix: false,
+    viiper: ['Falta', 'warn', 'Sin instalar · GitHub SHA-256', 'Instalar'],
+    usbip:  ['Falta', 'warn', 'v0.9.8.1+ · Requiere UAC', 'Instalar'],
+    hid:    ['Recomendado', 'acc', 'Evita doble mando con Steam', 'Instalar'],
+    faker:  ['Opcional', '', 'Solo para antitrampas / OSK', 'Instalar'],
+    ring: { pct: 0, txt: '0/2', cls: 'warn', title: 'Faltan los drivers base', sub: 'Pulsa «Configurar todo» para instalar VIIPER y USBIP verificados.' },
+    prog: null,
+    guide: [
+      ['1', 'cur', 'Descargar y verificar Alia5 VIIPER (SHA-256)'],
+      ['2', '', 'Instalar usbip-win2 v0.9.8.1 (pedirá permiso UAC)'],
+      ['3', '', 'Ofrecer HidHide y activar Reclaim Steam Input'],
+      ['4', '', 'Comprobar el broker local y dejar listo el motor'],
+    ],
+    mainBtn: 'Configurar todo',
+    setVal: 'Faltan 2'
+  },
+  installing: {
+    topBadge: ['Instalando paso 2 de 3', 'acc'],
+    citrix: false,
+    viiper: ['Listo', 'ok', 'v0.9.3 verificado · Activo', 'Verificar'],
+    usbip:  ['Instalando…', 'acc', 'Descargado · Esperando UAC', 'En curso'],
+    hid:    ['En cola', 'acc', 'Se ofrecerá al terminar USBIP', 'Esperando'],
+    faker:  ['Opcional', '', 'Omitido en la instalación rápida', 'Instalar'],
+    ring: { pct: 62, txt: '62%', cls: '', title: 'Instalando usbip-win2', sub: 'Acepta el aviso de Windows (UAC). Si pide reiniciar, guardaremos el punto exacto.' },
+    prog: 62,
+    guide: [
+      ['✓', 'done', 'Alia5 VIIPER v0.9.3 descargado y verificado'],
+      ['2', 'cur', 'Ejecutando instalador usbip-win2 (firma SHA-256 válida)'],
+      ['3', '', 'Verificación del puerto USBIP tras la instalación'],
+      ['4', '', 'Configuración automática de HidHide y lista blanca'],
+    ],
+    mainBtn: 'Instalación en curso…',
+    setVal: 'Instalando…'
+  },
+  reboot: {
+    topBadge: ['Reinicio de Windows pendiente', 'warn'],
+    citrix: false,
+    viiper: ['Listo', 'ok', 'v0.9.3 verificado', 'Listo'],
+    usbip:  ['Reiniciar', 'warn', 'Instalado · Falta reiniciar PC', 'Pendiente'],
+    hid:    ['Recomendado', 'acc', 'Se activará al volver', 'Pendiente'],
+    faker:  ['Opcional', '', 'Disponible tras reiniciar', 'Instalar'],
+    ring: { pct: 75, txt: '1/2', cls: 'warn', title: 'Falta reiniciar Windows', sub: 'Checkpoint guardado. Al volver a iniciar sesión, Visor abrirá este asistente para verificar todo.' },
+    prog: 75,
+    guide: [
+      ['✓', 'done', 'Alia5 VIIPER verificado en tu carpeta de datos'],
+      ['!', 'warn', 'usbip-win2 instalado (código 3010): necesita reiniciar'],
+      ['3', '', 'Al volver, Visor comprobará el driver automáticamente'],
+    ],
+    mainBtn: 'Reiniciar Windows ahora',
+    setVal: 'Reiniciar PC'
+  },
+  citrix: {
+    topBadge: ['Conflicto bloqueante', 'bad'],
+    citrix: true,
+    viiper: ['Bloqueado', 'bad', 'Detenido por seguridad', 'Bloqueado'],
+    usbip:  ['Listo', 'ok', 'v0.9.8.1 detectado', 'Listo'],
+    hid:    ['Listo', 'ok', 'v1.5.230 · Visor en lista blanca', 'Gestionar'],
+    faker:  ['Opcional', '', 'Sin instalar', 'Instalar'],
+    ring: { pct: 35, txt: '!', cls: 'bad', title: 'Citrix USB Monitor bloquea VIIPER', sub: 'Hemos pausado el arranque para proteger Windows de pantallazos.' },
+    prog: null,
+    guide: [
+      ['!', 'warn', 'Desactiva «Citrix USB Monitor» en Servicios o Citrix Workspace'],
+      ['2', '', 'Pulsa «Comprobar de nuevo» (Y) para validar que está limpio'],
+      ['3', '', 'Arrancaremos el broker VIIPER de forma segura'],
+    ],
+    mainBtn: 'Comprobar de nuevo',
+    setVal: 'Conflicto Citrix'
+  },
+  ready: {
+    topBadge: ['Todo listo', 'ok'],
+    citrix: false,
+    viiper: ['Listo', 'ok', 'v0.9.3 · Puerto 32442 OK', 'Reparar'],
+    usbip:  ['Listo', 'ok', 'v0.9.8.1 · Puerto activo', 'Verificar'],
+    hid:    ['Activo', 'ok', 'Ocultando físico · Visor en lista blanca', 'Gestionar'],
+    faker:  ['Instalado', 'ok', 'v0.1.0 · Listo para OSK y antitrampas', 'Verificar'],
+    ring: { pct: 100, txt: '4/4', cls: 'ok', title: 'Motor listo para jugar', sub: 'VIIPER, USBIP, HidHide y Reclaim Steam Input responden con normalidad.' },
+    prog: null,
+    guide: [
+      ['✓', 'done', 'Bus virtual Alia5 VIIPER autenticado y activo'],
+      ['✓', 'done', 'Driver usbip-win2 0.9.8.1 operativo'],
+      ['✓', 'done', 'HidHide activo con Visor en la lista blanca'],
+      ['✓', 'done', 'Reclaim Steam Input listo para recuperar tu DualSense'],
+    ],
+    mainBtn: 'Volver a comprobar',
+    setVal: 'Todo listo'
+  }
+};
+
+function setTag(el, text, cls) {
+  el.textContent = text;
+  el.className = 'tag' + (cls ? ' ' + cls : '');
+}
+function applyScene(key) {
+  const s = SCENES[key];
+  setTag(document.getElementById('topBadge'), s.topBadge[0], s.topBadge[1]);
+  document.getElementById('citrixAlert').classList.toggle('hidden', !s.citrix);
+  setTag(document.getElementById('bViiper'), s.viiper[0], s.viiper[1]);
+  document.getElementById('mViiper').textContent = s.viiper[2];
+  document.getElementById('aViiper').textContent = s.viiper[3];
+  setTag(document.getElementById('bUsbip'), s.usbip[0], s.usbip[1]);
+  document.getElementById('mUsbip').textContent = s.usbip[2];
+  document.getElementById('aUsbip').textContent = s.usbip[3];
+  setTag(document.getElementById('bHid'), s.hid[0], s.hid[1]);
+  document.getElementById('mHid').textContent = s.hid[2];
+  document.getElementById('aHid').textContent = s.hid[3];
+  setTag(document.getElementById('bFaker'), s.faker[0], s.faker[1]);
+  document.getElementById('aFaker').textContent = s.faker[3];
+
+  const arc = document.getElementById('ringArc');
+  arc.style.strokeDashoffset = (251.3 * (1 - s.ring.pct / 100)).toFixed(1);
+  arc.setAttribute('class', 'ring-prog' + (s.ring.cls ? ' ' + s.ring.cls : ''));
+  document.getElementById('ringTxt').textContent = s.ring.txt;
+  document.getElementById('stTitle').textContent = s.ring.title;
+  document.getElementById('stSub').textContent = s.ring.sub;
+
+  const pw = document.getElementById('progWrap');
+  pw.classList.toggle('hidden', s.prog === null);
+  if (s.prog !== null) document.getElementById('progFill').style.width = s.prog + '%';
+
+  const ul = document.getElementById('guideList');
+  ul.innerHTML = s.guide.map(([d, c, t]) => `<li><span class="step-dot ${c}">${d}</span><span>${t}</span></li>`).join('');
+  document.getElementById('mainBtn').textContent = s.mainBtn;
+
+  document.getElementById('setWizVal').textContent = s.setVal;
+  setTag(document.getElementById('pvV'), s.viiper[0], s.viiper[1]);
+  setTag(document.getElementById('pvU'), s.usbip[0], s.usbip[1]);
+  setTag(document.getElementById('pvH'), s.hid[0], s.hid[1]);
+  setTag(document.getElementById('pvF'), s.faker[0], s.faker[1]);
+}
+
+document.querySelectorAll('#themeBtns .dbtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#themeBtns .dbtn').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+});
+document.querySelectorAll('#viewBtns .dbtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#viewBtns .dbtn').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  const w = b.dataset.view === 'wizard';
+  document.getElementById('viewWizard').classList.toggle('hidden', !w);
+  document.getElementById('viewSettings').classList.toggle('hidden', w);
+});
+document.querySelectorAll('#sceneBtns .dbtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#sceneBtns .dbtn').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  applyScene(b.dataset.scene);
+});
+document.querySelectorAll('.drv').forEach(c => c.addEventListener('click', () => {
+  document.querySelectorAll('.drv').forEach(x => x.classList.remove('f'));
+  c.classList.add('f');
+}));
+document.getElementById('swSteam').addEventListener('click', e => {
+  e.stopPropagation();
+  e.currentTarget.classList.toggle('on');
+});
+document.getElementById('openWizRow').addEventListener('click', () => {
+  document.querySelector('#viewBtns [data-view="wizard"]').click();
+});
+applyScene('first');
+</script>
+</body>
+</html>

@@ -6,33 +6,6 @@ import { closeOverlay, patchConfig, pushOverlay, toast } from './controller.svel
 import { errMessage } from './errtext';
 import type { Achievement, AchievementSummary } from './types';
 
-export const VALID_VARIANTS = [1, 2, 3, 4, 7, 8] as const;
-export type AchievementVariant = (typeof VALID_VARIANTS)[number];
-
-export const VARIANT_NAMES: Record<number, string> = {
-  1: 'Anillo + último logro',
-  2: 'Portada + banda',
-  3: 'Mosaico de iconos',
-  4: 'Medalla de rango',
-  7: 'Contador de horas',
-  8: 'Por rareza',
-};
-
-export const VARIANT_SHORT_NAMES: Record<number, string> = {
-  1: 'Anillo',
-  2: 'Banda',
-  3: 'Mosaico',
-  4: 'Medalla',
-  7: 'Contador',
-  8: 'Rareza',
-};
-
-export function nextVariant(v: number): number {
-  const idx = VALID_VARIANTS.indexOf(v as AchievementVariant);
-  if (idx === -1) return 1;
-  return VALID_VARIANTS[(idx + 1) % VALID_VARIANTS.length];
-}
-
 class AchievementsState {
   summary = $state<AchievementSummary | null>(null);
   list = $state<Achievement[]>([]);
@@ -106,9 +79,7 @@ export async function loadGameAchievements(gameId: string, appId?: string) {
       backend.getGameAchievements(gameId, appId),
     ]);
     if (seq === loadSeq && achState.gameId === gameId) {
-      achState.summary = summary
-        ? { ...summary, variant: app.config.achievementsCardVariant ?? summary.variant }
-        : null;
+      achState.summary = summary;
       applyListPreservingFocus(list);
     }
   } catch (err) {
@@ -118,36 +89,6 @@ export async function loadGameAchievements(gameId: string, appId?: string) {
     if (seq === loadSeq && achState.gameId === gameId) {
       achState.loading = false;
     }
-  }
-}
-
-export async function cycleCardVariant(gameId?: string) {
-  const cur = app.config.achievementsCardVariant ?? achState.summary?.variant ?? 1;
-  const nxt = nextVariant(cur);
-  if (achState.summary) {
-    achState.summary.variant = nxt;
-  }
-  blip(1200);
-  toast(`Diseño de logros: ${VARIANT_NAMES[nxt]}`, 1500);
-  await patchConfig({ achievementsCardVariant: nxt }).catch(() => {});
-  if (gameId) {
-    try {
-      await backend.setAchievementsCardVariant(gameId, nxt);
-    } catch (err) {
-      console.error('Error al guardar preferencia de variante:', err);
-    }
-  }
-}
-
-export async function setCardVariant(gameId: string, variant: number) {
-  if (achState.summary) {
-    achState.summary.variant = variant;
-  }
-  blip(1200);
-  try {
-    await backend.setAchievementsCardVariant(gameId, variant);
-  } catch (err) {
-    console.error('Error al guardar preferencia de variante:', err);
   }
 }
 
@@ -178,9 +119,7 @@ async function listenRarity() {
           backend.getGameAchievements(gameId),
         ]);
         if (achState.gameId === gameId) {
-          achState.summary = summary
-            ? { ...summary, variant: app.config.achievementsCardVariant ?? summary.variant }
-            : null;
+          achState.summary = summary;
           applyListPreservingFocus(list);
         }
       } catch (err) {
@@ -303,10 +242,6 @@ export function achievementsCmd(c: string) {
       toggleRevealSecret(cur.apiName);
     } else {
       toggleRevealAllSecrets();
-    }
-  } else if (c === 'y') {
-    if (achState.gameId) {
-      void cycleCardVariant(achState.gameId);
     }
   } else if (c === 'b' && achState.selectedIdx >= 0) {
     // Primera B: cierra la tarjeta; la siguiente cierra el modal.

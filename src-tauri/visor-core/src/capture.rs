@@ -335,11 +335,100 @@ pub fn combo_id(mask: u32) -> String {
 pub const DUALSENSE_VID: u16 = 0x054C;
 pub const DUALSENSE_PIDS: [u16; 2] = [0x0CE6, 0x0DF2];
 
+/// Tipo de conexion inferido de un informe HID del DualSense.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DualSenseConn {
+    Usb,
+    Bluetooth,
+}
+
+/// Estado decodificado de un informe de entrada HID de DualSense / DualSense Edge,
+/// normalizado a la misma convencion de bits y ejes que XInput (`pad.rs`):
+/// Cruz->A, Circulo->B, Cuadrado->X, Triangulo->Y, Create->Back, Options->Start, PS->Guide, Mute->XI_MUTE.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DualSenseReport {
+    pub conn: DualSenseConn,
+    pub buttons: u32,
+    pub lt: u8,
+    pub rt: u8,
+    /// Ejes en escala XInput `-32768..=32767` (Y positivo hacia arriba).
+    pub lx: i32,
+    pub ly: i32,
+    pub rx: i32,
+    pub ry: i32,
+}
+
+fn ds_axis_x(raw: u8) -> i32 {
+    ((raw as i32 - 128) * 256).clamp(-32768, 32767)
+}
+
+fn ds_axis_y(raw: u8) -> i32 {
+    ((128 - raw as i32) * 256).clamp(-32768, 32767)
+}
+
+fn ds_buttons(b0: u8, b1: u8, b2: u8, lt: u8, rt: u8, has_mute: bool) -> u32 {
+    let mut m = 0u32;
+    match b0 & 0x0F {
+        0 => m |= XI_UP,
+        1 => m |= XI_UP | XI_RIGHT,
+        2 => m |= XI_RIGHT,
+        3 => m |= XI_DOWN | XI_RIGHT,
+        4 => m |= XI_DOWN,
+        5 => m |= XI_DOWN | XI_LEFT,
+        6 => m |= XI_LEFT,
+        7 => m |= XI_UP | XI_LEFT,
+        _ => {}
+    }
+    if b0 & 0x10 != 0 { m |= XI_X; }
+    if b0 & 0x20 != 0 { m |= XI_A; }
+    if b0 & 0x40 != 0 { m |= XI_B; }
+    if b0 & 0x80 != 0 { m |= XI_Y; }
+    if b1 & 0x01 != 0 { m |= XI_LB; }
+    if b1 & 0x02 != 0 { m |= XI_RB; }
+    if (b1 & 0x04 != 0) || lt >= TRIGGER_THRESHOLD { m |= XI_LT; }
+    if (b1 & 0x08 != 0) || rt >= TRIGGER_THRESHOLD { m |= XI_RT; }
+    if b1 & 0x10 != 0 { m |= XI_BACK; }
+    if b1 & 0x20 != 0 { m |= XI_START; }
+    if b1 & 0x40 != 0 { m |= XI_L3; }
+    if b1 & 0x80 != 0 { m |= XI_R3; }
+    if b2 & 0x01 != 0 { m |= XI_GUIDE; }
+    if has_mute && (b2 & 0x04 != 0) { m |= XI_MUTE; }
+    m
+}
+
+/// Decodifica un informe HID de DualSense / DualSense Edge:
+/// - USB `0x01` (exactamente 64 bytes)
+/// - Bluetooth extendido `0x31` (12+ bytes, normalmente 78 bytes)
+/// - Bluetooth corto `0x01` (10+ bytes: en Windows `ReadFile` devuelve 78 bytes rellenados con ceros)
+pub fn parse_dualsense_report(report: &[u8]) -> Option<DualSenseReport> {
+    match *report.first()? {
+        0x01 if report.len() == 64 => {
+            let (lx, ly, rx, ry) = (ds_axis_x(report[1]), ds_axis_y(report[2]), ds_axis_x(report[3]), ds_axis_y(report[4]));
+            let (lt, rt) = (report[5], report[6]);
+            let buttons = ds_buttons(report[8], report[9], report[10], lt, rt, true);
+            Some(DualSenseReport { conn: DualSenseConn::Usb, buttons, lt, rt, lx, ly, rx, ry })
+        }
+        0x31 if report.len() >= 12 => {
+            let (lx, ly, rx, ry) = (ds_axis_x(report[2]), ds_axis_y(report[3]), ds_axis_x(report[4]), ds_axis_y(report[5]));
+            let (lt, rt) = (report[6], report[7]);
+            let buttons = ds_buttons(report[9], report[10], report[11], lt, rt, true);
+            Some(DualSenseReport { conn: DualSenseConn::Bluetooth, buttons, lt, rt, lx, ly, rx, ry })
+        }
+        0x01 if report.len() >= 10 => {
+            let (lx, ly, rx, ry) = (ds_axis_x(report[1]), ds_axis_y(report[2]), ds_axis_x(report[3]), ds_axis_y(report[4]));
+            let (lt, rt) = (report[8], report[9]);
+            let buttons = ds_buttons(report[5], report[6], report[7], lt, rt, false);
+            Some(DualSenseReport { conn: DualSenseConn::Bluetooth, buttons, lt, rt, lx, ly, rx, ry })
+        }
+        _ => None,
+    }
+}
+
 /// Estado del boton de silencio en un informe de entrada HID del DualSense: `Some(pulsado)` si el informe lo trae
 /// (USB `0x01` de 64 bytes, Bluetooth `0x31`), `None` si no (el informe corto de Bluetooth `0x01` no lo lleva).
 pub fn dualsense_mute(report: &[u8]) -> Option<bool> {
     match report.first()? {
-        0x01 if report.len() >= 64 => Some(report[10] & 0x04 != 0),
+        0x01 if report.len() == 64 => Some(report[10] & 0x04 != 0),
         0x31 if report.len() >= 12 => Some(report[11] & 0x04 != 0),
         _ => None,
     }
@@ -799,6 +888,61 @@ mod tests {
         assert_eq!(dualsense_mute(&[0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0]), None);
         assert_eq!(combo_mask("mute"), XI_MUTE);
         assert_eq!(combo_id(XI_MUTE | XI_BACK), "back+mute");
+    }
+
+    #[test]
+    fn dualsense_full_reports_usb_and_bt() {
+        // USB 64 bytes: Cross (A) + R1 (RB) + Create (Back) + PS (Guide) + Mute + DPad NE + LX right + LY up
+        let mut usb = [0u8; 64];
+        usb[0] = 0x01;
+        usb[1] = 255; // LX right
+        usb[2] = 0;   // LY up
+        usb[3] = 128; // RX center
+        usb[4] = 128; // RY center
+        usb[5] = 0;
+        usb[6] = 180; // R2 analog > threshold -> XI_RT
+        usb[8] = 0x01 | 0x20; // NE (UP|RIGHT) + Cross (A)
+        usb[9] = 0x02 | 0x10; // R1 (RB) + Create (Back)
+        usb[10] = 0x01 | 0x04; // PS (Guide) + Mute
+        let r = parse_dualsense_report(&usb).unwrap();
+        assert_eq!(r.conn, DualSenseConn::Usb);
+        assert_eq!(r.buttons, XI_UP | XI_RIGHT | XI_A | XI_RB | XI_BACK | XI_RT | XI_GUIDE | XI_MUTE);
+        assert!(r.lx > 30000);
+        assert!(r.ly > 30000);
+        assert_eq!(r.rx, 0);
+        assert_eq!(r.ry, 0);
+
+        // Bluetooth 0x31 extendido (78 bytes): Circle (B) + Options (Start) + Mute
+        let mut bt = [0u8; 78];
+        bt[0] = 0x31;
+        bt[2] = 128; bt[3] = 255; // LY down
+        bt[4] = 128; bt[5] = 128;
+        bt[9] = 0x08 | 0x40; // Hat neutral (8) + Circle (B)
+        bt[10] = 0x20; // Options (Start)
+        bt[11] = 0x04; // Mute
+        let rb = parse_dualsense_report(&bt).unwrap();
+        assert_eq!(rb.conn, DualSenseConn::Bluetooth);
+        assert_eq!(rb.buttons, XI_B | XI_START | XI_MUTE);
+        assert!(rb.ly < -30000);
+
+        // Bluetooth corto 0x01 (10 bytes): Square (X) + L1 (LB) + PS (Guide)
+        let mut bts = [0u8; 10];
+        bts[0] = 0x01;
+        bts[1] = 128; bts[2] = 128; bts[3] = 128; bts[4] = 128;
+        bts[5] = 0x08 | 0x10; // Neutral + Square (X)
+        bts[6] = 0x01; // L1 (LB)
+        bts[7] = 0x01; // PS (Guide)
+        let rs = parse_dualsense_report(&bts).unwrap();
+        assert_eq!(rs.conn, DualSenseConn::Bluetooth);
+        assert_eq!(rs.buttons, XI_X | XI_LB | XI_GUIDE);
+
+        // Bluetooth corto 0x01 rellenado a 78 bytes por Windows HID (`InputReportByteLength = 78`)
+        let mut bt78 = [0u8; 78];
+        bt78[..10].copy_from_slice(&bts);
+        let rs78 = parse_dualsense_report(&bt78).unwrap();
+        assert_eq!(rs78.conn, DualSenseConn::Bluetooth);
+        assert_eq!(rs78.buttons, XI_X | XI_LB | XI_GUIDE);
+        assert_eq!(dualsense_mute(&bt78), None);
     }
 
     #[test]

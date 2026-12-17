@@ -21,10 +21,19 @@
   import { devicesRow, disarmDevices, isDevicesId } from '../lib/devices.svelte';
   import { gameModeInit, gameModeRow, isGameModeId } from '../lib/gamemode.svelte';
   import { fgGlobalInit, fgSettingRow, isFgSettingId } from '../lib/framegen.svelte';
+  import { closeDiagnosticsPanel, closeGlobalOsk, closeLightbarPanel, closeNetworkPanel, closeNexusPanel, closeNexusWizard, closeNintendoPanel, closeProfileEditor, closeSensationsLab, isNexusSettingId, nexusInit, nexusSettingRow, nx } from '../lib/nexus.svelte';
+  import NexusDriverWizard from '../components/NexusDriverWizard.svelte';
+  import NexusControllerPanel from '../components/NexusControllerPanel.svelte';
+  import NexusLightbarPanel from '../components/NexusLightbarPanel.svelte';
+  import NexusSensationsLab from '../components/NexusSensationsLab.svelte';
+  import NexusProfileEditor from '../components/NexusProfileEditor.svelte';
+  import NexusNintendoPanel from '../components/NexusNintendoPanel.svelte';
+  import NexusNetworkPanel from '../components/NexusNetworkPanel.svelte';
+  import NexusDiagnosticsPanel from '../components/NexusDiagnosticsPanel.svelte';
+  import GlobalOsk from '../components/GlobalOsk.svelte';
   import Learn from '../components/Learn.svelte';
   import Hints from '../components/Hints.svelte';
   import { makeMoved } from '../lib/pointer';
-  import { VARIANT_NAMES } from '../lib/achievements.svelte';
   import { endpoint } from '../lib/remote/config';
   import { lastSyncLabel, remoteStatus } from '../lib/remote/status.svelte';
   import { clientMode } from '../lib/ipc';
@@ -39,10 +48,6 @@
     addgame: () => ({ l: 'Añadir juego…', v: '', d: 'Añade un ejecutable, un emulador con su ROM, una carpeta de juegos o solo una carpeta de capturas.' }),
     hidden: () => ({ l: 'Juegos ocultos', v: app.lib.hidden.length ? `${app.lib.hidden.length}` : 'Ninguno', d: 'Lista de juegos ocultos desde su ficha (Y → Ocultar juego) para volver a mostrarlos. Sus archivos no se tocan.' }),
     showhidden: () => ({ l: 'Mostrar ocultos (atenuados)', v: yn(app.config.showHidden), d: 'Enseña los juegos ocultos en las listas, atenuados y con una marca, en vez de quitarlos.' }),
-    achcardvariant: () => {
-      const v = app.config.achievementsCardVariant ?? 1;
-      return { l: 'Diseño de logros en la ficha', v: `${v} · ${VARIANT_NAMES[v] ?? 'Anillo'}`, d: 'Diseño visual con el que se muestra la tarjeta de logros en la ficha de todos tus juegos: 1 · Anillo dorado + último logro, 2 · Portada + banda inferior, 3 · Mosaico de la colección (todos los iconos), 4 · Medalla de rango, 7 · Contador rodillo u 8 · Por rareza. Cambia para todos los juegos a la vez.' };
-    },
     theme: () => ({ l: 'Tema', v: app.config.theme === 'dark' ? 'Noche ahumada' : 'Claro', d: 'Claro o Noche ahumada (oscuro). Cambia toda la interfaz a la vez; el color de cada sección y de cada juego se mantiene.' }),
     view: () => ({ l: 'Vista de títulos', v: app.config.titlesView === 'grid' ? 'Cuadrícula' : 'Carrusel', d: 'Cuadrícula paginada de 5×2 o carrusel con la portada enfocada en grande. También se cambia con Y en la lista.' }),
     shotsview: () => ({ l: 'Cuadrícula de capturas', v: app.config.shotsView === 'days' ? 'Agrupada por días' : 'Continua', d: 'Agrupada por días pone una cabecera por día (con lo que jugaste ese día) y una línea de tiempo por meses; LT/RT saltan de día. Solo con orden por fecha. También se cambia con el botón View.' }),
@@ -116,16 +121,17 @@
     if (isDevicesId(id)) return devicesRow(id);
     if (isGameModeId(id)) return gameModeRow(id);
     if (isFgSettingId(id)) return fgSettingRow(id);
+    if (isNexusSettingId(id)) return nexusSettingRow(id);
     return ROWS[id]?.() ?? { l: '', v: '', d: '' };
   }
 
-  $effect(() => { if (!clientMode) { void nintendoInit(); void albumInit(); gameModeInit(); fgGlobalInit(); } });
+  $effect(() => { if (!clientMode) { void nintendoInit(); void albumInit(); gameModeInit(); fgGlobalInit(); } nexusInit(); });
   const sections = $derived(settingSections());
   const sec = $derived(sections[app.setSec] ?? sections[0]);
   const rows = $derived(sec.rows.map((id) => ({ id, ...row(id) })));
   const focused = $derived(rows[app.setRow]);
-  // Al cerrar Ajustes con el asistente abierto, se cierra también (y se anula el billete).
-  $effect(() => () => { if (connView.wizard) closeWizard(); });
+  // Al cerrar Ajustes con un asistente abierto, se cierra también.
+  $effect(() => () => { if (connView.wizard) closeWizard(); if (nx.wizardOpen) closeNexusWizard(); if (nx.panelOpen) closeNexusPanel(); if (nx.lightbarOpen) closeLightbarPanel(); if (nx.sensationsOpen) closeSensationsLab(); if (nx.editorOpen) closeProfileEditor(); if (nx.nintendoOpen) closeNintendoPanel(); if (nx.networkOpen) closeNetworkPanel(); if (nx.diagnosticsOpen) closeDiagnosticsPanel(); if (nx.globalOskOpen) closeGlobalOsk(); });
   // Un «pulsa otra vez» armado se desarma al cambiar de fila o de sección.
   $effect(() => { void app.setRow; void app.setSec; untrack(() => { disarmConnections(); disarmDevices(); }); });
 
@@ -154,7 +160,7 @@
   });
 
   const vars = (s: { h1: number; h2: number }) => Object.entries(variablesCSS(s.h1, s.h2)).map(([k, v]) => `${k}:${v}`).join(';');
-  const SEC_ICON: Record<string, string> = { General: 'sliders', Apariencia: 'palette', Mando: 'pad', 'Modo partida': 'chip', 'Frame Gen': 'fg', Conexiones: 'wifi', Biblioteca: 'folder', 'Mi lista': 'list', Nintendo: 'console', 'Acerca de': 'info' };
+  const SEC_ICON: Record<string, string> = { General: 'sliders', Apariencia: 'palette', Mando: 'pad', 'Motor de mandos': 'console', 'Modo partida': 'chip', 'Frame Gen': 'fg', Conexiones: 'wifi', Biblioteca: 'folder', 'Mi lista': 'list', Nintendo: 'console', 'Acerca de': 'info' };
   const I = (k: string) => ic(SET_ICON[k] ?? SET_ICON.sliders);
   const dark = $derived(app.config.theme === 'dark');
   const aLabel = $derived(!fctl || setNav.zone === 'menu' ? 'Entrar' : fctl.ctl.kind === 'switch' || fctl.ctl.kind === 'cycle' || fctl.ctl.kind === 'seg' ? 'Cambiar' : fctl.ctl.kind === 'action' ? fctl.ctl.label : 'Abrir');
@@ -242,7 +248,7 @@
   <div class="st-wrap" class:menu={setNav.zone === 'menu'} style={vars(sec)}>
     <div class="glass st-rail">
       <div class="face">
-        <span class="st-mslide" style="transform:translateY({app.setSec * 57}px)" aria-hidden="true"></span>
+        <span class="st-mslide" style="transform:translateY({app.setSec * 54}px)" aria-hidden="true"></span>
         <div class="st-mwrap">
           {#each sections as s, k (s.name)}
             <button type="button" class="st-mrow" class:on={app.setSec === k} style={vars(s)} onclick={() => { setSection(k); setNav.zone = 'menu'; }}>
@@ -316,7 +322,7 @@
       </div>
     </div>
   </div>
-  {#if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', aLabel, 'a'], ['B', setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
+  {#if nx.wizardOpen}<NexusDriverWizard />{:else if nx.panelOpen}<NexusControllerPanel />{:else if nx.lightbarOpen}<NexusLightbarPanel />{:else if nx.sensationsOpen}<NexusSensationsLab />{:else if nx.editorOpen}<NexusProfileEditor />{:else if nx.nintendoOpen}<NexusNintendoPanel />{:else if nx.networkOpen}<NexusNetworkPanel />{:else if nx.diagnosticsOpen}<NexusDiagnosticsPanel />{:else if nx.globalOskOpen}<GlobalOsk />{:else if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', aLabel, 'a'], ['B', setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
   {#if app.learn}<Learn />{/if}
 </div>
 
@@ -327,13 +333,13 @@
   .st-body { left: 184px; top: 24px; width: 568px; height: 620px; --r: 32px; cursor: default; }
   .st-prev { left: 768px; top: 24px; width: 464px; height: 620px; --r: 32px; cursor: default; }
   .st-rail .face, .st-body .face, .st-prev .face { background: var(--face-hi); color: var(--ink); display: flex; flex-direction: column; position: relative; }
-  .st-rail .face { padding: 16px 9px; }
+  .st-rail .face { padding: 12px 9px; }
   .st-body .face { padding: 20px 22px 0 18px; }
   .st-prev .face { padding: 20px 22px; }
 
-  /* Riel compacto de secciones + Cápsula viva: 10×53px + 9×4px = 566px dentro de 600px (.face) con aire arriba y abajo. */
+  /* Riel compacto de secciones + Cápsula viva: 11×50px + 10×4px = 590px dentro de 596px (.face) sin pisar la banda inferior. */
   .st-mslide {
-    position: absolute; left: 9px; right: 9px; top: 16px; height: 53px; z-index: 0;
+    position: absolute; left: 9px; right: 9px; top: 12px; height: 50px; z-index: 0;
     border-radius: 15px;
     background: color-mix(in srgb, var(--v1) 14%, var(--glass-chip));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 25%, transparent);
@@ -352,23 +358,23 @@
   .st-wrap.menu .st-mslide::before { opacity: 0; }
   .st-mwrap { position: relative; z-index: 1; display: flex; flex-direction: column; }
   .st-mrow {
-    position: relative; flex: none; height: 53px; margin-bottom: 4px; padding: 0 4px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    position: relative; flex: none; height: 50px; margin-bottom: 4px; padding: 0 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     border: 0; border-radius: 15px; background: transparent; font: inherit; color: var(--ink-2); cursor: pointer;
   }
   .st-mrow:last-child { margin-bottom: 0; }
   .st-sq {
-    width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center;
+    width: 26px; height: 26px; border-radius: 9px; flex: none; display: grid; place-items: center;
     color: var(--on); background: var(--gv);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px color-mix(in srgb, var(--v1) 32%, transparent);
     transform: scale(1);
     transition: transform 240ms var(--e-bounce), opacity 180ms;
   }
-  .st-sq :global(svg) { width: 16px; height: 16px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
+  .st-sq :global(svg) { width: 15px; height: 15px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .28)); }
   .st-mrow:not(.on) .st-sq { opacity: .88; }
   .st-mrow:not(.on):hover { color: var(--ink); }
   .st-mrow:not(.on):hover .st-sq { opacity: 1; transform: scale(1.05); }
-  .st-mn { font-size: var(--t-xs); line-height: 1.1; font-weight: 800; white-space: nowrap; }
+  .st-mn { font-size: var(--t-xs); line-height: 1.1; font-weight: 800; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .st-mrow.on { color: var(--ink); }
   .st-wrap.menu .st-mrow.on { color: var(--on); text-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
   .st-wrap.menu .st-mrow.on .st-sq {

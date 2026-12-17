@@ -10165,19 +10165,33 @@
               "id": "TDL-1",
               "title": "Elegir diseño de la tarjeta de logros",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-14T02:01:54+01:00",
                   "by": "antigravity",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T04:50:27+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Diseño elegido: Estanterías 5×5 adaptativas"
                 }
               ],
               "cat": "decidir",
-              "updated": "2026-12-14T02:01:54+01:00"
+              "updated": "2026-12-16T04:50:27+01:00",
+              "result": "Diseño elegido: Estanterías 5×5 adaptativas"
             }
-          ]
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-16T04:50:27+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Implementación",
@@ -10187,26 +10201,64 @@
               "id": "TDL-2",
               "title": "Rehacer la tarjeta de logros con el diseño elegido",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T04:50:27+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T04:52:03+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Rehecha AchievementCard.svelte con estanterías 5×5 adaptativas (achShelves.ts + tokens de guía de diseño)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-16T04:52:03+01:00",
+              "result": "Rehecha AchievementCard.svelte con estanterías 5×5 adaptativas (achShelves.ts + tokens de guía de diseño)"
             },
             {
               "id": "TDL-3",
               "title": "Quitar selector y preferencias de variantes",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "codigo"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T04:52:03+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T04:52:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Eliminado selector Y en ficha y modal, fila achcardvariant en Ajustes y vista previa SettingPreview"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T04:52:53+01:00",
+              "result": "Eliminado selector Y en ficha y modal, fila achcardvariant en Ajustes y vista previa SettingPreview"
             },
             {
               "id": "TDL-4",
               "title": "Comprobar tarjeta en claro, oscuro y con mando",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-16T04:52:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "updated": "2026-12-16T04:52:53+01:00"
             }
           ]
         }
@@ -10965,6 +11017,715 @@
             "at": "2026-12-15T20:51:20+01:00",
             "seen": true
           }
+        }
+      ]
+    },
+    {
+      "key": "MDM",
+      "name": "Motor de mandos DualSense y Nexus",
+      "goal": "Integrar DS4Windows Nexus v1.0.2 como sidecar C# con UI Svelte DualSense primero",
+      "icon": "🎮",
+      "color": 6,
+      "created": "2026-12-16T14:23:02+01:00",
+      "by": "agy",
+      "next_id": 16,
+      "phases": [
+        {
+          "name": "Motor y drivers",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDM-1",
+              "title": "Sidecar C# sin WPF e IPC Named Pipe con Rust",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T14:25:11+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T14:35:56+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Creado sidecar C# headless VisorNexusEngine (.NET 10, win-x64 self-contained sin WPF) con el núcleo real de DS4Windows Nexus v1.0.2, servidor IPC de doble Named Pipe (JSON-RPC + eventos push), script de build self-contained, supervisor Rust en src-tauri/src/nexus.rs con Job Object y comandos Tauri + cliente TS en src/lib/nexus.ts. Comprobado: dotnet build Debug y dotnet publish Release self-contained (0 errores), smoke test real por Named Pipe (ping, engine.status, profiles.list, controllers.list, engine.shutdown -> exit 0) en Debug y Release, cargo check/build de src-tauri (0 errores), cargo test -p visor-core (406 passed) y npm run check (0 errores, 0 avisos)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T14:35:56+01:00",
+              "result": "Creado sidecar C# headless VisorNexusEngine (.NET 10, win-x64 self-contained sin WPF) con el núcleo real de DS4Windows Nexus v1.0.2, servidor IPC de doble Named Pipe (JSON-RPC + eventos push), script de build self-contained, supervisor Rust en src-tauri/src/nexus.rs con Job Object y comandos Tauri + cliente TS en src/lib/nexus.ts. Comprobado: dotnet build Debug y dotnet publish Release self-contained (0 errores), smoke test real por Named Pipe (ping, engine.status, profiles.list, controllers.list, engine.shutdown -> exit 0) en Debug y Release, cargo check/build de src-tauri (0 errores), cargo test -p visor-core (406 passed) y npm run check (0 errores, 0 avisos)."
+            },
+            {
+              "id": "MDM-2",
+              "title": "Asistente VIIPER, USBIP, HidHide y Reclaim Steam Input",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T14:41:04+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T15:02:47+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Implementado el asistente Estación DualSense (propuesta P-34 #1) y la nueva sección Ajustes › Motor de mandos: sidecar C# headless con instalación verificada SHA-256 de Alia5 VIIPER, usbip-win2, HidHide y FakerInput, detector Citrix USB Monitor, reparación 1-clic del broker, Reclaim Steam Input sin cerrar Steam, lectura redactada de setup.log y checkpoint RunOnce apuntando al ejecutable de Visor; puente asíncrono en src-tauri/src/nexus.rs (con detección instantánea de checkpoint al arrancar); store src/lib/nexus.svelte.ts, vista previa en SettingPreview y componente NexusDriverWizard.svelte (100% tokens, 0 hex, mando completo). Comprobado: dotnet publish Release self-contained OK, smoke test real por Named Pipe (setup.status y setup.readLog en el PC real + exit 0), cargo check src-tauri OK, cargo test -p visor-core (406 passed), npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T15:02:47+01:00",
+              "result": "Implementado el asistente Estación DualSense (propuesta P-34 #1) y la nueva sección Ajustes › Motor de mandos: sidecar C# headless con instalación verificada SHA-256 de Alia5 VIIPER, usbip-win2, HidHide y FakerInput, detector Citrix USB Monitor, reparación 1-clic del broker, Reclaim Steam Input sin cerrar Steam, lectura redactada de setup.log y checkpoint RunOnce apuntando al ejecutable de Visor; puente asíncrono en src-tauri/src/nexus.rs (con detección instantánea de checkpoint al arrancar); store src/lib/nexus.svelte.ts, vista previa en SettingPreview y componente NexusDriverWizard.svelte (100% tokens, 0 hex, mando completo). Comprobado: dotnet publish Release self-contained OK, smoke test real por Named Pipe (setup.status y setup.readLog en el PC real + exit 0), cargo check src-tauri OK, cargo test -p visor-core (406 passed), npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6)."
+            },
+            {
+              "id": "MDM-3",
+              "title": "Modo nativo directo por juego y convivencia con pad.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T15:05:37+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T15:42:03+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Implementado MDM-3 (Propuesta 1 Tarjeta de ruta viva, P-35 #1): modelo PadMode/NativeBtPolicy/PadPref y migración inmutable #24 (title_pad) + parser HID completo DualSense USB/BT en visor-core; RPCs reversibles native.status/enter/exit/recover con checkpoint nexus-native-restore.json y liberación temporal de HidHide/VIIPER en sidecar C# VisorNexusEngine; ciclo automático before_game_launch/on_game_exit/recover_on_startup en launcher.rs/nexus.rs/lib.rs y puente compartido deduplicado en pad.rs (navegación Visor, QuickMenu, combos, actividad y vibración sin XInput); interfaz completa en GameSettings (subvista Tarjeta de ruta viva), Settings (grupo Modo y convivencia + vista previa nx_route) y QuickMenu (TilePad con DualSense, modo activo y prueba de vibración). Comprobado: dotnet publish Release OK, smoke test real Named Pipe en el PC real (HidHide true->false->true + checkpoint + recover + exit 0), cargo test -p visor-core (408 passed), cargo check src-tauri (0 errores, 0 avisos), npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T15:42:03+01:00",
+              "result": "Implementado MDM-3 (Propuesta 1 Tarjeta de ruta viva, P-35 #1): modelo PadMode/NativeBtPolicy/PadPref y migración inmutable #24 (title_pad) + parser HID completo DualSense USB/BT en visor-core; RPCs reversibles native.status/enter/exit/recover con checkpoint nexus-native-restore.json y liberación temporal de HidHide/VIIPER en sidecar C# VisorNexusEngine; ciclo automático before_game_launch/on_game_exit/recover_on_startup en launcher.rs/nexus.rs/lib.rs y puente compartido deduplicado en pad.rs (navegación Visor, QuickMenu, combos, actividad y vibración sin XInput); interfaz completa en GameSettings (subvista Tarjeta de ruta viva), Settings (grupo Modo y convivencia + vista previa nx_route) y QuickMenu (TilePad con DualSense, modo activo y prueba de vibración). Comprobado: dotnet publish Release OK, smoke test real Named Pipe en el PC real (HidHide true->false->true + checkpoint + recover + exit 0), cargo test -p visor-core (408 passed), cargo check src-tauri (0 errores, 0 avisos), npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6)."
+            },
+            {
+              "id": "MDM-4",
+              "title": "Probar ciclo de vida del sidecar e IPC",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T16:55:35+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:18:22+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Implementado MDM-4 (Propuesta 1 Pulso de canal vivo, P-36 #1): RPC ipc.probeEvent en sidecar C# VisorNexusEngine; supervisor Rust endurecido en nexus.rs con detección de caída en pipe -evt, autorecuperación silenciosa (hasta 3 intentos con backoff y restauración de engine/checkpoint), medición de latencia IPC, reintento ante caída en rpc_call, reinicio limpio nexus_restart y suite segura de 5 hitos nexus_lifecycle_selftest + 3 tests nuevos en nexus::tests (push -evt/errores, crash+recover, Job Object); interfaz Pulso de canal vivo en SettingPreview (nx_lifecycle), filas Reiniciar motor y Comprobar ciclo de vida e IPC en Ajustes > Motor de mandos, toast discreto y franja de salud IPC en QuickMenu > TilePad. Comprobado: dotnet publish Release OK, smoke test real extremo a extremo por doble Named Pipe (ping, push -evt, -32601/-32700, kill+recover+checkpoint, shutdown exit 0), cargo check src-tauri OK, cargo test -p visor-core (408 passed), npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6)."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-16T20:18:22+01:00",
+              "result": "Implementado MDM-4 (Propuesta 1 Pulso de canal vivo, P-36 #1): RPC ipc.probeEvent en sidecar C# VisorNexusEngine; supervisor Rust endurecido en nexus.rs con detección de caída en pipe -evt, autorecuperación silenciosa (hasta 3 intentos con backoff y restauración de engine/checkpoint), medición de latencia IPC, reintento ante caída en rpc_call, reinicio limpio nexus_restart y suite segura de 5 hitos nexus_lifecycle_selftest + 3 tests nuevos en nexus::tests (push -evt/errores, crash+recover, Job Object); interfaz Pulso de canal vivo en SettingPreview (nx_lifecycle), filas Reiniciar motor y Comprobar ciclo de vida e IPC en Ajustes > Motor de mandos, toast discreto y franja de salud IPC en QuickMenu > TilePad. Comprobado: dotnet publish Release OK, smoke test real extremo a extremo por doble Named Pipe (ping, push -evt, -32601/-32700, kill+recover+checkpoint, shutdown exit 0), cargo check src-tauri OK, cargo test -p visor-core (408 passed), npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6)."
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-16T20:27:46+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "DualSense, luz y sensaciones",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDM-5",
+              "title": "Panel de mandos, bateria real, ranuras y TilePad en QuickMenu",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:28:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:33:22+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Panel de mandos y ranuras virtuales en Ajustes, batería real en TopBar (9 escalones DualSense) y TilePad en QuickMenu, RPCs C#/Rust de ranuras, familias, link MAC y BT"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-16T20:33:22+01:00",
+              "result": "Panel de mandos y ranuras virtuales en Ajustes, batería real en TopBar (9 escalones DualSense) y TilePad en QuickMenu, RPCs C#/Rust de ranuras, familias, link MAC y BT"
+            },
+            {
+              "id": "MDM-6",
+              "title": "Perfiles de color con efectos y sincronizacion viva con atmos.ts",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:33:22+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:35:11+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Motor de efectos de barra de luz en 8 modos en el sidecar (LightbarEffectsEngine), destellos de eventos (captura/logro/batería/perfil) y sincronización viva con atmos.ts en App.svelte"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T20:35:11+01:00",
+              "result": "Motor de efectos de barra de luz en 8 modos en el sidecar (LightbarEffectsEngine), destellos de eventos (captura/logro/batería/perfil) y sincronización viva con atmos.ts en App.svelte"
+            },
+            {
+              "id": "MDM-7",
+              "title": "Modos por categoria, detector DualSense 3 capas y perfiles por juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:35:11+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:37:29+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Detector DualSense 3 capas en visor-core::dualsense con pruebas (Capa 1 DLLs/SDK/DSX, Capa 2 PCGamingWiki cacheado, Capa 3 manual), modos por categoría sin tocar categorías, CRUD de perfiles y lanzamiento automático"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T20:37:29+01:00",
+              "result": "Detector DualSense 3 capas en visor-core::dualsense con pruebas (Capa 1 DLLs/SDK/DSX, Capa 2 PCGamingWiki cacheado, Capa 3 manual), modos por categoría sin tocar categorías, CRUD de perfiles y lanzamiento automático"
+            },
+            {
+              "id": "MDM-8",
+              "title": "Cambio rapido con panel tactil/Mute y OSK global con mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:37:30+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:38:45+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Cambio rápido de perfil con panel táctil/Mute (RPCs quickswitch.* + micro-pulso háptico y destello) y OSK global en español con inyección SendInput/FakerInput (GlobalOsk.svelte + comandos Rust)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-16T20:38:45+01:00",
+              "result": "Cambio rápido de perfil con panel táctil/Mute (RPCs quickswitch.* + micro-pulso háptico y destello) y OSK global en español con inyección SendInput/FakerInput (GlobalOsk.svelte + comandos Rust)"
+            },
+            {
+              "id": "MDM-9",
+              "title": "Trigger Lab en 2 niveles, Audio Haptics USB/BT y audio del mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:38:45+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:42:12+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Trigger Lab en 2 niveles (8 presets + editor L2/R2 + prueba física 6 s) y Audio Haptics USB/BT + altavoz/AUX en sidecar, Rust y NexusSensationsLab.svelte; compilación C#/Rust/Svelte y 411+6 tests en verde"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-16T20:42:12+01:00",
+              "result": "Trigger Lab en 2 niveles (8 presets + editor L2/R2 + prueba física 6 s) y Audio Haptics USB/BT + altavoz/AUX en sidecar, Rust y NexusSensationsLab.svelte; compilación C#/Rust/Svelte y 411+6 tests en verde"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-16T20:42:12+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Editor completo y Nintendo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDM-10",
+              "title": "Mapa visual, remapeo, Shift, macros y acciones especiales",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:48:05+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:58:47+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Editor de perfiles Nexus: mapa SVG interactivo por modelo (DualSense, Edge, DS4, Switch Pro, Joy-Con), entrada en vivo, detector de conflictos, remapeo mando/teclado/ratón con extras, capas Shift (>25 disparadores), grabador/editor de macros con presets y CRUD de Acciones Especiales en C# sidecar, Rust y Svelte"
+                },
+                {
+                  "at": "2026-12-16T20:59:01+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con dotnet publish (Release win-x64), cargo check, npm run check (0 errores/0 avisos) y node --test tests/settingsmeta.test.ts (6/6)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-16T20:59:01+01:00",
+              "result": "Editor de perfiles Nexus: mapa SVG interactivo por modelo (DualSense, Edge, DS4, Switch Pro, Joy-Con), entrada en vivo, detector de conflictos, remapeo mando/teclado/ratón con extras, capas Shift (>25 disparadores), grabador/editor de macros con presets y CRUD de Acciones Especiales en C# sidecar, Rust y Svelte"
+            },
+            {
+              "id": "MDM-11",
+              "title": "Sticks, curvas Bezier SVG, touchpad, giroscopio y vibracion",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:58:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:58:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Ajuste analógico y sensores: sticks L/R (deadzone radial/axial, Square Stick, Anti-Snapback, Outer Bind, Delta Accel, Flick Stick), editor nativo de Curvas Bézier SVG usable con mando y ratón, gatillos L2/R2 con Hip Fire y Two-Stage, touchpad 5 modos, giroscopio 6 modos con OneEuroFilter y volante 360°, y vibración/polling/debouncing"
+                },
+                {
+                  "at": "2026-12-16T20:59:01+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con dotnet publish (Release win-x64), cargo check, npm run check (0 errores/0 avisos) y node --test tests/settingsmeta.test.ts (6/6)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-16T20:59:01+01:00",
+              "result": "Ajuste analógico y sensores: sticks L/R (deadzone radial/axial, Square Stick, Anti-Snapback, Outer Bind, Delta Accel, Flick Stick), editor nativo de Curvas Bézier SVG usable con mando y ratón, gatillos L2/R2 con Hip Fire y Two-Stage, touchpad 5 modos, giroscopio 6 modos con OneEuroFilter y volante 360°, y vibración/polling/debouncing"
+            },
+            {
+              "id": "MDM-12",
+              "title": "Ecosistema Nintendo Switch 1 y Switch 2 (Pro 2 y Joy-Con 2)",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T20:58:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T20:58:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Ecosistema Nintendo Switch 1 y Switch 2: panel dedicado (NexusNintendoPanel.svelte), estado y unión/separación de Joy-Con 1 y 2, descubrimiento y asociación BLE Switch 2, ratón óptico IR sobre escritorio, fusión doble giroscopio con estabilizador de horizonte y magnetómetro, HD Rumble con gatillos impulso Xbox y calibraciones"
+                },
+                {
+                  "at": "2026-12-16T20:59:02+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobado con dotnet publish (Release win-x64), cargo check, npm run check (0 errores/0 avisos) y node --test tests/settingsmeta.test.ts (6/6)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T20:59:02+01:00",
+              "result": "Ecosistema Nintendo Switch 1 y Switch 2: panel dedicado (NexusNintendoPanel.svelte), estado y unión/separación de Joy-Con 1 y 2, descubrimiento y asociación BLE Switch 2, ratón óptico IR sobre escritorio, fusión doble giroscopio con estabilizador de horizonte y magnetómetro, HD Rumble con gatillos impulso Xbox y calibraciones"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-16T20:58:49+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Red, diagnostico y verificacion",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDM-13",
+              "title": "Servidores DSU/Cemuhook, DSX mods, Sunshine/Moonlight y extras",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T21:19:07+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T21:23:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Servidores DSU/Cemuhook UDP con OneEuro, DSX UDP mods (loopback), puente Sunshine/Moonlight e integraciones avanzadas (OSC, OpenRGB, Xbox Game Bar, vJoy) en NexusEngineHost.Network.cs, nexus.rs y NexusNetworkPanel.svelte; comprobado con dotnet build (0 errores) y npm run check (0 errores)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T21:23:48+01:00",
+              "result": "Servidores DSU/Cemuhook UDP con OneEuro, DSX UDP mods (loopback), puente Sunshine/Moonlight e integraciones avanzadas (OSC, OpenRGB, Xbox Game Bar, vJoy) en NexusEngineHost.Network.cs, nexus.rs y NexusNetworkPanel.svelte; comprobado con dotnet build (0 errores) y npm run check (0 errores)."
+            },
+            {
+              "id": "MDM-14",
+              "title": "Lecturas en vivo, salud del mando, XInput, backups y logs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T21:23:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T21:28:35+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Lecturas en vivo (sticks SVG, Sixaxis, touchpad), salud del mando (NexusHealthCapture), asistente de feedback (rumble/Audio Haptics/gatillos/luz), comprobador XInput 4 ranuras, backups/restauración en cola/reset selectivo, visor de logs filtrable y exportación ZIP redactada en NexusEngineHost.Diagnostics.cs, nexus.rs y NexusDiagnosticsPanel.svelte; comprobado con publish del sidecar, npm run check (0 errores), settingsmeta.test.ts (6/6), cargo test -p visor-core (411/411) y smoke test IPC real por Named Pipe."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-16T21:28:35+01:00",
+              "result": "Lecturas en vivo (sticks SVG, Sixaxis, touchpad), salud del mando (NexusHealthCapture), asistente de feedback (rumble/Audio Haptics/gatillos/luz), comprobador XInput 4 ranuras, backups/restauración en cola/reset selectivo, visor de logs filtrable y exportación ZIP redactada en NexusEngineHost.Diagnostics.cs, nexus.rs y NexusDiagnosticsPanel.svelte; comprobado con publish del sidecar, npm run check (0 errores), settingsmeta.test.ts (6/6), cargo test -p visor-core (411/411) y smoke test IPC real por Named Pipe."
+            },
+            {
+              "id": "MDM-15",
+              "title": "Verificacion real con DualSense por USB y Bluetooth",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-16T21:28:35+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T21:28:35+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Comprobación automática completa en verde (sidecar publicado, svelte-check, visor-core, settingsmeta y smoke test IPC). No hay DualSense físico conectado en este momento: queda pendiente probar con el DualSense real por USB y Bluetooth."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-16T21:28:35+01:00"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "PYP",
+      "name": "Pulido y pruebas de mandos",
+      "goal": "Probar en vivo cada función del DualSense y rediseñar sus menús estilo cristal Wii U",
+      "icon": "🎮",
+      "color": 7,
+      "created": "2026-12-16T22:43:08+01:00",
+      "by": "antigravity",
+      "next_id": 14,
+      "phases": [
+        {
+          "name": "Navegación y base",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PYP-1",
+              "title": "Arreglar doble lectura y eje dominante del mando en menús",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T22:43:39+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-16T22:50:07+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Corregida doble lectura DualSense crudo en WebView2 (navigator.getGamepads filtra mandos 054c/no-estándar cuando rustPad está activo), bloqueo de eje dominante en stick y bloqueo ortogonal para diagonales involuntarias en controller.svelte.ts y pad.rs (QuickMenu). Comprobado con npm run check limpio y build release instalada."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-16T22:50:07+01:00",
+              "result": "Corregida doble lectura DualSense crudo en WebView2 (navigator.getGamepads filtra mandos 054c/no-estándar cuando rustPad está activo), bloqueo de eje dominante en stick y bloqueo ortogonal para diagonales involuntarias en controller.svelte.ts y pad.rs (QuickMenu). Comprobado con npm run check limpio y build release instalada."
+            },
+            {
+              "id": "PYP-2",
+              "title": "Probar motor base, hotplug BT/USB, arranque y batería real",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-16T23:49:24+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T00:06:50+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Probado en vivo con DualSense real: arranque de sidecar (326 ms), Named Pipes RPC/EVT, VIIPER v0.10.0, hotplug BT<->USB limpio sin duplicar ranuras ni perder control, y bateria real confirmada (0% proviene del firmware del mando). Anadido arranque automatico del motor Nexus en segundo plano al abrir Visor (nexus_auto_start=true por defecto en visor-core/config.rs, nexus.rs y sincronizacion inicial en nexus.svelte.ts). Comprobado con npm run check (0 errores), cargo test -p visor-core (411 OK) y cargo check."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-17T00:06:50+01:00",
+              "result": "Probado en vivo con DualSense real: arranque de sidecar (326 ms), Named Pipes RPC/EVT, VIIPER v0.10.0, hotplug BT<->USB limpio sin duplicar ranuras ni perder control, y bateria real confirmada (0% proviene del firmware del mando). Anadido arranque automatico del motor Nexus en segundo plano al abrir Visor (nexus_auto_start=true por defecto en visor-core/config.rs, nexus.rs y sincronizacion inicial en nexus.svelte.ts). Comprobado con npm run check (0 errores), cargo test -p visor-core (411 OK) y cargo check."
+            },
+            {
+              "id": "PYP-3",
+              "title": "Rediseñar portada de Motor de mandos y panel de mandos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T00:07:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T00:11:57+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Rediseñada portada de Ajustes > Motor de mandos (nx_panel primero con vista previa viva nx_overview en SettingPreview, grupos y textos limpios) y reescrito NexusControllerPanel.svelte con cristal Wii U, tokens oficiales, estados .empty/.skel, Hints abajo y navegación completa por mando en Mandos, Ranuras virtuales y Familias y energía. Comprobado con npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6 OK)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-17T00:11:57+01:00",
+              "result": "Rediseñada portada de Ajustes > Motor de mandos (nx_panel primero con vista previa viva nx_overview en SettingPreview, grupos y textos limpios) y reescrito NexusControllerPanel.svelte con cristal Wii U, tokens oficiales, estados .empty/.skel, Hints abajo y navegación completa por mando en Mandos, Ranuras virtuales y Familias y energía. Comprobado con npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6 OK)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-17T00:11:57+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Luz y sensaciones",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PYP-4",
+              "title": "Probar barra de luz viva y destellos en DualSense BT/USB",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T00:58:34+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T01:26:24+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Probada barra de luz viva y destellos en DualSense real (BT/USB) mediante laboratorio interactivo: subidos a 30 FPS en BT / 60 FPS en USB, saturacion 100% estilo DS4Windows con gamma LED 2.2 y normalizacion de pico a 255, destellos de captura (snap.rs), logros por rareza/platino (achievements.rs) y bateria baja/carga (NexusEngineHost.cs), y fix de syncLightbarAtmos en nexus.svelte.ts. Comprobado con VisorNexusEngine recompilado, npm run check (0 errores) y cargo check limpio."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-17T01:26:24+01:00",
+              "result": "Probada barra de luz viva y destellos en DualSense real (BT/USB) mediante laboratorio interactivo: subidos a 30 FPS en BT / 60 FPS en USB, saturacion 100% estilo DS4Windows con gamma LED 2.2 y normalizacion de pico a 255, destellos de captura (snap.rs), logros por rareza/platino (achievements.rs) y bateria baja/carga (NexusEngineHost.cs), y fix de syncLightbarAtmos en nexus.svelte.ts. Comprobado con VisorNexusEngine recompilado, npm run check (0 errores) y cargo check limpio."
+            },
+            {
+              "id": "PYP-5",
+              "title": "Rediseñar controles de barra de luz en Ajustes",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T01:29:06+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T01:33:46+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Rediseñados controles de barra de luz en Ajustes: creado NexusLightbarPanel.svelte estilo cristal Wii U con vista previa LED en vivo, 8 modos, paleta de colores y presets macro, brillo (10-100%), velocidad (0,5x-3x), pestaña de 9 destellos de eventos y navegación completa por mando; añadida vista previa viva nx_lightbar en SettingPreview.svelte y limpiada la fila nx_lightbar en Ajustes. Comprobado con npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6 OK)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-17T01:33:46+01:00",
+              "result": "Rediseñados controles de barra de luz en Ajustes: creado NexusLightbarPanel.svelte estilo cristal Wii U con vista previa LED en vivo, 8 modos, paleta de colores y presets macro, brillo (10-100%), velocidad (0,5x-3x), pestaña de 9 destellos de eventos y navegación completa por mando; añadida vista previa viva nx_lightbar en SettingPreview.svelte y limpiada la fila nx_lightbar en Ajustes. Comprobado con npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6 OK)."
+            },
+            {
+              "id": "PYP-6",
+              "title": "Probar Trigger Lab, Audio Haptics y vibración en vivo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T01:34:56+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T02:08:22+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Probados en vivo Trigger Lab, Audio Haptics (USB/BT) y vibración HID sobre DualSense real con laboratorio web interactivo. Corregidos en NexusEngineHost.cs: actualización de PresetId en native/off, persistencia en perfil XML (PersistSlotProfile) para Trigger Lab y Audio Haptics, prueba de preset rumble en TestTriggerLab, generación por ranura en Rumble para evitar solapamientos y log de diagnóstico en fallback de TestAudioHaptics. Comprobado con VisorNexusEngine recompilado, cargo check y npm run check (0 errores)."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-17T02:08:22+01:00",
+              "result": "Probados en vivo Trigger Lab, Audio Haptics (USB/BT) y vibración HID sobre DualSense real con laboratorio web interactivo. Corregidos en NexusEngineHost.cs: actualización de PresetId en native/off, persistencia en perfil XML (PersistSlotProfile) para Trigger Lab y Audio Haptics, prueba de preset rumble en TestTriggerLab, generación por ranura en Rumble para evitar solapamientos y log de diagnóstico en fallback de TestAudioHaptics. Comprobado con VisorNexusEngine recompilado, cargo check y npm run check (0 errores)."
+            },
+            {
+              "id": "PYP-7",
+              "title": "Rediseñar Sensaciones en 2 niveles estilo cristal Wii U",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T02:10:30+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T02:14:22+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Rediseñado NexusSensationsLab.svelte en 2 niveles estilo cristal Wii U (1232x620, tokens de diseño, iconos SVG y navegación completa por mando con Hints): Nivel 1 Sencillo con 6 perfiles rápidos combinados (Nativo, Inmersivo, Disparos, Conducción, Competitivo, Todo apagado), selector de intensidad háptica en 4 niveles y botón Probar en mando; Nivel 2 Modo avanzado con 3 subpestañas (Gatillos L2/R2, Audio Haptics y Audio, Pruebas separadas con pulsos rápidos). Añadida vista previa viva nx_sensations en SettingPreview.svelte y settingsmeta.ts. Comprobado con npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6 OK)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-17T02:14:22+01:00",
+              "result": "Rediseñado NexusSensationsLab.svelte en 2 niveles estilo cristal Wii U (1232x620, tokens de diseño, iconos SVG y navegación completa por mando con Hints): Nivel 1 Sencillo con 6 perfiles rápidos combinados (Nativo, Inmersivo, Disparos, Conducción, Competitivo, Todo apagado), selector de intensidad háptica en 4 niveles y botón Probar en mando; Nivel 2 Modo avanzado con 3 subpestañas (Gatillos L2/R2, Audio Haptics y Audio, Pruebas separadas con pulsos rápidos). Añadida vista previa viva nx_sensations en SettingPreview.svelte y settingsmeta.ts. Comprobado con npm run check (0 errores, 0 avisos) y node --test tests/settingsmeta.test.ts (6/6 OK)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-17T02:14:22+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Modos y perfiles",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PYP-8",
+              "title": "Probar modos Nativo, Inmersivo, PlayStation y Lectura en juegos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T02:16:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T02:31:38+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Probados en vivo con DualSense real (USB, VIIPER, HidHide y FakerInput) los 4 modos (Nativo, Inmersivo, PlayStation/DSX y Lectura) mas Switch/DSU. Corregidos en VisorNexusEngine: inicializacion real de Visor-Lectura.xml (12 mapeos raton/scroll/VN, touchpad con toque, NexusDefaultsVersion=1 y gatillos/haptica apagados) y Visor-Switch-Gyro.xml, soporte de modo reading en EnterGameMode, pausa y restauracion automatica de Trigger Lab, Audio Haptics, perfil previo y servidores temporales DSX (6969) / DSU (26760) al salir de partida. Anadido PadMode::Reading en visor-core y frontend, envio del plan completo en before_game_launch y resolucion real por categoria/detector en build_game_pad_info. Comprobado con 26/26 aserciones en hardware real, VisorNexusEngine recompilado, cargo test -p visor-core (411 OK), cargo check y npm run check (0 errores, 0 avisos)."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-17T02:31:38+01:00",
+              "result": "Probados en vivo con DualSense real (USB, VIIPER, HidHide y FakerInput) los 4 modos (Nativo, Inmersivo, PlayStation/DSX y Lectura) mas Switch/DSU. Corregidos en VisorNexusEngine: inicializacion real de Visor-Lectura.xml (12 mapeos raton/scroll/VN, touchpad con toque, NexusDefaultsVersion=1 y gatillos/haptica apagados) y Visor-Switch-Gyro.xml, soporte de modo reading en EnterGameMode, pausa y restauracion automatica de Trigger Lab, Audio Haptics, perfil previo y servidores temporales DSX (6969) / DSU (26760) al salir de partida. Anadido PadMode::Reading en visor-core y frontend, envio del plan completo en before_game_launch y resolucion real por categoria/detector en build_game_pad_info. Comprobado con 26/26 aserciones en hardware real, VisorNexusEngine recompilado, cargo test -p visor-core (411 OK), cargo check y npm run check (0 errores, 0 avisos)."
+            },
+            {
+              "id": "PYP-9",
+              "title": "Pulir tarjetas de mando en Ajustes del juego y QuickMenu",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T02:33:37+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T02:38:01+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Pulidas las tarjetas de mando en Ajustes del juego y QuickMenu: soporte completo de modo Ratón / Lectura (ruta viva, nodos y píldoras de capacidades), soporte de Giroscopio DSU (26760), política Audio Haptics BT sin falsas alertas y sin IDs internos, indicador de sesión En juego, y en QuickMenu/TilePad soporte de modo Lectura, barra de modo con estado de reposo real, eliminación de tarjetas XInput duplicadas cuando Nexus ya gestiona la salida virtual X360, punto LED del lightbar en la baldosa y chips de estado con tokens del sistema de diseño. Comprobado con npm run check (0 errores, 0 avisos), 16/16 tests de Node y 411/411 tests de visor-core."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-17T02:38:01+01:00",
+              "result": "Pulidas las tarjetas de mando en Ajustes del juego y QuickMenu: soporte completo de modo Ratón / Lectura (ruta viva, nodos y píldoras de capacidades), soporte de Giroscopio DSU (26760), política Audio Haptics BT sin falsas alertas y sin IDs internos, indicador de sesión En juego, y en QuickMenu/TilePad soporte de modo Lectura, barra de modo con estado de reposo real, eliminación de tarjetas XInput duplicadas cuando Nexus ya gestiona la salida virtual X360, punto LED del lightbar en la baldosa y chips de estado con tokens del sistema de diseño. Comprobado con npm run check (0 errores, 0 avisos), 16/16 tests de Node y 411/411 tests de visor-core."
+            },
+            {
+              "id": "PYP-10",
+              "title": "Probar touchpad, botón Mute, perfiles y giroscopio",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            },
+            {
+              "id": "PYP-11",
+              "title": "Rediseñar editor de perfiles para mando y sofá",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            }
+          ]
+        },
+        {
+          "name": "Extras y diagnóstico",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PYP-12",
+              "title": "Probar Nintendo, DSU/DSX, teclado global OSK y diagnóstico",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            },
+            {
+              "id": "PYP-13",
+              "title": "Integrar extras y diagnóstico en apartado Avanzado estilo Wii U",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            }
+          ]
         }
       ]
     }
@@ -12178,12 +12939,123 @@
         }
       ],
       "recommend": 1,
-      "answer": null,
+      "answer": {
+        "option": 4,
+        "text": "Elegida Estanterías 5×5 adaptativas (ai_studio_code (4).html)",
+        "by": "persona",
+        "at": "2026-12-16T04:50:27+01:00",
+        "seen": true
+      },
       "by": "antigravity",
       "created": "2026-12-14T02:06:34+01:00"
+    },
+    {
+      "id": "P-34",
+      "kind": "proposal",
+      "title": "Asistente de drivers MDM-2 (VIIPER, USBIP, HidHide y Reclaim Steam)",
+      "text": "Tres propuestas híbridas (tarjetas de estado + «Configurar todo») con 3 niveles (Esencial / Recomendado / Opcional), Claro + Noche ahumada y simulador de estados (primera vez, instalando USBIP, reinicio pendiente, conflicto Citrix y todo listo). Incluye vista previa de la nueva sección «Motor de mandos» en Ajustes.",
+      "step": "MDM-2",
+      "branch": "MDM",
+      "options": [
+        {
+          "label": "Estación DualSense",
+          "desc": "Dos columnas: 3 niveles a la izquierda y panel derecho vivo con anillo, pasos guiados y progreso",
+          "file": ".unificador/propuestas/P-34/1.html"
+        },
+        {
+          "label": "Centro horizontal con cabecera viva",
+          "desc": "Banda hero superior con estado/progreso y 3 franjas horizontales a todo lo ancho",
+          "file": ".unificador/propuestas/P-34/2.html"
+        },
+        {
+          "label": "Consola 2x2 con pestaña guiada",
+          "desc": "Pestaña Componentes en rejilla 2x2 y pestaña Guía paso a paso con LT/RT",
+          "file": ".unificador/propuestas/P-34/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "la 1 perfecto",
+        "by": "persona",
+        "at": "2026-12-16T14:51:20+01:00",
+        "seen": true
+      },
+      "by": "agy",
+      "created": "2026-12-16T14:46:30+01:00"
+    },
+    {
+      "id": "P-35",
+      "kind": "proposal",
+      "title": "Interfaz MDM-3: Modo nativo directo por juego y convivencia con pad.rs",
+      "text": "Tres propuestas visuales para configurar el modo de mando por juego (Ajustes del juego), la sección Ajustes › Motor de mandos y la hoja de Mando en QuickMenu. Todas incluyen conmutador Claro/Noche ahumada y simulación de DualSense USB, Bluetooth y sin HidHide.",
+      "step": "MDM-3",
+      "branch": "MDM",
+      "options": [
+        {
+          "label": "Tarjeta de ruta viva",
+          "desc": "Patrón Frame Generation: diagrama DualSense → HidHide/Directo → Juego+Visor, chips de capacidades, opción Bluetooth, puente configurable y QuickMenu enriquecido",
+          "file": ".unificador/propuestas/P-35/1.html"
+        },
+        {
+          "label": "Tarjetas 2x2 de sofá",
+          "desc": "Rejilla 2x2 grande con la cruceta, banda inferior de conexión/BT, puente pad.rs automático y QuickMenu separado en físico vs salida",
+          "file": ".unificador/propuestas/P-35/2.html"
+        },
+        {
+          "label": "Lista editorial minimalista",
+          "desc": "Patrón Magpie ultracompacto con radio-botones, avisos solo en el pie contextual, Ajustes compacto y QuickMenu ligero hasta MDM-5",
+          "file": ".unificador/propuestas/P-35/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Propuesta 1 (Tarjeta de ruta viva)",
+        "by": "persona",
+        "at": "2026-12-16T15:31:21+01:00",
+        "seen": true
+      },
+      "by": "agy",
+      "created": "2026-12-16T15:11:30+01:00"
+    },
+    {
+      "id": "P-36",
+      "kind": "proposal",
+      "title": "Interfaz MDM-4: Ciclo de vida del sidecar e IPC",
+      "text": "",
+      "step": "MDM-4",
+      "branch": "MDM",
+      "options": [
+        {
+          "label": "Pulso de canal vivo",
+          "desc": "Diagrama Visor <-> doble Named Pipe <-> Sidecar C#, lista de 5 hitos con tiempos en ms, franja discreta en QuickMenu y toast cristal inferior",
+          "file": ".unificador/propuestas/P-36/1.html"
+        },
+        {
+          "label": "Anillo de salud IPC",
+          "desc": "Anillo SVG de salud 5/5 estilo Estación DualSense, cuadrícula 2x2 de métricas, pastillas de hitos y píldora compacta en QuickMenu",
+          "file": ".unificador/propuestas/P-36/2.html"
+        },
+        {
+          "label": "Tarjetas sobrias",
+          "desc": "Patrón clásico .card-stack de Ajustes (4 tarjetas limpias que mutan durante la prueba) y QuickMenu sin texto extra salvo incidencia",
+          "file": ".unificador/propuestas/P-36/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "El 1 está bien",
+        "by": "persona",
+        "at": "2026-12-16T20:11:30+01:00",
+        "seen": true
+      },
+      "by": "agy",
+      "created": "2026-12-16T17:01:53+01:00"
     }
   ],
-  "next_ask": 34,
+  "next_ask": 37,
   "next_tweak": 22,
   "tweaks": [
     {
@@ -12376,7 +13248,50 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🏆 Tarjeta de logros en ficha: Propuestas",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-16T04:50:27+01:00",
+      "ref": "TDL/Propuestas"
+    },
+    {
+      "text": "🎮 Motor de mandos DualSense y Nexus: Motor y drivers",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-16T20:18:22+01:00",
+      "ref": "MDM/Motor y drivers"
+    },
+    {
+      "text": "🎮 Motor de mandos DualSense y Nexus: DualSense, luz y sensaciones",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-16T20:42:12+01:00",
+      "ref": "MDM/DualSense, luz y sensaciones"
+    },
+    {
+      "text": "🎮 Motor de mandos DualSense y Nexus: Editor completo y Nintendo",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-16T20:58:49+01:00",
+      "ref": "MDM/Editor completo y Nintendo"
+    },
+    {
+      "text": "🎮 Pulido y pruebas de mandos: Navegación y base",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-17T00:11:57+01:00",
+      "ref": "PYP/Navegación y base"
+    },
+    {
+      "text": "🎮 Pulido y pruebas de mandos: Luz y sensaciones",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-17T02:14:22+01:00",
+      "ref": "PYP/Luz y sensaciones"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -13434,6 +14349,17 @@
       ],
       "sha": "2ad245de369fef2f467ea110704a51fe15775a7e",
       "tag": "v2.22.1"
+    }
+  ],
+  "next_idea": 2,
+  "ideas": [
+    {
+      "id": "I-1",
+      "text": "Partidas guardadas: detector automático por actividad de sesión para juegos nuevos que aún no están en Ludusavi (como Layton), sugiriendo en 1 clic las carpetas nuevas o modificadas durante la partida en AppData, Documentos, Saved Games, Steam/userdata o carpeta del juego",
+      "by": "agy",
+      "at": "2026-12-16T14:16:34+01:00",
+      "state": "open",
+      "seen": true
     }
   ]
 }

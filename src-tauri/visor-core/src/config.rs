@@ -192,6 +192,12 @@ pub struct Config {
     /// Esquina y densidad del HUD nativo fijable (el estado fijado se reinicia a apagado en cada partida).
     #[serde(default)]
     pub hud_prefs: crate::framegen::HudPrefs,
+    /// Modo de mando por defecto para Juegos PC cuando un titulo esta en «Automático» ("immersive" | "native" | "playstation").
+    pub nexus_default_mode: String,
+    /// Puente directo de lectura DualSense en `pad.rs` cuando no hay mando XInput (Modo nativo / PlayStation).
+    pub nexus_pad_bridge: bool,
+    /// Arranca automáticamente el motor de mandos Nexus al abrir Visor (en segundo plano, sin frenar el arranque).
+    pub nexus_auto_start: bool,
 }
 
 pub fn default_platforms() -> Vec<PlatformCfg> {
@@ -302,6 +308,9 @@ impl Default for Config {
             lossless_exe: String::new(),
             presentmon_exe: String::new(),
             hud_prefs: crate::framegen::HudPrefs::default(),
+            nexus_default_mode: "immersive".into(),
+            nexus_pad_bridge: true,
+            nexus_auto_start: true,
         }
     }
 }
@@ -388,6 +397,9 @@ impl Config {
         c.anki_exe = c.anki_exe.trim().to_string();
         if c.deepseek_model.is_empty() {
             c.deepseek_model = "deepseek-chat".into();
+        }
+        if !["immersive", "native", "playstation"].contains(&c.nexus_default_mode.as_str()) {
+            c.nexus_default_mode = "immersive".into();
         }
         c
     }

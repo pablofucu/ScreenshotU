@@ -21,6 +21,7 @@ mod lossless;
 mod magpie;
 mod mixer;
 mod mouse;
+mod nexus;
 #[cfg(windows)]
 mod nintendo;
 mod novel;
@@ -207,6 +208,7 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
         state.overlay_mask.store(combo_mask(&config.overlay_combo), Ordering::Relaxed);
         state.mouse_button.store(mouse_button_index(&config.capture_mouse), Ordering::Relaxed);
         state.overlay_mouse.store(mouse_button_index(&config.overlay_mouse), Ordering::Relaxed);
+        pad::set_bridge_enabled(config.nexus_pad_bridge);
         let keep_in_tray = config.keep_in_tray || config.start_with_windows;
         let start_with_windows = config.start_with_windows;
         *c = config;
@@ -1260,6 +1262,7 @@ pub fn run() {
                 }
             }
             let mut config = Config::load(&early.config_file());
+            pad::set_bridge_enabled(config.nexus_pad_bridge);
             let paths = match lib_mode {
                 state::LibMode::Legacy => visor_core::library::DataPaths::legacy(&config_dir, &cache_dir, &config),
                 _ => early,
@@ -1430,6 +1433,7 @@ pub fn run() {
                 tray::ensure(app.handle());
             }
             novel::init(app.handle());
+            nexus::recover_on_startup(app.handle());
             pad::spawn(app.handle().clone());
             mouse::spawn(app.handle().clone());
             // Abrir el visor otra vez lo trae delante en vez de abrir otro.
@@ -1685,12 +1689,94 @@ pub fn run() {
             achievements::achievements_overview,
             achievements::set_achievements_card_variant,
             achievements::get_achievements_card_variant,
-            achievements::detect_game_steamworks
+            achievements::detect_game_steamworks,
+            nexus::nexus_status,
+            nexus::nexus_start,
+            nexus::nexus_stop,
+            nexus::nexus_restart,
+            nexus::nexus_lifecycle_selftest,
+            nexus::nexus_controllers,
+            nexus::nexus_disconnect_bt,
+            nexus::nexus_link_profile,
+            nexus::nexus_slots,
+            nexus::nexus_configure_slot,
+            nexus::nexus_device_options,
+            nexus::nexus_set_device_options,
+            nexus::nexus_profiles,
+            nexus::nexus_create_profile,
+            nexus::nexus_duplicate_profile,
+            nexus::nexus_rename_profile,
+            nexus::nexus_delete_profile,
+            nexus::nexus_detect_dualsense,
+            nexus::nexus_apply_profile,
+            nexus::nexus_rumble,
+            nexus::nexus_lightbar,
+            nexus::nexus_lightbar_clear,
+            nexus::nexus_lightbar_config,
+            nexus::nexus_set_lightbar_config,
+            nexus::nexus_lightbar_flash,
+            nexus::nexus_quickswitch_get,
+            nexus::nexus_quickswitch_set,
+            nexus::nexus_quickswitch_cycle,
+            nexus::nexus_osk_inject_text,
+            nexus::nexus_osk_inject_key,
+            nexus::nexus_triggers_get,
+            nexus::nexus_triggers_set,
+            nexus::nexus_triggers_preset,
+            nexus::nexus_triggers_test,
+            nexus::nexus_haptics_get,
+            nexus::nexus_haptics_set,
+            nexus::nexus_haptics_test,
+            nexus::nexus_has_pending_checkpoint,
+            nexus::nexus_setup_status,
+            nexus::nexus_setup_install_core,
+            nexus::nexus_setup_resume,
+            nexus::nexus_setup_install_optional,
+            nexus::nexus_setup_repair_broker,
+            nexus::nexus_setup_set_hidhide,
+            nexus::nexus_setup_reclaim_steam,
+            nexus::nexus_setup_read_log,
+            nexus::nexus_setup_restart_windows,
+            nexus::nexus_native_status,
+            nexus::nexus_game_pad_info,
+            nexus::nexus_set_game_pad,
+            nexus::nexus_set_pad_prefs,
+            nexus::nexus_profile_editor_get,
+            nexus::nexus_profile_editor_set_mapping,
+            nexus::nexus_profile_editor_clear_mapping,
+            nexus::nexus_profile_editor_save_special_action,
+            nexus::nexus_profile_editor_delete_special_action,
+            nexus::nexus_profile_editor_live_input,
+            nexus::nexus_profile_tuning_get,
+            nexus::nexus_profile_tuning_set,
+            nexus::nexus_nintendo_status,
+            nexus::nexus_nintendo_set_config,
+            nexus::nexus_nintendo_joycon_link,
+            nexus::nexus_nintendo_joycon_unlink,
+            nexus::nexus_nintendo_switch2_pair_ble,
+            nexus::nexus_nintendo_calibrate,
+            nexus::nexus_network_status,
+            nexus::nexus_network_set_config,
+            nexus::nexus_network_open_game_bar,
+            nexus::nexus_diag_readings,
+            nexus::nexus_diag_health_start,
+            nexus::nexus_diag_health_stop,
+            nexus::nexus_diag_health_status,
+            nexus::nexus_diag_feedback_test,
+            nexus::nexus_diag_xinput,
+            nexus::nexus_diag_logs_get,
+            nexus::nexus_diag_logs_clear,
+            nexus::nexus_diag_backups_list,
+            nexus::nexus_diag_backups_create,
+            nexus::nexus_diag_backups_restore,
+            nexus::nexus_diag_reset_queue,
+            nexus::nexus_diag_export_zip
         ])
         .build(tauri::generate_context!())
         .expect("error al ejecutar la aplicacion")
         .run(|app, ev| {
             if let tauri::RunEvent::Exit = ev {
+                nexus::shutdown();
                 quickmenu::resume_on_exit(app);
                 if let Some(st) = app.try_state::<AppState>() {
                     stream::restore_cursor(&st.config_dir);

@@ -294,6 +294,8 @@ pub const MIGRATIONS: &[&str] = &[
     crate::framegen::SCHEMA,
     // 23: Enlace juego <-> Steam AppID, cache de nombres Steam y registro de consultas de esquema de logros.
     crate::achievements::LINK_AND_CACHE_SCHEMA,
+    // 24: Preferencias de mando DualSense / Motor Nexus por juego (MDM-3).
+    crate::userdata::PAD_SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -474,7 +476,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let c = open_connection(&d.path().join("sub/visor.db")).unwrap();
         let t = tables(&c);
-        for want in ["favorites", "games", "play_stats", "sessions", "hidden", "title_prefs", "title_magpie", "sagas", "saga_members", "sgdb", "novel_prefs", "known_words", "phrases", "phrase_tags", "title_status", "save_paths", "meta", "achievements", "achievement_unlocks", "title_achievements_pref", "switch_titles", "switch_daily", "switch_players", "devices", "title_framegen", "optiscaler_manifests", "fg_session_health"] {
+        for want in ["favorites", "games", "play_stats", "sessions", "hidden", "title_prefs", "title_magpie", "sagas", "saga_members", "sgdb", "novel_prefs", "known_words", "phrases", "phrase_tags", "title_status", "save_paths", "meta", "achievements", "achievement_unlocks", "title_achievements_pref", "switch_titles", "switch_daily", "switch_players", "devices", "title_framegen", "optiscaler_manifests", "fg_session_health", "title_pad"] {
             assert!(t.iter().any(|x| x == want), "falta la tabla {want}: {t:?}");
         }
         let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
@@ -1028,5 +1030,25 @@ mod tests {
                 Some("Drunken Goddess Reflux")
             );
         });
+    }
+
+    #[test]
+    fn migration_24_adds_title_pad_table() {
+        use crate::userdata::{NativeBtPolicy, PadMode, PadPref};
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..23]).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(), latest_version());
+        let pref = PadPref { mode: PadMode::Native, bt_policy: NativeBtPolicy::AudioHapticsBt };
+        db.with(|c| pad_pref_save(c, "steam:2651280", Some(&pref), 1234)).unwrap();
+        let loaded = db.with(prefs_load).unwrap();
+        assert_eq!(loaded.get("steam:2651280").and_then(|x| x.pad), Some(pref));
+        db.with(|c| pad_pref_save(c, "steam:2651280", None, 1235)).unwrap();
+        let loaded2 = db.with(prefs_load).unwrap();
+        assert_eq!(loaded2.get("steam:2651280").and_then(|x| x.pad), None);
     }
 }

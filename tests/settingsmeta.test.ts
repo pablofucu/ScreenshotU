@@ -12,9 +12,10 @@ const READING = ['goalvn', 'goaljvn', 'goalpc', 'goalswitch', 'dskey', 'dsmodel'
 const SECTIONS: Record<string, string[]> = {
   general: ['sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey'],
   generalTablet: ['sound', 'oncursor', 'audioout'],
-  apariencia: ['theme', 'achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame'],
+  apariencia: ['theme', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame'],
   mando: ['combo', 'mouse', 'hotkey', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'capsound', 'cappeek', 'caprumble', 'caponly', 'magpieexe', 'magpie'],
   mandoTablet: ['capsound', 'cappeek', 'caprumble', 'caponly', 'magpie'],
+  motorMandos: ['nx_engine', 'nx_panel', 'nx_wizard', 'nx_lightbar', 'nx_lightbar_flash', 'nx_sensations', 'nx_editor', 'nx_nintendo', 'nx_swipe_profiles', 'nx_osk_global', 'nx_default_mode', 'nx_pad_bridge', 'nx_hidhide', 'nx_reclaim_auto', 'nx_reclaim_now', 'nx_restart', 'nx_selftest', 'nx_repair', 'nx_log'],
   framegen: ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_lsexe', 'fg_lstask', 'fg_lsrestore', 'fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove', 'fg_refresh'],
   conexiones: ['connname', 'connon', 'conndev', 'connrename', 'connrevoke', 'connadd', 'connport', 'connaddrs', 'connapp', 'conncreds', 'conncredsclear', 'conncursor', 'pcuse'],
   conexionesCliente: ['pcmode', 'pcmoon', 'pcwake', 'pcunpair'],
@@ -80,7 +81,6 @@ test('acciones, peligro y confirmación', () => {
 });
 
 test('vistas previas y atajos', () => {
-  assert.equal(previewOf('achcardvariant'), 'achcard');
   assert.equal(previewOf('audiocombo'), 'pad');
   assert.equal(previewOf('rescan'), 'plain');
   assert.equal(previewOf('sound'), 'sound');
@@ -89,6 +89,16 @@ test('vistas previas y atajos', () => {
   assert.equal(previewOf('gmapp:chrome'), 'gm_app');
   assert.equal(previewOf('map_word'), 'anki');
   assert.equal(previewOf('ntmin'), 'nt_min');
+  assert.equal(previewOf('nx_default_mode'), 'nx_route');
+  assert.equal(previewOf('nx_pad_bridge'), 'nx_route');
+  assert.equal(previewOf('nx_panel'), 'nx_overview');
+  assert.equal(previewOf('nx_lightbar'), 'nx_lightbar');
+  assert.equal(previewOf('nx_lightbar_flash'), 'nx_lightbar');
+  assert.equal(previewOf('nx_sensations'), 'nx_sensations');
+  assert.deepEqual(controlOf('nx_lightbar', 'Automático · 100%', false), { kind: 'action', label: 'Abrir', v: 'Automático · 100%', danger: false, disabled: false });
+  assert.equal(previewOf('nx_engine'), 'nx_lifecycle');
+  assert.equal(previewOf('nx_restart'), 'nx_lifecycle');
+  assert.equal(previewOf('nx_selftest'), 'nx_lifecycle');
   assert.equal(previewOf('bgtray'), 'about_tray');
   assert.deepEqual(comboButtons('start+rb'), ['start', 'rb']);
   assert.deepEqual(comboButtons('off'), []);

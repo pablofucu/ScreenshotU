@@ -133,6 +133,12 @@ export interface Config {
   presentmonExe?: string;
   /** Esquina y densidad recordadas del HUD nativo fijable. */
   hudPrefs?: HudPrefs;
+  /** Modo de mando por defecto para Juegos PC cuando un juego está en «Automático». */
+  nexusDefaultMode?: 'immersive' | 'native' | 'playstation';
+  /** Puente directo de lectura DualSense en `pad.rs` cuando XInput está vacío (Modo nativo / PlayStation). */
+  nexusPadBridge?: boolean;
+  /** Arranca automáticamente el motor de mandos Nexus al abrir Visor. */
+  nexusAutoStart?: boolean;
 }
 
 export type ActionLevel = 'ignore' | 'lower' | 'pause' | 'close';

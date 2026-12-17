@@ -1032,6 +1032,7 @@ fn state(app: &AppHandle) -> Value {
         "hud": crate::hud::state(app),
         "partida": crate::partida::status(),
         "pads": crate::pad::connected_mask(),
+        "padNexus": crate::nexus::quickmenu_pad_summary(),
     })
 }
 
@@ -1091,11 +1092,17 @@ pub async fn quickmenu_trash(app: AppHandle, state: tauri::State<'_, AppState>, 
     Ok(rep)
 }
 
-/// «Vibrar para reconocerlo».
+/// «Vibrar para reconocerlo». `port == 255` vibra el DualSense conectado por puente HID/Nexus (sin XInput).
 #[tauri::command]
 pub fn quickmenu_rumble(port: u8) {
     if port < 4 {
         crate::pad::rumble_n(1 << port, 2);
+    } else if port == 255 {
+        let _ = std::thread::Builder::new()
+            .name("qm-nexus-rumble".into())
+            .spawn(|| {
+                let _ = crate::nexus::rumble_first_dualsense(160, 140, 220);
+            });
     }
 }
 

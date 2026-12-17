@@ -122,14 +122,41 @@ mod xinput {
     }
 }
 
-/// Boton de silencio del DualSense. XInput no lo tiene (tampoco el mando virtual de DS4Windows), asi que se lee
-/// el mando directamente por HID, en modo compartido: el juego y DS4Windows siguen recibiendolo igual. Si
-/// DS4Windows lo oculta con HidHide, el visor tiene que estar en la lista de aplicaciones permitidas.
+/// Informacion en vivo de un DualSense / DualSense Edge detectado por lectura HID compartida.
+#[derive(Clone, Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DualSenseLive {
+    pub connected: bool,
+    pub model: String,
+    /// `"USB" | "BT" | "None"`
+    pub connection: String,
+}
+
+/// Bit sintetico en `pressing` / `pads` para identificar el mando DualSense leido por puente HID (sin XInput).
+pub const BRIDGE_PAD_BIT: u8 = 1 << 4;
+
+static BRIDGE_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn set_bridge_enabled(on: bool) {
+    BRIDGE_ENABLED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn bridge_enabled() -> bool {
+    BRIDGE_ENABLED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Lectura HID compartida del DualSense / DualSense Edge (`FILE_SHARE_READ | FILE_SHARE_WRITE`):
+/// no bloquea al juego ni a DS4Windows/Nexus. En modo Inmersivo (con XInput activo) solo aporta `XI_MUTE`
+/// (que XInput no tiene); en Modo nativo directo o salida PlayStation (sin XInput), alimenta la navegacion
+/// de Visor, `QuickMenu`, el aprendizaje de combos y el conteo de actividad sin doble pulsacion.
 #[cfg(windows)]
 mod dualsense {
+    use super::{bridge_enabled, DualSenseLive};
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::time::Duration;
-    use visor_core::capture::{dualsense_mute, DUALSENSE_PIDS, DUALSENSE_VID};
+    use visor_core::capture::{
+        dualsense_mute, parse_dualsense_report, DualSenseConn, DualSenseReport, DUALSENSE_PIDS, DUALSENSE_VID,
+    };
     use windows::core::PCWSTR;
     use windows::Win32::Devices::DeviceAndDriverInstallation::{
         CM_Get_Device_Interface_ListW, CM_Get_Device_Interface_List_SizeW, CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CR_SUCCESS,
@@ -138,15 +165,85 @@ mod dualsense {
     use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE};
     use windows::Win32::Storage::FileSystem::{CreateFileW, ReadFile, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
 
-    /// El bucle del mando lo pide solo si alguna combinacion usa el boton (o se esta aprendiendo una).
-    pub static WANT: AtomicBool = AtomicBool::new(false);
-    /// Un bit por mando abierto con el boton pulsado.
+    /// Activo si el puente esta habilitado o si alguna combinacion usa Mute (o se esta aprendiendo una).
+    pub static WANT: AtomicBool = AtomicBool::new(true);
+    /// Un bit por mando abierto con el boton Mute pulsado.
     static DOWN: AtomicU32 = AtomicU32::new(0);
     /// Rutas ya abiertas (un hilo cada una).
     static OPEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+    #[derive(Clone)]
+    struct DsSlot {
+        slot: u32,
+        pid: u16,
+        report: Option<DualSenseReport>,
+    }
+
+    static SLOTS: std::sync::Mutex<Vec<DsSlot>> = std::sync::Mutex::new(Vec::new());
+
     pub fn pressed() -> bool {
         DOWN.load(Ordering::Relaxed) != 0
+    }
+
+    /// Estado agregado de los DualSense abiertos por HID compartido (solo si el puente esta habilitado).
+    pub fn snapshot() -> Option<DualSenseReport> {
+        if !bridge_enabled() {
+            return None;
+        }
+        let guard = SLOTS.lock().ok()?;
+        let mut out: Option<DualSenseReport> = None;
+        let mut best_l = 0i64;
+        let mut best_r = 0i64;
+        for s in guard.iter() {
+            let Some(r) = s.report else { continue };
+            match &mut out {
+                None => {
+                    best_l = (r.lx as i64) * (r.lx as i64) + (r.ly as i64) * (r.ly as i64);
+                    best_r = (r.rx as i64) * (r.rx as i64) + (r.ry as i64) * (r.ry as i64);
+                    out = Some(r);
+                }
+                Some(acc) => {
+                    acc.buttons |= r.buttons;
+                    acc.lt = acc.lt.max(r.lt);
+                    acc.rt = acc.rt.max(r.rt);
+                    let ml = (r.lx as i64) * (r.lx as i64) + (r.ly as i64) * (r.ly as i64);
+                    if ml > best_l {
+                        best_l = ml;
+                        acc.lx = r.lx;
+                        acc.ly = r.ly;
+                    }
+                    let mr = (r.rx as i64) * (r.rx as i64) + (r.ry as i64) * (r.ry as i64);
+                    if mr > best_r {
+                        best_r = mr;
+                        acc.rx = r.rx;
+                        acc.ry = r.ry;
+                    }
+                    if r.conn == DualSenseConn::Usb {
+                        acc.conn = DualSenseConn::Usb;
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Resumen ligero de conexion del DualSense fisico (USB / BT / None).
+    pub fn live() -> DualSenseLive {
+        let Ok(guard) = SLOTS.lock() else {
+            return DualSenseLive { connected: false, model: String::new(), connection: "None".into() };
+        };
+        if let Some(first) = guard.first() {
+            let model = if first.pid == 0x0DF2 { "DualSense Edge" } else { "DualSense" }.to_string();
+            let connection = match first.report.map(|r| r.conn) {
+                Some(DualSenseConn::Usb) => "USB",
+                Some(DualSenseConn::Bluetooth) => "BT",
+                None => "USB",
+            }
+            .to_string();
+            DualSenseLive { connected: true, model, connection }
+        } else {
+            DualSenseLive { connected: false, model: String::new(), connection: "None".into() }
+        }
     }
 
     fn paths() -> Vec<String> {
@@ -164,13 +261,13 @@ mod dualsense {
         }
     }
 
-    fn open(path: &str) -> Option<HANDLE> {
+    fn open(path: &str) -> Option<(HANDLE, u16)> {
         let wide: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
         unsafe {
             let h = CreateFileW(PCWSTR(wide.as_ptr()), GENERIC_READ.0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None).ok()?;
             let mut a = HIDD_ATTRIBUTES { Size: std::mem::size_of::<HIDD_ATTRIBUTES>() as u32, ..Default::default() };
             if HidD_GetAttributes(h, &mut a) && a.VendorID == DUALSENSE_VID && DUALSENSE_PIDS.contains(&a.ProductID) {
-                return Some(h);
+                return Some((h, a.ProductID));
             }
             let _ = CloseHandle(h);
             None
@@ -178,8 +275,11 @@ mod dualsense {
     }
 
     /// Lee un mando hasta que se desconecta o deja de hacer falta.
-    fn read_loop(path: String, h: HANDLE, slot: u32) {
+    fn read_loop(path: String, h: HANDLE, slot: u32, pid: u16) {
         let bit = 1u32 << (slot % 32);
+        if let Ok(mut sl) = SLOTS.lock() {
+            sl.push(DsSlot { slot, pid, report: None });
+        }
         let mut buf = [0u8; 600];
         loop {
             let mut got = 0u32;
@@ -187,13 +287,24 @@ mod dualsense {
             if !ok || !WANT.load(Ordering::Relaxed) {
                 break;
             }
-            match dualsense_mute(&buf[..got as usize]) {
+            let slice = &buf[..got as usize];
+            if let Some(rep) = parse_dualsense_report(slice) {
+                if let Ok(mut sl) = SLOTS.lock() {
+                    if let Some(entry) = sl.iter_mut().find(|e| e.slot == slot) {
+                        entry.report = Some(rep);
+                    }
+                }
+            }
+            match dualsense_mute(slice) {
                 Some(true) => DOWN.fetch_or(bit, Ordering::Relaxed),
                 Some(false) => DOWN.fetch_and(!bit, Ordering::Relaxed),
                 None => 0,
             };
         }
         DOWN.fetch_and(!bit, Ordering::Relaxed);
+        if let Ok(mut sl) = SLOTS.lock() {
+            sl.retain(|e| e.slot != slot);
+        }
         unsafe {
             let _ = CloseHandle(h);
         }
@@ -210,14 +321,14 @@ mod dualsense {
                         if OPEN.lock().unwrap().contains(&p) {
                             continue;
                         }
-                        if let Some(h) = open(&p) {
+                        if let Some((h, pid)) = open(&p) {
                             OPEN.lock().unwrap().push(p.clone());
                             let hv = h.0 as usize;
                             slot += 1;
                             let s = slot;
                             std::thread::spawn(move || {
                                 crate::quiet::keep_responsive();
-                                read_loop(p, HANDLE(hv as *mut _), s)
+                                read_loop(p, HANDLE(hv as *mut _), s, pid)
                             });
                         }
                     }
@@ -226,6 +337,16 @@ mod dualsense {
             }
         });
     }
+}
+
+#[cfg(windows)]
+pub fn dualsense_live() -> DualSenseLive {
+    dualsense::live()
+}
+
+#[cfg(not(windows))]
+pub fn dualsense_live() -> DualSenseLive {
+    DualSenseLive { connected: false, model: String::new(), connection: "None".into() }
 }
 
 /// Lo que paso en los mandos XInput desde la consulta anterior.
@@ -243,6 +364,7 @@ pub struct PadPoll {
 pub struct Activity {
     reader: xinput::Reader,
     prev: [Option<[i32; 7]>; 4],
+    prev_ds: Option<[i32; 7]>,
     connected: [bool; 4],
     last_rescan: Option<std::time::Instant>,
 }
@@ -250,7 +372,7 @@ pub struct Activity {
 #[cfg(windows)]
 impl Activity {
     pub fn new() -> Self {
-        Activity { reader: xinput::Reader::new(), prev: [None; 4], connected: [false; 4], last_rescan: None }
+        Activity { reader: xinput::Reader::new(), prev: [None; 4], prev_ds: None, connected: [false; 4], last_rescan: None }
     }
 
     /// Los puertos sin mando solo se reintentan cada 5 s (preguntar por ellos es lento).
@@ -284,6 +406,24 @@ impl Activity {
                 }
             }
         }
+        // Convivencia sin doble conteo: solo lee el puente DualSense si no hay ningun mando XInput activo.
+        if !self.connected.iter().any(|c| *c) {
+            if let Some(ds) = dualsense::snapshot() {
+                let s = [ds.buttons as i32, ds.lt as i32, ds.rt as i32, ds.lx, ds.ly, ds.rx, ds.ry];
+                let held = s[0] != 0 || s[1] > TRIGGER || s[2] > TRIGGER || s[3..].iter().any(|v| v.abs() > DEAD);
+                out.active |= held;
+                if let Some(p) = self.prev_ds {
+                    out.active |= p[..3] != s[..3];
+                    out.presses += ((s[0] & !p[0]) as u32).count_ones();
+                    out.presses += (p[1] <= TRIGGER && s[1] > TRIGGER) as u32 + (p[2] <= TRIGGER && s[2] > TRIGGER) as u32;
+                }
+                self.prev_ds = Some(s);
+            } else {
+                self.prev_ds = None;
+            }
+        } else {
+            self.prev_ds = None;
+        }
         out
     }
 }
@@ -315,14 +455,24 @@ pub fn rumble_n(pads: u8, n: u8) {
         return;
     }
     let _ = std::thread::Builder::new().name("pad-rumble".into()).spawn(move || {
-        let each = |l: u16, r: u16| (0..4u32).filter(|i| pads & (1 << i) != 0).for_each(|i| xinput::vibrate(i, l, r));
-        for k in 0..n {
-            if k > 0 {
+        let xmask = pads & 0x0F;
+        if xmask != 0 {
+            let each = |l: u16, r: u16| (0..4u32).filter(|i| xmask & (1 << i) != 0).for_each(|i| xinput::vibrate(i, l, r));
+            for k in 0..n {
+                if k > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(110));
+                }
+                each(0, 40000);
                 std::thread::sleep(std::time::Duration::from_millis(110));
+                each(0, 0);
             }
-            each(0, 40000);
-            std::thread::sleep(std::time::Duration::from_millis(110));
-            each(0, 0);
+        } else if (pads & BRIDGE_PAD_BIT) != 0 {
+            for k in 0..n {
+                if k > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(130));
+                }
+                let _ = crate::nexus::rumble_first_dualsense(0, 150, 110);
+            }
         }
     });
 }
@@ -396,6 +546,7 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
                 last_rescan = Instant::now();
             }
             let mut buttons = 0u32;
+            let mut xinput_any = false;
             for (i, c) in connected.iter_mut().enumerate() {
                 if !*c && !rescan {
                     continue;
@@ -403,20 +554,40 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
                 match reader.read_all(i as u32) {
                     Some(s) => {
                         *c = true;
+                        xinput_any = true;
                         buttons |= pad_mask(s[0] as u16, s[1] as u8, s[2] as u8);
-                        // El stick izquierdo hace de cruceta.
-                        if s[3] < -STICK {
-                            buttons |= XI_LEFT;
-                        } else if s[3] > STICK {
-                            buttons |= XI_RIGHT;
-                        }
-                        if s[4] < -STICK {
-                            buttons |= XI_DOWN;
-                        } else if s[4] > STICK {
-                            buttons |= XI_UP;
+                        // El stick izquierdo hace de cruceta (solo eje dominante para evitar diagonales involuntarias).
+                        let (ax, ay) = (s[3].abs(), s[4].abs());
+                        if ax > STICK && ax * 4 >= ay * 5 {
+                            buttons |= if s[3] < 0 { XI_LEFT } else { XI_RIGHT };
+                        } else if ay > STICK && ay * 4 >= ax * 5 {
+                            buttons |= if s[4] < 0 { XI_DOWN } else { XI_UP };
                         }
                     }
                     None => *c = false,
+                }
+            }
+            // Puente DualSense cuando XInput esta vacio (Modo nativo directo o salida PlayStation).
+            if !xinput_any {
+                if let Some(ds) = dualsense::snapshot() {
+                    buttons |= ds.buttons;
+                    let (ax, ay) = (ds.lx.abs(), ds.ly.abs());
+                    if ax > STICK && ax * 4 >= ay * 5 {
+                        buttons |= if ds.lx < 0 { XI_LEFT } else { XI_RIGHT };
+                    } else if ay > STICK && ay * 4 >= ax * 5 {
+                        buttons |= if ds.ly < 0 { XI_DOWN } else { XI_UP };
+                    }
+                }
+            }
+            // Bloqueo ortogonal: si llegan vertical y horizontal a la vez (diagonal involuntaria en cruceta),
+            // conserva el eje ya pulsado y descarta el perpendicular.
+            let has_v = buttons & (XI_UP | XI_DOWN) != 0;
+            let has_h = buttons & (XI_LEFT | XI_RIGHT) != 0;
+            if has_v && has_h {
+                if prev & (XI_LEFT | XI_RIGHT) != 0 && prev & (XI_UP | XI_DOWN) == 0 {
+                    buttons &= !(XI_UP | XI_DOWN);
+                } else {
+                    buttons &= !(XI_LEFT | XI_RIGHT);
                 }
             }
             // Los botones del atajo son del atajo: una combinacion no debe navegar a la vez que cierra el menu.
@@ -502,7 +673,7 @@ pub fn spawn(app: AppHandle) {
             let audio_mask = st.audio_mask.load(Ordering::Relaxed);
             let menu_mask = st.overlay_mask.load(Ordering::Relaxed);
             let main_focused = !learning && crate::platform::own_window_focused() && !quickmenu::is_open();
-            dualsense::WANT.store(learning || (mask | audio_mask | menu_mask) & XI_MUTE != 0, Ordering::Relaxed);
+            dualsense::WANT.store(bridge_enabled() || learning || (mask | audio_mask | menu_mask) & XI_MUTE != 0, Ordering::Relaxed);
             if learning != was_learning {
                 was_learning = learning;
                 learner.reset();
@@ -573,10 +744,35 @@ pub fn spawn(app: AppHandle) {
                     None => *c = false,
                 }
             }
-            if dualsense::pressed() {
+            let xinput_any = connected.iter().any(|c| *c);
+            let mut any = xinput_any;
+            if !xinput_any {
+                if let Some(ds) = dualsense::snapshot() {
+                    any = true;
+                    buttons |= ds.buttons;
+                    if ds.buttons & (mask | audio_mask | menu_mask) != 0 {
+                        pressing |= BRIDGE_PAD_BIT;
+                    }
+                    if main_focused {
+                        let ax_lx = norm_axis(ds.lx);
+                        let ax_ly = norm_axis(-ds.ly);
+                        let ml = ax_lx * ax_lx + ax_ly * ax_ly;
+                        if ml > best_l {
+                            lx = ax_lx;
+                            ly = ax_ly;
+                        }
+                        let ax_rx = norm_axis(ds.rx);
+                        let ax_ry = norm_axis(-ds.ry);
+                        let mr = ax_rx * ax_rx + ax_ry * ax_ry;
+                        if mr > best_r {
+                            rx = ax_rx;
+                            ry = ax_ry;
+                        }
+                    }
+                }
+            } else if dualsense::pressed() {
                 buttons |= XI_MUTE;
             }
-            let any = connected.iter().any(|c| *c);
 
             if main_focused {
                 if !main_was_focused {

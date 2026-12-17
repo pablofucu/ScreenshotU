@@ -733,6 +733,7 @@
 
         <TilePad
           pads={qmState?.pads ?? 0}
+          padNexus={qmState?.padNexus ?? null}
           view="tile"
           onOpenSheet={() => openSheet('mando')}
         />
@@ -882,6 +883,7 @@
           {:else if sheet === 'mando'}
             <TilePad
               pads={qmState?.pads ?? 0}
+              padNexus={qmState?.padNexus ?? null}
               view="sheet"
               onRumble={(p) => quickmenuRumble(p)}
             />

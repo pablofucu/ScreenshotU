@@ -9,6 +9,7 @@ import { canResume, closeGamePanel, closeOverlay, MAGPIE_ORDER, menuAct, pushOve
 import { canCopyHere, installedHere, isClient } from './clientgames';
 import { copying, openCopyModal, syncPullSave, syncPushSave } from './clientsync.svelte';
 import { cycleGameFgEngine, fgGame, fgGameAct, fgGameRows, loadGameFg } from './framegen.svelte';
+import { cycleGamePadMode, loadGamePad, padGameAct, padGameRows } from './nexus.svelte';
 import type { Title } from './types';
 
 export { copying };
@@ -39,7 +40,7 @@ export function gameTabItems(t: Title | undefined, tab: GameTab): MenuItem[] {
     items.push('sgdb', 'accent');
   } else if (tab === 'jug') {
     if (canResume(t.gameId)) items.push('closegame');
-    if (t.launchable && !!t.gameId && !t.members && !IS_TABLET && !isClient()) items.push('framegen');
+    if (t.launchable && !!t.gameId && !t.members && !IS_TABLET && !isClient()) items.push('framegen', 'padmode');
     if (manualExe) items.push('magpie');
     if (manualExe && !IS_TABLET && !isClient()) items.push('setexe', 'setdir');
     if (isClient() && !IS_TABLET && t.id && t.gameId && !t.members) {
@@ -72,7 +73,10 @@ export function openGameSettings() {
   if (!t) return;
   const tab = visibleTabs(t)[0]?.[0] ?? 'fic';
   app.gameSet = { title: app.t, tab, inRows: true, row: 0, list: '', lrow: 0, confirm: false };
-  if (t.launchable && t.gameId && !t.members && !IS_TABLET && !isClient()) void loadGameFg(t.gameId, true);
+  if (t.launchable && t.gameId && !t.members && !IS_TABLET && !isClient()) {
+    void loadGameFg(t.gameId, true);
+    void loadGamePad(t.gameId, true);
+  }
   pushOverlay('gameset');
   blip(1320);
 }
@@ -117,6 +121,11 @@ export function gameSetAct(item: MenuItem) {
     fgGame.advOpen = false;
     void loadGameFg(t.gameId, true);
     blip(1320);
+  } else if (item === 'padmode') {
+    g.list = 'padmode';
+    g.lrow = 0;
+    void loadGamePad(t.gameId, true);
+    blip(1320);
   } else if (item === 'magpie') {
     g.list = 'magpie';
     g.lrow = Math.max(0, MAGPIE_ORDER.indexOf(t.magpieMode ?? 'off'));
@@ -159,6 +168,14 @@ export function gameSetListAct(i: number, dir = 0) {
       const nextLen = fgGameRows().length;
       if (g.lrow >= nextLen) g.lrow = Math.max(0, nextLen - 1);
     });
+  } else if (g.list === 'padmode') {
+    const rows = padGameRows();
+    const row = rows[i];
+    if (!row) return;
+    void padGameAct(t, row.id, dir).then(() => {
+      const nextLen = padGameRows().length;
+      if (g.lrow >= nextLen) g.lrow = Math.max(0, nextLen - 1);
+    });
   } else if (g.list === 'magpie') {
     void setMagpie(t, MAGPIE_ORDER[i]);
     g.list = '';
@@ -189,6 +206,21 @@ export function gameSetCmd(c: string) {
     else if (c === 'b') { g.list = ''; blip(520); }
     return;
   }
+  if (g.list === 'padmode') {
+    const rows = padGameRows();
+    const n = rows.length;
+    const cur = rows[g.lrow];
+    if (c === 'up') { g.lrow = Math.max(0, g.lrow - 1); blip(880); }
+    else if (c === 'down') { g.lrow = Math.min(Math.max(0, n - 1), g.lrow + 1); blip(880); }
+    else if (c === 'left' || c === 'right') {
+      const dir = c === 'left' ? -1 : 1;
+      if (cur?.kind === 'cycle') gameSetListAct(g.lrow, dir);
+      else if (c === 'left') { g.list = ''; blip(520); }
+    }
+    else if (c === 'a') gameSetListAct(g.lrow, 0);
+    else if (c === 'b') { g.list = ''; blip(520); }
+    return;
+  }
   if (g.list) {
     const n = g.list === 'magpie' ? MAGPIE_ORDER.length : otherPlatforms().length;
     if (c === 'up') { g.lrow = Math.max(0, g.lrow - 1); blip(880); }
@@ -206,6 +238,7 @@ export function gameSetCmd(c: string) {
     const dir = c === 'left' ? -1 : 1;
     if (rows[g.row] === 'magpie') cycleMagpie(dir);
     else if (rows[g.row] === 'framegen') cycleGameFgEngine(curTitle(), dir);
+    else if (rows[g.row] === 'padmode') void cycleGamePadMode(curTitle(), dir);
     else stepTab(dir);
   }
   else if (c === 'a') { if (rows[g.row]) gameSetAct(rows[g.row]); }

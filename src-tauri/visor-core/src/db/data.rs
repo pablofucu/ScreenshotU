@@ -488,6 +488,16 @@ pub fn prefs_load(c: &Connection) -> Result<TitlePrefs> {
             }
         }
     }
+    {
+        let mut st = c.prepare("SELECT title_id, config_json FROM title_pad")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        for row in rows {
+            let (id, json) = row?;
+            if let Ok(pad) = serde_json::from_str::<crate::userdata::PadPref>(&json) {
+                out.entry(id).or_default().pad = Some(pad);
+            }
+        }
+    }
     Ok(out)
 }
 
@@ -514,6 +524,7 @@ pub fn pref_save(c: &Connection, id: &str, p: Option<&TitlePref>) -> Result<()> 
         let Some(p) = p else {
             c.execute("DELETE FROM title_prefs WHERE title_id = ?1", [id])?;
             c.execute("DELETE FROM title_framegen WHERE title_id = ?1", [id])?;
+            c.execute("DELETE FROM title_pad WHERE title_id = ?1", [id])?;
             return Ok(());
         };
         c.execute(
@@ -558,6 +569,19 @@ pub fn pref_save(c: &Connection, id: &str, p: Option<&TitlePref>) -> Result<()> 
             }
             None => {
                 c.execute("DELETE FROM title_framegen WHERE title_id = ?1", [id])?;
+            }
+        }
+        match &p.pad {
+            Some(pad) => {
+                let json = serde_json::to_string(pad)?;
+                c.execute(
+                    "INSERT INTO title_pad(title_id, config_json, updated_ms) VALUES (?1, ?2, 0)
+                     ON CONFLICT(title_id) DO UPDATE SET config_json = excluded.config_json",
+                    params![id, json],
+                )?;
+            }
+            None => {
+                c.execute("DELETE FROM title_pad WHERE title_id = ?1", [id])?;
             }
         }
         Ok(())
@@ -928,6 +952,24 @@ pub fn framegen_save(c: &Connection, id: &str, fg: Option<&crate::framegen::Fram
         }
         None => {
             c.execute("DELETE FROM title_framegen WHERE title_id = ?1", [id])?;
+        }
+    }
+    Ok(())
+}
+
+/// Guarda (o quita, con `None`) las preferencias de mando DualSense / Motor Nexus de un titulo.
+pub fn pad_pref_save(c: &Connection, id: &str, pad: Option<&crate::userdata::PadPref>, now_ms: i64) -> Result<()> {
+    match pad.filter(|p| !p.is_default()) {
+        Some(pad) => {
+            let json = serde_json::to_string(pad)?;
+            c.execute(
+                "INSERT INTO title_pad(title_id, config_json, updated_ms) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(title_id) DO UPDATE SET config_json = excluded.config_json, updated_ms = excluded.updated_ms",
+                params![id, json, now_ms],
+            )?;
+        }
+        None => {
+            c.execute("DELETE FROM title_pad WHERE title_id = ?1", [id])?;
         }
     }
     Ok(())

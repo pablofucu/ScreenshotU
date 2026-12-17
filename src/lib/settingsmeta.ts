@@ -10,7 +10,7 @@ put('Interfaz', ['sound', 'fullscreen', 'monitor', 'oncursor']);
 put('Audio', ['audioout', 'audiocombo', 'audiohotkey']);
 // Apariencia
 put('Aspecto', ['theme']);
-put('Pantallas', ['achcardvariant', 'view', 'shotsview', 'shotsorder', 'collstyle']);
+put('Pantallas', ['view', 'shotsview', 'shotsorder', 'collstyle']);
 put('Grafismos · SteamGridDB', ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame']);
 // Mando
 put('Atajo de captura', ['combo', 'mouse', 'hotkey']);
@@ -51,6 +51,13 @@ put('Hardware y pantalla', ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter']);
 put('Lossless Scaling', ['fg_lsexe', 'fg_lstask', 'fg_lsrestore']);
 put('OptiScaler', ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove']);
 put('Diagnóstico', ['fg_refresh']);
+// Motor de mandos
+put('Tus mandos', ['nx_panel', 'nx_engine', 'nx_wizard']);
+put('Luz y sensaciones', ['nx_lightbar', 'nx_lightbar_flash', 'nx_sensations', 'nx_editor', 'nx_nintendo', 'nx_swipe_profiles', 'nx_osk_global']);
+put('Modo y convivencia', ['nx_default_mode', 'nx_pad_bridge']);
+put('Ocultación y Steam Input', ['nx_hidhide', 'nx_reclaim_auto', 'nx_reclaim_now']);
+put('Red y diagnóstico', ['nx_network', 'nx_diagnostics']);
+put('Mantenimiento', ['nx_restart', 'nx_selftest', 'nx_repair', 'nx_log']);
 
 export const groupOf = (id: string): string => GROUP[id] ?? (id.startsWith('gmapp:') ? 'Programas abiertos' : '');
 
@@ -58,7 +65,7 @@ export const groupOf = (id: string): string => GROUP[id] ?? (id.startsWith('gmap
 const ICONS: Record<string, string> = {
   sound: 'speaker', fullscreen: 'expand', monitor: 'monitor', oncursor: 'cursor',
   audioout: 'headphones', audiocombo: 'pad', audiohotkey: 'key',
-  theme: 'sun', achcardvariant: 'trophy', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
+  theme: 'sun', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
   sgdbkey: 'lock', sgdbauto: 'download', sgdbnow: 'reload', sgdbgame: 'image',
   combo: 'pad', mouse: 'mouse', hotkey: 'key', qmkey: 'key', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'clock', qmpause: 'pause',
   capsound: 'speaker', cappeek: 'eye', caprumble: 'rumble', caponly: 'camera', magpieexe: 'folder', magpie: 'expand',
@@ -82,6 +89,9 @@ const ICONS: Record<string, string> = {
   fg_lsexe: 'folder', fg_lstask: 'lock', fg_lsrestore: 'history',
   fg_optipkg: 'download', fg_optipatcher: 'download', fg_opticompat: 'reload', fg_optiremove: 'trash',
   fg_refresh: 'reload',
+  nx_engine: 'power', nx_panel: 'pad', nx_wizard: 'pad', nx_lightbar: 'spark', nx_lightbar_flash: 'spark', nx_sensations: 'sliders', nx_editor: 'sliders', nx_nintendo: 'pad', nx_swipe_profiles: 'pad', nx_osk_global: 'note', nx_default_mode: 'pad', nx_pad_bridge: 'link',
+  nx_hidhide: 'shield', nx_network: 'wifi', nx_diagnostics: 'checks',
+  nx_reclaim_auto: 'reload', nx_reclaim_now: 'reload', nx_restart: 'reload', nx_selftest: 'checks', nx_repair: 'sliders', nx_log: 'note',
 };
 export const iconOf = (id: string): string => ICONS[id] ?? (id.startsWith('map_') ? 'note' : id.startsWith('gmapp:') ? 'layers' : 'sliders');
 
@@ -95,6 +105,7 @@ const ACTION: Record<string, string> = {
   gmrefresh: 'Actualizar', gmwinmode: 'Abrir', gmwinquiet: 'Abrir',
   fg_lstask: 'Crear tarea', fg_lsrestore: 'Restaurar', fg_optipkg: 'Descargar', fg_optipatcher: 'Descargar',
   fg_opticompat: 'Sincronizar', fg_optiremove: 'Limpiar', fg_refresh: 'Actualizar',
+  nx_panel: 'Abrir', nx_wizard: 'Abrir', nx_lightbar: 'Abrir', nx_lightbar_flash: 'Probar', nx_sensations: 'Abrir', nx_editor: 'Abrir', nx_nintendo: 'Abrir', nx_network: 'Abrir', nx_diagnostics: 'Abrir', nx_osk_global: 'Abrir', nx_reclaim_now: 'Ejecutar', nx_restart: 'Reiniciar', nx_selftest: 'Probar ahora', nx_repair: 'Reparar', nx_log: 'Abrir',
 };
 /** Acciones que cierran, borran o desconectan: van en rojo. */
 const DANGER = new Set(['quit', 'tabdisc', 'pcunpair', 'connrevoke', 'conncredsclear', 'fg_optiremove']);
@@ -140,12 +151,13 @@ export function controlOf(id: string, v: string, arrows: boolean): Control {
 
 /** Cómo es la vista previa del panel derecho. */
 export type PreviewKind =
-  | 'theme' | 'achcard' | 'titles' | 'shots' | 'coll'
+  | 'theme' | 'titles' | 'shots' | 'coll'
   | 'pad' | 'keys' | 'mouse' | 'audio' | 'monitor' | 'goal'
   | 'sound' | 'fullscreen' | 'oncursor' | 'sgdb'
   | 'qm_hold' | 'qm_pause' | 'peek' | 'rumble' | 'caponly' | 'magpie'
   | 'gm_main' | 'gm_wall' | 'gm_prio' | 'gm_relaunch' | 'gm_win' | 'gm_app'
   | 'fg_gpu' | 'fg_mon' | 'fg_ls' | 'fg_opti'
+  | 'nx_overview' | 'nx_drivers' | 'nx_lightbar' | 'nx_sensations' | 'nx_route' | 'nx_lifecycle'
   | 'conn_net' | 'conn_dev' | 'conn_pair' | 'conn_cursor'
   | 'lib_tree' | 'lib_hidden' | 'lib_saves' | 'lib_backup' | 'lib_input' | 'anki'
   | 'stalled' | 'autoplay' | 'nt_acc' | 'nt_min' | 'nt_album'
@@ -156,7 +168,7 @@ const PREVIEW: Record<string, PreviewKind> = {
   sound: 'sound', fullscreen: 'fullscreen', monitor: 'monitor', oncursor: 'oncursor',
   audioout: 'audio', audiocombo: 'pad', audiohotkey: 'keys',
   // Apariencia
-  theme: 'theme', achcardvariant: 'achcard', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',
+  theme: 'theme', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',
   sgdbkey: 'sgdb', sgdbauto: 'sgdb', sgdbnow: 'sgdb', sgdbgame: 'sgdb',
   // Mando
   combo: 'pad', mouse: 'mouse', hotkey: 'keys',
@@ -171,6 +183,14 @@ const PREVIEW: Record<string, PreviewKind> = {
   fg_monitor: 'fg_mon', fg_limiter: 'fg_mon',
   fg_lsexe: 'fg_ls', fg_lstask: 'fg_ls', fg_lsrestore: 'fg_ls',
   fg_optipkg: 'fg_opti', fg_optipatcher: 'fg_opti', fg_opticompat: 'fg_opti', fg_optiremove: 'fg_opti', fg_refresh: 'fg_opti',
+  // Motor de mandos
+  nx_panel: 'nx_overview', nx_engine: 'nx_lifecycle', nx_wizard: 'nx_drivers',
+  nx_lightbar: 'nx_lightbar', nx_lightbar_flash: 'nx_lightbar', nx_sensations: 'nx_sensations', nx_editor: 'nx_route', nx_nintendo: 'nx_route', nx_swipe_profiles: 'nx_route', nx_osk_global: 'nx_route',
+  nx_default_mode: 'nx_route', nx_pad_bridge: 'nx_route', nx_network: 'nx_lifecycle', nx_diagnostics: 'nx_lifecycle',
+  nx_hidhide: 'nx_drivers',
+  nx_reclaim_auto: 'nx_drivers', nx_reclaim_now: 'nx_drivers',
+  nx_restart: 'nx_lifecycle', nx_selftest: 'nx_lifecycle',
+  nx_repair: 'nx_drivers', nx_log: 'nx_drivers',
   // Conexiones
   connname: 'conn_net', connon: 'conn_net', connport: 'conn_net', connaddrs: 'conn_net',
   connapp: 'conn_net', conncreds: 'conn_net', conncredsclear: 'conn_net',

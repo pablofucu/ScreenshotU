@@ -10,3 +10,6 @@ src-tauri/gen
 prueba-logros-bin/
 
 .claude-scratch/
+sidecar/visor-nexus/**/bin/
+sidecar/visor-nexus/**/obj/
+sidecar/visor-nexus/dist/

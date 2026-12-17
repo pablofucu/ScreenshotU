@@ -49,6 +49,14 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compilar sidecar VisorNexusEngine (.NET 10)
+        shell: pwsh
+        run: pwsh -File scripts/build-nexus-sidecar.ps1 -Configuration Release
+
       - name: Instalar dependencias del frontend
         run: npm ci
 
@@ -64,7 +72,7 @@ jobs:
         run: npm run check
 
       - name: Pruebas de logica del frontend (Node)
-        run: node --test tests/outbox.test.ts tests/remoteclose.test.ts tests/settingsmeta.test.ts
+        run: node --test tests/outbox.test.ts tests/remoteclose.test.ts tests/settingsmeta.test.ts tests/achshelves.test.ts
 
       - name: Compilar la aplicacion
         uses: tauri-apps/tauri-action@v0

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 2 · Anillo de salud IPC (MDM-4 · Ciclo de vida e IPC)</title>
+<style>
+  :root { --round: "Segoe UI Rounded", "Nunito", ui-rounded, system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--round); background: #101319; color: #e6e9f0; min-height: 100vh; }
+
+  .demo-bar {
+    position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 14px; background: rgba(18, 22, 30, .96); border-bottom: 1px solid rgba(255,255,255,.1);
+    font-size: 13px;
+  }
+  .demo-bar strong { font-weight: 800; color: #fff; margin-right: 4px; }
+  .demo-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .demo-sep { width: 1px; height: 20px; background: rgba(255,255,255,.14); margin: 0 3px; }
+  .dbtn {
+    height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(255,255,255,.06); color: #cfd6e4; font: 700 12px/1 var(--round); cursor: pointer;
+  }
+  .dbtn:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .dbtn.on { background: #007594; border-color: #4fd2ee; color: #fff; }
+
+  .canvas-wrap { display: flex; justify-content: center; align-items: flex-start; padding: 16px 12px 28px; overflow: hidden; }
+  .stage-scale { transform-origin: top center; }
+
+  #stage {
+    position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; border-radius: 18px;
+    box-shadow: 0 28px 80px rgba(0,0,0,.55);
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);
+    --panel:rgba(255,255,255,.78);--glass-top:rgba(255,255,255,.74);--glass-mid:rgba(255,255,255,.32);--glass-bot:rgba(225,234,246,.22);
+    --glass-in:rgba(255,255,255,.58);--glass-chip:rgba(255,255,255,.82);
+    --pill-top:rgba(255,255,255,.84);--pill-bot:rgba(255,255,255,.54);
+    --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.65);--tint-base:#fff;
+    --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on:#fff;
+    --g1:#4fd2ee;--g2:#17a8cc;--f1:#007594;--f2:#005a74;--gf:linear-gradient(180deg,var(--f1),var(--f2));
+    --v1:#00b4d8;--v2:#008eb4;--gv:linear-gradient(135deg,var(--v1),var(--v2));
+    --r-m:18px;--r-l:28px;--r-pill:999px;
+    --sh-1:0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+    --sh-2:0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black);
+    color: var(--ink);
+    background:
+      radial-gradient(640px 440px at 14% 18%, color-mix(in srgb, var(--g1) 34%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 80%, color-mix(in srgb, #79a7ff 28%, transparent), transparent 68%),
+      linear-gradient(160deg, #edf2f8 0%, #dde5f0 100%);
+  }
+  #stage[data-theme="dark"] {
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);
+    --panel:rgba(30,34,43,.84);--glass-top:rgba(60,66,80,.66);--glass-mid:rgba(36,40,50,.46);--glass-bot:rgba(20,22,28,.40);
+    --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.84);
+    --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);
+    --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--tint-base:#262a33;
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+    --sh-2:0 0 0 1px color-mix(in srgb,var(--g1) 55%,white),0 0 30px 4px color-mix(in srgb,var(--g1) 45%,transparent),0 22px 34px -16px rgba(0,0,0,.8);
+    background:
+      radial-gradient(660px 460px at 14% 18%, color-mix(in srgb, var(--v1) 20%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 82%, color-mix(in srgb, #3F63E0 18%, transparent), transparent 68%),
+      linear-gradient(160deg, #161922 0%, #101219 100%);
+  }
+
+  .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .glass {
+    position: relative; border-radius: var(--r-l);
+    background: linear-gradient(180deg, var(--glass-top), var(--glass-mid) 52%, var(--glass-bot));
+    backdrop-filter: blur(14px) saturate(1.65); -webkit-backdrop-filter: blur(14px) saturate(1.65);
+    box-shadow: var(--sh-1), inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring);
+  }
+  .glass-in { border-radius: var(--r-m); background: var(--glass-in); box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line); }
+  .pill { border-radius: var(--r-pill); background: linear-gradient(180deg, var(--pill-top), var(--pill-bot)); box-shadow: var(--sh-1), inset 0 1px 0 var(--hl); }
+
+  .topbar { position: absolute; top: 0; left: 0; right: 0; height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+  .tb-left { display: flex; align-items: center; gap: 14px; }
+  .avatar { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--gv); color: #fff; font: 800 18px/1 var(--round); box-shadow: var(--sh-1); }
+  .crumb { height: 38px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; font: 800 18px/1 var(--round); }
+  .crumb .sep { color: var(--ink-3); }
+  .crumb .sub { color: var(--f1); }
+  #stage[data-theme="dark"] .crumb .sub { color: var(--g1); }
+  .tb-right { font: 800 19px/1 var(--round); }
+
+  .hints { position: absolute; left: 24px; right: 24px; bottom: 0; height: 54px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; }
+  .hint { display: inline-flex; align-items: center; gap: 7px; font: 700 15px/1 var(--round); }
+  .btn-g { min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; font: 800 12px/1 var(--round); color: #fff; }
+  .btn-g.a { background: var(--ok-f); }
+  .btn-g.b { background: var(--bad-f); }
+  .btn-g.n { background: var(--ink); color: var(--on); }
+  #stage[data-theme="dark"] .btn-g.n { background: rgba(255,255,255,.16); color: var(--ink); }
+
+  .set-shell {
+    position: absolute; top: 72px; left: 24px; right: 24px; bottom: 56px;
+    display: grid; grid-template-columns: 206px 1fr 404px; gap: 16px;
+  }
+  .rail { padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .r-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; font: 700 14px/1.1 var(--round); color: var(--ink-2); }
+  .r-ico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #8896ab, #6a768a); flex: none; }
+  .r-item.on { background: var(--gf); color: #fff; box-shadow: var(--sh-1); }
+  .r-item.on .r-ico { background: var(--gv); }
+
+  .body-col { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp-lbl { font: 800 11px/1 var(--round); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding: 2px 4px; }
+  .row-list { display: flex; flex-direction: column; gap: 7px; }
+  .srow {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 13px; border-radius: 15px; background: var(--glass-in);
+    box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+    cursor: pointer; border: none; text-align: left; color: var(--ink); font-family: var(--round);
+  }
+  .srow.f { background: var(--gf); color: #fff; box-shadow: var(--sh-2); transform: translateX(2px); }
+  .srow b { font: 700 14px/1.2 var(--round); }
+  .srow .rv { font: 800 12px/1 var(--round); padding: 5px 10px; border-radius: 999px; background: var(--glass-chip); color: var(--ink); }
+  .srow.f .rv { background: rgba(255,255,255,.24); color: #fff; }
+
+  /* Propuesta 2: Anillo de salud IPC (estilo Estación DualSense) */
+  .prev-col { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .prev-top { display: flex; align-items: center; justify-content: space-between; }
+  .prev-kicker { font: 800 11px/1 var(--round); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 999px; font: 800 11px/1 var(--round); background: var(--glass-chip); }
+  .chip.ok { background: color-mix(in srgb, var(--ok) 18%, var(--tint-base)); color: var(--ok-f); }
+  #stage[data-theme="dark"] .chip.ok { color: #7be088; }
+  .chip.warn { background: color-mix(in srgb, var(--warn) 22%, var(--tint-base)); color: #8c6300; }
+  #stage[data-theme="dark"] .chip.warn { color: #ffd966; }
+  .chip.bad { background: color-mix(in srgb, var(--bad) 18%, var(--tint-base)); color: var(--bad-f); }
+  #stage[data-theme="dark"] .chip.bad { color: #ff8090; }
+  .chip.acc { background: color-mix(in srgb, var(--f1) 16%, var(--tint-base)); color: var(--f1); }
+  #stage[data-theme="dark"] .chip.acc { color: var(--g1); }
+
+  .ring-hero {
+    padding: 16px; display: flex; align-items: center; gap: 16px;
+  }
+  .ring-svg { position: relative; width: 92px; height: 92px; flex: none; }
+  .ring-svg svg { width: 92px; height: 92px; transform: rotate(-90deg); }
+  .r-track { fill: none; stroke: var(--line); stroke-width: 8; }
+  .r-prog { fill: none; stroke: var(--ok); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 238.76; stroke-dashoffset: 0; transition: stroke-dashoffset .35s ease, stroke .2s; filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--ok) 45%, transparent)); }
+  .r-prog.acc { stroke: var(--v1); filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--v1) 50%, transparent)); }
+  .r-prog.warn { stroke: var(--warn); filter: none; }
+  .r-prog.bad { stroke: var(--bad); filter: none; }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-center b { font: 800 20px/1 var(--round); }
+  .ring-center small { font: 700 10px/1 var(--round); color: var(--ink-2); margin-top: 2px; }
+  .ring-copy h3 { margin: 0 0 4px; font: 800 16px/1.2 var(--round); }
+  .ring-copy p { margin: 0; font: 600 12.5px/1.35 var(--round); color: var(--ink-2); }
+
+  .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .kcard { padding: 11px 12px; display: flex; flex-direction: column; gap: 3px; }
+  .kcard small { font: 700 11px/1.1 var(--round); color: var(--ink-2); }
+  .kcard b { font: 800 15px/1.15 var(--round); }
+  .kcard span { font: 600 11px/1.2 var(--round); color: var(--ink-3); }
+
+  .pill-steps { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .pill-steps b { font: 800 12px/1 var(--round); color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em; }
+  .chips-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pstep {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); font: 700 11.5px/1 var(--round);
+  }
+  .pstep i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .pstep.run i { background: var(--v1); }
+  .pstep.warn i { background: var(--warn); }
+  .pstep.bad i { background: var(--bad); }
+  .pstep.idle i { background: var(--ink-3); }
+
+  .prev-foot { font: 600 12px/1.35 var(--round); color: var(--ink-2); margin: 0; }
+
+  /* QuickMenu TilePad */
+  .qm-bg {
+    position: absolute; inset: 0; padding: 84px 36px 68px;
+    background: radial-gradient(500px 300px at 78% 24%, rgba(0,180,216,.24), transparent 70%),
+                linear-gradient(155deg, rgba(16,22,34,.82), rgba(14,18,26,.92));
+    display: grid; grid-template-columns: 1fr 540px; gap: 24px; align-items: center;
+  }
+  .qm-game { color: #fff; padding: 20px; }
+  .qm-game small { display: block; font: 800 11px/1 var(--round); letter-spacing: .09em; text-transform: uppercase; opacity: .7; }
+  .qm-game h2 { margin: 8px 0 6px; font: 800 30px/1.15 var(--round); }
+  .qm-game p { margin: 0; opacity: .82; font: 600 15px/1.4 var(--round); }
+  .qm-sheet { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .qm-modebar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 13px;
+    background: var(--glass-in); border: 1px solid var(--line);
+  }
+  .qm-mpill { padding: 4px 10px; border-radius: 999px; background: var(--gf); color: #fff; font: 800 12px/1 var(--round); }
+  .qm-padcard { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+  .qm-art { width: 42px; height: 42px; border-radius: 12px; background: var(--gv); color: #fff; display: grid; place-items: center; flex: none; }
+  .qm-btn { padding: 8px 13px; border-radius: 999px; background: var(--gf); color: #fff; font: 800 12px/1 var(--round); }
+
+  /* Toast en esquina superior derecha */
+  .toast-wrap {
+    position: absolute; right: 26px; top: 76px; z-index: 30;
+    display: flex; align-items: center; gap: 10px; padding: 11px 15px; border-radius: 16px;
+    background: var(--panel); backdrop-filter: blur(16px); box-shadow: var(--sh-1), inset 0 1px 0 var(--hl);
+    border: 1px solid var(--line); font: 700 13px/1.25 var(--round); max-width: 420px;
+  }
+  .tact { padding: 6px 11px; border-radius: 999px; background: var(--gf); color: #fff; font: 800 11.5px/1 var(--round); white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); flex: none; }
+  .dot.bad { background: var(--bad); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <strong>Propuesta 2 · Anillo de salud IPC</strong>
+  <div class="demo-group">
+    <button class="dbtn on" data-theme="light">Claro</button>
+    <button class="dbtn" data-theme="dark">Noche ahumada</button>
+  </div>
+  <div class="demo-sep"></div>
+  <div class="demo-group">
+    <button class="dbtn on" data-view="settings">Ajustes › Motor</button>
+    <button class="dbtn" data-view="quickmenu">QuickMenu › Mando</button>
+  </div>
+  <div class="demo-sep"></div>
+  <div class="demo-group">
+    <button class="dbtn on" data-state="ok">Activo</button>
+    <button class="dbtn" data-state="testing">Prueba IPC en vivo</button>
+    <button class="dbtn" data-state="recovered">Recuperado (1/3)</button>
+    <button class="dbtn" data-state="failed">Error (3/3)</button>
+  </div>
+</div>
+
+<div class="canvas-wrap">
+  <div class="stage-scale" id="scaler">
+    <div id="stage" data-theme="light">
+      <header class="topbar">
+        <div class="tb-left">
+          <div class="avatar">P</div>
+          <div class="pill crumb"><span>Ajustes</span><span class="sep">›</span><span class="sub">Motor de mandos</span></div>
+        </div>
+        <div class="tb-right">17:04</div>
+      </header>
+
+      <main class="set-shell" id="v-settings">
+        <aside class="glass rail">
+          <div class="r-item"><span class="r-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/></svg></span>General</div>
+          <div class="r-item"><span class="r-ico"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></span>Apariencia</div>
+          <div class="r-item"><span class="r-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg></span>Mando</div>
+          <div class="r-item on"><span class="r-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M9 12h6M12 9v6"/></svg></span>Motor de mandos</div>
+          <div class="r-item"><span class="r-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span>Modo partida</div>
+          <div class="r-item"><span class="r-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span>Frame Gen</div>
+          <div class="r-item"><span class="r-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/></svg></span>Conexiones</div>
+        </aside>
+
+        <section class="glass body-col">
+          <div class="grp-lbl">Motor Nexus</div>
+          <div class="row-list">
+            <button class="srow"><span class="rl"><b>Motor de mandos activo</b></span><span class="rv">Sí · 1 mando</span></button>
+            <button class="srow"><span class="rl"><b>Asistente de drivers (VIIPER, USBIP, HidHide)</b></span><span class="rv">Todo listo</span></button>
+          </div>
+          <div class="grp-lbl">Modo y convivencia</div>
+          <div class="row-list">
+            <button class="srow"><span class="rl"><b>Modo por defecto (Juegos PC)</b></span><span class="rv">Inmersivo</span></button>
+            <button class="srow"><span class="rl"><b>Puente directo con Visor (pad.rs)</b></span><span class="rv">Sí · DualSense USB</span></button>
+          </div>
+          <div class="grp-lbl">Mantenimiento</div>
+          <div class="row-list">
+            <button class="srow"><span class="rl"><b>Reiniciar motor de mandos</b></span><span class="rv">Reiniciar</span></button>
+            <button class="srow f" id="row-test"><span class="rl"><b>Comprobar ciclo de vida e IPC</b></span><span class="rv" id="rv-test">5/5 OK</span></button>
+            <button class="srow"><span class="rl"><b>Reparar broker VIIPER</b></span><span class="rv">Activo</span></button>
+            <button class="srow"><span class="rl"><b>Registro de instalación (redactado)</b></span><span class="rv">setup.log</span></button>
+          </div>
+        </section>
+
+        <!-- SETTING PREVIEW: ANILLO DE SALUD IPC -->
+        <aside class="glass prev-col">
+          <div class="prev-top">
+            <span class="prev-kicker">Salud del sidecar</span>
+            <span class="chip ok" id="p2-chip">1,4 ms · Estable</span>
+          </div>
+
+          <div class="glass-in ring-hero">
+            <div class="ring-svg">
+              <svg viewBox="0 0 92 92">
+                <circle class="r-track" cx="46" cy="46" r="38"/>
+                <circle class="r-prog" id="r-prog" cx="46" cy="46" r="38"/>
+              </svg>
+              <div class="ring-center"><b id="r-val">5/5</b><small id="r-unit">IPC OK</small></div>
+            </div>
+            <div class="ring-copy">
+              <h3 id="r-title">Sidecar operativo</h3>
+              <p id="r-sub">Doble Named Pipe sincronizado y Job Object activo (cero huérfanos).</p>
+            </div>
+          </div>
+
+          <div class="grid-2x2">
+            <div class="glass-in kcard"><small>Proceso C#</small><b id="k-pid">PID 14820</b><span>Nexus 1.0.2</span></div>
+            <div class="glass-in kcard"><small>Latencia RPC</small><b id="k-lat">1,4 ms</b><span>Eventos push OK</span></div>
+            <div class="glass-in kcard"><small>Tiempo activo</small><b id="k-up">18 min</b><span>1 mando vivo</span></div>
+            <div class="glass-in kcard"><small>Autorecuperación</small><b id="k-rec">0 / 3</b><span>Protección activa</span></div>
+          </div>
+
+          <div class="glass-in pill-steps">
+            <b id="ps-lbl">Última comprobación (1,8 s)</b>
+            <div class="chips-wrap">
+              <span class="pstep" id="ps-0"><i></i>Arranque</span>
+              <span class="pstep" id="ps-1"><i></i>Ping RPC</span>
+              <span class="pstep" id="ps-2"><i></i>Eventos push</span>
+              <span class="pstep" id="ps-3"><i></i>Reinicio limpio</span>
+              <span class="pstep" id="ps-4"><i></i>Checkpoint</span>
+            </div>
+          </div>
+
+          <p class="prev-foot">Si el sidecar se detiene en mitad de una sesión, Visor intenta relanzarlo hasta 3 veces sin robar el foco del juego.</p>
+        </aside>
+      </main>
+
+      <!-- QUICKMENU -->
+      <section class="qm-bg hidden" id="v-quickmenu">
+        <div class="qm-game">
+          <small>En partida · DualSense USB</small>
+          <h2>Marvel's Spider-Man 2</h2>
+          <p>En esta propuesta, el estado del motor entra como una sola pastilla compacta en la barra superior de modo de TilePad, sin añadir filas extra.</p>
+        </div>
+        <div class="glass qm-sheet">
+          <div class="qm-modebar">
+            <span class="qm-mpill">Nativo directo · USB</span>
+            <span class="chip ok" id="qm-pill">Motor OK · 1,4 ms</span>
+          </div>
+          <div class="qm-padcard">
+            <div class="qm-art"><svg class="ic" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg></div>
+            <div style="flex:1">
+              <b style="font:800 15px/1.2 var(--round);display:block">DualSense (Sony)</b>
+              <small style="font:600 12.5px/1.2 var(--round);color:var(--ink-2)">USB · Puente pad.rs activo · Sin XInput</small>
+            </div>
+            <span class="qm-btn">Probar vibración</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="toast-wrap hidden" id="toast">
+        <span class="dot" id="toast-dot"></span>
+        <span id="toast-msg">Motor de mandos recuperado (1/3)</span>
+        <span class="tact hidden" id="toast-act">Reiniciar</span>
+      </div>
+
+      <footer class="hints">
+        <span class="hint"><span class="btn-g n">LB/RB</span>Sección</span>
+        <span class="hint"><span class="btn-g a">A</span>Comprobar</span>
+        <span class="hint"><span class="btn-g b">B</span>Cerrar</span>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<script>
+  const stage = document.getElementById('stage');
+  const scaler = document.getElementById('scaler');
+  function fit() {
+    const w = Math.min(window.innerWidth - 24, 1280);
+    const s = Math.max(0.28, w / 1280);
+    scaler.style.transform = `scale(${s})`;
+    scaler.style.width = '1280px';
+    scaler.style.height = (720 * s) + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  const CIRC = 238.76;
+  let timer = null;
+  function setRing(pct, tone) {
+    const el = document.getElementById('r-prog');
+    el.style.strokeDashoffset = (CIRC * (1 - pct / 100)).toFixed(1);
+    el.className = 'r-prog' + (tone ? ' ' + tone : '');
+  }
+
+  function setState(st) {
+    clearInterval(timer);
+    const chip = document.getElementById('p2-chip');
+    const toast = document.getElementById('toast');
+    const tact = document.getElementById('toast-act');
+    const tdot = document.getElementById('toast-dot');
+    const tmsg = document.getElementById('toast-msg');
+    const qmPill = document.getElementById('qm-pill');
+    toast.classList.add('hidden'); tact.classList.add('hidden');
+
+    if (st === 'ok') {
+      setRing(100, '');
+      document.getElementById('r-val').textContent = '5/5';
+      document.getElementById('r-unit').textContent = 'IPC OK';
+      document.getElementById('r-title').textContent = 'Sidecar operativo';
+      document.getElementById('r-sub').textContent = 'Doble Named Pipe sincronizado y Job Object activo (cero huérfanos).';
+      chip.className = 'chip ok'; chip.textContent = '1,4 ms · Estable';
+      document.getElementById('k-pid').textContent = 'PID 14820';
+      document.getElementById('k-lat').textContent = '1,4 ms';
+      document.getElementById('k-up').textContent = '18 min';
+      document.getElementById('k-rec').textContent = '0 / 3';
+      document.getElementById('ps-lbl').textContent = 'Última comprobación (1,8 s)';
+      for (let i = 0; i < 5; i++) document.getElementById('ps-' + i).className = 'pstep';
+      qmPill.className = 'chip ok'; qmPill.textContent = 'Motor OK · 1,4 ms';
+    } else if (st === 'testing') {
+      chip.className = 'chip acc'; chip.textContent = 'Comprobando…';
+      document.getElementById('r-title').textContent = 'Probando ciclo de vida';
+      document.getElementById('r-unit').textContent = 'En vivo';
+      for (let i = 0; i < 5; i++) document.getElementById('ps-' + i).className = 'pstep idle';
+      const labels = ['Verificando arranque…','Midiendo Ping RPC…','Comprobando canal -evt…','Reiniciando sidecar…','Validando checkpoint…'];
+      let cur = 0;
+      const tick = () => {
+        if (cur > 0) document.getElementById('ps-' + (cur - 1)).className = 'pstep';
+        if (cur < 5) {
+          document.getElementById('ps-' + cur).className = 'pstep run';
+          setRing((cur + 1) * 20, 'acc');
+          document.getElementById('r-val').textContent = `${cur + 1}/5`;
+          document.getElementById('r-sub').textContent = labels[cur];
+          cur++;
+        } else {
+          setRing(100, '');
+          chip.className = 'chip ok'; chip.textContent = '1,3 ms · 5/5 OK';
+          document.getElementById('r-title').textContent = 'Comprobación superada';
+          document.getElementById('r-sub').textContent = '5 de 5 pruebas correctas en 1,6 s. Sin procesos huérfanos.';
+          clearInterval(timer);
+        }
+      };
+      tick(); timer = setInterval(tick, 450);
+    } else if (st === 'recovered') {
+      setRing(80, 'warn');
+      document.getElementById('r-val').textContent = '1/3';
+      document.getElementById('r-unit').textContent = 'Auto';
+      document.getElementById('r-title').textContent = 'Motor recuperado';
+      document.getElementById('r-sub').textContent = 'El sidecar se relanzó en segundo plano tras un cierre inesperado.';
+      chip.className = 'chip warn'; chip.textContent = 'Recuperado · 1/3';
+      document.getElementById('k-pid').textContent = 'PID 19244';
+      document.getElementById('k-up').textContent = '14 s';
+      document.getElementById('k-rec').textContent = '1 / 3';
+      for (let i = 0; i < 5; i++) document.getElementById('ps-' + i).className = i === 3 ? 'pstep warn' : 'pstep';
+      toast.classList.remove('hidden'); tdot.className = 'dot'; tmsg.textContent = 'Motor de mandos recuperado automáticamente (1/3)';
+      qmPill.className = 'chip warn'; qmPill.textContent = 'Recuperado (1/3)';
+    } else if (st === 'failed') {
+      setRing(18, 'bad');
+      document.getElementById('r-val').textContent = '!';
+      document.getElementById('r-unit').textContent = 'Caído';
+      document.getElementById('r-title').textContent = 'Sidecar sin respuesta';
+      document.getElementById('r-sub').textContent = 'Se agotaron los 3 reintentos automáticos. Pulsa Reiniciar o revisa los drivers.';
+      chip.className = 'chip bad'; chip.textContent = 'Error · 3/3';
+      document.getElementById('k-pid').textContent = '—';
+      document.getElementById('k-lat').textContent = 'Sin enlace';
+      document.getElementById('k-rec').textContent = '3 / 3';
+      for (let i = 0; i < 5; i++) document.getElementById('ps-' + i).className = i === 0 ? 'pstep bad' : 'pstep idle';
+      toast.classList.remove('hidden'); tdot.className = 'dot bad'; tmsg.textContent = 'Motor de mandos detenido tras 3 intentos'; tact.classList.remove('hidden');
+      qmPill.className = 'chip bad'; qmPill.textContent = 'Motor detenido';
+    }
+  }
+
+  document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-theme]').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on'); stage.dataset.theme = b.dataset.theme;
+  }));
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-view]').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+    const isSet = b.dataset.view === 'settings';
+    document.getElementById('v-settings').classList.toggle('hidden', !isSet);
+    document.getElementById('v-quickmenu').classList.toggle('hidden', isSet);
+  }));
+  document.querySelectorAll('[data-state]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-state]').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on'); setState(b.dataset.state);
+  }));
+  document.getElementById('row-test').addEventListener('click', () => setState('testing'));
+</script>
+</body>
+</html>

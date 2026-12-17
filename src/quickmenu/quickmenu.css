@@ -996,31 +996,164 @@ svg.ch {
   gap: 10px;
 }
 
+.pad-modebar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-m);
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.pad-mpill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--gf);
+  color: var(--on);
+  font: 800 var(--t-s)/1 var(--round);
+  flex: none;
+}
+
+.pad-mpill.idle {
+  background: var(--glass-chip);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.pad-mnote {
+  font: 500 var(--t-s)/1.3 var(--round);
+  color: var(--ink-2);
+}
+
+.pad-lbdot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+
+.pad-ipcstrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-m);
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 700 var(--t-s)/1.25 var(--round);
+  color: var(--ink-2);
+}
+
+.pad-ipcleft {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.pad-ipcdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  flex: none;
+}
+.pad-ipcdot.ok { background: var(--ok); }
+.pad-ipcdot.warn { background: var(--warn); }
+.pad-ipcdot.bad { background: var(--bad); }
+
+.pad-ipcright {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
 .padcard {
   display: flex;
-  gap: 22px;
+  gap: var(--s-4);
   align-items: center;
-  padding: 18px;
+  padding: var(--s-3) var(--s-4);
   border-radius: var(--r-m);
-  background: rgba(255, 255, 255, .08);
-  flex-wrap: wrap;
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .padart {
-  width: 130px;
-  height: 100px;
-  border-radius: var(--r-l);
+  width: 76px;
+  height: 64px;
+  flex: none;
+  border-radius: var(--r-m);
   display: grid;
   place-items: center;
   background: var(--arco);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .6);
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--on) 45%, transparent);
 }
 
 .padart svg {
-  width: 80px;
-  height: 80px;
-  stroke: #fff;
-  stroke-width: 1.6;
+  width: 44px;
+  height: 44px;
+  stroke: var(--on);
+  stroke-width: 1.8;
+}
+
+.padinfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.padhead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.pad-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.pad-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--glass-chip);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 700 var(--t-xs)/1 var(--round);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pad-chip[data-tone="ok"] {
+  background: color-mix(in srgb, var(--ok) 18%, var(--tint-base));
+  color: var(--ok-f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 38%, transparent);
+}
+
+.pad-chip[data-tone="warn"] {
+  background: color-mix(in srgb, var(--warn) 22%, var(--tint-base));
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+.pad-chip[data-tone="bad"] {
+  background: color-mix(in srgb, var(--bad) 20%, var(--tint-base));
+  color: var(--bad);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent);
 }
 
 .pb {

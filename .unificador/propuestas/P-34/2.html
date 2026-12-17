@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 2 · Centro horizontal con cabecera viva (MDM-2)</title>
+<style>
+  :root { --round: "Segoe UI Rounded", "Nunito", ui-rounded, system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--round); background: #101319; color: #e6e9f0; min-height: 100vh; }
+
+  .demo-bar {
+    position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 16px; background: rgba(18, 22, 30, .94); border-bottom: 1px solid rgba(255,255,255,.1); font-size: 13px;
+  }
+  .demo-bar strong { font-weight: 800; color: #fff; margin-right: 4px; }
+  .demo-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .demo-sep { width: 1px; height: 20px; background: rgba(255,255,255,.14); margin: 0 4px; }
+  .dbtn {
+    height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(255,255,255,.06); color: #cfd6e4; font: 700 12px/1 var(--round); cursor: pointer;
+  }
+  .dbtn:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .dbtn.on { background: #0082a3; border-color: #38d0f2; color: #fff; }
+
+  .canvas-wrap { display: flex; justify-content: center; align-items: flex-start; padding: 20px 14px 36px; overflow-x: auto; }
+
+  #stage {
+    position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; border-radius: 18px;
+    box-shadow: 0 28px 80px rgba(0,0,0,.55);
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+    --face:#dfe3e9;--panel:rgba(255,255,255,.78);--scrim:rgba(20,26,36,.42);
+    --glass-top:rgba(255,255,255,.76);--glass-mid:rgba(255,255,255,.34);--glass-bot:rgba(225,234,246,.24);
+    --glass-in:rgba(255,255,255,.58);--glass-chip:rgba(255,255,255,.82);
+    --pill-top:rgba(255,255,255,.84);--pill-bot:rgba(255,255,255,.54);
+    --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.65);--tint-base:#fff;
+    --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on:#fff;
+    --g1:#4fd2ee;--g2:#17a8cc;--f1:#007594;--f2:#005a74;--gf:linear-gradient(180deg,var(--f1),var(--f2));
+    --v1:#00b4d8;--v2:#008eb4;--gv:linear-gradient(135deg,var(--v1),var(--v2));
+    --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+    --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;
+    --s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;
+    --d-2:200ms;--e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+    --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+    --sh-1:0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+    --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+    color: var(--ink);
+    background:
+      radial-gradient(640px 440px at 14% 18%, color-mix(in srgb, var(--g1) 34%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 80%, color-mix(in srgb, #79a7ff 28%, transparent), transparent 68%),
+      linear-gradient(160deg, #edf2f8 0%, #dde5f0 100%);
+  }
+  #stage[data-theme="dark"] {
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+    --face:#262a33;--panel:rgba(30,34,43,.84);--scrim:rgba(0,0,0,.62);
+    --glass-top:rgba(60,66,80,.66);--glass-mid:rgba(36,40,50,.46);--glass-bot:rgba(20,22,28,.40);
+    --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.84);
+    --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);
+    --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--tint-base:#262a33;
+    --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 55%,transparent);
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+    --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+    background:
+      radial-gradient(660px 460px at 14% 18%, color-mix(in srgb, var(--v1) 20%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 82%, color-mix(in srgb, #3F63E0 18%, transparent), transparent 68%),
+      linear-gradient(160deg, #161922 0%, #101219 100%);
+  }
+
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .ic.s { width: 16px; height: 16px; }
+  .ic.l { width: 26px; height: 26px; }
+  .glass {
+    border-radius: var(--r-l); background: var(--panel);
+    backdrop-filter: blur(14px) saturate(1.65); -webkit-backdrop-filter: blur(14px) saturate(1.65);
+    box-shadow: var(--sh-3), inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring);
+  }
+  .glass-in { border-radius: var(--r-m); background: var(--glass-in); box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line); }
+  .pill { border-radius: var(--r-pill); background: linear-gradient(180deg, var(--pill-top), var(--pill-bot)); box-shadow: var(--sh-1), inset 0 1px 0 var(--hl); }
+
+  .b-main {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 22px;
+    border: 0; border-radius: var(--r-pill); font: 800 var(--t-l)/1 var(--round); color: #fff; background: var(--gf); cursor: pointer;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.5), 0 0 0 1px color-mix(in srgb,var(--f2) 55%,white), 0 12px 20px -12px color-mix(in srgb,var(--f2) 70%,black);
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .b-main:hover { transform: scale(1.04); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), var(--ring); }
+  .b-soft {
+    display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: var(--r-pill);
+    font: 700 var(--t-s)/1 var(--round); color: var(--ink); cursor: pointer;
+  }
+  .b-soft:hover { box-shadow: var(--ring); }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+    font: 800 var(--t-xs)/1 var(--round); letter-spacing: .04em; text-transform: uppercase;
+    background: var(--glass-chip); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 18%, var(--tint-base)); color: var(--ok-f); }
+  #stage[data-theme="dark"] .tag.ok { color: #7ce388; }
+  .tag.warn { background: color-mix(in srgb, var(--warn) 22%, var(--tint-base)); color: #7a5800; }
+  #stage[data-theme="dark"] .tag.warn { color: #ffd75e; }
+  .tag.bad { background: color-mix(in srgb, var(--bad) 18%, var(--tint-base)); color: var(--bad-f); }
+  #stage[data-theme="dark"] .tag.bad { color: #ff8796; }
+  .tag.acc { background: color-mix(in srgb, var(--f1) 14%, var(--tint-base)); color: var(--f1); }
+  #stage[data-theme="dark"] .tag.acc { color: var(--g1); }
+
+  .scrim { position: absolute; inset: 0; background: var(--scrim); display: flex; flex-direction: column; align-items: center; padding-top: 24px; }
+  .wiz { width: 1232px; height: 620px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Banda Hero superior (estado vivo + acción principal + barra de progreso) */
+  .hero {
+    padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    border-radius: var(--r-m); position: relative; overflow: hidden;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--v1) 16%, var(--tint-base)), color-mix(in srgb, var(--tint-base) 65%, transparent));
+    box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+  }
+  .hero.warn { background: linear-gradient(120deg, color-mix(in srgb, var(--warn) 20%, var(--tint-base)), color-mix(in srgb, var(--tint-base) 65%, transparent)); }
+  .hero.bad { background: linear-gradient(120deg, color-mix(in srgb, var(--bad) 20%, var(--tint-base)), color-mix(in srgb, var(--tint-base) 65%, transparent)); }
+  .hero.ok { background: linear-gradient(120deg, color-mix(in srgb, var(--ok) 18%, var(--tint-base)), color-mix(in srgb, var(--tint-base) 65%, transparent)); }
+  .hero-l { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+  .hero-ico { width: 52px; height: 52px; border-radius: 16px; background: var(--gv); color: #fff; display: grid; place-items: center; flex: none; }
+  .hero-ico svg { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.3)); }
+  .hero h1 { margin: 0; font: 800 22px/1.15 var(--round); color: var(--ink); }
+  .hero p { margin: 4px 0 0; font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); }
+  .hero-prog { margin-top: 8px; height: 8px; border-radius: var(--r-pill); background: var(--line-2); overflow: hidden; max-width: 480px; }
+  .hero-prog i { display: block; height: 100%; background: var(--gv); border-radius: var(--r-pill); }
+  .hero-r { display: flex; align-items: center; gap: 10px; flex: none; }
+
+  /* 3 franjas horizontales a todo lo ancho */
+  .band-lbl {
+    display: flex; align-items: center; gap: 10px; font: 800 var(--t-xs)/1 var(--round);
+    letter-spacing: .07em; text-transform: uppercase; color: var(--ink-2); padding: 0 4px;
+  }
+  .band-lbl i { flex: 1; height: 1px; background: var(--line); }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card {
+    padding: 14px 18px; display: flex; align-items: center; gap: 14px; cursor: pointer;
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .card:hover, .card.f { transform: scale(1.02); box-shadow: var(--ring), inset 0 1px 0 var(--hl-ring); }
+  .c-ico { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--v1) 16%, var(--tint-base)); color: var(--f1); flex: none; }
+  #stage[data-theme="dark"] .c-ico { color: var(--g1); }
+  .c-mid { flex: 1; min-width: 0; }
+  .c-top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .c-top b { font: 800 var(--t-l)/1.1 var(--round); color: var(--ink); }
+  .c-mid p { margin: 0; font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); }
+  .c-act {
+    height: 34px; padding: 0 14px; border-radius: var(--r-pill); display: inline-flex; align-items: center; gap: 6px;
+    font: 700 var(--t-s)/1 var(--round); color: var(--f1); background: color-mix(in srgb, var(--f1) 13%, var(--tint-base)); flex: none;
+  }
+  #stage[data-theme="dark"] .c-act { color: var(--g1); }
+
+  /* Franja recomendada: HidHide + Reclaim Steam Input lado a lado */
+  .hid-bar { padding: 14px 18px; display: grid; grid-template-columns: 1.3fr auto 1fr; gap: 18px; align-items: center; }
+  .vdiv { width: 1px; height: 54px; background: var(--line); }
+  .sw { width: 42px; height: 24px; border-radius: var(--r-pill); background: var(--line-2); position: relative; cursor: pointer; flex: none; }
+  .sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s var(--e-bounce); }
+  .sw.on { background: var(--f1); }
+  .sw.on i { transform: translateX(18px); }
+
+  /* Fila inferior: Opcional + herramientas */
+  .bot-row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; margin-top: auto; }
+  .tools-card { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  .hints { position: absolute; left: 24px; right: 24px; bottom: 0; height: 64px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; }
+  .hint { display: inline-flex; align-items: center; gap: 8px; font: 700 var(--t-l)/1 var(--round); color: var(--ink); }
+  .btn-g { min-width: 28px; height: 28px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; font: 800 13px/1 var(--round); color: #fff; }
+  .btn-g.a { background: var(--ok-f); } .btn-g.b { background: var(--bad-f); } .btn-g.x { background: #0078b8; } .btn-g.y { background: var(--warn); color: #2b303a; }
+  .hidden { display: none !important; }
+  @media (max-width: 1320px) { .canvas-wrap { justify-content: flex-start; } }
+</style>
+</head>
+<body>
+  <div class="demo-bar">
+    <strong>Propuesta 2 · Centro horizontal con cabecera viva</strong>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="themeBtns">
+      <button class="dbtn on" data-theme="light">Claro</button>
+      <button class="dbtn" data-theme="dark">Noche ahumada</button>
+    </div>
+    <div class="demo-sep"></div>
+    <div class="demo-group" id="sceneBtns">
+      <button class="dbtn on" data-scene="first">Primera vez</button>
+      <button class="dbtn" data-scene="installing">Instalando USBIP</button>
+      <button class="dbtn" data-scene="reboot">Reinicio pendiente</button>
+      <button class="dbtn" data-scene="citrix">Conflicto Citrix</button>
+      <button class="dbtn" data-scene="ready">Todo listo</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <div id="stage" data-theme="light">
+      <div class="scrim">
+        <section class="glass wiz">
+          <!-- Cabecera hero viva -->
+          <div class="hero" id="heroBox">
+            <div class="hero-l">
+              <div class="hero-ico">
+                <svg class="ic l" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.6L2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3l-.7-7.4A4 4 0 0 0 17.32 5Z"/></svg>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <h1 id="hTitle">Prepara el motor de mandos</h1>
+                  <span class="tag" id="hTag">Faltan 2 esenciales</span>
+                </div>
+                <p id="hDesc">Descarga verificada SHA-256 de Alia5 VIIPER y usbip-win2. Si Windows pide reiniciar, Visor reanuda en este punto.</p>
+                <div class="hero-prog hidden" id="hProg"><i id="hFill" style="width:62%"></i></div>
+              </div>
+            </div>
+            <div class="hero-r">
+              <button type="button" class="b-main" id="hBtn">Configurar todo</button>
+            </div>
+          </div>
+
+          <!-- Franja 1: Esencial -->
+          <div class="band-lbl"><span>1 · Esencial · Bus virtual</span><i></i><span>Obligatorio para Xbox 360 / DS4 / DualSense virtual</span></div>
+          <div class="row-2">
+            <div class="glass-in card f" data-card="viiper">
+              <span class="c-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg></span>
+              <div class="c-mid">
+                <div class="c-top"><b>Alia5 VIIPER</b><span class="tag" id="bV">Falta</span></div>
+                <p id="dV">Broker autenticado en 127.0.0.1:32442. Se verifica su SHA-256 antes de arrancar.</p>
+              </div>
+              <span class="c-act" id="aV">Instalar</span>
+            </div>
+            <div class="glass-in card" data-card="usbip">
+              <span class="c-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2v13M8 6l4-4 4 4M6 15a2 2 0 1 0 4 0M14 15a2 2 0 1 0 4 0M8 17v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2"/></svg></span>
+              <div class="c-mid">
+                <div class="c-top"><b>usbip-win2</b><span class="tag" id="bU">Falta</span></div>
+                <p id="dU">Driver USB/IP v0.9.8.1+. Pide permiso de administrador y puede requerir reinicio.</p>
+              </div>
+              <span class="c-act" id="aU">Instalar</span>
+            </div>
+          </div>
+
+          <!-- Franja 2: Recomendado -->
+          <div class="band-lbl"><span>2 · Recomendado · Sin doble mando con Steam</span><i></i><span>Protección DualSense</span></div>
+          <div class="glass-in hid-bar card" data-card="hidhide">
+            <div style="display:flex;align-items:center;gap:14px">
+              <span class="c-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg></span>
+              <div class="c-mid">
+                <div class="c-top"><b>HidHide</b><span class="tag" id="bH">Recomendado</span></div>
+                <p id="dH">Oculta el DualSense físico a los juegos y mete el motor de Visor en su lista blanca.</p>
+              </div>
+              <span class="c-act" id="aH">Instalar</span>
+            </div>
+            <div class="vdiv"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div class="c-mid">
+                <div class="c-top"><b>Reclaim Steam Input</b><span class="sw on" id="swSteam"><i></i></span></div>
+                <p>Recupera el mando si Steam lo toma primero, reiniciando la colección HID sin cerrar Steam.</p>
+              </div>
+              <span class="c-act">Recuperar</span>
+            </div>
+          </div>
+
+          <!-- Franja 3: Opcional + mantenimiento -->
+          <div class="band-lbl"><span>3 · Opcional avanzado y mantenimiento</span><i></i></div>
+          <div class="bot-row">
+            <div class="glass-in card" data-card="faker">
+              <span class="c-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></span>
+              <div class="c-mid">
+                <div class="c-top"><b>FakerInput</b><span class="tag" id="bF">Opcional</span></div>
+                <p>Driver de teclado y ratón en kernel para juegos con antitrampas y teclado en pantalla global.</p>
+              </div>
+              <span class="c-act" id="aF">Instalar</span>
+            </div>
+            <div class="glass-in tools-card">
+              <div>
+                <b style="font:800 15px/1.2 var(--round);display:block">Soporte 1 clic</b>
+                <span style="font:500 13px/1.3 var(--round);color:var(--ink-2)">Repara VIIPER o abre el log redactado.</span>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="b-soft pill">Reparar</button>
+                <button type="button" class="b-soft pill">Log</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="hints">
+          <span class="hint"><span class="btn-g a">A</span>Instalar / Activar</span>
+          <span class="hint"><span class="btn-g x">X</span>Configurar todo</span>
+          <span class="hint"><span class="btn-g y">Y</span>Comprobar</span>
+          <span class="hint"><span class="btn-g b">B</span>Cerrar</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const S = {
+  first: {
+    cls: '', t: 'Prepara el motor de mandos', tag: ['Faltan 2 esenciales', 'warn'],
+    d: 'Descarga verificada SHA-256 de Alia5 VIIPER y usbip-win2. Si Windows pide reiniciar, Visor reanuda en este punto.',
+    p: null, btn: 'Configurar todo',
+    v: ['Falta', 'warn', 'Instalar'], u: ['Falta', 'warn', 'Instalar'], h: ['Recomendado', 'acc', 'Instalar'], f: ['Opcional', '', 'Instalar']
+  },
+  installing: {
+    cls: '', t: 'Instalando usbip-win2 (paso 2 de 3)', tag: ['62 %', 'acc'],
+    d: 'Acepta el permiso de Windows (UAC) para instalar el driver USB virtual. No desconectes el mando.',
+    p: 62, btn: 'Instalando…',
+    v: ['Listo', 'ok', 'Verificar'], u: ['Instalando…', 'acc', 'En curso'], h: ['En cola', 'acc', 'Esperando'], f: ['Opcional', '', 'Instalar']
+  },
+  reboot: {
+    cls: 'warn', t: 'Reinicia Windows para terminar', tag: ['Checkpoint guardado', 'warn'],
+    d: 'usbip-win2 necesita reiniciar para activar el driver. Al volver a entrar en Windows, Visor abrirá este asistente para verificar todo.',
+    p: 75, btn: 'Reiniciar Windows ahora',
+    v: ['Listo', 'ok', 'Listo'], u: ['Reiniciar', 'warn', 'Pendiente'], h: ['Recomendado', 'acc', 'Al volver'], f: ['Opcional', '', 'Instalar']
+  },
+  citrix: {
+    cls: 'bad', t: 'Conflicto detectado: Citrix USB Monitor', tag: ['Bloqueante', 'bad'],
+    d: 'El filtro USB de Citrix es incompatible con VIIPER y puede provocar pantallazos. Desactívalo en Servicios y pulsa Comprobar.',
+    p: null, btn: 'Comprobar de nuevo',
+    v: ['Bloqueado', 'bad', 'Bloqueado'], u: ['Listo', 'ok', 'Listo'], h: ['Activo', 'ok', 'Gestionar'], f: ['Opcional', '', 'Instalar']
+  },
+  ready: {
+    cls: 'ok', t: 'Todo listo para jugar con DualSense', tag: ['4/4 activos', 'ok'],
+    d: 'VIIPER, usbip-win2, HidHide y Reclaim Steam Input están operativos y verificados.',
+    p: null, btn: 'Comprobar de nuevo',
+    v: ['Listo', 'ok', 'Reparar'], u: ['Listo', 'ok', 'Verificar'], h: ['Activo', 'ok', 'Gestionar'], f: ['Instalado', 'ok', 'Verificar']
+  }
+};
+function tag(id, txt, cls) { const e = document.getElementById(id); e.textContent = txt; e.className = 'tag' + (cls ? ' ' + cls : ''); }
+function go(k) {
+  const s = S[k];
+  document.getElementById('heroBox').className = 'hero' + (s.cls ? ' ' + s.cls : '');
+  document.getElementById('hTitle').textContent = s.t;
+  tag('hTag', s.tag[0], s.tag[1]);
+  document.getElementById('hDesc').textContent = s.d;
+  document.getElementById('hProg').classList.toggle('hidden', s.p === null);
+  if (s.p !== null) document.getElementById('hFill').style.width = s.p + '%';
+  document.getElementById('hBtn').textContent = s.btn;
+  tag('bV', s.v[0], s.v[1]); document.getElementById('aV').textContent = s.v[2];
+  tag('bU', s.u[0], s.u[1]); document.getElementById('aU').textContent = s.u[2];
+  tag('bH', s.h[0], s.h[1]); document.getElementById('aH').textContent = s.h[2];
+  tag('bF', s.f[0], s.f[1]); document.getElementById('aF').textContent = s.f[2];
+}
+document.querySelectorAll('#themeBtns .dbtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#themeBtns .dbtn').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+});
+document.querySelectorAll('#sceneBtns .dbtn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#sceneBtns .dbtn').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  go(b.dataset.scene);
+});
+document.querySelectorAll('.card').forEach(c => c.onclick = () => {
+  document.querySelectorAll('.card').forEach(x => x.classList.remove('f')); c.classList.add('f');
+});
+document.getElementById('swSteam').onclick = e => { e.stopPropagation(); e.currentTarget.classList.toggle('on'); };
+go('first');
+</script>
+</body>
+</html>

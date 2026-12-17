@@ -12,7 +12,6 @@
     toggleRevealAllSecrets,
     formatUnlockDate,
     getRankTier,
-    VARIANT_NAMES,
   } from '../lib/achievements.svelte';
   import type { Achievement } from '../lib/types';
   import Hints from '../components/Hints.svelte';
@@ -330,7 +329,6 @@
         : hiddenLocked.length > 0
           ? ([['X', allSecretsRevealed ? 'Ocultar secretos' : 'Revelar secretos', 'x']] as [string, string, string][])
           : []),
-      ['Y', 'Tarjeta (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? summary?.variant ?? 1] ?? '') + ')', 'y'],
       ['B', selected ? 'Quitar selección' : 'Cerrar', 'b'],
     ]}
   />

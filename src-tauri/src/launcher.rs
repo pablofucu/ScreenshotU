@@ -120,9 +120,11 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
         std::path::Path::new(&exe),
         target.as_ref().map(|t| t.device.as_str()),
     );
+    crate::nexus::before_game_launch(app, &game);
     let child: Option<Child> = match spawn_exe(&exe, &args, game.launch.workdir()) {
         Ok(c) => Some(c),
         Err(e) => {
+            crate::nexus::on_game_exit(app);
             if let Some(fg) = fg_launch {
                 crate::fg::abort_launch(fg);
             }
@@ -484,6 +486,7 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     crate::quiet::game_ended(&app);
     crate::partida::game_ended(&st.config_dir);
     crate::fg::on_game_exited();
+    crate::nexus::on_game_exit(&app);
     if let Some(w) = app.get_webview_window("main").filter(|_| !crate::tray::is_hidden()) {
         allow_foreground();
         let _ = w.unminimize();

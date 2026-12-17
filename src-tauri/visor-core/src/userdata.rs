@@ -81,6 +81,98 @@ pub struct TitlePref {
     /// Frame Generation (Lossless Scaling / OptiScaler). Excluyente con Magpie.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub framegen: Option<crate::framegen::FrameGenPref>,
+    /// Modo de mando DualSense / Motor Nexus por juego (MDM-3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pad: Option<PadPref>,
+}
+
+/// Esquema SQLite para las preferencias de mando por juego (migracion 24).
+pub const PAD_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS title_pad (
+    title_id TEXT PRIMARY KEY,
+    config_json TEXT NOT NULL,
+    updated_ms INTEGER NOT NULL
+);
+";
+
+/// Modos de mando por juego (MDM-3 y MDM-7).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PadMode {
+    /// Hereda el modo global de Juegos PC (y el detector DualSense 3 capas en MDM-7).
+    #[default]
+    Auto,
+    /// Libera el DualSense fisico (sin HidHide ni emulacion VIIPER) durante la partida.
+    Native,
+    /// Emula Xbox 360 con HidHide y aplica efectos locales del motor Nexus.
+    Immersive,
+    /// Salida virtual DualSense/DS4 para iconos PlayStation y mods DSX.
+    Playstation,
+    /// Modo Ratón / Lectura (perfil Visor-Lectura: cursor, clics, scroll, sin háptica ni gatillos).
+    Reading,
+}
+
+impl PadMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PadMode::Auto => "auto",
+            PadMode::Native => "native",
+            PadMode::Immersive => "immersive",
+            PadMode::Playstation => "playstation",
+            PadMode::Reading => "reading",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "auto" => Some(PadMode::Auto),
+            "native" => Some(PadMode::Native),
+            "immersive" => Some(PadMode::Immersive),
+            "playstation" | "ps" | "dsx" => Some(PadMode::Playstation),
+            "reading" | "lectura" | "mouse" => Some(PadMode::Reading),
+            _ => None,
+        }
+    }
+}
+
+/// Politica cuando un juego en Modo nativo directo se juega con DualSense por Bluetooth.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum NativeBtPolicy {
+    /// Mantiene solo la conexion nativa BT (gatillos y botones PS5, sin Audio Haptics BT).
+    #[default]
+    NativeOnly,
+    /// Activa Audio Haptics BT (MDM-9) para suplir la haptica HD que Windows no pasa por BT.
+    AudioHapticsBt,
+}
+
+/// Preferencia de mando DualSense / Motor Nexus de un juego.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PadPref {
+    pub mode: PadMode,
+    pub bt_policy: NativeBtPolicy,
+}
+
+impl PadPref {
+    pub fn is_default(&self) -> bool {
+        self.mode == PadMode::Auto && self.bt_policy == NativeBtPolicy::NativeOnly
+    }
+}
+
+/// Resuelve el modo efectivo al lanzar un juego: si el titulo esta en `Auto` (o sin preferencia),
+/// aplica `global_default` (saneado: nunca `Auto`, por defecto `Immersive`).
+pub fn resolve_pad_mode(pref: Option<PadPref>, global_default: &str) -> PadMode {
+    let m = pref.map(|p| p.mode).unwrap_or(PadMode::Auto);
+    if m != PadMode::Auto {
+        return m;
+    }
+    match PadMode::parse(global_default) {
+        Some(PadMode::Native) => PadMode::Native,
+        Some(PadMode::Playstation) => PadMode::Playstation,
+        Some(PadMode::Reading) => PadMode::Reading,
+        _ => PadMode::Immersive,
+    }
 }
 
 /// Fecha de lanzamiento de un juego: el año siempre; mes y dia solo si se conocen (SteamGridDB solo da el año
@@ -168,10 +260,26 @@ fn prune(p: &mut TitlePrefs, id: &str) {
                 && x.status.is_none()
                 && x.release.is_none()
                 && x.framegen.is_none()
+                && x.pad.is_none()
         })
         .unwrap_or(false)
     {
         p.remove(id);
+    }
+}
+
+/// Fija (o limpia si vuelve al valor por defecto) la preferencia de mando de un titulo.
+pub fn set_pad(p: &mut TitlePrefs, id: &str, pref: Option<PadPref>) {
+    match pref.filter(|x| !x.is_default()) {
+        Some(val) => {
+            p.entry(id.to_string()).or_default().pad = Some(val);
+        }
+        None => {
+            if let Some(x) = p.get_mut(id) {
+                x.pad = None;
+            }
+            prune(p, id);
+        }
     }
 }
 

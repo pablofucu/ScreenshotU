@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 1 · Tarjeta de ruta viva (MDM-3 · Modo nativo directo y pad.rs)</title>
+<style>
+  :root { --round: "Segoe UI Rounded", "Nunito", ui-rounded, system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--round); background: #101319; color: #e6e9f0; min-height: 100vh; }
+
+  /* Barra externa de demo */
+  .demo-bar {
+    position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 16px; background: rgba(18, 22, 30, .95); border-bottom: 1px solid rgba(255,255,255,.1);
+    font-size: 13px;
+  }
+  .demo-bar strong { font-weight: 800; color: #fff; margin-right: 4px; }
+  .demo-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .demo-sep { width: 1px; height: 20px; background: rgba(255,255,255,.14); margin: 0 4px; }
+  .dbtn {
+    height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(255,255,255,.06); color: #cfd6e4; font: 700 12px/1 var(--round); cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .dbtn:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .dbtn.on { background: #007594; border-color: #4fd2ee; color: #fff; }
+
+  .canvas-wrap {
+    display: flex; justify-content: center; align-items: flex-start; padding: 18px 12px 32px;
+    overflow: hidden;
+  }
+  .stage-scale { transform-origin: top center; }
+
+  /* Lienzo real 1280x720 con tokens oficiales (src/tokens.css) */
+  #stage {
+    position: relative; width: 1280px; height: 720px; flex: none; overflow: hidden; border-radius: 18px;
+    box-shadow: 0 28px 80px rgba(0,0,0,.55);
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+    --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.78);--scrim:rgba(20,26,36,.44);
+    --glass-top:rgba(255,255,255,.74);--glass-mid:rgba(255,255,255,.32);--glass-bot:rgba(225,234,246,.22);
+    --glass-in:rgba(255,255,255,.58);--glass-chip:rgba(255,255,255,.82);
+    --pill-top:rgba(255,255,255,.84);--pill-bot:rgba(255,255,255,.54);
+    --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.65);--tint-base:#fff;
+    --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on:#fff;
+    --g1:#4fd2ee;--g2:#17a8cc;--grad:linear-gradient(135deg,var(--g1),var(--g2));
+    --f1:#007594;--f2:#005a74;--gf:linear-gradient(180deg,var(--f1),var(--f2));
+    --v1:#00b4d8;--v2:#008eb4;--gv:linear-gradient(135deg,var(--v1),var(--v2));
+    --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+    --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+    --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+    --d-1:120ms;--d-2:200ms;--d-3:300ms;
+    --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+    --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+    --sh-1:0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+    --sh-2:0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black);
+    --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+    color: var(--ink);
+    background:
+      radial-gradient(640px 440px at 14% 18%, color-mix(in srgb, var(--g1) 34%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 80%, color-mix(in srgb, #79a7ff 28%, transparent), transparent 68%),
+      linear-gradient(160deg, #edf2f8 0%, #dde5f0 100%);
+  }
+  #stage[data-theme="dark"] {
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+    --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.84);--scrim:rgba(0,0,0,.62);
+    --glass-top:rgba(60,66,80,.66);--glass-mid:rgba(36,40,50,.46);--glass-bot:rgba(20,22,28,.40);
+    --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.84);
+    --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);
+    --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--tint-base:#262a33;
+    --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 55%,transparent);
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+    --sh-2:0 0 0 1px color-mix(in srgb,var(--g1) 55%,white),0 0 30px 4px color-mix(in srgb,var(--g1) 45%,transparent),0 22px 34px -16px rgba(0,0,0,.8);
+    --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+    background:
+      radial-gradient(660px 460px at 14% 18%, color-mix(in srgb, var(--v1) 20%, transparent), transparent 68%),
+      radial-gradient(620px 460px at 88% 82%, color-mix(in srgb, #3F63E0 18%, transparent), transparent 68%),
+      linear-gradient(160deg, #161922 0%, #101219 100%);
+  }
+
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .ic.s { width: 16px; height: 16px; }
+  .glass {
+    position: relative; border-radius: var(--r-l);
+    background: linear-gradient(180deg, var(--glass-top), var(--glass-mid) 52%, var(--glass-bot));
+    backdrop-filter: blur(14px) saturate(1.65); -webkit-backdrop-filter: blur(14px) saturate(1.65);
+    box-shadow: var(--sh-1), inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring);
+  }
+  .glass-in {
+    border-radius: var(--r-m); background: var(--glass-in);
+    box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+  }
+  .pill {
+    border-radius: var(--r-pill);
+    background: linear-gradient(180deg, var(--pill-top), var(--pill-bot));
+    box-shadow: var(--sh-1), inset 0 1px 0 var(--hl);
+  }
+
+  /* Barra superior y banda inferior */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 76px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s-5); z-index: 2;
+  }
+  .tb-left { display: flex; align-items: center; gap: var(--s-4); }
+  .avatar {
+    width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--gv); color: #fff; font: 800 22px/1 var(--round);
+    box-shadow: var(--sh-1), inset 0 2px 0 rgba(255,255,255,.55);
+  }
+  .crumb {
+    height: 40px; padding: 0 var(--s-4); display: inline-flex; align-items: center; gap: 10px;
+    font: 800 var(--t-xl)/1 var(--round); color: var(--ink);
+  }
+  .crumb .sep { color: var(--ink-3); font-weight: 700; }
+  .crumb .sub { color: var(--f1); }
+  #stage[data-theme="dark"] .crumb .sub { color: var(--g1); }
+  .tb-right { display: flex; align-items: center; gap: var(--s-3); font: 800 20px/1 var(--round); color: var(--ink); }
+  .pad-pill {
+    height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px;
+    font: 700 var(--t-s)/1 var(--round); color: var(--ink);
+  }
+  .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .dot-live.warn { background: var(--warn); }
+
+  .hints {
+    position: absolute; left: 24px; right: 24px; bottom: 0; height: 64px; z-index: 20;
+    display: flex; align-items: center; justify-content: flex-end; gap: 18px;
+  }
+  .hint { display: inline-flex; align-items: center; gap: 8px; font: 700 var(--t-l)/1 var(--round); color: var(--ink); }
+  .btn-g {
+    min-width: 28px; height: 28px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center;
+    font: 800 13px/1 var(--round); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.22);
+  }
+  .btn-g.a { background: var(--ok-f); }
+  .btn-g.b { background: var(--bad-f); }
+  .btn-g.n { background: var(--ink); color: var(--on); }
+  #stage[data-theme="dark"] .btn-g.n { background: rgba(255,255,255,.16); color: var(--ink); }
+
+  /* ======== VISTA 1: AJUSTES DEL JUEGO › MANDO (HOJA DERECHA 600px) ======== */
+  .detail-bg {
+    position: absolute; inset: 0; padding: 92px 660px 80px 36px; display: flex; flex-direction: column; gap: 16px;
+  }
+  .hero-art {
+    position: relative; height: 270px; border-radius: var(--r-l); overflow: hidden; padding: 24px;
+    background:
+      radial-gradient(400px 260px at 85% 20%, rgba(232, 56, 79, .45), transparent 65%),
+      radial-gradient(360px 240px at 15% 85%, rgba(0, 160, 216, .48), transparent 65%),
+      linear-gradient(135deg, #1b2234, #281b2f 52%, #13283d);
+    box-shadow: var(--sh-1); display: flex; flex-direction: column; justify-content: flex-end; color: #fff;
+  }
+  .hero-kicker { font: 800 var(--t-xs)/1 var(--round); letter-spacing: .08em; text-transform: uppercase; opacity: .78; }
+  .hero-art h1 { margin: 6px 0 4px; font: 800 var(--t-2xl)/1.15 var(--round); }
+  .hero-art p { margin: 0; font: 500 var(--t-m)/1.3 var(--round); opacity: .86; }
+  .detail-chips { display: flex; gap: 10px; flex-wrap: wrap; }
+  .detail-stat { padding: 12px 16px; flex: 1; min-width: 140px; }
+  .detail-stat small { display: block; font: 700 var(--t-s)/1.2 var(--round); color: var(--ink-2); }
+  .detail-stat b { display: block; margin-top: 4px; font: 800 var(--t-xl)/1.1 var(--round); color: var(--ink); }
+
+  .gs-scrim {
+    position: absolute; inset: 0; z-index: 10;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--scrim) 16%, transparent) 0%, color-mix(in srgb, var(--scrim) 64%, transparent) 44%, var(--scrim) 64%);
+  }
+  .gs-sheet {
+    position: absolute; right: 24px; top: 24px; width: 600px; height: 620px;
+    box-shadow: var(--sh-3), inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring);
+    background: var(--panel); padding: 24px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .gs-head { display: flex; align-items: center; gap: 12px; }
+  .gs-cov {
+    width: 42px; height: 60px; border-radius: var(--r-s); flex: none;
+    background: linear-gradient(150deg, #d92c44, #1b3668); display: grid; place-items: center; color: #fff;
+    font: 800 13px/1 var(--round); box-shadow: var(--sh-1);
+  }
+  .gs-t { flex: 1; min-width: 0; }
+  .gs-k { display: block; font: 800 var(--t-xs)/1.2 var(--round); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .gs-t h2 { margin: 2px 0; font: 800 var(--t-xl)/1.2 var(--round); color: var(--ink); }
+  .gs-meta { font: 500 var(--t-s)/1.2 var(--round); color: var(--ink-2); }
+  .gs-subbar { display: flex; align-items: center; gap: 10px; }
+  .gs-back {
+    height: 32px; padding: 0 12px 0 8px; border-radius: var(--r-pill); border: 0; background: var(--glass-in);
+    box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 700 var(--t-s)/1 var(--round);
+    display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  }
+  .gs-subtit { margin: 0; font: 800 var(--t-l)/1.2 var(--round); color: var(--ink); }
+  .gs-conn-pill {
+    margin-left: auto; height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+    display: inline-flex; align-items: center; gap: 6px; font: 800 var(--t-xs)/1 var(--round);
+    letter-spacing: .04em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--ok) 18%, var(--tint-base)); color: var(--ok-f);
+  }
+  #stage[data-theme="dark"] .gs-conn-pill { color: #7be88c; }
+  .gs-conn-pill.bt { background: color-mix(in srgb, var(--warn) 22%, var(--tint-base)); color: #8c6500; }
+  #stage[data-theme="dark"] .gs-conn-pill.bt { color: #ffd452; }
+
+  /* Tarjeta de RUTA VIVA (corazón de Propuesta 1) */
+  .route-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .route-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .route-title { font: 800 var(--t-l)/1.2 var(--round); color: var(--ink); }
+  .route-mode-tag {
+    padding: 4px 10px; border-radius: var(--r-pill); font: 800 var(--t-s)/1 var(--round);
+    background: var(--gf); color: var(--on);
+  }
+  .route-flow {
+    display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 6px;
+  }
+  .rnode {
+    padding: 8px 10px; border-radius: var(--r-s); background: var(--glass-chip);
+    box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; gap: 8px; min-width: 0;
+  }
+  .rnode.hi { box-shadow: inset 0 0 0 1.5px var(--v1); background: color-mix(in srgb, var(--v1) 12%, var(--glass-chip)); }
+  .rnode.warn { box-shadow: inset 0 0 0 1.5px var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--glass-chip)); }
+  .rnode b { display: block; font: 800 var(--t-s)/1.15 var(--round); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rnode small { display: block; font: 500 11px/1.15 var(--round); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rarrow { color: var(--v1); font: 800 15px/1 var(--round); }
+  .cap-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cap {
+    display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: var(--r-pill);
+    font: 700 var(--t-s)/1 var(--round); background: var(--glass-chip); color: var(--ink-2);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .cap.on { background: color-mix(in srgb, var(--ok) 15%, var(--tint-base)); color: var(--ok-f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent); }
+  #stage[data-theme="dark"] .cap.on { color: #7be88c; }
+  .cap.warn { background: color-mix(in srgb, var(--warn) 20%, var(--tint-base)); color: #8c6500; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+  #stage[data-theme="dark"] .cap.warn { color: #ffd452; }
+
+  .gs-rows { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+  .gs-row {
+    width: 100%; height: 58px; padding: 0 14px; border: 0; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 12px; color: var(--ink);
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .gs-row.f {
+    transform: scale(1.02); box-shadow: var(--ring);
+    background: color-mix(in srgb, var(--v1) 10%, var(--glass-chip));
+  }
+  .gs-row.warn-row { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent); }
+  .gs-ico { width: 34px; height: 34px; border-radius: var(--r-s); display: grid; place-items: center; background: var(--glass-chip); color: var(--f1); flex: none; }
+  #stage[data-theme="dark"] .gs-ico { color: var(--g1); }
+  .gs-txt { flex: 1; min-width: 0; }
+  .gs-lbl { display: block; font: 700 var(--t-l)/1.15 var(--round); color: var(--ink); }
+  .gs-sub { display: block; font: 500 var(--t-s)/1.2 var(--round); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gs-val { display: inline-flex; align-items: center; gap: 8px; font: 800 var(--t-m)/1 var(--round); color: var(--f1); flex: none; }
+  #stage[data-theme="dark"] .gs-val { color: var(--g1); }
+  .gs-arr {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink);
+  }
+
+  .gs-ctx { padding: 12px 14px; }
+  .gs-ctx b { display: block; font: 800 var(--t-s)/1.2 var(--round); color: var(--ink); }
+  .gs-ctx p { margin: 4px 0 0; font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); }
+
+  /* ======== VISTA 2: AJUSTES › MOTOR DE MANDOS ======== */
+  .set-grid {
+    position: absolute; top: 88px; left: 24px; right: 24px; bottom: 76px;
+    display: grid; grid-template-columns: 224px 1fr 370px; gap: 16px;
+  }
+  .rail { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .ritem {
+    height: 44px; padding: 0 12px; border-radius: var(--r-m); display: flex; align-items: center; gap: 10px;
+    font: 700 var(--t-m)/1 var(--round); color: var(--ink-2);
+  }
+  .ritem.on { background: var(--gf); color: var(--on); box-shadow: var(--sh-1); }
+  .ric { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--gv); color: #fff; }
+  .set-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .set-grp { font: 800 var(--t-xs)/1 var(--round); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); margin-top: 4px; }
+  .srow {
+    height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 12px; cursor: pointer;
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .srow.f { transform: scale(1.015); box-shadow: var(--ring); background: color-mix(in srgb, var(--v1) 10%, var(--glass-chip)); }
+  .srow .stxt { flex: 1; min-width: 0; }
+  .srow b { display: block; font: 700 var(--t-m)/1.15 var(--round); color: var(--ink); }
+  .srow small { display: block; font: 500 var(--t-s)/1.15 var(--round); color: var(--ink-2); }
+  .sval { font: 800 var(--t-m)/1 var(--round); color: var(--f1); display: inline-flex; align-items: center; gap: 6px; }
+  #stage[data-theme="dark"] .sval { color: var(--g1); }
+  .set-pv { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .pv-cap { display: flex; align-items: center; gap: 8px; font: 800 var(--t-s)/1 var(--round); color: var(--ink-2); }
+  .pv-box { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+  .pv-flow { display: flex; flex-direction: column; gap: 8px; }
+  .pv-step {
+    padding: 10px 12px; border-radius: var(--r-s); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .pv-step.hi { box-shadow: inset 0 0 0 1.5px var(--v1); }
+  .pv-step b { font: 800 var(--t-s)/1.2 var(--round); color: var(--ink); }
+  .pv-step small { display: block; font: 500 12px/1.2 var(--round); color: var(--ink-2); }
+  .pv-badge { padding: 4px 9px; border-radius: var(--r-pill); font: 800 var(--t-xs)/1 var(--round); background: var(--glass-in); color: var(--ink); }
+  .pv-badge.ok { background: color-mix(in srgb, var(--ok) 18%, var(--tint-base)); color: var(--ok-f); }
+  #stage[data-theme="dark"] .pv-badge.ok { color: #7be88c; }
+  .pv-desc { font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2); margin: 0; }
+
+  /* ======== VISTA 3: QUICKMENU › MANDO ======== */
+  .qm-bg {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(500px 300px at 30% 40%, rgba(232,56,79,.32), transparent 65%),
+      radial-gradient(520px 340px at 78% 60%, rgba(0,180,216,.28), transparent 65%),
+      linear-gradient(155deg, #161d2e, #0d111a);
+  }
+  .qm-game-tag {
+    position: absolute; left: 32px; top: 28px; color: rgba(255,255,255,.72); font: 700 var(--t-m)/1 var(--round);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .qm-wrap {
+    position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; padding-bottom: 40px;
+  }
+  .qm-panel { width: 820px; padding: 24px; display: flex; flex-direction: column; gap: 16px; background: var(--panel); box-shadow: var(--sh-3); }
+  .qm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .qm-top h2 { margin: 0; font: 800 var(--t-xl)/1.2 var(--round); color: var(--ink); }
+  .qm-mode-badge {
+    height: 32px; padding: 0 12px; border-radius: var(--r-pill); display: inline-flex; align-items: center; gap: 8px;
+    background: var(--gf); color: var(--on); font: 800 var(--t-s)/1 var(--round);
+  }
+  .qm-grid { display: grid; grid-template-columns: 270px 1fr; gap: 16px; }
+  .qm-tile { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 220px; }
+  .qm-tile .lbl { display: flex; align-items: center; justify-content: space-between; font: 700 var(--t-s)/1 var(--round); color: var(--ink-2); }
+  .qm-tile .big { font: 800 30px/1.1 var(--round); color: var(--ink); margin-top: auto; }
+  .qm-tile .sub { font: 500 var(--t-s)/1.3 var(--round); color: var(--ink-2); }
+  .qm-sheet { display: flex; flex-direction: column; gap: 10px; }
+  .padcard {
+    padding: 14px 16px; display: flex; align-items: center; gap: 14px;
+    box-shadow: var(--ring); background: color-mix(in srgb, var(--v1) 9%, var(--glass-chip));
+  }
+  .padart { width: 46px; height: 46px; border-radius: var(--r-s); display: grid; place-items: center; background: var(--gv); color: #fff; flex: none; }
+  .padinfo { flex: 1; min-width: 0; }
+  .padinfo b { display: block; font: 800 var(--t-l)/1.2 var(--round); color: var(--ink); }
+  .padinfo small { display: block; font: 500 var(--t-s)/1.3 var(--round); color: var(--ink-2); }
+  .btn-sm {
+    height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 0; background: var(--gf); color: var(--on);
+    font: 700 var(--t-s)/1 var(--round); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .bridge-note {
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    font: 500 var(--t-s)/1.35 var(--round); color: var(--ink-2);
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="demo-bar">
+    <strong>Propuesta 1 · Tarjeta de ruta viva</strong>
+    <div class="demo-group">
+      <button class="dbtn on" data-v="gameset" onclick="setView('gameset')">1. Ajustes del juego</button>
+      <button class="dbtn" data-v="settings" onclick="setView('settings')">2. Ajustes › Motor</button>
+      <button class="dbtn" data-v="quickmenu" onclick="setView('quickmenu')">3. QuickMenu</button>
+    </div>
+    <div class="demo-sep"></div>
+    <div class="demo-group">
+      <button class="dbtn on" data-t="light" onclick="setTheme('light')">Claro</button>
+      <button class="dbtn" data-t="dark" onclick="setTheme('dark')">Noche ahumada</button>
+    </div>
+    <div class="demo-sep"></div>
+    <div class="demo-group">
+      <button class="dbtn on" data-h="usb" onclick="setHw('usb')">DualSense USB</button>
+      <button class="dbtn" data-h="bt" onclick="setHw('bt')">DualSense Bluetooth</button>
+      <button class="dbtn" data-h="nohh" onclick="setHw('nohh')">Sin HidHide</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <div class="stage-scale" id="scaler">
+      <div id="stage" data-theme="light">
+        <!-- Barra superior (en vistas 1 y 2) -->
+        <div class="topbar" id="topbar">
+          <div class="tb-left">
+            <div class="avatar">P</div>
+            <div class="crumb pill" id="crumb">Juegos <span class="sep">›</span> Marvel's Spider-Man 2</div>
+          </div>
+          <div class="tb-right">
+            <div class="pad-pill pill" id="top-pad-pill">
+              <span class="dot-live" id="top-dot"></span>
+              <span id="top-pad-txt">DualSense · USB</span>
+            </div>
+            <span>15:08</span>
+          </div>
+        </div>
+
+        <!-- ===== VISTA 1: AJUSTES DEL JUEGO › MANDO ===== -->
+        <div id="view-gameset">
+          <div class="detail-bg">
+            <div class="hero-art">
+              <span class="hero-kicker">Juegos · Steam</span>
+              <h1>Marvel's Spider-Man 2</h1>
+              <p>Ficha visible a la izquierda mientras configuras el mando en la hoja lateral</p>
+            </div>
+            <div class="detail-chips">
+              <div class="glass-in detail-stat"><small>Tiempo jugado</small><b>34 h 20 m</b></div>
+              <div class="glass-in detail-stat"><small>Capturas</small><b>128 fotos</b></div>
+              <div class="glass-in detail-stat"><small>Modo de mando</small><b id="bg-mode">Nativo directo</b></div>
+            </div>
+          </div>
+
+          <div class="gs-scrim">
+            <div class="glass gs-sheet">
+              <div class="gs-head">
+                <div class="gs-cov">SM2</div>
+                <div class="gs-t">
+                  <span class="gs-k">Ajustes del juego</span>
+                  <h2>Marvel's Spider-Man 2</h2>
+                  <div class="gs-meta">Juegos · 34 h 20 m</div>
+                </div>
+              </div>
+
+              <div class="gs-subbar">
+                <button class="gs-back" type="button">
+                  <svg class="ic s" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+                  Jugar
+                </button>
+                <h3 class="gs-subtit">Mando (DualSense)</h3>
+                <span class="gs-conn-pill" id="gs-conn-pill">USB · 100 % nativo</span>
+              </div>
+
+              <!-- Tarjeta de ruta viva -->
+              <div class="glass-in route-card">
+                <div class="route-top">
+                  <span class="route-title" id="rt-title">Ruta directa al juego</span>
+                  <span class="route-mode-tag" id="rt-tag">Nativo directo</span>
+                </div>
+                <div class="route-flow">
+                  <div class="rnode hi">
+                    <svg class="ic s" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg>
+                    <div><b id="rn-pad">DualSense</b><small id="rn-conn">Cable USB</small></div>
+                  </div>
+                  <span class="rarrow">→</span>
+                  <div class="rnode" id="rn-mid-box">
+                    <div><b id="rn-mid">HidHide pausado</b><small id="rn-mid-sub">Sin emulación</small></div>
+                  </div>
+                  <span class="rarrow">→</span>
+                  <div class="rnode hi">
+                    <div><b id="rn-out">Juego + Visor</b><small id="rn-out-sub">Puente pad.rs</small></div>
+                  </div>
+                </div>
+                <div class="cap-row" id="cap-row"></div>
+              </div>
+
+              <!-- Filas interactivas -->
+              <div class="gs-rows">
+                <button class="gs-row glass-in f" type="button" id="row-mode" onclick="cycleMode(1)">
+                  <span class="gs-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/><path d="M8 10v4M6 12h4"/></svg></span>
+                  <span class="gs-txt">
+                    <span class="gs-lbl">Modo de mando</span>
+                    <span class="gs-sub" id="row-mode-sub">Libera el DualSense físico al lanzar y lo retoma al cerrar</span>
+                  </span>
+                  <span class="gs-val">
+                    <span class="gs-arr" onclick="event.stopPropagation();cycleMode(-1)">‹</span>
+                    <span id="row-mode-val">Nativo directo</span>
+                    <span class="gs-arr" onclick="event.stopPropagation();cycleMode(1)">›</span>
+                  </span>
+                </button>
+
+                <button class="gs-row glass-in" type="button" id="row-bt" onclick="toggleBt()">
+                  <span class="gs-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11L12 22V2l5.5 4.5-11 11"/></svg></span>
+                  <span class="gs-txt">
+                    <span class="gs-lbl">En Bluetooth (modo nativo)</span>
+                    <span class="gs-sub" id="row-bt-sub">Windows no pasa háptica HD por BT; opción lista para MDM-9</span>
+                  </span>
+                  <span class="gs-val">
+                    <span class="gs-arr">‹</span>
+                    <span id="row-bt-val">Solo nativo BT</span>
+                    <span class="gs-arr">›</span>
+                  </span>
+                </button>
+
+                <button class="gs-row glass-in warn-row hidden" type="button" id="row-hh">
+                  <span class="gs-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/></svg></span>
+                  <span class="gs-txt">
+                    <span class="gs-lbl">Instalar HidHide en Estación DualSense</span>
+                    <span class="gs-sub">Recomendado para evitar doble entrada al alternar modos</span>
+                  </span>
+                  <span class="gs-val">Abrir ›</span>
+                </button>
+              </div>
+
+              <div class="gs-ctx glass-in">
+                <b id="ctx-t">Mando · Modo de mando</b>
+                <p id="ctx-p">Pulsa ‹ › para cambiar entre Automático, Nativo directo, Inmersivo y PlayStation / DSX. Tus combos de Visor y QuickMenu siguen funcionando en todos los modos.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== VISTA 2: AJUSTES › MOTOR DE MANDOS ===== -->
+        <div id="view-settings" class="hidden">
+          <div class="set-grid">
+            <div class="glass rail">
+              <div class="ritem"><span class="ric"><svg class="ic s" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/></svg></span>General</div>
+              <div class="ritem"><span class="ric"><svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></span>Apariencia</div>
+              <div class="ritem"><span class="ric"><svg class="ic s" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg></span>Mando</div>
+              <div class="ritem on"><span class="ric"><svg class="ic s" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4"/></svg></span>Motor de mandos</div>
+              <div class="ritem"><span class="ric"><svg class="ic s" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span>Modo partida</div>
+              <div class="ritem"><span class="ric"><svg class="ic s" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg></span>Frame Gen</div>
+            </div>
+
+            <div class="glass set-body">
+              <div class="set-grp">Motor Nexus</div>
+              <div class="glass-in srow"><div class="stxt"><b>Motor de mandos</b><small>Sidecar C# activo · DualSense conectado</small></div><span class="sval">Activo</span></div>
+              <div class="glass-in srow"><div class="stxt"><b>Asistente de drivers</b><small>Estación DualSense · VIIPER, USBIP, HidHide y FakerInput</small></div><span class="sval">Abrir ›</span></div>
+
+              <div class="set-grp">Modo y convivencia</div>
+              <div class="glass-in srow f" onclick="cycleDefMode()">
+                <div class="stxt"><b>Modo por defecto (Juegos PC)</b><small>Se aplica a los juegos configurados en «Automático»</small></div>
+                <span class="sval">‹ <span id="def-mode-val">Inmersivo</span> ›</span>
+              </div>
+              <div class="glass-in srow" onclick="toggleBridge()">
+                <div class="stxt"><b>Puente directo con Visor (pad.rs)</b><small>Navegación, QuickMenu y combos sin depender de XInput</small></div>
+                <span class="sval" id="bridge-val">Activado</span>
+              </div>
+
+              <div class="set-grp">Ocultación y Steam Input</div>
+              <div class="glass-in srow"><div class="stxt"><b>Ocultar mandos físicos (HidHide)</b><small>Se pausa sola en juegos con Modo nativo directo</small></div><span class="sval">Sí</span></div>
+            </div>
+
+            <div class="glass set-pv">
+              <div class="pv-cap"><span class="dot-live"></span>Vista previa · Ruta del mando</div>
+              <div class="glass-in pv-box">
+                <div class="pv-flow">
+                  <div class="pv-step hi">
+                    <div><b>DualSense físico</b><small id="pv-hw">Conectado por USB</small></div>
+                    <span class="pv-badge ok">Detectado</span>
+                  </div>
+                  <div class="pv-step">
+                    <div><b>Puente compartido pad.rs</b><small>Sin bloquear al juego · sin doble pulsación</small></div>
+                    <span class="pv-badge ok" id="pv-bridge-b">Activo</span>
+                  </div>
+                  <div class="pv-step">
+                    <div><b>Al lanzar un juego nativo</b><small>Desenchufa VIIPER y libera HidHide</small></div>
+                    <span class="pv-badge">Reversible</span>
+                  </div>
+                  <div class="pv-step">
+                    <div><b>Al cerrar el juego</b><small>Restaura HidHide y checkpoint seguro</small></div>
+                    <span class="pv-badge ok">Auto</span>
+                  </div>
+                </div>
+                <p class="pv-desc">Aunque un juego use el DualSense de forma directa sin XInput, Visor mantiene navegación, capturas y QuickMenu con el mismo mando.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== VISTA 3: QUICKMENU › MANDO ===== -->
+        <div id="view-quickmenu" class="hidden">
+          <div class="qm-bg">
+            <div class="qm-game-tag"><span class="dot-live"></span> En partida · Marvel's Spider-Man 2</div>
+          </div>
+          <div class="qm-wrap">
+            <div class="glass qm-panel">
+              <div class="qm-top">
+                <h2>Menú del juego · Mando</h2>
+                <span class="qm-mode-badge" id="qm-mode-badge">Nativo directo · USB</span>
+              </div>
+              <div class="qm-grid">
+                <div class="glass-in qm-tile">
+                  <div class="lbl"><span>Mando</span><span id="qm-tile-st">1 conectado</span></div>
+                  <div class="big">DualSense</div>
+                  <div class="sub" id="qm-tile-sub">Modo nativo directo · lectura compartida para el menú y atajos</div>
+                </div>
+                <div class="qm-sheet">
+                  <div class="glass-in padcard">
+                    <div class="padart"><svg class="ic" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg></div>
+                    <div class="padinfo">
+                      <b>DualSense (Sony)</b>
+                      <small id="qm-pad-sub">USB · Modo nativo directo · Sin XInput (puente pad.rs activo)</small>
+                    </div>
+                    <button class="btn-sm" type="button" onclick="this.textContent='Vibrando…';setTimeout(()=>this.textContent='Probar vibración',900)">Probar vibración</button>
+                  </div>
+                  <div class="glass-in bridge-note">
+                    <span>El juego recibe el DualSense directamente (100 % háptica y gatillos nativos). Al cerrar la partida, Visor restaura el motor Nexus automáticamente.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Banda inferior -->
+        <div class="hints" id="hints">
+          <span class="hint"><span class="btn-g n">←→</span> Cambiar modo</span>
+          <span class="hint"><span class="btn-g a">A</span> Elegir</span>
+          <span class="hint"><span class="btn-g b">B</span> Volver</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const MODES = [
+    {
+      id: 'auto', name: 'Automático', title: 'Hereda el modo por defecto',
+      sub: 'Usa el modo global de Juegos PC (en MDM-7 sumará detector 3 capas)',
+      mid: 'Según global', midSub: 'Inmersivo hoy', out: 'Juego + Visor', outSub: 'XInput sin duplicar',
+      caps: (hw) => [
+        { t: 'Hereda Juegos PC', c: 'on' },
+        { t: 'Combos Visor OK', c: 'on' },
+        { t: 'Listo para detector MDM-7', c: '' }
+      ]
+    },
+    {
+      id: 'native', name: 'Nativo directo', title: 'Ruta directa al juego',
+      sub: 'Libera el DualSense físico al lanzar y lo retoma automáticamente al cerrar',
+      mid: 'HidHide pausado', midSub: 'Sin emulación VIIPER', out: 'Juego + Visor', outSub: 'Puente HID pad.rs',
+      caps: (hw) => hw === 'bt'
+        ? [{ t: 'Gatillos del juego', c: 'on' }, { t: 'Sin háptica HD por BT', c: 'warn' }, { t: 'Combos Visor OK', c: 'on' }, { t: 'Restauración segura', c: 'on' }]
+        : [{ t: 'Háptica HD nativa', c: 'on' }, { t: 'Gatillos reales', c: 'on' }, { t: 'Altavoz USB', c: 'on' }, { t: 'Combos Visor OK', c: 'on' }]
+    },
+    {
+      id: 'immersive', name: 'Inmersivo', title: 'Emulación Xbox 360 + Motor Nexus',
+      sub: 'Máxima compatibilidad en cualquier juego PC con efectos locales de Nexus',
+      mid: 'HidHide activo', midSub: 'Salida Xbox 360', out: 'Juego + Visor', outSub: 'XInput deduplicado',
+      caps: () => [{ t: '100 % compatible PC', c: 'on' }, { t: 'HidHide sin doble entrada', c: 'on' }, { t: 'Listo para Trigger Lab / Audio', c: '' }]
+    },
+    {
+      id: 'ps', name: 'PlayStation / DSX', title: 'DualSense virtual + Mods DSX',
+      sub: 'Mantiene iconos de PlayStation y remapeos con puente directo a Visor',
+      mid: 'HidHide activo', midSub: 'DualSense virtual', out: 'Juego + Visor', outSub: 'Puente pad.rs',
+      caps: () => [{ t: 'Iconos PlayStation', c: 'on' }, { t: 'Remapeo y giroscopio', c: 'on' }, { t: 'Combos Visor sin XInput', c: 'on' }]
+    }
+  ];
+  const DEF_MODES = ['Inmersivo', 'Nativo directo', 'PlayStation / DSX'];
+  let modeIdx = 1, btOpt = 0, defIdx = 0, bridgeOn = true, hw = 'usb', view = 'gameset';
+
+  function fit() {
+    const w = Math.min(1, (window.innerWidth - 24) / 1280);
+    const sc = document.getElementById('scaler');
+    sc.style.transform = `scale(${w})`;
+    sc.style.height = `${Math.round(720 * w)}px`;
+  }
+  window.addEventListener('resize', fit); fit();
+
+  function render() {
+    const m = MODES[modeIdx];
+    document.getElementById('bg-mode').textContent = m.name;
+    document.getElementById('rt-title').textContent = m.title;
+    document.getElementById('rt-tag').textContent = m.name;
+    document.getElementById('rn-conn').textContent = hw === 'bt' ? 'Bluetooth' : 'Cable USB';
+    document.getElementById('rn-mid').textContent = hw === 'nohh' && m.id !== 'native' ? 'Sin HidHide' : m.mid;
+    document.getElementById('rn-mid-sub').textContent = hw === 'nohh' && m.id !== 'native' ? 'Riesgo doble entrada' : m.midSub;
+    document.getElementById('rn-mid-box').className = 'rnode' + (hw === 'nohh' && m.id !== 'native' ? ' warn' : '');
+    document.getElementById('rn-out').textContent = m.out;
+    document.getElementById('rn-out-sub').textContent = m.outSub;
+    document.getElementById('row-mode-val').textContent = m.name;
+    document.getElementById('row-mode-sub').textContent = m.sub;
+    document.getElementById('row-bt').classList.toggle('hidden', m.id !== 'native');
+    document.getElementById('row-hh').classList.toggle('hidden', hw !== 'nohh');
+
+    const pill = document.getElementById('gs-conn-pill');
+    pill.textContent = hw === 'bt' ? 'Bluetooth · sin háptica HD' : 'USB · 100 % nativo';
+    pill.classList.toggle('bt', hw === 'bt');
+
+    document.getElementById('top-pad-txt').textContent = hw === 'bt' ? 'DualSense · Bluetooth' : 'DualSense · USB';
+    document.getElementById('top-dot').className = 'dot-live' + (hw === 'nohh' ? ' warn' : '');
+
+    document.getElementById('cap-row').innerHTML = m.caps(hw)
+      .map(c => `<span class="cap ${c.c}">${c.t}</span>`).join('');
+
+    document.getElementById('row-bt-val').textContent = btOpt === 0 ? 'Solo nativo BT' : 'Audio Haptics BT (MDM-9)';
+    document.getElementById('def-mode-val').textContent = DEF_MODES[defIdx];
+    document.getElementById('bridge-val').textContent = bridgeOn ? 'Activado' : 'Solo XInput';
+    document.getElementById('pv-bridge-b').textContent = bridgeOn ? 'Activo' : 'Apagado';
+    document.getElementById('pv-hw').textContent = hw === 'bt' ? 'Conectado por Bluetooth' : 'Conectado por USB';
+
+    document.getElementById('qm-mode-badge').textContent = `${m.name} · ${hw === 'bt' ? 'Bluetooth' : 'USB'}`;
+    document.getElementById('qm-pad-sub').textContent = `${hw === 'bt' ? 'Bluetooth' : 'USB'} · ${m.name} · ${m.id === 'immersive' ? 'XInput activo' : 'Sin XInput (puente pad.rs activo)'}`;
+  }
+
+  function cycleMode(d) { modeIdx = (modeIdx + d + MODES.length) % MODES.length; render(); }
+  function toggleBt() { btOpt = 1 - btOpt; render(); }
+  function cycleDefMode() { defIdx = (defIdx + 1) % DEF_MODES.length; render(); }
+  function toggleBridge() { bridgeOn = !bridgeOn; render(); }
+
+  function setView(v) {
+    view = v;
+    document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    document.getElementById('view-gameset').classList.toggle('hidden', v !== 'gameset');
+    document.getElementById('view-settings').classList.toggle('hidden', v !== 'settings');
+    document.getElementById('view-quickmenu').classList.toggle('hidden', v !== 'quickmenu');
+    document.getElementById('topbar').classList.toggle('hidden', v === 'quickmenu');
+    document.getElementById('crumb').innerHTML = v === 'settings'
+      ? 'Ajustes <span class="sep">›</span> <span class="sub">Motor de mandos</span>'
+      : 'Juegos <span class="sep">›</span> Marvel\'s Spider-Man 2';
+  }
+  function setTheme(t) {
+    document.getElementById('stage').dataset.theme = t;
+    document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  }
+  function setHw(h) {
+    hw = h;
+    document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('on', b.dataset.h === h));
+    render();
+  }
+  render();
+</script>
+</body>
+</html>

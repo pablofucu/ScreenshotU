@@ -14,7 +14,7 @@
   import Hints from '../components/Hints.svelte';
   import Thumb from '../components/Thumb.svelte';
   import AchievementCard from '../components/AchievementCard.svelte';
-  import { achState, loadGameAchievements, VARIANT_NAMES } from '../lib/achievements.svelte';
+  import { achState, loadGameAchievements } from '../lib/achievements.svelte';
 
   const P = $derived(app.platform);
   const T = $derived(P?.titles[app.t]);
@@ -343,7 +343,6 @@
 
   <Hints list={[
     ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsyncpull' ? 'Traer partida' : app.focus === 'dsyncpush' ? 'Subir partida' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
-    ...(app.focus === 'dach' ? [['Y', 'Cambiar diseño (' + (VARIANT_NAMES[app.config.achievementsCardVariant ?? achState.summary?.variant ?? 1] ?? '') + ')', 'y'] as [string, string, string]] : []),
     ...(T.launchable && !playing && app.focus !== 'play' ? [['X', 'Jugar', 'x'] as [string, string, string]] : []),
     ['Start', 'Ajustes', 'menu'],
     ['B', 'Volver', 'b'],

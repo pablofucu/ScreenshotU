@@ -1,0 +1,89 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>false</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>DS4WinWPF</RootNamespace>
+    <AssemblyName>VisorNexusEngine</AssemblyName>
+    <StartupObject>VisorNexusEngine.Program</StartupObject>
+    <NeutralLanguage>en</NeutralLanguage>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);WIN64;VISOR_HEADLESS</DefineConstants>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <Version>1.0.2</Version>
+    <InformationalVersion>VisorNexusEngine 1.0.2</InformationalVersion>
+    <Product>VisorNexusEngine (based on DS4Windows Nexus v1.0.2)</Product>
+    <Copyright>GPL-3.0-or-later — Nexus modifications © EmuCores 2026; DS4Windows contributors</Copyright>
+    <NoWarn>$(NoWarn);CA1416;CS0169;CS0414;CS0649;CS0162;CS0618;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;SYSLIB0014;SYSLIB0021</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <PublishSingleFile>false</PublishSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexus.Viiper\Nexus.Viiper.csproj" />
+  </ItemGroup>
+
+  <!-- Compile the real DS4Windows Nexus v1.0.2 headless core -->
+  <ItemGroup>
+    <Compile Include="..\DS4Core\**\*.cs" LinkBase="DS4Core" />
+    <EmbeddedResource Include="..\DS4Core\Properties\Resources.resx" Link="Properties\Resources.resx">
+      <LogicalName>DS4WinWPF.Properties.Resources.resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\DS4Core\Translations\Strings.resx" Link="Translations\Strings.resx">
+      <LogicalName>DS4WinWPF.Translations.Strings.resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\DS4Core\Translations\Strings.es.resx" Link="Translations\Strings.es.resx">
+      <LogicalName>DS4WinWPF.Translations.Strings.es.resources</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <!-- Native runtime DLLs and GPL-3.0 notices -->
+  <ItemGroup>
+    <Content Include="..\DS4Core\libs\x64\FakerInputWrapper\FakerInputDll.dll" Link="FakerInputDll.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="$(PkgYellowDogMan_RRNoise_NET)\runtimes\win-x64\native\rnnoise.dll" Link="rnnoise.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="..\notices\**\*" LinkBase="notices">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageReference Include="Concentus" Version="2.2.2" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.106">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NLog" Version="5.1.1" />
+    <PackageReference Include="System.Management" Version="7.0.2" />
+    <PackageReference Include="TaskScheduler" Version="2.10.1" />
+    <PackageReference Include="YellowDogMan.RRNoise.NET" Version="0.1.9" GeneratePathProperty="true" PrivateAssets="all" ExcludeAssets="all" />
+
+    <Reference Include="FakerInputWrapper">
+      <HintPath>..\DS4Core\libs\x64\FakerInputWrapper\FakerInputWrapper.dll</HintPath>
+    </Reference>
+    <Reference Include="SharpOSC">
+      <HintPath>..\DS4Core\libs\x64\SharpOSC\SharpOSC.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

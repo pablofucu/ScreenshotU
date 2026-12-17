@@ -6,6 +6,8 @@
   import { boot, onKeyDown, onScreenClick, onScreenDblClick, onScreenMove, startGamepad, startMouse, hideToast, cmd, intro, calm } from './lib/controller.svelte';
   import { buildBackground } from './lib/bg';
   import { bl, rbGrad, variablesCSS } from './lib/atmos';
+  import { lchToRgb } from './lib/oklch';
+  import { syncLightbarAtmos } from './lib/nexus.svelte';
   import BgBlobs from './components/BgBlobs.svelte';
   import { parallaxFor } from './lib/juice';
   import { LEAVE_MS, cancelAnims, fadeOut, hold, leave, menuIn, menuOut, motionOn } from './lib/motion';
@@ -93,6 +95,9 @@
       .filter(([k]) => k !== '--b1' && k !== '--b2' && k !== '--b3')
       .map(([k, v]) => `${k}:${v}`)
       .join(';');
+    const isHome = app.view === 'home' || app.view === 'stats' || app.overlay === 'settings';
+    const [r, g, b] = lchToRgb(0.68, 0.19, ((h1 % 360) + 360) % 360);
+    syncLightbarAtmos(isHome ? 'home' : 'app', [r, g, b]);
   }
   function ghostVars(h1: number, h2: number) {
     return `--bg1:${bl(h1)};--bg2:${bl(h2)}`;

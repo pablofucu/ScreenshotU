@@ -88,6 +88,7 @@ pub fn save_frozen(app: &AppHandle, g: platform::Grabbed) {
             if cfg.capture_sound {
                 platform::play_shutter();
             }
+            crate::nexus::flash_if_running(&app, "capture");
             save_grabbed(&app, &cfg, active, g, at)
         };
         match r {
@@ -143,6 +144,7 @@ fn run(app: &AppHandle, pads: u8) -> Result<Option<Saved>, String> {
     if cfg.capture_sound {
         platform::play_shutter();
     }
+    crate::nexus::flash_if_running(app, "capture");
     if cfg.capture_rumble {
         crate::pad::rumble(pads);
     }

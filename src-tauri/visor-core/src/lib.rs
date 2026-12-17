@@ -9,6 +9,7 @@ pub mod config;
 pub mod db;
 pub mod dates;
 pub mod devices;
+pub mod dualsense;
 pub mod framegen;
 pub mod game_mode;
 pub mod gamecopy;
