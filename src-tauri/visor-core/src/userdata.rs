@@ -147,22 +147,46 @@ pub enum NativeBtPolicy {
 }
 
 /// Preferencia de mando DualSense / Motor Nexus de un juego.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PadPref {
     pub mode: PadMode,
     pub bt_policy: NativeBtPolicy,
+    /// Háptica de audio por juego (`None` = automático según modo/categoría).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haptics: Option<bool>,
+    /// Intensidad de Audio Haptics en % (`None` = automático, `25..=200`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haptics_gain: Option<u8>,
+    /// Gatillos adaptativos (`None` = automático según modo/categoría).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub triggers: Option<bool>,
+    /// Servidor DSU para giroscopio (`None` = automático, activo en Switch/emuladores).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gyro_dsu: Option<bool>,
+    /// ID del endpoint de audio de Windows preferido (`None` = seguir dispositivo activo).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_device_id: Option<String>,
+    /// Nombre legible del dispositivo de audio elegido (para mostrar en UI aunque no esté conectado).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_device_name: Option<String>,
 }
 
 impl PadPref {
     pub fn is_default(&self) -> bool {
-        self.mode == PadMode::Auto && self.bt_policy == NativeBtPolicy::NativeOnly
+        self.mode == PadMode::Auto
+            && self.bt_policy == NativeBtPolicy::NativeOnly
+            && self.haptics.is_none()
+            && self.haptics_gain.is_none()
+            && self.triggers.is_none()
+            && self.gyro_dsu.is_none()
+            && self.audio_device_id.is_none()
     }
 }
 
 /// Resuelve el modo efectivo al lanzar un juego: si el titulo esta en `Auto` (o sin preferencia),
 /// aplica `global_default` (saneado: nunca `Auto`, por defecto `Immersive`).
-pub fn resolve_pad_mode(pref: Option<PadPref>, global_default: &str) -> PadMode {
+pub fn resolve_pad_mode(pref: Option<&PadPref>, global_default: &str) -> PadMode {
     let m = pref.map(|p| p.mode).unwrap_or(PadMode::Auto);
     if m != PadMode::Auto {
         return m;

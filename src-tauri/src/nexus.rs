@@ -272,6 +272,16 @@ pub struct NexusGamePadInfo {
     pub effective_mode: String,
     pub default_mode: String,
     pub bt_policy: String,
+    pub haptics: Option<bool>,
+    pub effective_haptics: bool,
+    pub haptics_gain: Option<u8>,
+    pub effective_haptics_gain: u8,
+    pub triggers: Option<bool>,
+    pub effective_triggers: bool,
+    pub gyro_dsu: Option<bool>,
+    pub effective_gyro_dsu: bool,
+    pub audio_device_id: Option<String>,
+    pub audio_device_name: Option<String>,
     pub bridge_enabled: bool,
     pub dual_sense_connected: bool,
     pub dual_sense_model: String,
@@ -1709,7 +1719,7 @@ pub async fn nexus_detect_dualsense(
         let g = games.iter().find(|x| x.id == game_id).cloned();
         let cfg = state.config.lock().unwrap();
         let prefs = state.prefs.lock().unwrap();
-        let pref = prefs.get(&game_id).and_then(|p| p.pad);
+        let pref = prefs.get(&game_id).and_then(|p| p.pad.clone());
         let (pn, pk) = g
             .as_ref()
             .and_then(|x| cfg.platforms.iter().find(|p| p.id == x.platform))
@@ -1750,11 +1760,11 @@ pub async fn nexus_detect_dualsense(
             cat_kind,
             layer1,
             layer2,
-            pad_pref,
+            pad_pref.as_ref(),
         );
         let plan = visor_core::dualsense::resolve_effective_pad_plan(
             cat_kind,
-            pad_pref,
+            pad_pref.as_ref(),
             Some(&report),
             &default_mode,
         );
@@ -2474,7 +2484,7 @@ pub fn before_game_launch(app: &AppHandle, game: &visor_core::games::Game) {
     let (default_mode, pad_pref, data_dir, plat_name, plat_kind) = {
         let cfg = st.config.lock().unwrap();
         let prefs = st.prefs.lock().unwrap();
-        let pref = prefs.get(&game.id).and_then(|p| p.pad);
+        let pref = prefs.get(&game.id).and_then(|p| p.pad.clone());
         let (pn, pk) = cfg
             .platforms
             .iter()
@@ -2491,10 +2501,10 @@ pub fn before_game_launch(app: &AppHandle, game: &visor_core::games::Game) {
         .unwrap_or_default();
     let cache = visor_core::dualsense::load_cache(&data_dir.join("dualsense_cache.json"));
     let layer2 = cache.entries.get(&game.id).cloned();
-    let report = visor_core::dualsense::build_detection_report(&game.id, cat_kind, layer1, layer2, pad_pref);
-    let plan = visor_core::dualsense::resolve_effective_pad_plan(cat_kind, pad_pref, Some(&report), &default_mode);
+    let report = visor_core::dualsense::build_detection_report(&game.id, cat_kind, layer1, layer2, pad_pref.as_ref());
+    let plan = visor_core::dualsense::resolve_effective_pad_plan(cat_kind, pad_pref.as_ref(), Some(&report), &default_mode);
     let effective = plan.mode;
-    let bt_policy = match pad_pref.map(|p| p.bt_policy).unwrap_or_default() {
+    let bt_policy = match pad_pref.as_ref().map(|p| p.bt_policy).unwrap_or_default() {
         visor_core::userdata::NativeBtPolicy::AudioHapticsBt => "audioHapticsBt",
         visor_core::userdata::NativeBtPolicy::NativeOnly => "nativeOnly",
     };
@@ -2529,9 +2539,13 @@ pub fn before_game_launch(app: &AppHandle, game: &visor_core::games::Game) {
         if plan.profile_name != "Default" && effective != visor_core::userdata::PadMode::Native {
             enter_params["profileName"] = json!(plan.profile_name);
         }
-        if effective == visor_core::userdata::PadMode::Reading || plan.gyro_dsu_enabled {
+        if effective != visor_core::userdata::PadMode::Native {
             enter_params["audioHapticsEnabled"] = json!(plan.audio_haptics_enabled);
+            enter_params["audioHapticsGain"] = json!(plan.audio_haptics_mix_pct);
             enter_params["triggersEnabled"] = json!(plan.triggers_enabled);
+            if let Some(ref dev_id) = pad_pref.as_ref().and_then(|p| p.audio_device_id.clone()) {
+                enter_params["audioDeviceId"] = json!(dev_id);
+            }
         }
         if let Err(e) = ch.call("native.enter", Some(enter_params)) {
             eprintln!("nexus before_game_launch ({}): {e}", game.name);
@@ -2663,14 +2677,14 @@ fn build_game_pad_info(app: &AppHandle, state: &AppState, game_id: &str) -> Nexu
             g,
             cfg.nexus_default_mode.clone(),
             cfg.nexus_pad_bridge,
-            prefs.get(game_id).and_then(|p| p.pad),
+            prefs.get(game_id).and_then(|p| p.pad.clone()),
             nexus_data_dir(state),
             pn,
             pk,
         )
     };
-    let mode = pad_pref.map(|p| p.mode).unwrap_or_default();
-    let effective = if let Some(ref g) = game_opt {
+    let mode = pad_pref.as_ref().map(|p| p.mode).unwrap_or_default();
+    let plan = if let Some(ref g) = game_opt {
         let cat_kind = visor_core::dualsense::CategoryPadKind::from_platform(&g.platform, &plat_name, &plat_kind);
         let layer1 = g
             .install_dir
@@ -2679,12 +2693,16 @@ fn build_game_pad_info(app: &AppHandle, state: &AppState, game_id: &str) -> Nexu
             .unwrap_or_default();
         let cache = visor_core::dualsense::load_cache(&data_dir.join("dualsense_cache.json"));
         let layer2 = cache.entries.get(game_id).cloned();
-        let report = visor_core::dualsense::build_detection_report(game_id, cat_kind, layer1, layer2, pad_pref);
-        visor_core::dualsense::resolve_effective_pad_plan(cat_kind, pad_pref, Some(&report), &default_mode).mode
+        let report = visor_core::dualsense::build_detection_report(game_id, cat_kind, layer1, layer2, pad_pref.as_ref());
+        Some(visor_core::dualsense::resolve_effective_pad_plan(cat_kind, pad_pref.as_ref(), Some(&report), &default_mode))
     } else {
-        visor_core::userdata::resolve_pad_mode(pad_pref, &default_mode)
+        None
     };
-    let bt_policy = match pad_pref.map(|p| p.bt_policy).unwrap_or_default() {
+    let effective = plan
+        .as_ref()
+        .map(|p| p.mode)
+        .unwrap_or_else(|| visor_core::userdata::resolve_pad_mode(pad_pref.as_ref(), &default_mode));
+    let bt_policy = match pad_pref.as_ref().map(|p| p.bt_policy).unwrap_or_default() {
         visor_core::userdata::NativeBtPolicy::AudioHapticsBt => "audioHapticsBt".to_string(),
         visor_core::userdata::NativeBtPolicy::NativeOnly => "nativeOnly".to_string(),
     };
@@ -2713,6 +2731,16 @@ fn build_game_pad_info(app: &AppHandle, state: &AppState, game_id: &str) -> Nexu
         effective_mode: effective.as_str().to_string(),
         default_mode,
         bt_policy,
+        haptics: pad_pref.as_ref().and_then(|p| p.haptics),
+        effective_haptics: plan.as_ref().map(|p| p.audio_haptics_enabled).unwrap_or(effective != visor_core::userdata::PadMode::Native && effective != visor_core::userdata::PadMode::Reading),
+        haptics_gain: pad_pref.as_ref().and_then(|p| p.haptics_gain),
+        effective_haptics_gain: plan.as_ref().map(|p| p.audio_haptics_mix_pct).unwrap_or(58),
+        triggers: pad_pref.as_ref().and_then(|p| p.triggers),
+        effective_triggers: plan.as_ref().map(|p| p.triggers_enabled).unwrap_or(effective == visor_core::userdata::PadMode::Immersive || effective == visor_core::userdata::PadMode::Playstation),
+        gyro_dsu: pad_pref.as_ref().and_then(|p| p.gyro_dsu),
+        effective_gyro_dsu: plan.as_ref().map(|p| p.gyro_dsu_enabled).unwrap_or(false),
+        audio_device_id: pad_pref.as_ref().and_then(|p| p.audio_device_id.clone()),
+        audio_device_name: pad_pref.as_ref().and_then(|p| p.audio_device_name.clone()),
         bridge_enabled,
         dual_sense_connected: ds_conn,
         dual_sense_model: ds_model,
@@ -2766,6 +2794,24 @@ pub async fn nexus_native_status(
 }
 
 #[tauri::command]
+pub async fn nexus_audio_devices(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<Value>, String> {
+    let data_dir = nexus_data_dir(&state);
+    let sidecar_running = manager().lock().map(|mut g| g.is_alive()).unwrap_or(false);
+    if !sidecar_running {
+        return Ok(Vec::new());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let val = rpc_call(Some(&app), &data_dir, "audio.devices", None)?;
+        Ok(val.as_array().cloned().unwrap_or_default())
+    })
+    .await
+    .map_err(|e| format!("Error listando dispositivos de audio: {e}"))?
+}
+
+#[tauri::command]
 pub async fn nexus_game_pad_info(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -2780,6 +2826,15 @@ pub async fn nexus_game_pad_info(
     .map_err(|e| format!("Error consultando mando del juego: {e}"))
 }
 
+fn parse_opt_toggle(raw: Option<&str>, current: Option<bool>) -> Option<bool> {
+    match raw.map(str::trim) {
+        Some("auto") => None,
+        Some("on") | Some("true") => Some(true),
+        Some("off") | Some("false") => Some(false),
+        _ => current,
+    }
+}
+
 #[tauri::command]
 pub fn nexus_set_game_pad(
     app: AppHandle,
@@ -2787,24 +2842,52 @@ pub fn nexus_set_game_pad(
     game_id: String,
     mode: String,
     bt_policy: Option<String>,
+    haptics: Option<String>,
+    haptics_gain: Option<i32>,
+    triggers: Option<String>,
+    gyro_dsu: Option<String>,
+    audio_device_id: Option<String>,
+    audio_device_name: Option<String>,
 ) -> Result<NexusGamePadInfo, String> {
     let parsed_mode = visor_core::userdata::PadMode::parse(&mode)
         .ok_or_else(|| format!("Modo de mando desconocido: {mode}"))?;
-    let current = state.prefs.lock().unwrap().get(&game_id).and_then(|p| p.pad).unwrap_or_default();
+    let current = state.prefs.lock().unwrap().get(&game_id).and_then(|p| p.pad.clone()).unwrap_or_default();
     let parsed_bt = match bt_policy.as_deref() {
         Some("audioHapticsBt") => visor_core::userdata::NativeBtPolicy::AudioHapticsBt,
         Some("nativeOnly") => visor_core::userdata::NativeBtPolicy::NativeOnly,
         None => current.bt_policy,
         Some(other) => return Err(format!("Política Bluetooth desconocida: {other}")),
     };
-    let next = visor_core::userdata::PadPref { mode: parsed_mode, bt_policy: parsed_bt };
+    let next_haptics = parse_opt_toggle(haptics.as_deref(), current.haptics);
+    let next_gain = match haptics_gain {
+        Some(v) if v <= 0 => None,
+        Some(v) => Some((v as u8).clamp(25, 200)),
+        None => current.haptics_gain,
+    };
+    let next_triggers = parse_opt_toggle(triggers.as_deref(), current.triggers);
+    let next_gyro = parse_opt_toggle(gyro_dsu.as_deref(), current.gyro_dsu);
+    let (next_audio_id, next_audio_name) = match audio_device_id {
+        Some(ref id) if id.trim().is_empty() => (None, None),
+        Some(id) => (Some(id), audio_device_name.filter(|s| !s.trim().is_empty())),
+        None => (current.audio_device_id, current.audio_device_name),
+    };
+    let next = visor_core::userdata::PadPref {
+        mode: parsed_mode,
+        bt_policy: parsed_bt,
+        haptics: next_haptics,
+        haptics_gain: next_gain,
+        triggers: next_triggers,
+        gyro_dsu: next_gyro,
+        audio_device_id: next_audio_id,
+        audio_device_name: next_audio_name,
+    };
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
     {
         let mut prefs = state.prefs.lock().unwrap();
-        visor_core::userdata::set_pad(&mut prefs, &game_id, Some(next));
+        visor_core::userdata::set_pad(&mut prefs, &game_id, Some(next.clone()));
     }
     if state.lib_mode != crate::state::LibMode::Missing {
         let save_val = if next.is_default() { None } else { Some(&next) };

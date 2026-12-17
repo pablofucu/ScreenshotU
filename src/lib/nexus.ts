@@ -302,12 +302,29 @@ export interface NexusNativeStatus {
   message: string;
 }
 
+export interface NexusAudioDevice {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  isControllerAudio: boolean;
+}
+
 export interface NexusGamePadInfo {
   gameId: string;
   mode: PadMode;
   effectiveMode: EffectivePadMode;
   defaultMode: DefaultPadMode;
   btPolicy: NativeBtPolicy;
+  haptics?: boolean | null;
+  effectiveHaptics: boolean;
+  hapticsGain?: number | null;
+  effectiveHapticsGain: number;
+  triggers?: boolean | null;
+  effectiveTriggers: boolean;
+  gyroDsu?: boolean | null;
+  effectiveGyroDsu: boolean;
+  audioDeviceId?: string | null;
+  audioDeviceName?: string | null;
   bridgeEnabled: boolean;
   dualSenseConnected: boolean;
   dualSenseModel: string;
@@ -457,8 +474,31 @@ export const nexusSetupRestartWindows = () =>
 export const nexusNativeStatus = () => invoke<NexusNativeStatus>('nexus_native_status');
 export const nexusGamePadInfo = (gameId: string) =>
   invoke<NexusGamePadInfo>('nexus_game_pad_info', { gameId });
-export const nexusSetGamePad = (gameId: string, mode: PadMode, btPolicy?: NativeBtPolicy) =>
-  invoke<NexusGamePadInfo>('nexus_set_game_pad', { gameId, mode, btPolicy });
+export interface NexusGamePadPatch {
+  btPolicy?: NativeBtPolicy;
+  haptics?: 'auto' | 'on' | 'off';
+  hapticsGain?: number;
+  triggers?: 'auto' | 'on' | 'off';
+  gyroDsu?: 'auto' | 'on' | 'off';
+  audioDeviceId?: string;
+  audioDeviceName?: string;
+}
+
+export const nexusSetGamePad = (gameId: string, mode: PadMode, patch?: NativeBtPolicy | NexusGamePadPatch) => {
+  const opts: NexusGamePadPatch = typeof patch === 'string' ? { btPolicy: patch } : (patch ?? {});
+  return invoke<NexusGamePadInfo>('nexus_set_game_pad', {
+    gameId,
+    mode,
+    btPolicy: opts.btPolicy,
+    haptics: opts.haptics,
+    hapticsGain: opts.hapticsGain,
+    triggers: opts.triggers,
+    gyroDsu: opts.gyroDsu,
+    audioDeviceId: opts.audioDeviceId,
+    audioDeviceName: opts.audioDeviceName,
+  });
+};
+export const nexusAudioDevices = () => invoke<NexusAudioDevice[]>('nexus_audio_devices');
 export const nexusSetPadPrefs = (opts: { defaultMode?: DefaultPadMode; padBridge?: boolean }) =>
   invoke<{ defaultMode: DefaultPadMode; padBridge: boolean }>('nexus_set_pad_prefs', {
     defaultMode: opts.defaultMode,

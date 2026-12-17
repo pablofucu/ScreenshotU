@@ -411,7 +411,11 @@ namespace VisorNexusEngine
                         ? tlEl.GetBoolean()
                         : null;
                     bool gyroDsuEnabled = GetBool(req.Params, "gyroDsuEnabled", false);
-                    return host.EnterGameMode(gameId, gameName, mode, btPolicy, profileName, audioHapticsEnabled, triggersEnabled, gyroDsuEnabled);
+                    int? audioHapticsGain = req.Params.HasValue && req.Params.Value.TryGetProperty("audioHapticsGain", out var ahgEl) && ahgEl.ValueKind == JsonValueKind.Number
+                        ? ahgEl.GetInt32()
+                        : null;
+                    string audioDeviceId = GetString(req.Params, "audioDeviceId", "");
+                    return host.EnterGameMode(gameId, gameName, mode, btPolicy, profileName, audioHapticsEnabled, triggersEnabled, gyroDsuEnabled, audioHapticsGain, audioDeviceId);
                 }
 
                 case "native.exit":
@@ -422,6 +426,9 @@ namespace VisorNexusEngine
 
                 case "native.recover":
                     return host.RecoverNativeSession();
+
+                case "audio.devices":
+                    return host.ListAudioRenderDevices();
 
                 case "ipc.probeEvent":
                 {

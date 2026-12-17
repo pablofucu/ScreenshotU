@@ -184,7 +184,7 @@ pub fn build_detection_report(
     category_kind: CategoryPadKind,
     layer1: LocalBinaryScan,
     layer2: Option<OnlineDualSenseMeta>,
-    user_pref: Option<PadPref>,
+    user_pref: Option<&PadPref>,
 ) -> DualSenseDetectionReport {
     let layer3_override = user_pref
         .map(|p| p.mode)
@@ -256,7 +256,33 @@ pub fn build_detection_report(
 /// Resuelve el plan efectivo combinando categoría + detector 3 capas + preferencia manual.
 pub fn resolve_effective_pad_plan(
     category_kind: CategoryPadKind,
-    user_pref: Option<PadPref>,
+    user_pref: Option<&PadPref>,
+    report: Option<&DualSenseDetectionReport>,
+    global_default: &str,
+) -> EffectivePadPlan {
+    let mut plan = resolve_base_pad_plan(category_kind, user_pref, report, global_default);
+    if let Some(pref) = user_pref {
+        if plan.mode != PadMode::Reading && plan.mode != PadMode::Native {
+            if let Some(h) = pref.haptics {
+                plan.audio_haptics_enabled = h;
+            }
+            if let Some(g) = pref.haptics_gain {
+                plan.audio_haptics_mix_pct = g.clamp(25, 200);
+            }
+            if let Some(tr) = pref.triggers {
+                plan.triggers_enabled = tr;
+            }
+            if let Some(gy) = pref.gyro_dsu {
+                plan.gyro_dsu_enabled = gy;
+            }
+        }
+    }
+    plan
+}
+
+fn resolve_base_pad_plan(
+    category_kind: CategoryPadKind,
+    user_pref: Option<&PadPref>,
     report: Option<&DualSenseDetectionReport>,
     global_default: &str,
 ) -> EffectivePadPlan {
@@ -459,10 +485,11 @@ mod tests {
         let override_pref = PadPref {
             mode: PadMode::Playstation,
             bt_policy: NativeBtPolicy::NativeOnly,
+            ..Default::default()
         };
         let forced = resolve_effective_pad_plan(
             CategoryPadKind::VisualNovels,
-            Some(override_pref),
+            Some(&override_pref),
             None,
             "immersive",
         );
@@ -472,10 +499,11 @@ mod tests {
         let reading_override = PadPref {
             mode: PadMode::Reading,
             bt_policy: NativeBtPolicy::NativeOnly,
+            ..Default::default()
         };
         let pc_reading = resolve_effective_pad_plan(
             CategoryPadKind::PcGames,
-            Some(reading_override),
+            Some(&reading_override),
             None,
             "immersive",
         );

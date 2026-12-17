@@ -93,6 +93,7 @@ namespace DS4Windows
         public string ProcessPath { get; set; } = string.Empty;
         public string SessionIdentifier { get; set; } = string.Empty;
         public string SessionInstanceIdentifier { get; set; } = string.Empty;
+        public string PreferredAudioEndpointId { get; set; } = string.Empty;
 
         internal bool HasSelectedApplication => ProcessId > 0 ||
             !string.IsNullOrWhiteSpace(ExecutableName) || !string.IsNullOrWhiteSpace(ProcessPath) ||
@@ -132,6 +133,7 @@ namespace DS4Windows
             ProcessPath = (ProcessPath ?? string.Empty).Trim();
             SessionIdentifier = (SessionIdentifier ?? string.Empty).Trim();
             SessionInstanceIdentifier = (SessionInstanceIdentifier ?? string.Empty).Trim();
+            PreferredAudioEndpointId = (PreferredAudioEndpointId ?? string.Empty).Trim();
             ProcessId = Math.Max(0, ProcessId);
             if (AutomaticGameDetection)
             {
@@ -168,6 +170,7 @@ namespace DS4Windows
             ProcessPath = ProcessPath,
             SessionIdentifier = SessionIdentifier,
             SessionInstanceIdentifier = SessionInstanceIdentifier,
+            PreferredAudioEndpointId = PreferredAudioEndpointId,
         }.Normalize();
 
         public bool IsDefaultConfiguration() =>

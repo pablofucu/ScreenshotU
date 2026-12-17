@@ -1043,12 +1043,12 @@ mod tests {
         }
         let db = Db::open_path(&p).unwrap();
         assert_eq!(db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(), latest_version());
-        let pref = PadPref { mode: PadMode::Native, bt_policy: NativeBtPolicy::AudioHapticsBt };
+        let pref = PadPref { mode: PadMode::Native, bt_policy: NativeBtPolicy::AudioHapticsBt, ..Default::default() };
         db.with(|c| pad_pref_save(c, "steam:2651280", Some(&pref), 1234)).unwrap();
         let loaded = db.with(prefs_load).unwrap();
-        assert_eq!(loaded.get("steam:2651280").and_then(|x| x.pad), Some(pref));
+        assert_eq!(loaded.get("steam:2651280").and_then(|x| x.pad.clone()), Some(pref));
         db.with(|c| pad_pref_save(c, "steam:2651280", None, 1235)).unwrap();
         let loaded2 = db.with(prefs_load).unwrap();
-        assert_eq!(loaded2.get("steam:2651280").and_then(|x| x.pad), None);
+        assert_eq!(loaded2.get("steam:2651280").and_then(|x| x.pad.clone()), None);
     }
 }

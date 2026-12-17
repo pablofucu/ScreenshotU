@@ -58,6 +58,7 @@ import {
   nexusRestart,
   nexusRumble,
   nexusSetDeviceOptions,
+  nexusAudioDevices,
   nexusSetGamePad,
   nexusSetLightbarConfig,
   nexusSetPadPrefs,
@@ -93,7 +94,9 @@ import {
   type NexusDeviceFamilyOptions,
   type NexusDriverSetupStatus,
   type NexusDualSenseCheckResult,
+  type NexusAudioDevice,
   type NexusGamePadInfo,
+  type NexusGamePadPatch,
   type NexusLifecycleEvent,
   type NexusLightbarConfig,
   type NexusLightbarMode,
@@ -575,14 +578,24 @@ export const nx = $state({
   globalOskOpen: false,
 });
 
-export type PadGameRowId = 'mode' | 'detect_ds' | 'bt_policy' | 'open_wizard';
+export type PadGameRowId =
+  | 'mode'
+  | 'haptics'
+  | 'haptics_gain'
+  | 'audio_device'
+  | 'triggers'
+  | 'gyro_dsu'
+  | 'bt_policy'
+  | 'test_haptics'
+  | 'detect_ds'
+  | 'open_wizard';
 
 export interface PadGameRow {
   id: PadGameRowId;
   l: string;
   s: string;
   v: string;
-  kind: 'cycle' | 'chev';
+  kind: 'cycle' | 'chev' | 'action';
   warn?: boolean;
   help: string;
 }
@@ -591,6 +604,7 @@ export const padGame = $state({
   gameId: '',
   info: null as NexusGamePadInfo | null,
   detect: null as NexusDualSenseCheckResult | null,
+  audioDevices: [] as NexusAudioDevice[],
   loading: false,
   tick: 0,
 });
@@ -1122,6 +1136,16 @@ function mockGamePadInfo(gameId: string): NexusGamePadInfo {
     effectiveMode: def,
     defaultMode: def,
     btPolicy: 'nativeOnly',
+    haptics: null,
+    effectiveHaptics: def !== 'native',
+    hapticsGain: null,
+    effectiveHapticsGain: 58,
+    triggers: null,
+    effectiveTriggers: def !== 'native',
+    gyroDsu: null,
+    effectiveGyroDsu: false,
+    audioDeviceId: null,
+    audioDeviceName: null,
     bridgeEnabled: app.config.nexusPadBridge ?? true,
     dualSenseConnected: false,
     dualSenseModel: '',
@@ -1149,7 +1173,12 @@ export async function loadGamePad(gameId: string | null | undefined, force = fal
   }
   padGame.loading = true;
   try {
-    padGame.info = await nexusGamePadInfo(gameId);
+    const [info, audioDevices] = await Promise.all([
+      nexusGamePadInfo(gameId),
+      nexusAudioDevices().catch(() => [] as NexusAudioDevice[]),
+    ]);
+    padGame.info = info;
+    padGame.audioDevices = audioDevices;
     padGame.tick++;
   } catch {
     padGame.info = padGame.info?.gameId === gameId ? padGame.info : mockGamePadInfo(gameId);
@@ -1186,10 +1215,23 @@ export function padGameRowSummary(): { value: string; detail: string } {
   return { value, detail: 'Salida Xbox 360 + motor Nexus sin doble entrada' };
 }
 
+const optToggleLabel = (val: boolean | null | undefined, eff: boolean) =>
+  val == null ? `Automático (${eff ? 'Sí' : 'No'})` : (val ? 'Activado' : 'Desactivado');
+
+const cycleOptToggle = (cur: boolean | null | undefined, dir: number): 'auto' | 'on' | 'off' => {
+  const order: Array<boolean | null> = [null, true, false];
+  const idx = order.indexOf(cur ?? null);
+  const next = order[(idx + (dir < 0 ? -1 : 1) + order.length) % order.length];
+  return next == null ? 'auto' : (next ? 'on' : 'off');
+};
+
+const HAPTICS_GAINS = [0, 25, 50, 75, 100, 125, 150, 200] as const;
+
 export function padGameRows(): PadGameRow[] {
   const info = padGame.info ?? mockGamePadInfo(padGame.gameId);
+  const eff = info.effectiveMode;
   const modeSub: Record<PadMode, string> = {
-    auto: `Detecta categoría y soporte DualSense (ahora: ${PAD_MODE_LABEL[info.effectiveMode]})`,
+    auto: `Detecta categoría y soporte DualSense (ahora: ${PAD_MODE_LABEL[eff]})`,
     native: 'Libera el DualSense físico al lanzar y lo retoma automáticamente al cerrar',
     immersive: 'Máxima compatibilidad PC con emulación Xbox 360 y efectos locales de Nexus',
     playstation: 'Mantiene iconos PlayStation, remapeos y servidor DSX UDP (6969)',
@@ -1202,20 +1244,64 @@ export function padGameRows(): PadGameRow[] {
       s: modeSub[info.mode],
       v: PAD_MODE_LABEL[info.mode],
       kind: 'cycle',
-      help: 'Pulsa ‹ › para cambiar entre Automático, Nativo directo, Inmersivo, PlayStation / DSX y Ratón / Lectura. Tus combos de Visor y QuickMenu siguen funcionando en todos los modos.',
-    },
-    {
-      id: 'detect_ds',
-      l: 'Detector DualSense (3 capas)',
-      s: padGame.detect?.report?.summary || 'Analiza DLLs locales (Día 1) y PCGamingWiki para elegir Nativo o Inmersivo',
-      v: padGame.detect
-        ? (padGame.detect.plan.readingMouseMode ? 'Ratón/Lectura' : padGame.detect.report.nativeSupported ? 'Nativo PS5' : 'Inmersivo')
-        : 'Analizar',
-      kind: 'chev',
-      help: 'Escanea binarios locales (libScePad/SDL/DSX), consulta PCGamingWiki cacheado y aplica el perfil por categoría (Ratón en Novelas, Giroscopio en Switch, DualSense en PC).',
+      help: 'Pulsa ‹ › para elegir entre Automático, Nativo directo, Inmersivo (Xbox 360 + Nexus), PlayStation / DSX o Ratón / Lectura. Tus combos de Visor siguen activos en todos.',
     },
   ];
-  if (info.mode === 'native') {
+
+  if (eff !== 'native' && eff !== 'reading') {
+    const hOn = info.haptics ?? info.effectiveHaptics;
+    rows.push({
+      id: 'haptics',
+      l: 'Vibración háptica (Audio Haptics)',
+      s: 'Convierte el sonido del juego en vibración HD en las empuñaduras (USB y Bluetooth)',
+      v: optToggleLabel(info.haptics, info.effectiveHaptics),
+      kind: 'cycle',
+      help: 'Activa o desactiva Audio Haptics para este juego. Si se desconecta o cambia la salida de audio (monitor ↔ tele), Nexus se reengancha automáticamente.',
+    });
+    if (hOn) {
+      rows.push({
+        id: 'haptics_gain',
+        l: 'Intensidad háptica',
+        s: 'Fuerza de la respuesta háptica derivada del audio',
+        v: info.hapticsGain == null ? `Automático (${info.effectiveHapticsGain} %)` : `${info.hapticsGain} %`,
+        kind: 'cycle',
+        help: 'Ajusta la ganancia de Audio Haptics para este juego (25 % a 200 %). En Automático usa 40 % en Switch y 58 % en PC.',
+      });
+      const devLabel = info.audioDeviceId
+        ? (padGame.audioDevices.find((d) => d.id === info.audioDeviceId)?.name || info.audioDeviceName || 'Dispositivo elegido')
+        : 'Seguir dispositivo activo';
+      rows.push({
+        id: 'audio_device',
+        l: 'Fuente de audio para háptica',
+        s: info.audioDeviceId
+          ? 'Dispositivo preferido con respaldo automático si se desconecta'
+          : 'Sigue automáticamente la salida activa de Windows (tele, auriculares, altavoces)',
+        v: devLabel,
+        kind: 'cycle',
+        help: 'Elige qué salida de audio escucha Audio Haptics. Si el dispositivo elegido se desconecta o cambia en mitad de la partida, pasa al dispositivo activo y vuelve solo al reconectarse.',
+      });
+    }
+    rows.push(
+      {
+        id: 'triggers',
+        l: 'Gatillos adaptativos (L2 / R2)',
+        s: 'Resistencia y efectos dinámicos de Trigger Lab en los gatillos',
+        v: optToggleLabel(info.triggers, info.effectiveTriggers),
+        kind: 'cycle',
+        help: 'Activa o desactiva la resistencia física en L2/R2 de Trigger Lab para este juego. En Switch viene desactivado en Automático para no interferir con gatillos digitales.',
+      },
+      {
+        id: 'gyro_dsu',
+        l: 'Giroscopio DSU (emuladores)',
+        s: 'Servidor UDP 26760 para apuntado por movimiento en Switch / Cemu',
+        v: optToggleLabel(info.gyroDsu, info.effectiveGyroDsu),
+        kind: 'cycle',
+        help: 'Enciende el servidor DSU de giroscopio al lanzar el juego. Necesario en emuladores como Eden/Ryujinx/Cemu para usar el giroscopio del DualSense.',
+      },
+    );
+  }
+
+  if (info.mode === 'native' || eff === 'native') {
     rows.push({
       id: 'bt_policy',
       l: 'En Bluetooth (modo nativo)',
@@ -1227,6 +1313,29 @@ export function padGameRows(): PadGameRow[] {
       help: 'Define qué hacer si juegas este título en Modo nativo directo usando el DualSense por Bluetooth.',
     });
   }
+
+  rows.push({
+    id: 'test_haptics',
+    l: 'Probar vibración háptica (3 s)',
+    s: info.dualSenseConnected
+      ? `Envía un pulso háptico de prueba al ${info.dualSenseModel || 'DualSense'} (${info.connectionType})`
+      : 'Conecta un DualSense (USB o Bluetooth) para probar la háptica',
+    v: 'Probar',
+    kind: 'action',
+    help: 'Lanza una prueba directa de 3 segundos en las empuñaduras sin abrir el juego. Útil para comprobar al momento que Bluetooth/USB y el audio responden.',
+  });
+
+  rows.push({
+    id: 'detect_ds',
+    l: 'Detector DualSense (3 capas)',
+    s: padGame.detect?.report?.summary || 'Analiza DLLs locales (Día 1) y PCGamingWiki para elegir Nativo o Inmersivo',
+    v: padGame.detect
+      ? (padGame.detect.plan.readingMouseMode ? 'Ratón/Lectura' : padGame.detect.report.nativeSupported ? 'Nativo PS5' : 'Inmersivo')
+      : 'Analizar',
+    kind: 'chev',
+    help: 'Escanea binarios locales (libScePad/SDL/DSX), consulta PCGamingWiki cacheado y aplica el perfil por categoría (Ratón en Novelas, Giroscopio en Switch, DualSense en PC).',
+  });
+
   if (nx.drivers && !nx.drivers.hidHideInstalled && !info.hidHideInstalled) {
     rows.push({
       id: 'open_wizard',
@@ -1246,18 +1355,30 @@ export async function cycleGamePadMode(t: Title | undefined, dir: -1 | 1) {
   const cur = padGame.info?.gameId === t.gameId ? padGame.info : mockGamePadInfo(t.gameId);
   const idx = Math.max(0, PAD_MODE_ORDER.indexOf(cur.mode));
   const nextMode = PAD_MODE_ORDER[(idx + dir + PAD_MODE_ORDER.length) % PAD_MODE_ORDER.length];
-  await saveGamePad(t.gameId, nextMode, cur.btPolicy);
+  await saveGamePad(t.gameId, nextMode, { btPolicy: cur.btPolicy });
 }
 
-export async function saveGamePad(gameId: string, mode: PadMode, btPolicy: NativeBtPolicy) {
+export async function saveGamePad(gameId: string, mode: PadMode, patch: NativeBtPolicy | NexusGamePadPatch) {
+  const opts: NexusGamePadPatch = typeof patch === 'string' ? { btPolicy: patch } : patch;
   const cur = padGame.info?.gameId === gameId ? padGame.info : mockGamePadInfo(gameId);
   const effectiveMode = mode === 'auto' ? cur.defaultMode : mode;
-  padGame.info = { ...cur, mode, effectiveMode, btPolicy };
+  padGame.info = {
+    ...cur,
+    mode,
+    effectiveMode,
+    btPolicy: opts.btPolicy ?? cur.btPolicy,
+    haptics: opts.haptics ? (opts.haptics === 'auto' ? null : opts.haptics === 'on') : cur.haptics,
+    hapticsGain: opts.hapticsGain !== undefined ? (opts.hapticsGain <= 0 ? null : opts.hapticsGain) : cur.hapticsGain,
+    triggers: opts.triggers ? (opts.triggers === 'auto' ? null : opts.triggers === 'on') : cur.triggers,
+    gyroDsu: opts.gyroDsu ? (opts.gyroDsu === 'auto' ? null : opts.gyroDsu === 'on') : cur.gyroDsu,
+    audioDeviceId: opts.audioDeviceId !== undefined ? (opts.audioDeviceId || null) : cur.audioDeviceId,
+    audioDeviceName: opts.audioDeviceId !== undefined ? (opts.audioDeviceName || null) : cur.audioDeviceName,
+  };
   padGame.tick++;
   blip(640);
   if (!isTauriRuntime()) return;
   try {
-    padGame.info = await nexusSetGamePad(gameId, mode, btPolicy);
+    padGame.info = await nexusSetGamePad(gameId, mode, opts);
     padGame.tick++;
   } catch (e) {
     toastErr('No se pudo guardar el modo de mando', e);
@@ -1269,6 +1390,46 @@ export async function padGameAct(t: Title | undefined, id: PadGameRowId, dir: nu
   const cur = padGame.info?.gameId === t.gameId ? padGame.info : mockGamePadInfo(t.gameId);
   if (id === 'mode') {
     await cycleGamePadMode(t, dir < 0 ? -1 : 1);
+    return;
+  }
+  if (id === 'haptics') {
+    await saveGamePad(t.gameId, cur.mode, { haptics: cycleOptToggle(cur.haptics, dir) });
+    return;
+  }
+  if (id === 'haptics_gain') {
+    const curG = cur.hapticsGain ?? 0;
+    const idx = Math.max(0, HAPTICS_GAINS.indexOf(curG as (typeof HAPTICS_GAINS)[number]));
+    const nextG = HAPTICS_GAINS[(idx + (dir < 0 ? -1 : 1) + HAPTICS_GAINS.length) % HAPTICS_GAINS.length];
+    await saveGamePad(t.gameId, cur.mode, { hapticsGain: nextG });
+    return;
+  }
+  if (id === 'audio_device') {
+    const devs = padGame.audioDevices.filter((d) => !d.isControllerAudio);
+    const options: Array<{ id: string; name: string }> = [
+      { id: '', name: 'Seguir dispositivo activo' },
+      ...devs.map((d) => ({ id: d.id, name: d.name })),
+    ];
+    const idx = Math.max(0, options.findIndex((o) => o.id === (cur.audioDeviceId ?? '')));
+    const next = options[(idx + (dir < 0 ? -1 : 1) + options.length) % options.length];
+    await saveGamePad(t.gameId, cur.mode, { audioDeviceId: next.id, audioDeviceName: next.name });
+    return;
+  }
+  if (id === 'triggers') {
+    await saveGamePad(t.gameId, cur.mode, { triggers: cycleOptToggle(cur.triggers, dir) });
+    return;
+  }
+  if (id === 'gyro_dsu') {
+    await saveGamePad(t.gameId, cur.mode, { gyroDsu: cycleOptToggle(cur.gyroDsu, dir) });
+    return;
+  }
+  if (id === 'test_haptics') {
+    if (!isTauriRuntime()) return;
+    try {
+      const ok = await nexusHapticsTest(0, 3000);
+      toast(ok ? 'Prueba háptica enviada (3 s)' : 'No se pudo enviar la prueba háptica: comprueba que el DualSense está conectado', 2800);
+    } catch (e) {
+      toastErr('No se pudo probar la vibración háptica', e);
+    }
     return;
   }
   if (id === 'detect_ds') {

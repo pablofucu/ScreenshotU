@@ -1739,6 +1739,7 @@ pub fn run() {
             nexus::nexus_setup_restart_windows,
             nexus::nexus_native_status,
             nexus::nexus_game_pad_info,
+            nexus::nexus_audio_devices,
             nexus::nexus_set_game_pad,
             nexus::nexus_set_pad_prefs,
             nexus::nexus_profile_editor_get,

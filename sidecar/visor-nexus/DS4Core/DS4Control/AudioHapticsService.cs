@@ -579,7 +579,8 @@ namespace DS4Windows
                         try { candidates.Add(new(endpoint.ID, DualSenseAudioPassthrough.IsControllerAudioEndpoint(endpoint))); }
                         catch { /* A device may disappear during enumeration. */ }
                     }
-                    string id = systemAudioSelection.Select(defaultId, candidates);
+                    string preferredId = Volatile.Read(ref settings)?.PreferredAudioEndpointId;
+                    string id = systemAudioSelection.Select(defaultId, candidates, preferredId);
                     if (id != null) selected = devices.FirstOrDefault(d => d.ID == id);
                     return selected;
                 }
@@ -709,9 +710,12 @@ namespace DS4Windows
                 long now = Stopwatch.GetTimestamp();
                 if (now < nextSystemAudioCheckTimestamp) return;
                 nextSystemAudioCheckTimestamp = now + Stopwatch.Frequency;
+                bool currentInvalid = false;
+                try { currentInvalid = captureEndpoint.State != DeviceState.Active; }
+                catch { currentInvalid = true; }
                 using var enumerator = new MMDeviceEnumerator();
                 using var endpoint = ResolveSystemAudioEndpoint(enumerator);
-                if (endpoint != null && !string.Equals(endpoint.ID, captureEndpoint.ID, StringComparison.Ordinal))
+                if (currentInvalid || (endpoint != null && !string.Equals(endpoint.ID, captureEndpoint.ID, StringComparison.Ordinal)))
                 {
                     RetireFailedCaptures();
                     Volatile.Write(ref nextCaptureRetryTimestamp, 0);
@@ -910,8 +914,12 @@ namespace DS4Windows
                     AudioHapticsSourceKind.ControllerAudio &&
                     (outputType != nextOutputType ||
                         controllerAudioUsbipPort != nextUsbipPort);
+                bool systemEndpointChanged = nextSettings.Source ==
+                    AudioHapticsSourceKind.SystemAudio &&
+                    !string.Equals(previousSettings.PreferredAudioEndpointId,
+                        nextSettings.PreferredAudioEndpointId, StringComparison.Ordinal);
                 bool restartCapture = sourceChanged || processChanged ||
-                    controllerEndpointChanged;
+                    controllerEndpointChanged || systemEndpointChanged;
                 bool restartUsbOutput = dualSense != null && device.ConnectionType !=
                     ConnectionType.BT &&
                     !string.Equals(requestedPhysicalEndpointId,

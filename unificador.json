@@ -11728,6 +11728,172 @@
           ]
         }
       ]
+    },
+    {
+      "key": "ODJ",
+      "name": "Opciones de juego y háptica a prueba de fallos",
+      "goal": "Submenús configurables de Frame Generation y Mando con explicaciones claras, y Audio Haptics a prueba de cambios o desconexiones de audio y mando",
+      "icon": "🎮",
+      "color": 0,
+      "created": "2026-12-17T16:37:33+01:00",
+      "by": "ia",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Submenús de juego",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ODJ-1",
+              "title": "Preferencias por juego de háptica, audio y mando en visor-core y nexus",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T16:37:40+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T16:40:25+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Ampliado PadPref y EffectivePadPlan con háptica, ganancia, gatillos, giroscopio DSU y dispositivo de audio por juego; corregido before_game_launch en nexus.rs para enviar overrides en todos los modos no nativos y 411 tests en verde en visor-core"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-17T16:40:25+01:00",
+              "result": "Ampliado PadPref y EffectivePadPlan con háptica, ganancia, gatillos, giroscopio DSU y dispositivo de audio por juego; corregido before_game_launch en nexus.rs para enviar overrides en todos los modos no nativos y 411 tests en verde en visor-core"
+            },
+            {
+              "id": "ODJ-2",
+              "title": "Submenú de mando configurable y panel explicativo en Opciones del juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T16:40:26+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T16:42:25+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Ampliado el submenú de mando con háptica, ganancia, fuente de audio, gatillos, giroscopio DSU y prueba directa, más panel explicativo lateral en GameSettings; npm run check limpio"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-17T16:42:25+01:00",
+              "result": "Ampliado el submenú de mando con háptica, ganancia, fuente de audio, gatillos, giroscopio DSU y prueba directa, más panel explicativo lateral en GameSettings; npm run check limpio"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-17T16:42:25+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Audio háptico a prueba de fallos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ODJ-3",
+              "title": "Recuperación automática de endpoint de audio y reconexión de mando en Nexus",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T16:42:25+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T16:43:20+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadida recuperación automática de endpoint de audio (con dispositivo preferido y fallback), re-aplicación de sesión activa al reconectar mando y logs de error en PreviewNexusAudio"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-17T16:43:20+01:00",
+              "result": "Añadida recuperación automática de endpoint de audio (con dispositivo preferido y fallback), re-aplicación de sesión activa al reconectar mando y logs de error en PreviewNexusAudio"
+            },
+            {
+              "id": "ODJ-4",
+              "title": "Selector de fuente de audio desde Visor y puente IPC",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T16:43:21+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T16:43:30+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadido comando IPC audio.devices en VisorNexusEngine y comando Tauri nexus_audio_devices en nexus.rs/lib.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-17T16:43:30+01:00",
+              "result": "Añadido comando IPC audio.devices en VisorNexusEngine y comando Tauri nexus_audio_devices en nexus.rs/lib.rs"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-17T16:43:30+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Pruebas y verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ODJ-5",
+              "title": "Comprobar visor-core, compilación de VisorNexusEngine y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T16:43:30+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T16:44:06+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Verificados cargo test -p visor-core (411 passed, 0 failed), cargo check limpio, dotnet build -c Release de VisorNexusEngine (0 errores) y npm run check (0 errores, 0 avisos)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-17T16:44:06+01:00",
+              "result": "Verificados cargo test -p visor-core (411 passed, 0 failed), cargo check limpio, dotnet build -c Release de VisorNexusEngine (0 errores) y npm run check (0 errores, 0 avisos)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-17T16:44:06+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -13248,7 +13414,29 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🎮 Opciones de juego y háptica a prueba de fallos: Submenús de juego",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-17T16:42:25+01:00",
+      "ref": "ODJ/Submenús de juego"
+    },
+    {
+      "text": "🎮 Opciones de juego y háptica a prueba de fallos: Audio háptico a prueba de fallos",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-17T16:43:30+01:00",
+      "ref": "ODJ/Audio háptico a prueba de fallos"
+    },
+    {
+      "text": "🎮 Opciones de juego y háptica a prueba de fallos: Pruebas y verificación",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-17T16:44:06+01:00",
+      "ref": "ODJ/Pruebas y verificación"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

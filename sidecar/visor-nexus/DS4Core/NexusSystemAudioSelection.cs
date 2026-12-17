@@ -13,11 +13,16 @@ internal sealed class NexusSystemAudioSelection
     private readonly object gate = new();
     private string previousExternalId;
 
-    internal string Select(string defaultId, IReadOnlyList<Endpoint> active)
+    internal string Select(string defaultId, IReadOnlyList<Endpoint> active, string preferredEndpointId = null)
     {
         lock (gate)
         {
             var external = active.Where(e => !e.IsController).ToArray();
+            if (!string.IsNullOrWhiteSpace(preferredEndpointId))
+            {
+                var explicitMatch = external.FirstOrDefault(e => string.Equals(e.Id, preferredEndpointId, StringComparison.Ordinal));
+                if (explicitMatch.Id != null) return previousExternalId = explicitMatch.Id;
+            }
             var preferred = external.FirstOrDefault(e => string.Equals(e.Id, defaultId, StringComparison.Ordinal));
             if (preferred.Id != null) return previousExternalId = preferred.Id;
             preferred = external.FirstOrDefault(e => string.Equals(e.Id, previousExternalId, StringComparison.Ordinal));

@@ -368,6 +368,8 @@
   function padRowIcon(id: PadGameRowId): string {
     if (id === 'bt_policy') return ICON.link;
     if (id === 'open_wizard') return ic(SET_ICON.shield);
+    if (id === 'haptics' || id === 'haptics_gain' || id === 'test_haptics') return ICON.sliders;
+    if (id === 'audio_device') return ic(SET_ICON.sound ?? SET_ICON.shield);
     return ICON.pad;
   }
 
@@ -380,17 +382,19 @@
     return ICON.fg;
   }
 
-  // Desplazamiento vertical suave dentro de la subvista Frame Generation (filas de 64 px).
-  const FG_ROW_H = 64;
+  // Desplazamiento vertical suave dentro de las subvistas desplazables (filas de 64 px).
+  const SUB_ROW_H = 64;
+  const isSubScroll = $derived(isFgList || g.list === 'padmode');
+  const subRowsLen = $derived(isFgList ? fgRows.length : g.list === 'padmode' ? padRows.length : 0);
   let fgViewport = $state<HTMLDivElement | null>(null);
   let fgViewH = $state(256);
   let fgOff = $state(0);
-  const fgTotalH = $derived(fgRows.length * FG_ROW_H);
+  const fgTotalH = $derived(subRowsLen * SUB_ROW_H);
   const fgMaxOff = $derived(Math.max(0, fgTotalH - fgViewH));
 
   $effect(() => {
     const el = fgViewport;
-    if (!el || !isFgList) return;
+    if (!el || !isSubScroll) return;
     const measure = () => { fgViewH = Math.max(128, el.clientHeight); };
     measure();
     const ro = new ResizeObserver(measure);
@@ -399,9 +403,9 @@
   });
 
   $effect(() => {
-    if (!isFgList) { fgOff = 0; return; }
+    if (!isSubScroll) { fgOff = 0; return; }
     const i = g.lrow;
-    const top = i * FG_ROW_H;
+    const top = i * SUB_ROW_H;
     const bot = top + 58 + 8;
     let cur = untrack(() => fgOff);
     if (top < cur) cur = top;
@@ -415,6 +419,53 @@
     e.preventDefault();
     fgOff = Math.max(0, Math.min(fgMaxOff, Math.round(fgOff + e.deltaY * 0.6)));
   }
+
+  const fgSummaryPills = $derived.by(() => {
+    const ov = fgGame.overview;
+    if (!ov) return [] as Array<{ l: string; v: string; tone?: string }>;
+    const p = ov.pref;
+    const pills: Array<{ l: string; v: string }> = [
+      { l: 'Motor', v: ov.plan.backend === 'optiScaler' ? 'OptiScaler' : ov.plan.backend === 'losslessScaling' ? 'Lossless Scaling' : 'Apagado' },
+    ];
+    if (ov.plan.backend === 'losslessScaling') {
+      pills.push(
+        { l: 'Flow Scale', v: `${ov.plan.flowScale} %` },
+        { l: 'Calidad', v: ov.plan.performanceMode ? 'Performance' : 'Balanced' },
+        { l: 'Captura', v: ov.plan.captureApi.toUpperCase() },
+        { l: 'Cap', v: ov.plan.fpsCapBase ? `${ov.plan.fpsCapBase} FPS` : 'Sin límite' },
+      );
+    } else if (ov.plan.backend === 'optiScaler') {
+      pills.push(
+        { l: 'DLL', v: ov.plan.dllName },
+        { l: 'HUDfix', v: ov.plan.hudfix ? 'Sí' : 'No' },
+        { l: 'Cap', v: ov.plan.framerateLimitFinal ? `${ov.plan.framerateLimitFinal} FPS` : 'Sin límite' },
+      );
+    }
+    if (p.engine !== 'off' && ov.hw?.targetMonitor) {
+      const m = ov.hw.targetMonitor;
+      pills.push({ l: 'Pantalla', v: `${m.width}×${m.height} · ${m.refreshHz} Hz` });
+    }
+    return pills;
+  });
+
+  const padSummaryPills = $derived.by(() => {
+    const info = padGame.info;
+    if (!info) return [] as Array<{ l: string; v: string }>;
+    const pills: Array<{ l: string; v: string }> = [
+      { l: 'Salida', v: info.effectiveMode === 'native' ? 'DualSense nativo' : info.effectiveMode === 'playstation' ? 'DualSense virtual' : info.effectiveMode === 'reading' ? 'Ratón / Lectura' : 'Xbox 360 + Nexus' },
+    ];
+    if (info.effectiveMode !== 'native' && info.effectiveMode !== 'reading') {
+      pills.push(
+        { l: 'Háptica', v: info.effectiveHaptics ? `${info.effectiveHapticsGain} %` : 'Apagada' },
+        { l: 'Gatillos', v: info.effectiveTriggers ? 'Activos' : 'Apagados' },
+        { l: 'Giro DSU', v: info.effectiveGyroDsu ? 'Activo (26760)' : 'Apagado' },
+      );
+    }
+    if (info.dualSenseConnected) {
+      pills.push({ l: 'Conexión', v: info.connectionType === 'BT' ? 'Bluetooth' : 'USB' });
+    }
+    return pills;
+  });
 
   const focusedFgRow = $derived(isFgList ? fgRows[g.lrow] : null);
   const focusedPadRow = $derived(g.list === 'padmode' ? padRows[g.lrow] : null);
@@ -432,8 +483,10 @@
           : [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']])
       : g.list === 'padmode'
         ? (focusedPadRow?.kind === 'cycle'
-            ? [['←→', 'Cambiar modo'], ['A', 'Siguiente', 'a'], ['B', 'Volver', 'b']]
-            : [['A', 'Abrir', 'a'], ['B', 'Volver', 'b']])
+            ? [['←→', 'Cambiar'], ['A', 'Siguiente', 'a'], ['B', 'Volver', 'b']]
+            : focusedPadRow?.kind === 'action'
+              ? [['A', 'Ejecutar', 'a'], ['B', 'Volver', 'b']]
+              : [['A', 'Abrir', 'a'], ['B', 'Volver', 'b']])
         : g.list
           ? [['A', 'Elegir', 'a'], ['B', 'Volver', 'b']]
           : focusedItem === 'magpie' || focusedItem === 'framegen' || focusedItem === 'padmode'
@@ -450,8 +503,8 @@
   }
 </script>
 
-<div class="scrim gs-scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeOverlay(); }}>
-  <div class="glass gs-sheet">
+<div class="scrim gs-scrim" class:subopen={isSubScroll} role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeOverlay(); }}>
+  <div class="glass gs-sheet" class:subopen={isSubScroll}>
     <div class="gs-blur" aria-hidden="true"></div>
     <div class="face">
       <div class="gs-head">
@@ -499,7 +552,7 @@
         <div class="gs-rows gs-fg-view" bind:this={fgViewport} onwheel={fgWheel}>
           <div class="gs-fg-track" style="transform:translateY({-fgOff}px)">
             {#if fgRows.length}
-              <span class="gs-rslide" class:danger={focusedDanger} style="transform:translateY({g.lrow * FG_ROW_H}px)" aria-hidden="true"></span>
+              <span class="gs-rslide" class:danger={focusedDanger} style="transform:translateY({g.lrow * SUB_ROW_H}px)" aria-hidden="true"></span>
             {/if}
             <div class="gs-rlist">
               {#each fgRows as it, i (it.id)}
@@ -573,35 +626,41 @@
             {/each}
           </div>
         </div>
-        <div class="gs-rows">
-          {#if padRows.length}
-            <span class="gs-rslide" style="transform:translateY({g.lrow * 64}px)" aria-hidden="true"></span>
-          {/if}
-          <div class="gs-rlist">
-            {#each padRows as it, i (it.id)}
-              <button type="button" class="gs-row glass-in" class:f={g.lrow === i} class:warn={!!it.warn}
-                onmousemove={(e) => hoverList(e, i)} onclick={() => { g.lrow = i; gameSetListAct(i, 0); }}>
-                <span class="gs-ico">{@html padRowIcon(it.id)}</span>
-                <span class="gs-txt">
-                  <span class="gs-lbl">{it.l}</span>
-                  {#if it.s}<span class="gs-sub">{it.s}</span>{/if}
-                </span>
-                {#if it.kind === 'cycle'}
-                  <span class="gs-val">
-                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, -1); }}>‹</span>
-                    <span>{it.v}</span>
-                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                    <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, 1); }}>›</span>
+        <div class="gs-rows gs-fg-view" bind:this={fgViewport} onwheel={fgWheel}>
+          <div class="gs-fg-track" style="transform:translateY({-fgOff}px)">
+            {#if padRows.length}
+              <span class="gs-rslide" style="transform:translateY({g.lrow * SUB_ROW_H}px)" aria-hidden="true"></span>
+            {/if}
+            <div class="gs-rlist">
+              {#each padRows as it, i (it.id)}
+                <button type="button" class="gs-row glass-in" class:f={g.lrow === i} class:warn={!!it.warn}
+                  onmousemove={(e) => hoverList(e, i)} onclick={() => { g.lrow = i; gameSetListAct(i, 0); }}>
+                  <span class="gs-ico">{@html padRowIcon(it.id)}</span>
+                  <span class="gs-txt">
+                    <span class="gs-lbl">{it.l}</span>
+                    {#if it.s}<span class="gs-sub">{it.s}</span>{/if}
                   </span>
-                {:else}
-                  <span class="gs-val">
-                    <span>{it.v}</span>
-                    <span class="gs-chev">{@html ICON.chevR}</span>
-                  </span>
-                {/if}
-              </button>
-            {/each}
+                  {#if it.kind === 'cycle'}
+                    <span class="gs-val">
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                      <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, -1); }}>‹</span>
+                      <span>{it.v}</span>
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                      <span class="gs-arr" onclick={(e) => { e.stopPropagation(); g.lrow = i; gameSetListAct(i, 1); }}>›</span>
+                    </span>
+                  {:else if it.kind === 'action'}
+                    <span class="gs-val">
+                      <span class="gs-pill">{it.v}</span>
+                    </span>
+                  {:else}
+                    <span class="gs-val">
+                      <span>{it.v}</span>
+                      <span class="gs-chev">{@html ICON.chevR}</span>
+                    </span>
+                  {/if}
+                </button>
+              {/each}
+            </div>
           </div>
         </div>
       {:else if g.list}
@@ -687,12 +746,55 @@
         </div>
       {/if}
 
-      <div class="gs-ctx glass-in">
+      <div class="gs-ctx glass-in" class:subhide={isSubScroll}>
         <b>{isFgList ? (focusedFgRow ? `${listTitle} · ${focusedFgRow.l}` : listTitle) : g.list === 'padmode' ? (focusedPadRow ? `Mando · ${focusedPadRow.l}` : listTitle) : g.list ? listTitle : (focusedInfo ? `${tabName} · ${focusedInfo.l.replace('…', '')}` : tabName)}</b>
         <p>{isFgList ? (focusedFgRow?.help ?? 'Configura OptiScaler o Lossless Scaling para este juego.') : g.list === 'padmode' ? (focusedPadRow?.help ?? 'Elige cómo recibe el juego tu DualSense y cómo convive con Visor.') : g.list ? (g.list === 'magpie' ? 'Pulsa A para aplicar el modo o B para volver sin cambios.' : 'El juego y sus capturas pasarán a la categoría elegida.') : (focusedInfo?.help ?? TAB_HELP[g.tab])}</p>
       </div>
     </div>
   </div>
+  {#if isSubScroll}
+    <aside class="glass gs-inspector">
+      <div class="gs-blur" aria-hidden="true"></div>
+      <div class="face gs-ins-face">
+        <div class="gs-ins-head">
+          <span class="gs-kicker">{isFgList ? listTitle : 'Mando y háptica'}</span>
+          <h3>{isFgList ? (focusedFgRow?.l ?? listTitle) : (focusedPadRow?.l ?? 'Mando')}</h3>
+          {#if isFgList ? focusedFgRow?.v : focusedPadRow?.v}
+            <span class="gs-ins-val">{isFgList ? focusedFgRow?.v : focusedPadRow?.v}</span>
+          {/if}
+        </div>
+        <p class="gs-ins-help">
+          {isFgList
+            ? (focusedFgRow?.help ?? 'Configura OptiScaler o Lossless Scaling para este juego.')
+            : (focusedPadRow?.help ?? 'Configura el modo de mando, Audio Haptics, gatillos y giroscopio para este juego.')}
+        </p>
+        {#if (isFgList ? fgSummaryPills : padSummaryPills).length}
+          <div class="gs-ins-sec">
+            <span class="gs-ins-lbl">Configuración efectiva al lanzar</span>
+            <div class="gs-ins-grid">
+              {#each (isFgList ? fgSummaryPills : padSummaryPills) as pill (pill.l)}
+                <div class="gs-ins-stat glass-in">
+                  <span>{pill.l}</span>
+                  <b>{pill.v}</b>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        {#if isFgList && fgGame.overview?.plan.backend === 'losslessScaling' && fgGame.overview.plan.performanceMode && fgGame.overview.hw.targetMonitor.height >= 2160}
+          <div class="gs-ins-tip">
+            <b>Consejo 4K / TV:</b>
+            <span>En 4K con GPU de 8 GB se activa <em>Performance</em> y Flow Scale al 50 %. Si ves artefactos alrededor de textos o cámara, prueba a apagar <b>Performance Mode</b> y subir <b>Flow Scale</b> al 65–75 % en <em>Avanzado · Lossless Scaling</em>.</span>
+          </div>
+        {:else if !isFgList && padGame.info?.effectiveMode !== 'native' && padGame.info?.effectiveMode !== 'reading'}
+          <div class="gs-ins-tip">
+            <b>Audio háptico a prueba de fallos:</b>
+            <span>Si cambias entre monitor y tele o desconectas auriculares en mitad de la partida, Nexus reengancha la captura de audio automáticamente al dispositivo activo.</span>
+          </div>
+        {/if}
+      </div>
+    </aside>
+  {/if}
   <Hints list={hintsList} />
 </div>
 
@@ -1299,4 +1401,123 @@
   .gs-row.warn {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent);
   }
+  /* Al entrar en un submenú configurable, la hoja pasa a la izquierda y el panel explicativo a la derecha */
+  .gs-scrim.subopen {
+    background: color-mix(in srgb, var(--scrim) 82%, transparent);
+  }
+  .gs-sheet.subopen {
+    left: var(--gut);
+    right: auto;
+    width: 604px;
+  }
+  .gs-ctx.subhide {
+    display: none;
+  }
+  .gs-inspector {
+    position: absolute;
+    left: calc(var(--gut) + 604px + 18px);
+    right: var(--gut);
+    top: var(--gut);
+    height: calc(var(--content-end) - var(--gut));
+    --r: var(--r-l);
+    --bw: var(--s-3);
+    cursor: default;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 1.5px 0 var(--hl), inset 0 0 0 1px var(--hl-ring), inset 0 -10px 14px -8px var(--hl-bot), inset 0 -1.5px 0 var(--line), var(--sh-3);
+    animation: gsSheetIn var(--d-3) var(--e-soft);
+  }
+  .gs-ins-face {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-4);
+    padding: var(--s-5);
+    overflow-y: auto;
+  }
+  .gs-ins-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s-1);
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--line-2);
+  }
+  .gs-ins-head h3 {
+    margin: 0;
+    font: 800 var(--t-l)/1.2 var(--round);
+    color: var(--ink);
+  }
+  .gs-ins-val {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: var(--r-pill);
+    font: 800 var(--t-xs)/1.2 var(--round);
+    background: var(--gf);
+    color: var(--on);
+    margin-top: var(--s-1);
+  }
+  .gs-ins-help {
+    margin: 0;
+    font: 600 var(--t-m)/1.55 var(--round);
+    color: var(--ink-2);
+  }
+  .gs-ins-sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+  }
+  .gs-ins-lbl {
+    font: 800 var(--t-xs)/1.1 var(--round);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
+  }
+  .gs-ins-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-2);
+  }
+  .gs-ins-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--s-2) var(--s-3);
+    border-radius: var(--r-s);
+  }
+  .gs-ins-stat span {
+    font: 600 var(--t-xs)/1.2 var(--round);
+    color: var(--ink-3);
+  }
+  .gs-ins-stat b {
+    font: 800 var(--t-s)/1.25 var(--round);
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gs-ins-tip {
+    margin-top: auto;
+    padding: var(--s-3) var(--s-4);
+    border-radius: var(--r-m);
+    background: color-mix(in srgb, var(--v1) 12%, var(--glass-chip));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 30%, transparent);
+    font: 600 var(--t-s)/1.45 var(--round);
+    color: var(--ink-2);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .gs-ins-tip b {
+    color: var(--ink);
+    font-weight: 800;
+  }
+  @media (max-width: 1120px) {
+    .gs-inspector { display: none; }
+    .gs-sheet.subopen { left: auto; right: var(--gut); width: 600px; }
+    .gs-ctx.subhide { display: block; }
+  }
+  :global(.tablet) .gs-inspector { display: none; }
+  :global(.tablet) .gs-sheet.subopen { left: auto; right: var(--gut); width: 600px; }
+  :global(.tablet) .gs-ctx.subhide { display: block; }
 </style>

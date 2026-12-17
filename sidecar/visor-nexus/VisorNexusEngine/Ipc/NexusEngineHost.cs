@@ -40,6 +40,7 @@ namespace VisorNexusEngine.Ipc
         private int _pollBusy;
         private string _lastHidFingerprint = "";
         private int _hotplugGraceTicks;
+        private int _idleHotplugTicks;
         private string _lastControllersJson = "";
         private readonly bool[] _slotSeen = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
         private readonly bool[] _slotWasCharging = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
@@ -66,6 +67,11 @@ namespace VisorNexusEngine.Ipc
             public Dictionary<int, bool> PreviousHapticsEnabled { get; set; } = new();
             public bool StartedDsxServer { get; set; }
             public bool StartedDsuServer { get; set; }
+            public string TargetProfileName { get; set; } = "";
+            public bool? SessionAudioHapticsEnabled { get; set; }
+            public int? SessionAudioHapticsGain { get; set; }
+            public bool? SessionTriggersEnabled { get; set; }
+            public string SessionAudioEndpointId { get; set; } = "";
             public long TimestampMs { get; set; }
         }
 
@@ -216,12 +222,21 @@ namespace VisorNexusEngine.Ipc
                 };
                 _service.HotplugController += (_, _, _) =>
                 {
+                    _hotplugGraceTicks = 0;
+                    _idleHotplugTicks = 0;
+                    ReapplyActiveSessionOnHotplug();
                     _lightbar?.RefreshNow(initialDelay: true);
                     EmitControllersSnapshot(force: true);
                     EmitIfSubscribed("status", GetStatus());
                 };
                 _service.RemovedController += (_, _, _) =>
                 {
+                    // Tras apagarse/desconectarse (p.ej. bateria agotada o cambio BT->USB),
+                    // forzamos varios reintentos de hotplug y limpiamos la huella HID para
+                    // detectar el mando en cuanto vuelva por USB o Bluetooth.
+                    _lastHidFingerprint = "";
+                    _idleHotplugTicks = 0;
+                    if (_hotplugGraceTicks < 5) _hotplugGraceTicks = 5;
                     EmitControllersSnapshot(force: true);
                     EmitIfSubscribed("status", GetStatus());
                 };
@@ -233,12 +248,49 @@ namespace VisorNexusEngine.Ipc
                     if (Interlocked.CompareExchange(ref _pollBusy, 1, 0) != 0) return;
                     try
                     {
+                        int activeCount = ListControllers().Count;
                         string hidFp = GetHidInterfaceFingerprint();
                         bool hidChanged = !string.Equals(hidFp, _lastHidFingerprint, StringComparison.Ordinal);
-                        bool graceRetry = _hotplugGraceTicks > 0 && ListControllers().Count == 0;
-                        if (_hotplugGraceTicks > 0) _hotplugGraceTicks--;
+                        if (hidChanged && _hotplugGraceTicks < 4)
+                        {
+                            // Un cambio HID (p.ej. enchufar USB a cargar mientras el viejo BT se apaga
+                            // o Windows termina de enumerar el endpoint) merece varios reintentos seguidos.
+                            _hotplugGraceTicks = 4;
+                        }
 
-                        if ((hidChanged || graceRetry) && Monitor.TryEnter(_lifecycleLock))
+                        bool graceRetry = false;
+                        bool idleBtPoll = false;
+                        if (activeCount == 0)
+                        {
+                            if (_hotplugGraceTicks > 0)
+                            {
+                                graceRetry = true;
+                                _hotplugGraceTicks--;
+                            }
+                            else
+                            {
+                                // Windows mantiene a menudo la interfaz HID Bluetooth presente tras
+                                // apagarse el mando, por lo que el fingerprint no cambia al reconectar.
+                                // Sondeo de respaldo cada 6 s mientras no haya ningun mando conectado.
+                                _idleHotplugTicks++;
+                                if (_idleHotplugTicks >= 3)
+                                {
+                                    _idleHotplugTicks = 0;
+                                    idleBtPoll = true;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            _idleHotplugTicks = 0;
+                            if (_hotplugGraceTicks > 0)
+                            {
+                                graceRetry = true;
+                                _hotplugGraceTicks--;
+                            }
+                        }
+
+                        if ((hidChanged || graceRetry || idleBtPoll) && Monitor.TryEnter(_lifecycleLock))
                         {
                             try
                             {
@@ -1824,7 +1876,93 @@ namespace VisorNexusEngine.Ipc
             }
         }
 
-        private void ApplySessionFeedbackOverride(int slot, DS4Device dev, bool? triggersEnabled, bool? hapticsEnabled)
+        private void ReapplyActiveSessionOnHotplug()
+        {
+            NativeRestoreCheckpoint cp;
+            lock (_nativeLock) { cp = _nativeSession; }
+            if (cp == null || cp.Mode == "native") return;
+            var svc = _service;
+            var ctrls = svc?.DS4Controllers;
+            if (svc?.running != true || ctrls == null) return;
+
+            OutContType target = cp.Mode == "playstation" ? OutContType.ViiperDualSense : OutContType.ViiperX360;
+            for (int i = 0; i < ctrls.Length; i++)
+            {
+                var dev = ctrls[i];
+                if (dev == null || dev.IsRemoved || dev.IsRemoving) continue;
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(cp.TargetProfileName) &&
+                        !string.Equals(Global.ProfilePath[i], cp.TargetProfileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Global.ProfilePath[i] = cp.TargetProfileName;
+                        if (i < Global.OlderProfilePath.Length) Global.OlderProfilePath[i] = cp.TargetProfileName;
+                        Global.LoadProfile(i, true, svc);
+                    }
+                    if (i < Global.OutContType.Length && Global.OutContType[i].Normalize() != target)
+                    {
+                        svc.UnplugOutDev(i, dev, immediate: true, force: true);
+                        Global.OutContType[i] = target;
+                        svc.PluginOutDev(i, dev, target);
+                    }
+                    bool? effTriggers = cp.Mode == "reading" ? false : cp.SessionTriggersEnabled;
+                    bool? effHaptics = cp.Mode == "reading" ? false : cp.SessionAudioHapticsEnabled;
+                    if (effTriggers.HasValue || effHaptics.HasValue || cp.SessionAudioHapticsGain.HasValue || !string.IsNullOrWhiteSpace(cp.SessionAudioEndpointId))
+                    {
+                        ApplySessionFeedbackOverride(i, dev, effTriggers, effHaptics, cp.SessionAudioHapticsGain, cp.SessionAudioEndpointId);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.LogToGui($"[Session] Error re-aplicando sesión tras reconexión slot {i}: {ex.Message}", true);
+                }
+            }
+        }
+
+        public List<object> ListAudioRenderDevices()
+        {
+            var result = new List<object>();
+            try
+            {
+                using var enumerator = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+                string defaultId = null;
+                try
+                {
+                    using var def = enumerator.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+                    defaultId = def?.ID;
+                }
+                catch { }
+                foreach (var ep in enumerator.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active))
+                {
+                    try
+                    {
+                        bool isCtrl = DualSenseAudioPassthrough.IsControllerAudioEndpoint(ep);
+                        result.Add(new
+                        {
+                            id = ep.ID,
+                            name = ep.FriendlyName,
+                            isDefault = string.Equals(ep.ID, defaultId, StringComparison.Ordinal),
+                            isControllerAudio = isCtrl
+                        });
+                    }
+                    catch { }
+                    finally { ep.Dispose(); }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogToGui($"[Audio] Error enumerando salidas de audio: {ex.Message}", true);
+            }
+            return result;
+        }
+
+        private void ApplySessionFeedbackOverride(
+            int slot,
+            DS4Device dev,
+            bool? triggersEnabled,
+            bool? hapticsEnabled,
+            int? hapticsGain = null,
+            string preferredAudioEndpointId = null)
         {
             if (triggersEnabled.HasValue && slot >= 0 && slot < Global.store.triggerLabSettings.Length)
             {
@@ -1834,14 +1972,22 @@ namespace VisorNexusEngine.Ipc
                 ApplyTriggerLabLive(slot, st);
             }
 
-            if (hapticsEnabled.HasValue && slot >= 0 && slot < Global.store.audioHapticsSettings.Length)
+            bool applyHaptics = hapticsEnabled.HasValue || hapticsGain.HasValue || preferredAudioEndpointId != null;
+            if (applyHaptics && slot >= 0 && slot < Global.store.audioHapticsSettings.Length)
             {
-                var ah = Global.store.audioHapticsSettings[slot] ?? new AudioHapticsProfileSettings();
-                ah.Enabled = hapticsEnabled.Value;
+                var ah = (Global.store.audioHapticsSettings[slot] ?? new AudioHapticsProfileSettings()).Clone();
+                if (hapticsEnabled.HasValue) ah.Enabled = hapticsEnabled.Value;
+                if (hapticsGain.HasValue) ah.GainPercent = Math.Clamp(hapticsGain.Value, AudioHapticsProfileSettings.MinimumGainPercent, AudioHapticsProfileSettings.MaximumGainPercent);
+                if (preferredAudioEndpointId != null) ah.PreferredAudioEndpointId = preferredAudioEndpointId.Trim();
+                ah.Normalize();
                 Global.store.audioHapticsSettings[slot] = ah;
                 if (_service != null && _service.running && dev != null)
                 {
-                    try { _service.PreviewNexusAudio(slot, dev, ah); } catch { }
+                    try { _service.PreviewNexusAudio(slot, dev, ah); }
+                    catch (Exception ex)
+                    {
+                        AppLogger.LogToGui($"[AudioHaptics] Error aplicando override en slot {slot}: {ex.Message}", true);
+                    }
                 }
             }
         }
@@ -1854,7 +2000,9 @@ namespace VisorNexusEngine.Ipc
             string profileName = "",
             bool? audioHapticsEnabled = null,
             bool? triggersEnabled = null,
-            bool gyroDsuEnabled = false)
+            bool gyroDsuEnabled = false,
+            int? audioHapticsGain = null,
+            string audioDeviceId = "")
         {
             string normMode = (mode ?? "immersive").Trim().ToLowerInvariant();
             if (normMode is "lectura" or "mouse")
@@ -2076,6 +2224,11 @@ namespace VisorNexusEngine.Ipc
                     }
 
                     _nativeSession = cp;
+                    cp.TargetProfileName = targetProfile;
+                    cp.SessionAudioHapticsEnabled = audioHapticsEnabled;
+                    cp.SessionAudioHapticsGain = audioHapticsGain;
+                    cp.SessionTriggersEnabled = triggersEnabled;
+                    cp.SessionAudioEndpointId = audioDeviceId ?? "";
                     if (cp.PreviousOutTypes.Count > 0 || cp.PreviousProfiles.Count > 0 || cp.StartedDsxServer || cp.StartedDsuServer)
                         SaveNativeCheckpoint(cp);
 
@@ -2124,14 +2277,16 @@ namespace VisorNexusEngine.Ipc
                         // 3. Apply session Trigger Lab / Audio Haptics overrides (reading always forces both off).
                         bool? effTriggers = normMode == "reading" ? false : triggersEnabled;
                         bool? effHaptics = normMode == "reading" ? false : audioHapticsEnabled;
-                        if (effTriggers.HasValue || effHaptics.HasValue)
+                        int? effGain = normMode == "reading" ? null : audioHapticsGain;
+                        string effEndpoint = normMode == "reading" ? "" : (audioDeviceId ?? "");
+                        if (effTriggers.HasValue || effHaptics.HasValue || effGain.HasValue || !string.IsNullOrWhiteSpace(effEndpoint))
                         {
                             for (int i = 0; i < ctrls.Length; i++)
                             {
                                 var dev = ctrls[i];
                                 if (dev == null || dev.IsRemoved || dev.IsRemoving) continue;
-                                try { ApplySessionFeedbackOverride(i, dev, effTriggers, effHaptics); }
-                                catch { }
+                                try { ApplySessionFeedbackOverride(i, dev, effTriggers, effHaptics, effGain, effEndpoint); }
+                                catch (Exception ex) { AppLogger.LogToGui($"[Mode] Error aplicando feedback slot {i}: {ex.Message}", true); }
                             }
                         }
                     }
