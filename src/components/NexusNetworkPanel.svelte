@@ -355,31 +355,31 @@
 </div>
 
 <style>
-  .nxnet-back { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 68%, transparent); padding: 20px; }
-  .nxnet-card { width: min(1160px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--bdr); overflow: hidden; }
+  .nxnet-back { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; background: var(--scrim); backdrop-filter: blur(10px); padding: 20px; }
+  .nxnet-card { width: min(1160px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: var(--r-l); border: 1px solid var(--line); background: var(--face-hi); box-shadow: var(--sh-3); overflow: hidden; }
   .nxnet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .nxnet-head h2 { margin: 0; font-size: 20px; color: var(--ink); }
   .nxnet-head p { margin: 3px 0 0; font-size: 12px; color: var(--ink-3); }
   .nxnet-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .nxnet-tab { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--bdr); background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .nxnet-tab { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 600; cursor: pointer; }
   .nxnet-tab.on { background: color-mix(in srgb, var(--v1) 20%, transparent); border-color: var(--v1); color: var(--ink); }
   .nxnet-body { overflow: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
   .nxnet-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .nxnet-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .nxnet-panel { padding: 14px; border-radius: 14px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 55%, transparent); display: flex; flex-direction: column; gap: 10px; }
-  .nxnet-subbox { padding: 12px; border-radius: 12px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 42%, transparent); display: flex; flex-direction: column; gap: 8px; }
+  .nxnet-panel { padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass-in); display: flex; flex-direction: column; gap: 10px; }
+  .nxnet-subbox { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--face) 55%, transparent); display: flex; flex-direction: column; gap: 8px; }
   .nxnet-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .nxnet-bar-a { display: flex; gap: 8px; align-items: center; }
-  .nxnet-btn { padding: 7px 14px; border-radius: 10px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .nxnet-btn { padding: 7px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--face); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
   .nxnet-btn.sm { padding: 6px 11px; }
   .nxnet-btn.xs { padding: 4px 9px; font-size: 11px; }
-  .nxnet-pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--bdr); color: var(--ink-3); }
+  .nxnet-pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--line); color: var(--ink-3); }
   .nxnet-pill.ok { border-color: var(--v1); color: var(--ink); background: color-mix(in srgb, var(--v1) 18%, transparent); }
   .nxnet-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; }
   .nxnet-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
-  .nxnet-in { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--ink); font-size: 13px; }
+  .nxnet-in { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--face); color: var(--ink); font-size: 13px; }
   .nxnet-slider { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
   .nxnet-muted { margin: 0; font-size: 12px; color: var(--ink-3); line-height: 1.45; }
-  .nxnet-warn { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--err, #e05d5d); color: var(--ink); font-size: 12px; }
+  .nxnet-warn { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--bad); color: var(--ink); font-size: 12px; }
   .nxnet-mt { margin-top: 6px; }
 </style>

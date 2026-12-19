@@ -56,8 +56,18 @@
   const thisWk = $derived(app.weekOff === 0 ? 'esta semana' : 'esa semana');
   const todayI = $derived(app.weekOff === 0 ? (app.now.getDay() + 6) % 7 : -1);
 
-  /* Lo más jugado o leído de la selección */
-  const tops = $derived(blocks.flatMap((b) => b.top.map((x) => ({ pi: b.pi, ti: x.ti, ms: x.ms }))).filter((x) => Math.round(x.ms / 60000) >= 1).sort((a, b) => b.ms - a.ms).slice(0, 4));
+  /* Lo más jugado o leído de la selección: nunca mezcla títulos de categorías distintas en un ranking */
+  const tops = $derived(
+    sel < 0
+      ? blocks
+          .map((b) => (b.top[0] && Math.round(b.top[0].ms / 60000) >= 1 ? { pi: b.pi, ti: b.top[0].ti, ms: b.top[0].ms, cat: b.name } : null))
+          .filter((x): x is { pi: number; ti: number; ms: number; cat: string } => x !== null)
+          .slice(0, 4)
+      : (blocks[0]?.top ?? [])
+          .map((x) => ({ pi: blocks[0].pi, ti: x.ti, ms: x.ms, cat: '' }))
+          .filter((x) => Math.round(x.ms / 60000) >= 1)
+          .slice(0, 4),
+  );
   const kind = $derived(blocks.length && blocks.every((b) => b.kind === 'read') ? 'read' : 'play');
 
   /* Metas: una fila por categoría con meta, siete círculos (lleno = cumplida, medio = jugado sin llegar) */
@@ -157,12 +167,12 @@
       </div>
     </StatChip>
 
-    <StatChip k="wk1" cls="tops" {tone} label={kind === 'read' ? 'Lo más leído' : 'Lo más jugado'} act={tops[0] ? `sr:${tops[0].pi}:${tops[0].ti}` : undefined}>
+    <StatChip k="wk1" cls="tops" {tone} label={sel < 0 ? 'Lo más activo por categoría' : kind === 'read' ? 'Lo más leído' : 'Lo más jugado'} act={tops[0] ? `sr:${tops[0].pi}:${tops[0].ti}` : undefined}>
       {#if tops.length}
         <div class="tl">
           {#each tops as r, i (r.pi + ':' + r.ti)}
             {@const t = plat(r.pi).titles[r.ti]}
-            <div class="t" style="--i:{i}"><MiniCover {t} acc={catColor(plat(r.pi).id)} /><b>{t.name}</b><span><i class="dot" style="background:{catColor(plat(r.pi).id)}"></i>{fmtHM(r.ms)}</span></div>
+            <div class="t" style="--i:{i}" data-hact="sr:{r.pi}:{r.ti}" title={r.cat ? `${r.cat}: ${t.name}` : t.name}><MiniCover {t} acc={catColor(plat(r.pi).id)} /><b>{t.name}</b><span><i class="dot" style="background:{catColor(plat(r.pi).id)}"></i>{fmtHM(r.ms)}</span></div>
           {/each}
         </div>
       {:else}
@@ -207,7 +217,7 @@
     transition:background .2s,box-shadow .2s,transform .25s var(--e-bounce);animation:railIn .4s var(--e-bounce) both;animation-delay:calc(var(--i)*35ms)}
   .ri:hover{transform:translateX(3px)}
   .ri .ic{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;color:#fff;background:var(--c)}
-  .ri .ic :global(svg){width:19px;height:19px}
+  .ri .ic :global(svg){width:19px;height:19px;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
   .ri .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
   .ri .nm{font:700 var(--t-m)/1.15 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ri .tm{font:600 var(--t-s)/1.1 var(--round);color:var(--ink-2);white-space:nowrap}
@@ -251,14 +261,14 @@
   .gt{position:absolute;left:4px;right:4px;height:3px;margin-bottom:-1px;border-radius:2px;background:#fff;z-index:2;
     box-shadow:0 0 0 1px var(--c),0 0 8px var(--c);animation:fade .5s ease .8s both}
   .lb{font:700 var(--t-s)/1.3 var(--round);color:var(--ink-3);padding:0 9px;border-radius:var(--r-pill)}
-  .col.today .lb{color:#fff;background:var(--c);box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent)}
+  .col.today .lb{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);background:var(--c);box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent)}
   .v{height:14px;font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);white-space:nowrap}
   @keyframes grow{from{transform:scaleY(0)}}
   @keyframes fade{from{opacity:0}}
 
   /* Lo más jugado: portadas en fila */
   .tl{display:flex;gap:14px;min-height:0}
-  .t{display:flex;flex-direction:column;gap:5px;flex:none;width:84px;animation:cardIn .4s var(--e-bounce) both;animation-delay:calc(180ms + var(--i)*60ms)}
+  .t{display:flex;flex-direction:column;gap:5px;flex:none;width:84px;cursor:pointer;animation:cardIn .4s var(--e-bounce) both;animation-delay:calc(180ms + var(--i)*60ms)}
   .t :global(.mcov){flex:none;width:68px;height:100px;border-radius:var(--r-s);box-shadow:0 6px 14px -6px rgba(20,26,36,.45)}
   .t > b{font:700 var(--t-s)/1.2 var(--round);color:var(--ink);max-height:2.4em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical}
   .t > span:last-child{display:flex;align-items:center;gap:5px;font:600 var(--t-s)/1 var(--round);color:var(--ink-2)}

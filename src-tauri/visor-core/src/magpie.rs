@@ -3,9 +3,82 @@
 //! Magpie solo lee el archivo al arrancar, asi que quien llame tiene que reiniciarlo despues de guardar.
 use crate::config::write_atomic;
 use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// Motor de escalado de Magpie: integrado (`sidecar`) o externo de respaldo (`external`).
+pub const BACKEND_SIDECAR: &str = "sidecar";
+pub const BACKEND_EXTERNAL: &str = "external";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SidecarScale {
+    pub x: f32,
+    pub y: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SidecarEffect {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scaling_type: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<SidecarScale>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<BTreeMap<String, f32>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SidecarStartOptions {
+    pub effects: Vec<SidecarEffect>,
+    pub capture_method: String,
+    pub windowed_mode: bool,
+    pub adjust_cursor_speed: bool,
+    pub disable_direct_flip: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "cmd", rename_all = "camelCase")]
+pub enum SidecarCommand {
+    Start {
+        gen: u64,
+        hwnd: u64,
+        force: bool,
+        options: SidecarStartOptions,
+    },
+    Stop {
+        gen: u64,
+    },
+    Toggle {
+        windowed: bool,
+    },
+    Shutdown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "event", rename_all = "camelCase")]
+pub enum SidecarEvent {
+    #[serde(rename_all = "camelCase")]
+    Ready {
+        version: String,
+        effects_dir: String,
+        has_cunny: bool,
+    },
+    State {
+        gen: u64,
+        state: String,
+    },
+    Error {
+        gen: u64,
+        code: String,
+        message: String,
+    },
+}
 
 /// Prefijo de los modos de escalado que crea el visor (los demas son del usuario y no se tocan).
 pub const MODE_PREFIX: &str = "Visor · ";
@@ -40,6 +113,25 @@ impl Plan {
             return format!("{}×{} · ya es nativa", native.0, native.1);
         }
         format!("{}×{} → {}x · {}", native.0, native.1, self.scale, self.model)
+    }
+
+    /// Convierte el plan a opciones listas para enviar por IPC al sidecar `VisorMagpie.exe`.
+    /// Devuelve `None` si el juego ya corre a resolucion nativa (`scale == 0`).
+    pub fn to_sidecar_options(&self) -> Option<SidecarStartOptions> {
+        if self.scale == 0 {
+            return None;
+        }
+        let effects: Vec<SidecarEffect> = serde_json::from_value(self.effects.clone()).ok()?;
+        if effects.is_empty() {
+            return None;
+        }
+        Some(SidecarStartOptions {
+            effects,
+            capture_method: "graphicsCapture".into(),
+            windowed_mode: false,
+            adjust_cursor_speed: true,
+            disable_direct_flip: false,
+        })
     }
 }
 
@@ -258,6 +350,49 @@ pub fn forced_scale(mode: &str) -> Option<u8> {
     }
 }
 
+/// Resoluciones estandar de PC / novelas visuales que un usuario puede elegir a proposito en los ajustes del juego.
+const STANDARD_RESOLUTIONS: &[(u32, u32)] = &[
+    (640, 480),
+    (800, 600),
+    (960, 540),
+    (1024, 576),
+    (1024, 768),
+    (1152, 648),
+    (1280, 720),
+    (1280, 800),
+    (1280, 960),
+    (1280, 1024),
+    (1366, 768),
+    (1440, 900),
+    (1440, 1080),
+    (1600, 900),
+    (1600, 1200),
+    (1680, 1050),
+    (1920, 1080),
+    (1920, 1200),
+    (2560, 1440),
+    (2560, 1600),
+    (3840, 2160),
+];
+
+/// Decide si la resolucion recien medida `measured` debe sustituir a la ya conocida `prev`.
+/// Evita que una ventana encogida por error (p. ej. al cruzar monitores con distinto PPP en juegos
+/// Kirikiri/PerMonitorV2) sobrescriba la resolucion nativa real y cambie el perfil de Magpie a 4x.
+pub fn should_accept_native(prev: Option<(u32, u32)>, measured: (u32, u32)) -> bool {
+    let Some(p) = prev else { return true };
+    if measured == p || measured.0 >= p.0 || measured.1 >= p.1 {
+        return true;
+    }
+    if STANDARD_RESOLUTIONS.contains(&measured) {
+        return true;
+    }
+    // Si se encogio mas de un 15% en ambos ejes a un tamano no estandar, casi seguro es un encogimiento
+    // accidental por cambio de PPP o redimensionado de ventana.
+    let w_ratio = measured.0 as f64 / p.0.max(1) as f64;
+    let h_ratio = measured.1 as f64 / p.1.max(1) as f64;
+    !(w_ratio < 0.85 && h_ratio < 0.85)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,5 +546,66 @@ mod tests {
         assert!(!has_cunny(&exe));
         fs::write(d.path().join("x.json"), "{\"a\":1}").unwrap();
         assert!(load(&d.path().join("x.json")).is_err(), "un JSON que no es de Magpie no se acepta");
+    }
+
+    #[test]
+    fn should_accept_native_rejects_accidental_dpi_shrink() {
+        // Primera medicion siempre se acepta.
+        assert!(should_accept_native(None, (1920, 1080)));
+        assert!(should_accept_native(None, (765, 430)));
+        // Encogimiento accidental por cambio de PPP (1920x1080 -> 765x430 o 302x170): se rechaza.
+        assert!(!should_accept_native(Some((1920, 1080)), (765, 430)));
+        assert!(!should_accept_native(Some((1920, 1080)), (302, 170)));
+        assert!(!should_accept_native(Some((1280, 720)), (512, 288)));
+        // Cambio intencionado a una resolucion estandar: se acepta.
+        assert!(should_accept_native(Some((1920, 1080)), (1280, 720)));
+        assert!(should_accept_native(Some((1280, 720)), (800, 600)));
+        // Crecimiento o recuperacion (p. ej. 765x430 -> 1920x1080): se acepta.
+        assert!(should_accept_native(Some((765, 430)), (1920, 1080)));
+        assert!(should_accept_native(Some((1920, 1080)), (1920, 1080)));
+    }
+
+    #[test]
+    fn sidecar_ipc_roundtrip_and_options() {
+        let native_plan = choose((2560, 1440), (2560, 1440), None, true, Target::Pc);
+        assert!(native_plan.to_sidecar_options().is_none());
+
+        let plan = choose((1280, 720), (2560, 1440), None, true, Target::Pc);
+        let opts = plan.to_sidecar_options().expect("plan 2x debe producir opciones");
+        assert_eq!(opts.effects.len(), 3);
+        assert_eq!(opts.effects[0].name, "CuNNy2\\CuNNy-8x32-NVL");
+        assert_eq!(opts.effects[1].scaling_type, Some(1));
+        assert_eq!(opts.effects[2].parameters.as_ref().and_then(|m| m.get("sharpness")).copied(), Some(0.45));
+
+        let cmd = SidecarCommand::Start {
+            gen: 7,
+            hwnd: 0x1234,
+            force: true,
+            options: opts,
+        };
+        let raw = serde_json::to_string(&cmd).unwrap();
+        assert!(raw.contains("\"cmd\":\"start\""));
+        assert!(raw.contains("\"captureMethod\":\"graphicsCapture\""));
+        let decoded: SidecarCommand = serde_json::from_str(&raw).unwrap();
+        assert_eq!(decoded, cmd);
+
+        let ready: SidecarEvent = serde_json::from_str(r#"{"event":"ready","version":"0.13.0","effectsDir":"C:\\effects","hasCunny":true}"#).unwrap();
+        assert_eq!(
+            ready,
+            SidecarEvent::Ready {
+                version: "0.13.0".into(),
+                effects_dir: "C:\\effects".into(),
+                has_cunny: true
+            }
+        );
+        let err: SidecarEvent = serde_json::from_str(r#"{"event":"error","gen":7,"code":"LowIntegrityLevel","message":"elevated"}"#).unwrap();
+        assert_eq!(
+            err,
+            SidecarEvent::Error {
+                gen: 7,
+                code: "LowIntegrityLevel".into(),
+                message: "elevated".into()
+            }
+        );
     }
 }

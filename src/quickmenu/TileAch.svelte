@@ -85,7 +85,7 @@
       data-f
       data-id="ach"
       onclick={onOpenSheet}
-      onkeydown={(e) => { if (e.key === 'Enter') onOpenSheet?.(); }}
+      onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpenSheet?.(); } }}
       role="button"
       tabindex="0"
     >
@@ -136,7 +136,7 @@
             data-f
             data-id="tab-recent"
             onclick={() => { activeTab = 'recent'; }}
-            onkeydown={(e) => { if (e.key === 'Enter') activeTab = 'recent'; }}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); activeTab = 'recent'; } }}
             role="button"
             tabindex="0"
           >
@@ -148,7 +148,7 @@
             data-f
             data-id="tab-locked"
             onclick={() => { activeTab = 'locked'; }}
-            onkeydown={(e) => { if (e.key === 'Enter') activeTab = 'locked'; }}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); activeTab = 'locked'; } }}
             role="button"
             tabindex="0"
           >
@@ -160,7 +160,7 @@
             data-f
             data-id="tab-all"
             onclick={() => { activeTab = 'all'; }}
-            onkeydown={(e) => { if (e.key === 'Enter') activeTab = 'all'; }}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); activeTab = 'all'; } }}
             role="button"
             tabindex="0"
           >

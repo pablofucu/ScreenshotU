@@ -361,7 +361,7 @@
 
   function patchTuning(mut: (t: NexusProfileTuning) => NexusProfileTuning) {
     if (!tun) return;
-    void saveProfileTuning(mut(structuredClone(tun)));
+    void saveProfileTuning(mut($state.snapshot(tun)));
   }
 
   function patchStick(patch: Partial<NexusStickTuning>) {
@@ -620,6 +620,7 @@
                 <option value="Default">Sin asignar (Por defecto)</option>
                 <option value="Button">Mando / Ratón</option>
                 <option value="Key">Teclado</option>
+                <option value="Macro">Macro</option>
               </select>
             </label>
           </div>
@@ -913,8 +914,9 @@
             <label class="nxe-field">
               <span>Modo háptico DualSense</span>
               <select class="nxe-select" value={adv.dualSenseRumbleMode} onchange={(e) => patchTuning((t) => { t.advanced.dualSenseRumbleMode = (e.target as HTMLSelectElement).value; return t; })}>
-                <option value="AccurateRumble">Accurate Rumble (háptica precisa)</option>
+                <option value="Accurate">Accurate (háptica precisa)</option>
                 <option value="Legacy">Legacy (clásico)</option>
+                <option value="Disabled">Desactivado</option>
                 <option value="Passthru">Passthru (nativo)</option>
               </select>
             </label>
@@ -936,20 +938,20 @@
     background: var(--scrim); backdrop-filter: blur(10px);
   }
   .nxe-card {
-    width: min(1140px, 96vw); max-height: 90vh;
+    width: min(1140px, 100%); max-height: 100%;
     display: flex; flex-direction: column; gap: 12px;
-    padding: 18px 20px; border-radius: var(--r-xl);
-    background: var(--glass); border: 1px solid var(--edge);
-    box-shadow: var(--sh-l); color: var(--ink);
+    padding: 18px 20px; border-radius: var(--r-l);
+    background: var(--face-hi); border: 1px solid var(--line);
+    box-shadow: var(--sh-3); color: var(--ink);
   }
   .nxe-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .nxe-head h2 { margin: 0; font: 800 var(--t-xl)/1.15 var(--round); }
-  .nxe-head p { margin: 2px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
+  .nxe-head p { margin: 2px 0 0; font-size: var(--t-s); color: var(--ink-2); }
   .nxe-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .nxe-warn-txt { color: var(--warn); font-weight: 700; }
-  .nxe-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--edge); padding-bottom: 8px; }
+  .nxe-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
   .nxe-tab {
-    padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--edge);
+    padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--line);
     background: var(--glass-in); color: var(--ink-2); font: 700 12px/1 var(--round); cursor: pointer;
   }
   .nxe-tab.on { background: var(--acc); color: var(--on); border-color: var(--acc); }
@@ -957,22 +959,22 @@
   .nxe-grid-map { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: start; }
   .nxe-panel {
     padding: 14px; border-radius: var(--r-l);
-    background: var(--glass-in); border: 1px solid var(--edge);
+    background: var(--glass-in); border: 1px solid var(--line);
     display: flex; flex-direction: column; gap: 10px;
   }
   .nxe-subbox {
     padding: 10px 12px; border-radius: var(--r-m);
-    background: color-mix(in srgb, var(--face) 55%, transparent); border: 1px solid var(--edge);
+    background: color-mix(in srgb, var(--face) 55%, transparent); border: 1px solid var(--line);
     display: flex; flex-direction: column; gap: 8px; font-size: 12px;
   }
   .nxe-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .nxe-bar-a { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .nxe-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .nxe-pad-svg { width: 100%; max-height: 225px; user-select: none; }
-  .nxe-pad-shell { fill: color-mix(in srgb, var(--face) 75%, transparent); stroke: var(--edge); stroke-width: 2; }
-  .nxe-pad-touch { fill: color-mix(in srgb, var(--acc) 12%, var(--face)); stroke: var(--edge); stroke-width: 1.5; }
+  .nxe-pad-shell { fill: color-mix(in srgb, var(--face) 75%, transparent); stroke: var(--line); stroke-width: 2; }
+  .nxe-pad-touch { fill: color-mix(in srgb, var(--acc) 12%, var(--face)); stroke: var(--line); stroke-width: 1.5; }
   .nxe-spot { cursor: pointer; }
-  .nxe-spot circle { fill: var(--face); stroke: var(--edge); stroke-width: 1.5; }
+  .nxe-spot circle { fill: var(--face); stroke: var(--line); stroke-width: 1.5; }
   .nxe-spot text { fill: var(--ink); font: 700 8px/1 var(--round); pointer-events: none; }
   .nxe-spot.mapped circle { stroke: var(--acc); stroke-width: 2; }
   .nxe-spot.sel circle { fill: var(--acc); stroke: var(--on); stroke-width: 2; }
@@ -981,7 +983,7 @@
   .nxe-filter-row { display: flex; gap: 8px; }
   .nxe-ctrl-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 120px; overflow-y: auto; }
   .nxe-ctrl-chip {
-    padding: 5px 8px; border-radius: var(--r-m); border: 1px solid var(--edge);
+    padding: 5px 8px; border-radius: var(--r-m); border: 1px solid var(--line);
     background: var(--face); color: var(--ink); text-align: left; font-size: 11px;
     display: flex; justify-content: space-between; gap: 4px; cursor: pointer;
   }
@@ -990,24 +992,24 @@
   .nxe-ctrl-chip.live { border-color: var(--warn); }
   .nxe-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
   .nxe-input, .nxe-select {
-    padding: 7px 10px; border-radius: var(--r-m); border: 1px solid var(--edge);
+    padding: 7px 10px; border-radius: var(--r-m); border: 1px solid var(--line);
     background: var(--face); color: var(--ink); font: 600 13px/1.2 var(--round);
   }
   .nxe-input.sm { width: 84px; padding: 5px 8px; font-size: 12px; }
   .nxe-slider { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
   .nxe-slider input[type="range"] { width: 100%; accent-color: var(--acc); }
   .nxe-rgb { display: flex; gap: 4px; }
-  .nxe-rgb input { width: 52px; padding: 3px 5px; border-radius: 6px; border: 1px solid var(--edge); background: var(--face); color: var(--ink); }
+  .nxe-rgb input { width: 52px; padding: 3px 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--face); color: var(--ink); }
   .nxe-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); cursor: pointer; }
   .nxe-muted { color: var(--ink-2); font-size: 12px; margin: 0; }
   .nxe-warn {
     padding: 9px 12px; border-radius: var(--r-m); font-size: 12px;
     background: color-mix(in srgb, var(--warn) 16%, var(--glass-in));
-    border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--edge));
+    border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
   }
   .nxe-macro-seq {
     min-height: 54px; padding: 10px; border-radius: var(--r-m);
-    background: var(--face); border: 1px solid var(--edge);
+    background: var(--face); border: 1px solid var(--line);
     display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
   }
   .nxe-step-chip {
@@ -1018,12 +1020,12 @@
   .nxe-sa-list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
   .nxe-sa-row {
     display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    padding: 8px 10px; border-radius: var(--r-m); background: var(--face); border: 1px solid var(--edge);
+    padding: 8px 10px; border-radius: var(--r-m); background: var(--face); border: 1px solid var(--line);
     font-size: 12px;
   }
   .nxe-btn {
-    padding: 7px 13px; border-radius: var(--r-m); border: 1px solid var(--edge);
-    background: var(--face); color: var(--ink); font: 700 var(--t-sm)/1 var(--round); cursor: pointer;
+    padding: 7px 13px; border-radius: var(--r-m); border: 1px solid var(--line);
+    background: var(--face); color: var(--ink); font: 700 var(--t-s)/1 var(--round); cursor: pointer;
   }
   .nxe-btn.sm { padding: 6px 10px; font-size: 12px; }
   .nxe-btn.xs { padding: 4px 8px; font-size: 11px; }

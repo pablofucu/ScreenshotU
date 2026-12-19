@@ -132,7 +132,7 @@
     data-f
     data-id="pad"
     onclick={onOpenSheet}
-    onkeydown={(e) => { if (e.key === 'Enter') onOpenSheet?.(); }}
+    onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpenSheet?.(); } }}
     role="button"
     tabindex="0"
   >
@@ -199,7 +199,7 @@
             data-f
             data-id="pad-rumble-nx-{c.slot}"
             onclick={() => onRumble?.(255)}
-            onkeydown={(e) => { if (e.key === 'Enter') onRumble?.(255); }}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRumble?.(255); } }}
             role="button"
             tabindex="0"
           >
@@ -228,7 +228,7 @@
           data-f
           data-id="pad-rumble-ds"
           onclick={() => onRumble?.(255)}
-          onkeydown={(e) => { if (e.key === 'Enter') onRumble?.(255); }}
+          onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRumble?.(255); } }}
           role="button"
           tabindex="0"
         >
@@ -259,7 +259,7 @@
             data-f
             data-id="pad-rumble-{p}"
             onclick={() => onRumble?.(p)}
-            onkeydown={(e) => { if (e.key === 'Enter') onRumble?.(p); }}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRumble?.(p); } }}
             role="button"
             tabindex="0"
           >
@@ -290,7 +290,7 @@
               data-f
               data-id="pad-rumble-{p}"
               onclick={() => onRumble?.(p)}
-              onkeydown={(e) => { if (e.key === 'Enter') onRumble?.(p); }}
+              onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRumble?.(p); } }}
               role="button"
               tabindex="0"
             >

@@ -3,7 +3,7 @@
   // verse en cualquier pantalla, también en el visor. Con el mando: arriba/abajo eligen, A cambia, B cierra.
   import { app } from '../lib/store.svelte';
   import { audioKind, audioSvg, GLYPH } from '../lib/icons';
-  import { switchAudio } from '../lib/controller.svelte';
+  import { closeAudioMenu, switchAudio } from '../lib/controller.svelte';
   import { makeMoved } from '../lib/pointer';
 
   function pick(id: string, on: boolean) {
@@ -22,7 +22,7 @@
   }
   // Un clic fuera lo cierra (los de #screen ya los recoge el controlador sin activar lo de debajo).
   function outside(e: MouseEvent) {
-    if (app.audioMenu && !(e.target as Element | null)?.closest?.('.aud')) app.audioMenu = false;
+    if (app.audioMenu && !(e.target as Element | null)?.closest?.('.aud')) closeAudioMenu();
   }
 </script>
 

@@ -1,0 +1,43 @@
+diff --git a/src/Magpie.Core/LocalizationService.cpp b/src/Magpie.Core/LocalizationService.cpp
+index a2b5783..96df5d8 100644
+--- a/src/Magpie.Core/LocalizationService.cpp
++++ b/src/Magpie.Core/LocalizationService.cpp
+@@ -75,19 +75,11 @@ std::span<const wchar_t*> LocalizationService::GetSupportedLanguages() noexcept
+ }
+ 
+ winrt::hstring LocalizationService::GetLocalizedString(std::wstring_view resName) const noexcept {
+-	assert(_language);
+-
+-	static const wchar_t* APP_RESOURCE_MAP_ID = L"Magpie/Resources";
+-	// 不确定 ResourceLoader 是否线程安全，为每个线程创建独立的实例
+-	thread_local static winrt::ResourceLoader resourceLoader =
+-		// NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
+-		winrt::ResourceLoader::GetForViewIndependentUse(APP_RESOURCE_MAP_ID);
+-	return resourceLoader.GetString(resName);
++	return winrt::hstring(resName);
+ }
+ 
+ void LocalizationService::_SetLanguage(const wchar_t* tag) {
+ 	_language = tag;
+-	winrt::ResourceContext::SetGlobalQualifierValue(L"Language", tag);
+ }
+ 
+ 
+diff --git a/src/Magpie.Core/OverlayDrawer.cpp b/src/Magpie.Core/OverlayDrawer.cpp
+index 0dba72a..14eb9f9 100644
+--- a/src/Magpie.Core/OverlayDrawer.cpp
++++ b/src/Magpie.Core/OverlayDrawer.cpp
+@@ -222,12 +222,7 @@ void OverlayDrawer::UpdateAfterActiveEffectsChanged() noexcept {
+ }
+ 
+ static const std::wstring& GetAppLanguage() noexcept {
+-	static std::wstring language;
+-	if (language.empty()) {
+-		winrt::ResourceContext resourceContext = winrt::ResourceContext::GetForViewIndependentUse();
+-		language = resourceContext.QualifierValues().Lookup(L"Language");
+-		StrHelper::ToLowerCase(language);
+-	}
++	static const std::wstring language = L"en-us";
+ 	return language;
+ }
+ 

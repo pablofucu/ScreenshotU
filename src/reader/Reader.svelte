@@ -192,6 +192,10 @@
         // cambio de juego: lo que dependía del anterior se descarta
         rec = { state: 'idle', secs: 0 };
         hOpen = false;
+        seenIds.clear();
+        chars = 0;
+        sentCount = 0;
+        ankiDone = new Set();
       }
       game = m.game;
       closed = false;

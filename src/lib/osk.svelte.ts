@@ -86,7 +86,12 @@ export function oskType(ch: string) {
   app.osk.shift = false; // una mayúscula cada vez
 }
 export function oskBackspace() { const a = [...app.osk.value]; a.pop(); set(a.join('')); blip(520); }
-export function oskSpace() { if (!app.osk.value.endsWith(' ') && app.osk.value) set(app.osk.value + ' '); else if (!app.osk.value) blip(220); blip(700); }
+export function oskSpace() {
+  if (!app.osk.value) { blip(220); return; }
+  if (app.osk.value.endsWith(' ') || [...app.osk.value].length >= maxLen) { blip(220); return; }
+  set(app.osk.value + ' ');
+  blip(700);
+}
 export function oskShift() { app.osk.shift = !app.osk.shift; blip(880); }
 
 export function oskPress(r: number, c: number) {

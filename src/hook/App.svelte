@@ -82,10 +82,16 @@
 
   // ---- prefs con debounce ----
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  function flushSave() {
+  async function flushSave(): Promise<boolean> {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-    if (!prefs || !gameId) return Promise.resolve();
-    return run('novel_save_prefs', { gameId, prefs: $state.snapshot(prefs) });
+    if (!prefs || !gameId) return false;
+    try {
+      await api!.call('novel_save_prefs', { gameId, prefs: $state.snapshot(prefs) });
+      return true;
+    } catch (e) {
+      setErr(e);
+      return false;
+    }
   }
   function queueSave() {
     if (saveTimer) clearTimeout(saveTimer);
@@ -95,8 +101,7 @@
     if (!prefs) return;
     prefs.threadKey = selected;
     prefs.nameThreadKey = nameThread;
-    await flushSave();
-    savedAt = Date.now();
+    if (await flushSave()) savedAt = Date.now();
   }
 
   // ---- hilos ----

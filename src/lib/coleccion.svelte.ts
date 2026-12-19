@@ -445,7 +445,7 @@ function pickAll() {
   const res = pickerResults();
   if (!res.length) { blip(220); return; }
   const all = res.every((t) => p.ids.includes(t.id));
-  if (all) { const gone = new Set(res.map((t) => t.id)); p.ids = p.ids.filter((id) => !gone.has(id)); }
+  if (all) { const gone = new Set(res.map((t) => t.id)); p.ids = p.ids.filter((id) => !gone.has(id)); p.at = Math.min(p.at, Math.max(0, pickerResults().length - 1)); }
   else for (const t of res) if (!p.ids.includes(t.id)) p.ids.push(t.id);
   toast(all ? `${res.length} desmarcados` : `${res.length} marcados`, 1200);
   blip(1100);

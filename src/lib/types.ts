@@ -39,6 +39,8 @@ export interface Config {
   captureOnlyGames: boolean;
   /** Ruta de Magpie.exe ("" = buscarlo solo). */
   magpieExe: string;
+  /** Motor de escalado de Magpie: "sidecar" (VisorMagpie integrado) | "external" (Magpie.exe de respaldo). */
+  magpieBackend: 'sidecar' | 'external';
   /** Mostrar atenuados los juegos ocultos. */
   showHidden: boolean;
   /** Clave de la API de SteamGridDB ("" = sin conexión). */
@@ -495,7 +497,7 @@ export type GameStatus = 'none' | 'pending' | 'playing' | 'finished' | 'dropped'
 export type MagpieMode = 'off' | 'auto' | '2x' | '4x';
 /** App «Juego actual» de Apollo: si se encontró Apollo/Sunshine, si está creada y si apunta a otro visor/puerto. */
 export interface StreamAppStatus { found: boolean; path: string; installed: boolean; outdated: boolean }
-export interface MagpieStatus { exe: string; running: boolean; cunny: boolean }
+export interface MagpieStatus { exe: string; backend: 'sidecar' | 'external'; running: boolean; cunny: boolean }
 /** Cifras de un juego guardadas en la base (no viajan con la biblioteca). `activeMs` solo cuenta las partidas en las que se midió (`measuredMs`). */
 export interface GameStatsDb {
   runCount: number;

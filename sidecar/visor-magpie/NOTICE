@@ -1,0 +1,10 @@
+VisorMagpie — Headless scaling sidecar for Visor de capturas
+
+This sidecar builds on Magpie.Core and Shared from Blinue/Magpie:
+- Upstream: https://github.com/Blinue/Magpie
+- Tag: v0.13.0
+- Commit: 1a6f6c60cbd448b0e303e704f1225f0a4f3254ce
+- License: GNU General Public License v3.0 (GPL-3.0)
+
+VisorMagpie.exe runs as an isolated out-of-process sidecar over Named Pipes
+and preserves GPL-3.0 licensing for the sidecar component and its source code.

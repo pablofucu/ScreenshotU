@@ -72,7 +72,7 @@
         data-f
         data-id="cap"
         onclick={onCapture}
-        onkeydown={(e) => { if (e.key === 'Enter') onCapture?.(); }}
+        onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onCapture?.(); } }}
         role="button"
         tabindex="0"
         title="Capturar pantalla (X)"
@@ -91,8 +91,8 @@
           data-id="s{i}"
           onclick={() => onOpenSheet?.(i)}
           onkeydown={(e) => {
-            if (e.key === 'Enter') onOpenSheet?.(i);
-            if (e.key.toLowerCase() === 'y') onDeleteShot?.(i);
+            if (e.key === 'Enter') { e.stopPropagation(); onOpenSheet?.(i); }
+            if (e.key.toLowerCase() === 'y') { e.stopPropagation(); onDeleteShot?.(i); }
           }}
           role="button"
           tabindex="0"
@@ -124,8 +124,8 @@
               data-id="sh-grid-{i}"
               onclick={() => onSelectShot?.(i)}
               onkeydown={(e) => {
-                if (e.key === 'Enter') onSelectShot?.(i);
-                if (e.key.toLowerCase() === 'y') onDeleteShot?.(i);
+                if (e.key === 'Enter') { e.stopPropagation(); onSelectShot?.(i); }
+                if (e.key.toLowerCase() === 'y') { e.stopPropagation(); onDeleteShot?.(i); }
               }}
               role="button"
               tabindex="0"
@@ -145,7 +145,7 @@
             data-f
             data-id="sh-trash"
             onclick={() => onDeleteShot?.(selectedShot)}
-            onkeydown={(e) => { if (e.key === 'Enter' || e.key.toLowerCase() === 'y') onDeleteShot?.(selectedShot); }}
+            onkeydown={(e) => { if (e.key === 'Enter' || e.key.toLowerCase() === 'y') { e.stopPropagation(); onDeleteShot?.(selectedShot); } }}
             role="button"
             tabindex="0"
           >
@@ -159,7 +159,7 @@
               data-f
               data-id="sh-undo"
               onclick={onUndoDelete}
-              onkeydown={(e) => { if (e.key === 'Enter') onUndoDelete?.(); }}
+              onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onUndoDelete?.(); } }}
               role="button"
               tabindex="0"
             >

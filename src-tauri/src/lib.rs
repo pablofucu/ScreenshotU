@@ -85,6 +85,7 @@ fn install_panic_hook(config_dir: PathBuf) {
         let backtrace = std::backtrace::Backtrace::force_capture();
         let msg = format!("PANIC [{thread}] en {location}: {info}\n{backtrace}\n");
         quickmenu::log(&format!("panico [{thread}] en {location}: {info}"));
+        magpie::shutdown();
         if let Some(p) = PANIC_LOG.get().and_then(|p| p.parent()) {
             stream::restore_cursor(p);
         }
@@ -660,19 +661,31 @@ fn chrono_now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
-/// Elige el escalado con Magpie de un juego ("off" | "auto" | "2x" | "4x"). Se aplica al lanzarlo.
+/// Elige el escalado con Magpie de un juego ("off" | "auto" | "2x" | "4x"). Si el juego esta abierto con el
+/// sidecar integrado, reaplica el escalado al vuelo.
 #[tauri::command]
-fn set_magpie_mode(state: State<'_, AppState>, id: String, mode: String) -> Result<(), String> {
-    let mut p = state.prefs.lock().unwrap();
-    userdata::set_magpie_mode(&mut p, &id, &mode)?;
-    state.db.with(|c| dbd::pref_save(c, &id, p.get(&id))).map_err(|e| e.to_string())
+fn set_magpie_mode(app: AppHandle, state: State<'_, AppState>, id: String, mode: String) -> Result<(), String> {
+    {
+        let mut p = state.prefs.lock().unwrap();
+        userdata::set_magpie_mode(&mut p, &id, &mode)?;
+        state.db.with(|c| dbd::pref_save(c, &id, p.get(&id))).map_err(|e| e.to_string())?;
+    }
+    let a = app.clone();
+    std::thread::spawn(move || magpie::on_mode_changed(a, id));
+    Ok(())
 }
 
-/// Donde esta Magpie, si esta abierto y si tiene los modelos CuNNy2.
+/// Donde esta Magpie, si esta abierto, si tiene los modelos CuNNy2 y que motor esta activo.
 #[tauri::command]
-async fn magpie_status(state: State<'_, AppState>) -> Result<magpie::MagpieStatus, String> {
-    let configured = state.config.lock().unwrap().magpie_exe.clone();
-    tauri::async_runtime::spawn_blocking(move || magpie::status(&configured)).await.map_err(|e| e.to_string())
+async fn magpie_status(app: AppHandle, state: State<'_, AppState>) -> Result<magpie::MagpieStatus, String> {
+    let (configured, backend) = {
+        let c = state.config.lock().unwrap();
+        (c.magpie_exe.clone(), c.magpie_backend.clone())
+    };
+    let res_dir = app.path().resource_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || magpie::status(&configured, &backend, res_dir.as_deref()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Estado de la app «Juego actual» en Apollo (si se encuentra, si esta creada y si esta al dia).
@@ -1777,6 +1790,7 @@ pub fn run() {
         .expect("error al ejecutar la aplicacion")
         .run(|app, ev| {
             if let tauri::RunEvent::Exit = ev {
+                magpie::shutdown();
                 nexus::shutdown();
                 quickmenu::resume_on_exit(app);
                 if let Some(st) = app.try_state::<AppState>() {

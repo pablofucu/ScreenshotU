@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Variante A · Plaza Wii U (Tarjetas 2×3 con líneas de color + Riel lateral)</title>
+<style>
+@property --a { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+:root, [data-theme="dark"] {
+  --round: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ink:#f2f5fc; --ink-2:#bcc6d8; --ink-3:#8a95aa;
+  --line:rgba(255,255,255,.18); --line-2:rgba(255,255,255,.28);
+  --face-hi:linear-gradient(155deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 48%,rgba(255,255,255,.10)),rgba(18,22,36,.84);
+  --glass-in:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(24,29,46,.56);
+  --glass-chip:rgba(255,255,255,.11);
+  --hl-top:rgba(255,255,255,.42);
+  --f1:#00a0d8; --f2:#3f63e0; --gf:linear-gradient(135deg,#00a0d8,#3f63e0);
+  --v1:#00b8f4; --gv:linear-gradient(135deg,#00b8f4,#3f63e0);
+  --ok:#3bb54a; --ok-f:#27833a; --bad:#e8384f; --bad-f:#d92c44; --warn:#f2b807;
+  --arc:#e8384f,#f27a1a,#f2b807,#3bb54a,#00a0d8,#3f63e0,#9a4bd8;
+  --r-xs:6px; --r-s:12px; --r-m:18px; --r-l:28px; --r-pill:999px;
+  --t-xs:11px; --t-s:13px; --t-m:15px; --t-l:17px; --t-xl:20px; --t-2xl:26px;
+  --bg:radial-gradient(circle at 15% 15%,rgba(0,160,216,.34),transparent 45%),radial-gradient(circle at 85% 82%,rgba(154,75,216,.30),transparent 46%),radial-gradient(circle at 50% 50%,#1b2236,#0e111a);
+  --sh-modal:0 24px 64px -18px rgba(0,0,0,.78), inset 0 1px 0 rgba(255,255,255,.35);
+}
+[data-theme="light"] {
+  --ink:#3a414e; --ink-2:#5f6776; --ink-3:#757d8c;
+  --line:rgba(95,110,135,.22); --line-2:rgba(95,110,135,.32);
+  --face-hi:linear-gradient(155deg,rgba(255,255,255,.92),rgba(242,246,252,.86));
+  --glass-in:rgba(255,255,255,.64);
+  --glass-chip:rgba(255,255,255,.86);
+  --hl-top:rgba(255,255,255,.95);
+  --f1:#007fb0; --f2:#00638c; --gf:linear-gradient(135deg,#008cc2,#006b96);
+  --bg:radial-gradient(circle at 18% 12%,rgba(0,160,216,.20),transparent 46%),radial-gradient(circle at 86% 84%,rgba(154,75,216,.18),transparent 48%),#e4eaf3;
+  --sh-modal:0 24px 56px -18px rgba(30,40,60,.36), inset 0 1px 0 rgba(255,255,255,.95);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:500 var(--t-m)/1.35 var(--round);color:var(--ink);background:var(--bg);padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.demo-bar{width:100%;max-width:1232px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.demo-tag{font:800 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.pill-btn{height:36px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);font:700 var(--t-s)/1 var(--round);cursor:pointer}
+
+/* Modal estilo Plaza + Cristal Wii U */
+.modal{width:100%;max-width:1232px;border-radius:var(--r-l);background:var(--face-hi);border:1px solid var(--line-2);box-shadow:var(--sh-modal);backdrop-filter:blur(24px) saturate(1.6);overflow:hidden;display:flex;flex-direction:column}
+
+/* Barra superior viva */
+.topbar{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.tb-left{display:flex;align-items:center;gap:14px}
+.tb-ico{width:44px;height:44px;border-radius:14px;background:var(--gv);color:#fff;display:grid;place-items:center;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5)}
+.tb-left h1{margin:0;font:800 var(--t-2xl)/1.1 var(--round)}
+.tb-left small{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+/* Mini DualSense vivo con RGB + 5 LEDs perfil + Mute */
+.ds-live{display:flex;align-items:center;gap:14px;padding:8px 18px;border-radius:var(--r-pill);background:var(--glass-in);border:1px solid var(--line)}
+.ds-pad{display:flex;flex-direction:column;align-items:center;gap:5px}
+.ds-row{display:flex;align-items:center;gap:9px}
+.ds-bar{width:46px;height:8px;border-radius:var(--r-pill);transition:background 160ms}
+.ds-tp{width:106px;height:32px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid var(--line);display:flex;align-items:flex-end;justify-content:center;gap:7px;padding-bottom:5px}
+[data-theme="light"] .ds-tp{background:rgba(40,50,70,.14)}
+.ds-pl{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.18);transition:all 160ms}
+.ds-pl.on{background:#eaf7ff;box-shadow:0 0 8px #58caff}
+.ds-mute{width:20px;height:3.5px;border-radius:var(--r-pill);background:rgba(255,255,255,.2)}
+.ds-mute.on{background:#ff9422;box-shadow:0 0 10px #ff9422}
+.ds-txt{display:flex;flex-direction:column;gap:2px}
+.ds-txt b{font:800 var(--t-s)/1.1 var(--round)}
+.ds-txt small{font:700 var(--t-xs)/1 var(--round);color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+
+/* Cuerpo con Riel lateral Wii U */
+.body{display:grid;grid-template-columns:232px 1fr;min-height:510px}
+@media(max-width:860px){.body{grid-template-columns:1fr}}
+.rail{padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+@media(max-width:860px){.rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}}
+
+.rail-btn{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid transparent;border-radius:var(--r-m);background:transparent;color:var(--ink);font:800 var(--t-m)/1.15 var(--round);cursor:pointer;text-align:left;transition:transform 180ms cubic-bezier(.34,1.32,.64,1),background 180ms}
+.rail-btn:hover,.rail-btn.fo{transform:scale(1.03);background:var(--glass-in)}
+.rail-btn.on{background:var(--glass-in);border-color:var(--line-2);box-shadow:inset 0 1px 0 var(--hl-top)}
+.rail-btn.on::after{content:'';position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:var(--r-pill);background:var(--gv)}
+.r-ico{width:38px;height:38px;border-radius:12px;color:#fff;display:grid;place-items:center;flex:none;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45)}
+.rail-btn small{display:block;font:500 var(--t-s)/1.15 var(--round);color:var(--ink-2);margin-top:2px}
+
+.main{padding:22px 24px;display:flex;flex-direction:column;gap:16px}
+.pane{display:none;flex-direction:column;gap:16px}
+.pane.on{display:flex}
+.sec-lbl{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+
+/* Foco arcoíris giratorio estilo Menú de juego (Plaza) */
+.fo-tile{position:relative;transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+.fo-tile:hover,.fo-tile.fo{transform:scale(1.03);z-index:2}
+.fo-tile:hover::before,.fo-tile.fo::before{
+  content:'';position:absolute;inset:-4px;border-radius:calc(var(--r-m) + 4px);padding:2.5px;
+  background:conic-gradient(from var(--a),var(--arc),#e8384f);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  animation:spin 3.5s linear infinite;pointer-events:none;
+}
+@keyframes spin{to{--a:360deg}}
+
+/* Tarjetas 2x3 de Modos con líneas de color */
+.mode-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:680px){.mode-grid{grid-template-columns:1fr}}
+.mode-card{
+  position:relative;text-align:left;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-m);
+  background:var(--glass-in);color:var(--ink);font:inherit;cursor:pointer;
+  display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 1px 0 var(--hl-top);
+}
+.mode-card.on{border-color:color-mix(in srgb,var(--v1) 70%,white);background:color-mix(in srgb,var(--f1) 16%,rgba(255,255,255,.08))}
+.mode-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mode-top b{font:800 var(--t-l)/1.1 var(--round)}
+.mode-badge{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;padding:4px 9px;border-radius:var(--r-pill);background:var(--gf);color:#fff}
+.mode-card small{font:500 var(--t-s)/1.3 var(--round);color:var(--ink-2)}
+
+/* Línea de color viva */
+.color-line{height:8px;border-radius:var(--r-pill);position:relative;overflow:hidden;box-shadow:0 2px 12px -2px var(--glow,rgba(0,160,216,.55))}
+.color-line.anim{background-size:200% 100%;animation:flow 4s linear infinite}
+@keyframes flow{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+
+/* Bloques de cristal interior */
+.box{padding:16px 18px;border-radius:var(--r-m);background:var(--glass-in);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl-top);display:flex;flex-direction:column;gap:12px}
+.ctl-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ctl-row b{font:800 var(--t-m)/1 var(--round);min-width:105px}
+.segs{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;flex:1;min-width:180px}
+.seg{height:14px;border-radius:var(--r-xs);border:0;background:var(--line);cursor:pointer}
+.seg.on{background:var(--gv);box-shadow:0 0 10px color-mix(in srgb,var(--v1) 50%,transparent)}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:36px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);font:700 var(--t-s)/1 var(--round);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip.on{background:var(--gf);color:#fff;border-color:transparent}
+
+.sws{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer}
+.sw.on{box-shadow:0 0 0 3px rgba(18,22,36,.9),0 0 0 5.5px #fff;transform:scale(1.1)}
+
+/* Patrones de 5 LEDs de perfil */
+.prof-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:680px){.prof-grid{grid-template-columns:repeat(2,1fr)}}
+.prof-card{padding:12px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--glass-chip);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;font:700 var(--t-s)/1 var(--round)}
+.prof-card.on{border-color:var(--v1);background:color-mix(in srgb,var(--f1) 20%,transparent)}
+.mini-leds{display:flex;gap:6px}
+.mini-leds i{width:7px;height:7px;border-radius:50%;background:var(--line-2);display:block}
+.mini-leds i.on{background:#eaf7ff;box-shadow:0 0 8px #58caff}
+[data-theme="light"] .mini-leds i.on{background:#007fb0;box-shadow:0 0 6px #00a0d8}
+
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:var(--r-s);background:var(--glass-chip);border:1px solid var(--line);font:700 var(--t-m)/1.2 var(--round);cursor:pointer;color:var(--ink);width:100%;text-align:left}
+.toggle small{display:block;font:500 var(--t-s)/1.25 var(--round);color:var(--ink-2);margin-top:2px}
+.sw-pill{width:40px;height:22px;border-radius:var(--r-pill);background:var(--line-2);position:relative;flex:none}
+.sw-pill::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform 160ms}
+.toggle.on .sw-pill{background:var(--ok-f)}
+.toggle.on .sw-pill::after{transform:translateX(18px)}
+
+/* Banda inferior de pistas */
+.hints{width:100%;max-width:1232px;display:flex;justify-content:flex-end;gap:18px;flex-wrap:wrap;padding:4px 8px}
+.hint{display:inline-flex;align-items:center;gap:6px;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.btn-g{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);color:#fff;background:rgba(255,255,255,.22)}
+[data-theme="light"] .btn-g{background:#3a414e}
+.btn-g.a{background:var(--ok-f)} .btn-g.b{background:var(--bad-f)} .btn-g.x{background:#0080b8}
+</style>
+</head>
+<body data-theme="dark">
+
+<div class="demo-bar">
+  <span class="demo-tag">Variante A (Recomendada) · Plaza Wii U · Riel lateral + Tarjetas 2×3 con líneas de color + Foco arcoíris</span>
+  <button class="pill-btn" onclick="document.body.dataset.theme=document.body.dataset.theme==='dark'?'light':'dark'">Alternar Plaza Oscuro / Claro Wii U</button>
+</div>
+
+<div class="modal">
+  <header class="topbar">
+    <div class="tb-left">
+      <div class="tb-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></div>
+      <div>
+        <h1>Iluminación y accesos del mando</h1>
+        <small>DualSense · USB · Usa el riel izquierdo o LT/RT para cambiar de sección</small>
+      </div>
+    </div>
+
+    <div class="ds-live">
+      <div class="ds-pad">
+        <div class="ds-row">
+          <span class="ds-bar" id="barL"></span>
+          <div class="ds-tp">
+            <span class="ds-pl" id="pl0"></span><span class="ds-pl" id="pl1"></span><span class="ds-pl" id="pl2"></span><span class="ds-pl" id="pl3"></span><span class="ds-pl" id="pl4"></span>
+          </div>
+          <span class="ds-bar" id="barR"></span>
+        </div>
+        <span class="ds-mute on" id="muteLed" title="LED Mute: Visor abierto"></span>
+      </div>
+      <div class="ds-txt">
+        <b id="liveMode">Gama del juego</b>
+        <small id="liveSub">Perfil 1 · Visor abierto · 80%</small>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="rail">
+      <button class="rail-btn on" data-s="modos" onclick="setSec('modos')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#00b8f4,#3f63e0)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>
+        <span>Modos<small>Líneas y brillo</small></span>
+      </button>
+      <button class="rail-btn" data-s="custom" onclick="setSec('custom')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#9a4bd8,#e8384f)"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+        <span>Color y Macros<small>Fijo y secuencias</small></span>
+      </button>
+      <button class="rail-btn" data-s="ds" onclick="setSec('ds')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#3bb54a,#00a0d8)"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 13h4M10 11v4M16 12h.01M18 14h.01"/></svg></span>
+        <span>DualSense<small>Mute, perfiles y noche</small></span>
+      </button>
+      <button class="rail-btn" data-s="fl" onclick="setSec('fl')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#f27a1a,#f2b807)"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2L3 14h7l-1 8 10-12h-7z"/></svg></span>
+        <span>Destellos<small>Batería, logros, avisos</small></span>
+      </button>
+    </nav>
+
+    <main class="main">
+      <!-- 1. Modos -->
+      <section class="pane on" id="sec-modos">
+        <span class="sec-lbl">Elige el comportamiento de la barra de luz</span>
+        <div class="mode-grid" id="modeGrid"></div>
+        <div class="box">
+          <div class="ctl-row">
+            <b>Brillo · <span id="brLbl">80%</span></b>
+            <div class="segs" id="brSegs"></div>
+          </div>
+          <div class="ctl-row" id="spdRow">
+            <b>Velocidad</b>
+            <div class="chips" id="spdChips"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Color y Macros -->
+      <section class="pane" id="sec-custom">
+        <div class="box">
+          <span class="sec-lbl">Color personalizado (para Fijo o Respiración)</span>
+          <div class="sws" id="swRow"></div>
+          <div class="chips" style="margin-top:4px">
+            <button class="chip on" onclick="setSt({mode:'solid'})">Fijo</button>
+            <button class="chip" onclick="setSt({mode:'breathing'})">Respiración suave</button>
+          </div>
+        </div>
+        <div class="box">
+          <span class="sec-lbl">Secuencias fluidas (Macros)</span>
+          <div class="mode-grid" id="macroGrid"></div>
+        </div>
+      </section>
+
+      <!-- 3. DualSense: Mute + Perfiles con Touchpad + Modo Noche/Cine -->
+      <section class="pane" id="sec-ds">
+        <div class="box">
+          <span class="sec-lbl">Botón y LED naranja de Mute</span>
+          <div class="chips" id="muteChips"></div>
+          <small id="muteDesc" style="color:var(--ink-2)"></small>
+        </div>
+
+        <div class="box">
+          <span class="sec-lbl">LEDs inferiores · Cambio rápido de perfil (deslizar en el touchpad)</span>
+          <div class="prof-grid" id="profGrid"></div>
+          <small style="color:var(--ink-2)">Desliza izquierda o derecha en el touchpad para saltar entre perfiles; los LEDs de abajo indican cuál está activo.</small>
+        </div>
+
+        <div class="box">
+          <span class="sec-lbl">Comodidad nocturna</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')">
+            <span>Modo Noche (23:00–07:00 · máx. 25%)<small>Atenúa la barra de luz automáticamente de noche</small></span>
+            <span class="sw-pill"></span>
+          </button>
+          <button class="toggle on" onclick="this.classList.toggle('on')">
+            <span>Modo Cine en pantalla completa (20%)<small>Evita reflejos en el monitor o la tele al ver capturas</small></span>
+            <span class="sw-pill"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. Destellos -->
+      <section class="pane" id="sec-fl">
+        <div class="box">
+          <span class="sec-lbl">Activar o silenciar destellos de eventos</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Batería baja, cargando y 100%<small>Aviso luminoso en la barra sin usar los LEDs inferiores</small></span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Capturas y logros<small>Destello según rareza del logro o al guardar captura</small></span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Sistema (conexión, cambio de perfil, inicio de juego)</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Permitir destellos sobre modo Nativo del juego</span><span class="sw-pill"></span></button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="hints">
+  <span class="hint"><span class="btn-g">LT/RT</span> Sección</span>
+  <span class="hint"><span class="btn-g a">A</span> Aplicar</span>
+  <span class="hint"><span class="btn-g x">X</span> Probar destello</span>
+  <span class="hint"><span class="btn-g b">B</span> Cerrar</span>
+</div>
+
+<script>
+const MODES = [
+  {id:'harmony', label:'Gama del juego', desc:'Fluye suavemente en tonos análogos del color del juego.', line:'linear-gradient(90deg,#00d4ff,#0088ff,#6366f1,#00d4ff)', glow:'rgba(0,160,216,.65)', anim:true},
+  {id:'auto', label:'Color del juego', desc:'Fijo con el color dominante del juego; arcoíris en Inicio.', line:'linear-gradient(90deg,#00a0d8,#3f63e0)', glow:'rgba(0,160,216,.55)', anim:false},
+  {id:'reactive', label:'Reactivo (Audio + Vibración)', desc:'Pulsa al ritmo del sonido y los impactos con el color del juego.', line:'linear-gradient(90deg,#00a0d8,#f27a1a,#e8384f,#00a0d8)', glow:'rgba(242,122,26,.65)', anim:true},
+  {id:'rainbow', label:'Arcoíris', desc:'Espectro completo y fluido de 360 grados.', line:'linear-gradient(90deg,#e8384f,#f27a1a,#f2b807,#3bb54a,#00a0d8,#9a4bd8,#e8384f)', glow:'rgba(154,75,216,.55)', anim:true},
+  {id:'macro', label:'Secuencia (Macro)', desc:'Transición fluida entre los colores de tu secuencia.', line:'linear-gradient(90deg,#008cff,#00ebc8,#325af0,#008cff)', glow:'rgba(0,220,200,.55)', anim:true},
+  {id:'passthru', label:'Nativo del juego', desc:'El juego controla la luz directamente.', line:'repeating-linear-gradient(90deg,rgba(180,190,210,.55) 0 10px,transparent 10px 20px)', glow:'transparent', anim:false},
+];
+const MACROS = [
+  {id:'oceano', label:'Océano', line:'linear-gradient(90deg,#008cff,#00ebc8,#325af0,#008cff)'},
+  {id:'fuego', label:'Fuego y oro', line:'linear-gradient(90deg,#ff320a,#ff9100,#ffe128,#ff320a)'},
+  {id:'neon', label:'Neón', line:'linear-gradient(90deg,#ff0096,#00e6ff,#9628ff,#ff0096)'},
+  {id:'visor', label:'Arcoíris Visor', line:'linear-gradient(90deg,#e8384f,#f2b807,#3bb54a,#00a0d8,#9a4bd8,#e8384f)'},
+];
+const PROFILES = [
+  {id:0, name:'Mando PC', mask:0x04},
+  {id:1, name:'Nativo / PS', mask:0x0A},
+  {id:2, name:'Ratón / Lectura', mask:0x15},
+  {id:3, name:'Giroscopio', mask:0x1B},
+];
+const MUTE_MODES = [
+  {id:'visor', label:'Control de Visor', desc:'Pulsación corta: abre o minimiza Visor (LED encendido si está abierto). Mantener pulsado: apaga el mando.'},
+  {id:'native', label:'Nativo (micrófono)', desc:'Comportamiento estándar del botón Mute de DualSense.'},
+  {id:'off', label:'LED siempre apagado', desc:'Mantiene apagado el punto naranja para evitar reflejos de noche.'},
+];
+const SWATCHES = ['#00a0d8','#e8384f','#f27a1a','#f2b807','#3bb54a','#3f63e0','#9a4bd8','#ff2a85'];
+
+const st = {sec:'modos', mode:'harmony', macro:'oceano', color:'#00a0d8', br:80, spd:1.0, prof:0, mute:'visor'};
+
+function setSec(s){
+  st.sec = s;
+  document.querySelectorAll('.rail-btn').forEach(b=>b.classList.toggle('on', b.dataset.s===s));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='sec-'+s));
+}
+function setSt(p){ Object.assign(st, p); render(); }
+
+function render(){
+  document.getElementById('modeGrid').innerHTML = MODES.map((m,i)=>`
+    <button class="mode-card fo-tile ${st.mode===m.id?'on':''} ${i===0&&st.mode==='harmony'?'fo':''}" onclick="setSt({mode:'${m.id}'})">
+      <div class="color-line ${m.anim?'anim':''}" style="background:${m.line};--glow:${m.glow}"></div>
+      <div class="mode-top">
+        <b>${m.label}</b>
+        ${st.mode===m.id?'<span class="mode-badge">Activo</span>':''}
+      </div>
+      <small>${m.desc}</small>
+    </button>
+  `).join('');
+
+  document.getElementById('brLbl').textContent = st.br + '%';
+  document.getElementById('brSegs').innerHTML = [10,20,30,40,50,60,70,80,90,100].map(v=>
+    `<button class="seg ${st.br>=v?'on':''}" onclick="setSt({br:${v}})"></button>`
+  ).join('');
+  document.getElementById('spdRow').style.display = ['auto','solid','passthru'].includes(st.mode) ? 'none' : 'flex';
+  document.getElementById('spdChips').innerHTML = [0.5,1.0,1.5,2.0,3.0].map(v=>
+    `<button class="chip ${st.spd===v?'on':''}" onclick="setSt({spd:${v}})">${v}×</button>`
+  ).join('');
+
+  document.getElementById('swRow').innerHTML = SWATCHES.map(c=>
+    `<button class="sw ${st.color===c?'on':''}" style="background:${c}" onclick="setSt({color:'${c}',mode:'solid'})"></button>`
+  ).join('');
+
+  document.getElementById('macroGrid').innerHTML = MACROS.map(m=>`
+    <button class="mode-card fo-tile ${st.macro===m.id&&st.mode==='macro'?'on':''}" onclick="setSt({macro:'${m.id}',mode:'macro'})">
+      <div class="color-line anim" style="background:${m.line}"></div>
+      <b>${m.label}</b>
+    </button>
+  `).join('');
+
+  document.getElementById('muteChips').innerHTML = MUTE_MODES.map(m=>
+    `<button class="chip ${st.mute===m.id?'on':''}" onclick="setSt({mute:'${m.id}'})">${m.label}</button>`
+  ).join('');
+  document.getElementById('muteDesc').textContent = MUTE_MODES.find(m=>m.id===st.mute).desc;
+
+  document.getElementById('profGrid').innerHTML = PROFILES.map(p=>`
+    <button class="prof-card fo-tile ${st.prof===p.id?'on':''}" onclick="setSt({prof:${p.id}})">
+      <span class="mini-leds">${[0,1,2,3,4].map(i=>`<i class="${(p.mask&(1<<i))?'on':''}"></i>`).join('')}</span>
+      <span>${p.name}</span>
+    </button>
+  `).join('');
+
+  const curM = MODES.find(m=>m.id===st.mode) || {label:'Personalizado'};
+  const curP = PROFILES[st.prof];
+  document.getElementById('liveMode').textContent = curM.label;
+  document.getElementById('liveSub').textContent = `${curP.name} · ${st.mute==='visor'?'Visor abierto':'Mute '+st.mute} · ${st.br}%`;
+  for(let i=0;i<5;i++) document.getElementById('pl'+i).classList.toggle('on', (curP.mask&(1<<i))!==0);
+  document.getElementById('muteLed').classList.toggle('on', st.mute==='visor');
+}
+
+let t=0;
+setInterval(()=>{
+  t += 0.05 * st.spd;
+  let col = st.color;
+  if(st.mode==='passthru') col = '#8a95aa';
+  else if(st.mode==='rainbow') col = `hsl(${(t*50)%360},90%,55%)`;
+  else if(st.mode==='harmony') col = `hsl(${205 + 38*Math.sin(t)},90%,55%)`;
+  else if(st.mode==='reactive') col = `hsl(${205 + 140*Math.pow(Math.abs(Math.sin(t*1.8)),3)},92%,55%)`;
+  else if(st.mode==='macro') col = `hsl(${190 + 60*Math.sin(t)},88%,54%)`;
+  ['barL','barR'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.style.background=col; el.style.opacity=Math.max(0.25,st.br/100);
+    el.style.boxShadow=st.mode==='passthru'?'none':`0 0 16px 2px ${col}`;
+  });
+}, 50);
+
+render();
+</script>
+</body>
+</html>

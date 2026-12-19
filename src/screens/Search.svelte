@@ -53,7 +53,7 @@
               <button type="button" class="srch-it" class:f={srch.r === r && srch.c === c} title={t.name}
                 onmousemove={() => { if (srch.r !== r || srch.c !== c) focusRow(r, c); }}
                 onclick={() => { focusRow(r, c); openSearchResult(g.pi, ti); }}
-                oncontextmenu={(e) => { e.preventDefault(); focusRow(r, c); playSearchResult(g.pi, ti); }}>
+                oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); focusRow(r, c); playSearchResult(g.pi, ti); }}>
                 <MiniCover {t} acc={app.titleAcc(g.pi, ti).c} />
                 <span>{t.name}</span>
               </button>
@@ -82,7 +82,7 @@
   .gsearch .ts-x { border: none; background: var(--line); color: var(--ink-2); border-radius: 50%; width: 26px; height: 26px; cursor: pointer; font: inherit; font-size: var(--t-s); }
   .srch-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
   .srow-g { flex: none; padding: 12px 16px 14px; border-radius: var(--r-m); background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
-  .srow-g h4 { margin: 0 0 10px; font-size: var(--t-lg, 18px); font-weight: 800; color: var(--ink); }
+  .srow-g h4 { margin: 0 0 10px; font-size: var(--t-l); font-weight: 800; color: var(--ink); }
   .srch-covs { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 8px; margin: -8px; scrollbar-width: none; }
   .srch-covs::-webkit-scrollbar { display: none; }
   .srch-it { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border: 0; border-radius: var(--r-s, 12px); background: transparent; font: inherit; color: var(--ink-2); cursor: pointer; }

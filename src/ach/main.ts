@@ -171,7 +171,8 @@ function spawnEmbers(w: number, h: number, colors: string[], count: number, dela
 }
 
 function set(d: Data) {
-  const r = RAR[Math.min(Math.max(d.tier, 0), RAR.length - 1)];
+  const tier = Number.isFinite(d.tier) ? Math.min(Math.max(Math.trunc(d.tier), 0), RAR.length - 1) : 0;
+  const r = RAR[tier];
   card.style.setProperty('--v', r.v);
   card.style.setProperty('--v2', r.v2);
   card.style.setProperty('--alt', r.alt);
@@ -187,9 +188,15 @@ function set(d: Data) {
 
   const meta = $('meta');
   meta.innerHTML = '';
-  if (d.pct != null) {
+  if (typeof d.pct === 'number' && Number.isFinite(d.pct)) {
     const fill = Math.max(6, Math.min(100, d.pct));
-    meta.innerHTML = `<span class="meter"><i style="width:${fill.toFixed(0)}%"></i></span>${pctFmt(d.pct)} de jugadores`;
+    const meter = document.createElement('span');
+    meter.className = 'meter';
+    const bar = document.createElement('i');
+    bar.style.width = `${fill.toFixed(0)}%`;
+    meter.appendChild(bar);
+    meta.appendChild(meter);
+    meta.appendChild(document.createTextNode(`${pctFmt(d.pct)} de jugadores`));
   }
 
   running.forEach((a) => { try { a.cancel(); } catch { /* noop */ } });
@@ -204,7 +211,7 @@ function set(d: Data) {
 
   // Entrada y salida desde ARRIBA a la derecha (TOTAL = 5000 ms)
   anim(card, [{ opacity: 0, transform: 'translateY(-10px) scale(.95)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 300, easing: OUT });
-  anim(card, [{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(-10px) scale(.95)' }], { duration: 380, delay: TOTAL - 400, easing: IN });
+  anim(card, [{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(-10px) scale(.95)' }], { duration: 380, delay: TOTAL - 400, easing: IN, fill: 'forwards' });
 
   // Perímetro neón degradado + cometas
   traces.forEach((el) => anim(el, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 540, delay: 80, easing: 'cubic-bezier(.4,0,.2,1)' }));
@@ -265,12 +272,12 @@ function set(d: Data) {
   ], { duration: 420, delay: thawStart + thawDur * 0.55, easing: BACK });
 
   // Choque derecho + destello del descongelado + brasas
-  spawnStar(w - 10, h / 2, '#fff', 32 + d.tier * 3, waveT0);
+  spawnStar(w - 10, h / 2, '#fff', 32 + tier * 3, waveT0);
   spawnSparks(w - 6, h / 2, colors, r.burst, waveT0, 118, 242);
 
   const thawPop = thawStart + thawDur * 0.65;
   spawnRectWave(iconLeft, (h - iconSize) / 2, iconSize, r.v2, thawPop);
-  spawnStar(iconLeft + iconSize - 2, (h - iconSize) / 2 + 2, '#fff', 26 + d.tier * 2, thawPop + 20);
+  spawnStar(iconLeft + iconSize - 2, (h - iconSize) / 2 + 2, '#fff', 26 + tier * 2, thawPop + 20);
   spawnSparks(iconLeft + iconSize / 2, h / 2, colors, Math.max(6, Math.round(r.burst * 0.65)), thawPop, -65, 65);
   spawnEmbers(w, h, colors, r.embers, waveT0 + 40, 1800);
 

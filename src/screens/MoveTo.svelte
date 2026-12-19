@@ -17,6 +17,6 @@
 <Picker
   title="Mover a otro juego" sub={n === 1 ? 'Una captura · se mueve dentro de tu biblioteca' : `${n} capturas · se mueven dentro de tu biblioteca`}
   {rows} row={m.row} visible={8}
-  onhover={(i) => { m.row = i; m.confirm = false; }} onpick={() => moveCmd('a')} onclose={() => moveCmd('b')}
+  onhover={(i) => { if (m.row !== i) { m.row = i; m.confirm = false; } }} onpick={() => moveCmd('a')} onclose={() => moveCmd('b')}
   hints={[['A', 'Mover', 'a'], ['B', 'Atrás', 'b'], ['LB/RB', 'Saltar', 'rb']]}
 />

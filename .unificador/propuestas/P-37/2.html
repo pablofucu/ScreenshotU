@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 2 · Escenario DualSense (Mando protagonista + Pestañas)</title>
+<style>
+:root, [data-theme="light"] {
+  --round: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ink:#3a414e; --ink-2:#5f6776; --ink-3:#757d8c;
+  --line:rgba(95,110,135,.24); --line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9; --face-hi:rgba(247,249,252,.94);
+  --glass-in:rgba(255,255,255,.58); --glass-chip:rgba(255,255,255,.84);
+  --hl-ring:rgba(255,255,255,.7); --tint-base:#fff;
+  --f1:#007fb0; --f2:#00638c; --gf:linear-gradient(180deg,#008cc2,#006b96);
+  --v1:#00a0d8; --v2:#3f63e0; --gv:linear-gradient(135deg,#00a0d8,#3f63e0);
+  --g1:#60c8f0; --g2:#8ea6f8; --on:#fff;
+  --ok:#3bb54a; --ok-f:#27833a; --bad:#e8384f; --bad-f:#d92c44; --warn:#f2b807;
+  --r-xs:6px; --r-s:12px; --r-m:18px; --r-l:28px; --r-pill:999px;
+  --t-xs:11px; --t-s:13px; --t-m:15px; --t-l:17px; --t-xl:20px; --t-2xl:28px;
+  --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px;
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.08),0 18px 30px -16px rgba(40,50,70,.38);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.48);
+  --ring:0 0 0 3px var(--f1),0 0 18px 2px color-mix(in srgb,var(--f2) 40%,transparent);
+  --bg:radial-gradient(circle at 18% 12%,rgba(0,160,216,.18),transparent 46%),radial-gradient(circle at 86% 84%,rgba(154,75,216,.16),transparent 48%),#e8edf4;
+}
+[data-theme="dark"] {
+  --ink:#e6e9f0; --ink-2:#b4bccb; --ink-3:#8f98a9;
+  --line:rgba(200,210,235,.16); --line-2:rgba(200,210,235,.26);
+  --face:#262a33; --face-hi:rgba(28,32,41,.95);
+  --glass-in:rgba(255,255,255,.07); --glass-chip:rgba(42,47,60,.88);
+  --hl-ring:rgba(255,255,255,.08); --tint-base:#262a33;
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.65);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 10px 18px -6px rgba(0,0,0,.55),0 36px 64px -22px rgba(0,0,0,.85);
+  --ring:0 0 0 3px var(--g1),0 0 22px 3px color-mix(in srgb,var(--g2) 55%,transparent);
+  --bg:radial-gradient(circle at 18% 12%,rgba(0,160,216,.20),transparent 48%),radial-gradient(circle at 86% 84%,rgba(154,75,216,.18),transparent 48%),#14161c;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:500 var(--t-m)/1.35 var(--round);color:var(--ink);background:var(--bg);padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.demo-bar{width:100%;max-width:1232px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.demo-tag{font:800 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.pill-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);font:700 var(--t-s)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line),var(--sh-1);cursor:pointer}
+
+.modal{width:100%;max-width:1232px;border-radius:var(--r-l);background:var(--face-hi);box-shadow:var(--sh-3);overflow:hidden}
+.layout{display:grid;grid-template-columns:360px 1fr;min-height:600px}
+@media(max-width:920px){.layout{grid-template-columns:1fr}}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+
+/* Columna izquierda: Escenario DualSense protagonista */
+.stage-col{padding:var(--s-5);background:color-mix(in srgb,var(--ink) 4%,transparent);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:var(--s-4)}
+.brand-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand-row h1{margin:0;font:800 var(--t-xl)/1.1 var(--round)}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;background:color-mix(in srgb,var(--ok) 18%,var(--tint-base));color:var(--ok-f)}
+[data-theme="dark"] .tag{color:#86efac}
+
+.ds-hero{position:relative;padding:24px 16px;display:flex;flex-direction:column;align-items:center;gap:14px;overflow:hidden}
+.ds-halo{position:absolute;width:210px;height:90px;border-radius:50%;filter:blur(28px);opacity:.38;top:22px;pointer-events:none;transition:background 220ms}
+.ds-svg{position:relative;z-index:1;width:248px;height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:36px;background:var(--glass-chip);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line-2),var(--sh-1)}
+.ds-top{display:flex;align-items:center;gap:10px}
+.ds-bar{width:48px;height:10px;border-radius:var(--r-pill);transition:background 160ms,opacity 160ms}
+.ds-tp{width:112px;height:52px;border-radius:14px;background:color-mix(in srgb,var(--ink) 12%,var(--tint-base));box-shadow:inset 0 2px 5px rgba(0,0,0,.22),inset 0 0 0 1px var(--line);display:flex;align-items:flex-end;justify-content:center;gap:7px;padding-bottom:7px}
+.ds-pl{width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--ink) 24%,transparent)}
+.ds-pl.on{background:#e8f6ff;box-shadow:0 0 8px #58caff}
+.ds-mute{width:22px;height:4px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 24%,transparent)}
+.ds-mute.on{background:#f27a1a;box-shadow:0 0 10px #f27a1a}
+.ds-cap{text-align:center}
+.ds-cap strong{display:block;font:800 var(--t-l)/1.15 var(--round)}
+.ds-cap small{font:500 var(--t-s)/1.25 var(--round);color:var(--ink-2)}
+
+.sec-lbl{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+.preset-list{display:flex;flex-direction:column;gap:8px}
+.preset-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:0;border-radius:var(--r-s);background:var(--glass-chip);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;text-align:left;transition:transform 160ms,box-shadow 160ms}
+.preset-row:hover{transform:scale(1.02);box-shadow:var(--ring)}
+.preset-row.on{background:var(--gf);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.preset-row.on small{color:rgba(255,255,255,.84)}
+.pr-left{display:flex;align-items:center;gap:10px}
+.p-dot{width:14px;height:14px;border-radius:50%;flex:none}
+.preset-row b{display:block;font:800 var(--t-m)/1.1 var(--round)}
+.preset-row small{display:block;font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+/* Columna derecha: Pestañas LB/RB */
+.main-col{padding:var(--s-5);display:flex;flex-direction:column;gap:var(--s-4)}
+.tabs{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{height:36px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink-2);font:700 var(--t-m)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.tab.on{background:var(--gf);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+
+.pane{display:none;flex-direction:column;gap:var(--s-3)}
+.pane.on{display:flex}
+.box{padding:var(--s-4);display:flex;flex-direction:column;gap:var(--s-3)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:34px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink-2);font:700 var(--t-s)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.chip.on{background:var(--gf);color:var(--on);box-shadow:none}
+.eff-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:640px){.eff-grid{grid-template-columns:repeat(2,1fr)}}
+.card-btn{text-align:left;padding:10px 12px;border:0;border-radius:var(--r-s);background:var(--glass-chip);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.card-btn.on{background:color-mix(in srgb,var(--f1) 14%,var(--glass-chip));box-shadow:inset 0 0 0 1.5px var(--f1)}
+.card-btn b{font:800 var(--t-m)/1.15 var(--round)}
+.card-btn small{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+.ctl-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.segs{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;flex:1;min-width:160px}
+.seg{height:12px;border-radius:var(--r-xs);border:0;background:var(--line);cursor:pointer}
+.seg.on{background:var(--gv)}
+
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:var(--r-s);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);font:700 var(--t-s)/1.2 var(--round);cursor:pointer;border:0;color:var(--ink);width:100%}
+.sw-pill{width:36px;height:20px;border-radius:var(--r-pill);background:var(--line-2);position:relative;flex:none}
+.sw-pill::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform 160ms}
+.toggle.on .sw-pill{background:var(--ok-f)}
+.toggle.on .sw-pill::after{transform:translateX(16px)}
+
+.fl-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(max-width:640px){.fl-grid{grid-template-columns:1fr}}
+.fl-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:0;border-radius:var(--r-s);background:var(--glass-chip);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.fl-card:hover{box-shadow:var(--ring)}
+.fl-left{display:flex;align-items:center;gap:10px}
+.fl-dot{width:14px;height:14px;border-radius:50%}
+
+.hints{width:100%;max-width:1232px;display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;padding:4px 8px}
+.hint{display:inline-flex;align-items:center;gap:6px;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.btn-g{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);color:#fff;background:var(--ink)}
+.btn-g.a{background:var(--ok-f)} .btn-g.b{background:var(--bad-f)} .btn-g.x{background:#0080b8}
+</style>
+</head>
+<body data-theme="light">
+
+<div class="demo-bar">
+  <span class="demo-tag">Propuesta 2 · Escenario DualSense · Mando protagonista fijo a la izquierda + 3 pestañas</span>
+  <button class="pill-btn" onclick="document.body.dataset.theme=document.body.dataset.theme==='dark'?'light':'dark'">Alternar Claro / Noche ahumada</button>
+</div>
+
+<div class="modal">
+  <div class="layout">
+    <!-- Columna izquierda protagonista -->
+    <aside class="stage-col">
+      <div class="brand-row">
+        <h1>Barra de luz</h1>
+        <span class="tag">DualSense · USB</span>
+      </div>
+
+      <div class="glass-in ds-hero">
+        <div class="ds-halo" id="halo"></div>
+        <div class="ds-svg">
+          <div class="ds-top">
+            <span class="ds-bar" id="barL"></span>
+            <div class="ds-tp">
+              <span class="ds-pl on" id="pl0"></span>
+              <span class="ds-pl on" id="pl1"></span>
+              <span class="ds-pl on" id="pl2"></span>
+              <span class="ds-pl on" id="pl3"></span>
+              <span class="ds-pl" id="pl4"></span>
+            </div>
+            <span class="ds-bar" id="barR"></span>
+          </div>
+          <span class="ds-mute" id="muteLed"></span>
+        </div>
+        <div class="ds-cap">
+          <strong id="heroName">Atmósfera Viva</strong>
+          <small id="heroSub">Cyberpunk 2077 · Brillo 80% · 1,0×</small>
+        </div>
+      </div>
+
+      <span class="sec-lbl">Presets de 1 clic</span>
+      <div class="preset-list" id="presetList"></div>
+    </aside>
+
+    <!-- Columna derecha con 3 pestañas -->
+    <main class="main-col">
+      <div class="tabs">
+        <button class="tab on" data-tab="luz" onclick="setTab('luz')">Luz y efecto</button>
+        <button class="tab" data-tab="ds" onclick="setTab('ds')">DualSense y modos</button>
+        <button class="tab" data-tab="fl" onclick="setTab('fl')">Destellos</button>
+      </div>
+
+      <!-- Pestaña 1 -->
+      <section class="pane on" id="pane-luz">
+        <div class="glass-in box">
+          <span class="sec-lbl">Origen del color</span>
+          <div class="chips" id="srcChips"></div>
+          <div id="srcInfo" style="font:500 var(--t-s)/1.3 var(--round);color:var(--ink-2)"></div>
+        </div>
+
+        <div class="glass-in box">
+          <span class="sec-lbl">Efecto</span>
+          <div class="eff-grid" id="effGrid"></div>
+        </div>
+
+        <div class="glass-in box">
+          <div class="ctl-row">
+            <b style="font:800 var(--t-s)/1 var(--round);min-width:92px">Brillo · <span id="brLbl">80%</span></b>
+            <div class="segs" id="brSegs"></div>
+          </div>
+          <div class="ctl-row">
+            <b style="font:800 var(--t-s)/1 var(--round);min-width:92px">Velocidad</b>
+            <div class="chips" id="spdChips"></div>
+          </div>
+          <div class="ctl-row" id="spreadRow">
+            <b style="font:800 var(--t-s)/1 var(--round);min-width:92px">Amplitud</b>
+            <div class="chips" id="spreadChips"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pestaña 2 -->
+      <section class="pane" id="pane-ds">
+        <div class="glass-in box">
+          <span class="sec-lbl">5 LEDs de jugador (DualSense)</span>
+          <div class="chips" id="pledChips"></div>
+          <span class="sec-lbl" style="margin-top:6px">LED de silencio (Mute)</span>
+          <div class="chips" id="muteChips"></div>
+        </div>
+
+        <div class="glass-in box">
+          <span class="sec-lbl">Comportamiento reactivo</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Vibración del juego</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Audio-Reactivo (Audio Haptics V5)</span><span class="sw-pill"></span></button>
+          <button class="toggle" onclick="this.classList.toggle('on')"><span>Gatillos analógicos L2 / R2</span><span class="sw-pill"></span></button>
+        </div>
+
+        <div class="glass-in box">
+          <span class="sec-lbl">Modo Noche y Modo Cine</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Modo Noche (23:00–07:00 · máx. 25%)</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Modo Cine al ver capturas a pantalla completa</span><span class="sw-pill"></span></button>
+        </div>
+      </section>
+
+      <!-- Pestaña 3 -->
+      <section class="pane" id="pane-fl">
+        <div class="glass-in box">
+          <span class="sec-lbl">Filtros de avisos</span>
+          <div class="chips">
+            <button class="chip on" onclick="this.classList.toggle('on')">Capturas</button>
+            <button class="chip on" onclick="this.classList.toggle('on')">Logros</button>
+            <button class="chip on" onclick="this.classList.toggle('on')">Batería</button>
+            <button class="chip on" onclick="this.classList.toggle('on')">Sistema</button>
+            <button class="chip on" onclick="this.classList.toggle('on')">Permitir sobre Nativo</button>
+          </div>
+        </div>
+        <div class="fl-grid">
+          <button class="fl-card" onclick="pulse('#c8f8ff')"><span class="fl-left"><span class="fl-dot" style="background:#c8f8ff"></span><b>Captura guardada</b></span><span class="chip">Probar</span></button>
+          <button class="fl-card" onclick="pulse('#facc15')"><span class="fl-left"><span class="fl-dot" style="background:#facc15"></span><b>Logro Platino</b></span><span class="chip">Probar</span></button>
+          <button class="fl-card" onclick="pulse('#00b4ff')"><span class="fl-left"><span class="fl-dot" style="background:#00b4ff"></span><b>Mando conectado</b></span><span class="chip">Probar</span></button>
+          <button class="fl-card" onclick="pulse('#a855f7')"><span class="fl-left"><span class="fl-dot" style="background:#a855f7"></span><b>Inicio de juego</b></span><span class="chip">Probar</span></button>
+          <button class="fl-card" onclick="pulse('#22c55e')"><span class="fl-left"><span class="fl-dot" style="background:#22c55e"></span><b>Batería al 100%</b></span><span class="chip">Probar</span></button>
+          <button class="fl-card" onclick="pulse('#ef4444')"><span class="fl-left"><span class="fl-dot" style="background:#ef4444"></span><b>Batería baja</b></span><span class="chip">Probar</span></button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="hints">
+  <span class="hint"><span class="btn-g">LB/RB</span> Pestaña</span>
+  <span class="hint"><span class="btn-g a">A</span> Aplicar</span>
+  <span class="hint"><span class="btn-g x">X</span> Probar destello</span>
+  <span class="hint"><span class="btn-g b">B</span> Cerrar</span>
+</div>
+
+<script>
+const PRESETS = [
+  {id:'atmos', label:'Atmósfera Viva', sub:'Del juego · Armonía', src:'game', eff:'harmony', dot:'linear-gradient(135deg,#fcee0a,#00f0ff,#ff2a85)'},
+  {id:'classic', label:'Clásico Visor', sub:'Del juego · Fijo', src:'game', eff:'solid', dot:'#00a0d8'},
+  {id:'gamer', label:'Gamer Reactivo', sub:'Audio y vibración', src:'game', eff:'reactive', dot:'#f27a1a'},
+  {id:'rainbow', label:'Arcoíris', sub:'Espectro completo', src:'game', eff:'rainbow', dot:'conic-gradient(#e8384f,#f2b807,#3bb54a,#00a0d8,#9a4bd8,#e8384f)'},
+  {id:'native', label:'Nativo', sub:'Control del juego', src:'game', eff:'passthru', dot:'#757d8c'},
+];
+const SOURCES = [['game','Del juego'],['custom','Personalizado'],['duotone','Dúo (2 colores)'],['battery','Por batería']];
+const EFFECTS = [
+  ['solid','Fijo','0 CPU'],['harmony','Armonía','Tonos vivos'],['breathing','Respiración','Pulso suave'],['organic','Brasa','Orgánico'],
+  ['reactive','Reactivo','Audio/vibr.'],['rainbow','Arcoíris','360°'],['macro','Secuencia','Fluida'],['passthru','Nativo','Del juego']
+];
+const st = {src:'game', eff:'harmony', br:80, spd:1.0, spread:'balanced', pled:'battery', mute:'native', flash:null};
+
+function setTab(id){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on', b.dataset.tab===id));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='pane-'+id));
+}
+function setSt(p){ Object.assign(st, p); render(); }
+function pulse(hex){ st.flash = hex; setTimeout(()=>{ st.flash = null; }, 900); }
+
+function render(){
+  document.getElementById('presetList').innerHTML = PRESETS.map(p=>{
+    const on = st.eff===p.eff && (p.eff==='rainbow'||p.eff==='passthru'||st.src===p.src);
+    return `<button class="preset-row ${on?'on':''}" onclick="setSt({src:'${p.src}',eff:'${p.eff}'})">
+      <span class="pr-left"><span class="p-dot" style="background:${p.dot}"></span><span><b>${p.label}</b><small>${p.sub}</small></span></span>
+    </button>`;
+  }).join('');
+
+  document.getElementById('srcChips').innerHTML = SOURCES.map(([id,l])=>`<button class="chip ${st.src===id?'on':''}" onclick="setSt({src:'${id}'})">${l}</button>`).join('');
+  document.getElementById('srcInfo').textContent = st.src==='game' ? 'Paleta activa de Cyberpunk 2077: amarillo, cian y magenta.' : st.src==='duotone' ? 'Degradado suave OKLab entre Atardecer (naranja y violeta).' : st.src==='battery' ? 'Batería al 78% · verde lima.' : 'Color fijo azul Visor (#00A0D8).';
+  document.getElementById('effGrid').innerHTML = EFFECTS.map(([id,l,s])=>`<button class="card-btn ${st.eff===id?'on':''}" onclick="setSt({eff:'${id}'})"><b>${l}</b><small>${s}</small></button>`).join('');
+  document.getElementById('brLbl').textContent = st.br + '%';
+  document.getElementById('brSegs').innerHTML = [10,20,30,40,50,60,70,80,90,100].map(v=>`<button class="seg ${st.br>=v?'on':''}" onclick="setSt({br:${v}})"></button>`).join('');
+  document.getElementById('spdChips').innerHTML = [0.5,1.0,1.5,2.0,3.0].map(v=>`<button class="chip ${st.spd===v?'on':''}" onclick="setSt({spd:${v}})">${v}×</button>`).join('');
+  document.getElementById('spreadRow').style.display = st.eff==='harmony' ? 'flex' : 'none';
+  document.getElementById('spreadChips').innerHTML = [['subtle','Sutil'],['balanced','Equilibrado'],['wide','Amplio']].map(([id,l])=>`<button class="chip ${st.spread===id?'on':''}" onclick="setSt({spread:'${id}'})">${l}</button>`).join('');
+  document.getElementById('pledChips').innerHTML = [['slot','Slot'],['battery','Batería (5 LEDs)'],['reactive','Reactivo'],['profile','Perfil'],['off','Apagados']].map(([id,l])=>`<button class="chip ${st.pled===id?'on':''}" onclick="setSt({pled:'${id}'})">${l}</button>`).join('');
+  document.getElementById('muteChips').innerHTML = [['native','Nativo'],['always_off','Siempre apagado'],['status','Indicador de estado']].map(([id,l])=>`<button class="chip ${st.mute===id?'on':''}" onclick="setSt({mute:'${id}'})">${l}</button>`).join('');
+
+  document.getElementById('heroName').textContent = EFFECTS.find(e=>e[0]===st.eff)[1];
+  document.getElementById('heroSub').textContent = `${SOURCES.find(s=>s[0]===st.src)[1]} · Brillo ${st.br}% · ${st.spd}×`;
+  const mask = st.pled==='off'?0 : st.pled==='slot'?4 : st.pled==='battery'?15 : 14;
+  for(let i=0;i<5;i++) document.getElementById('pl'+i).classList.toggle('on', (mask & (1<<i))!==0);
+  document.getElementById('muteLed').classList.toggle('on', st.mute==='status');
+}
+
+let t=0;
+setInterval(()=>{
+  t += 0.05 * st.spd;
+  let col = st.flash || '#00a0d8';
+  if(!st.flash){
+    if(st.eff==='passthru') col='#757d8c';
+    else if(st.eff==='rainbow') col=`hsl(${(t*50)%360},90%,55%)`;
+    else if(st.eff==='harmony') col=['#fcee0a','#00f0ff','#ff2a85'][Math.floor((t*0.6)%3)];
+    else if(st.eff==='organic') col=`hsl(${18+14*Math.sin(t*1.7)},95%,54%)`;
+    else if(st.src==='battery') col='#3bb54a';
+  }
+  const op = st.eff==='breathing' ? 0.25+0.75*(0.5+0.5*Math.sin(t*2)) : st.br/100;
+  ['barL','barR'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.style.background=col; el.style.opacity=Math.max(0.25,op);
+    el.style.boxShadow=st.eff==='passthru'?'none':`0 0 18px 3px ${col}`;
+  });
+  document.getElementById('halo').style.background = col;
+},50);
+
+render();
+</script>
+</body>
+</html>

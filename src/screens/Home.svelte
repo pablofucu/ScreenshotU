@@ -48,7 +48,7 @@
     }
     const maxCatW = 1280 - 76 - DIV_GAP - SP_W;
     const catStep = Math.floor(maxCatW / n);
-    const catS = Math.min(170, Math.max(108, catStep - 14));
+    const catS = Math.min(170, Math.max(76, catStep - 16));
     const catW = (n - 1) * catStep + catS;
     const totalW = catW + DIV_GAP + SP_W;
     const x0 = Math.round((1280 - totalW) / 2);
@@ -199,6 +199,7 @@
   {/if}
 {/if}
 
+{#if app.config.root}
 <div class="hdock">
   {#each DOCK as d, i}
     {#if !(IS_TABLET && i === 1)}
@@ -208,6 +209,7 @@
     {/if}
   {/each}
 </div>
+{/if}
 
 {#if app.config.root}<WeekNew />{/if}
 

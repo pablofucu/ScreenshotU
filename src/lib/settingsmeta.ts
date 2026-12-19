@@ -63,7 +63,7 @@ put('Hardware y diagnóstico', ['fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter',
 put('Lossless Scaling', ['fg_lsexe', 'fg_lstask', 'fg_lsrestore']);
 put('OptiScaler', ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove']);
 // Submenú: Escalado con Magpie
-put('Escalado con Magpie', ['magpieexe', 'magpie']);
+put('Escalado con Magpie', ['magpiebackend', 'magpieexe', 'magpie']);
 
 // 1.6 Lectura e idioma
 put('Estudio y repaso', ['phrasesreview', 'rechotkey']);
@@ -106,7 +106,7 @@ const ICONS: Record<string, string> = {
   theme: 'sun', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
   sgdbkey: 'lock', sgdbauto: 'download', sgdbnow: 'reload', sgdbgame: 'image',
   combo: 'pad', mouse: 'mouse', hotkey: 'key', qmkey: 'key', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'clock', qmpause: 'pause',
-  capsound: 'speaker', cappeek: 'eye', caprumble: 'rumble', caponly: 'camera', magpieexe: 'folder', magpie: 'expand',
+  capsound: 'speaker', cappeek: 'eye', caprumble: 'rumble', caponly: 'camera', magpiebackend: 'chip', magpieexe: 'folder', magpie: 'expand',
   connname: 'pc', connon: 'wifi', conndev: 'tablet', connrename: 'pencil', connrevoke: 'trash', connadd: 'plus',
   connport: 'plug', connaddrs: 'wifi', connapp: 'play', conncreds: 'lock', conncredsclear: 'trash', conncursor: 'cursor',
   pcuse: 'pc', pcmode: 'wifi', pcaddr: 'plus', pcstream: 'link', pcmoon: 'play', pcsync: 'reload', pcwake: 'power', pcunpair: 'close',
@@ -219,7 +219,7 @@ const PREVIEW: Record<string, PreviewKind> = {
   combo: 'pad', mouse: 'mouse', hotkey: 'keys',
   qmkey: 'keys', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'qm_hold', qmpause: 'qm_pause',
   capsound: 'sound', cappeek: 'peek', caprumble: 'rumble', caponly: 'caponly',
-  magpieexe: 'magpie', magpie: 'magpie',
+  magpiebackend: 'magpie', magpieexe: 'magpie', magpie: 'magpie',
   // Modo partida
   gmenabled: 'gm_main', gmwallpaper: 'gm_wall', gmboost: 'gm_prio', gmrelaunch: 'gm_relaunch',
   gmwinmode: 'gm_win', gmwinquiet: 'gm_win', gmrefresh: 'gm_win',

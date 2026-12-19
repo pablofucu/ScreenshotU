@@ -299,21 +299,30 @@ async function refreshAll() {
   loadCmp();
 }
 
+let openSeq = 0;
+
 export async function openSaves(gameId: string, name: string) {
+  const seq = ++openSeq;
   sv.info = { gameId, name, matched: null, engine: null, locs: [], copies: [], dir: '', manifestGames: 1, hasExe: false, keep: 10 };
   sv.focus = 'list'; sv.sel = 0; sv.row = 0; sv.fileRow = 0; sv.filter = 'all'; sv.menuXY = null; sv.cmp = null;
   sv.busy = ''; sv.loading = true; disarm();
   pushOverlay('saves');
   blip(1320);
   try {
-    sv.info = await call<SavesInfo>('saves_info', { id: gameId });
+    const info = await call<SavesInfo>('saves_info', { id: gameId });
+    if (seq !== openSeq) return;
+    sv.info = info;
     // Sin ubicaciones no hay nada que copiar: se empieza por «Dónde guarda».
     if (!sv.info.locs.length) sv.focus = 'locs';
     // La primera vez, la base de Ludusavi se descarga sola.
     if (!sv.info.manifestGames && sv.info.hasExe) void downloadManifest();
     loadCmp();
-  } catch (e) { toastErr('No se pudieron abrir las partidas', e, 3200); if (app.overlay === 'saves') popOverlay(); }
-  sv.loading = false;
+  } catch (e) {
+    if (seq !== openSeq) return;
+    toastErr('No se pudieron abrir las partidas', e, 3200);
+    if (app.overlay === 'saves') popOverlay();
+  }
+  if (seq === openSeq) sv.loading = false;
 }
 
 export async function downloadManifest() {

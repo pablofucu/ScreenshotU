@@ -37,6 +37,7 @@ export interface NexusOutputSlot {
 }
 
 export type NexusLightbarMode =
+  | 'harmony'
   | 'auto'
   | 'solid'
   | 'breathing'
@@ -45,6 +46,18 @@ export type NexusLightbarMode =
   | 'battery'
   | 'macro'
   | 'passthru';
+
+export type NexusHarmonySpread = 'subtle' | 'balanced' | 'wide';
+export type NexusPlayerLedMode = 'profile' | 'slot' | 'off';
+export type NexusMuteLedMode = 'visor' | 'native' | 'always_off';
+
+export interface NexusLightbarFlashFilter {
+  captures: boolean;
+  achievements: boolean;
+  battery: boolean;
+  system: boolean;
+  allowOverPassthru: boolean;
+}
 
 export interface NexusTriggerSide {
   mode: 'Feedback' | 'Weapon' | 'Vibration' | string;
@@ -108,6 +121,12 @@ export interface NexusLightbarConfig {
   b: number;
   speed?: number;
   brightness?: number;
+  harmonySpread?: NexusHarmonySpread | string;
+  macroSmooth?: boolean;
+  playerLedMode?: NexusPlayerLedMode | string;
+  muteLedMode?: NexusMuteLedMode | string;
+  visorWindowOpen?: boolean;
+  flashes?: NexusLightbarFlashFilter;
   macroSteps?: NexusLightbarMacroStep[];
 }
 
@@ -526,6 +545,9 @@ export const onNexusLifecycle = (cb: (ev: NexusLifecycleEvent) => void): Promise
 export const onNexusSelfTestStep = (cb: (step: NexusSelfTestStep) => void): Promise<UnlistenFn> =>
   listen<NexusSelfTestStep>('nexus-selftest-step', (ev) => cb(ev.payload));
 
+export const onNexusVisorWindowOpen = (cb: (open: boolean) => void): Promise<UnlistenFn> =>
+  listen<boolean>('nexus-visor-window-open', (ev) => cb(ev.payload));
+
 // ───────────────────────────── Fase 3: MDM-10, MDM-11, MDM-12 ─────────────────────────────
 
 export interface NexusControlMapping {
@@ -662,7 +684,7 @@ export interface NexusGyroTuning {
 export interface NexusProfileAdvanced {
   rumbleBoost: number;
   rumbleAutostopTime: number;
-  dualSenseRumbleMode: 'Legacy' | 'AccurateRumble' | 'Passthru' | string;
+  dualSenseRumbleMode: 'Legacy' | 'Accurate' | 'Disabled' | 'Passthru' | string;
   btPollRate: number;
   idleDisconnectTimeout: number;
   debouncingMs: number;

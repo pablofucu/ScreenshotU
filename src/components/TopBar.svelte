@@ -184,7 +184,7 @@
   .audbtn:hover, .audbtn.open, .audbtn.f { opacity: 1; color: var(--acc); background: var(--glass-in); }
   .batt { display: inline-flex; align-items: center; gap: 5px; }
   .batt-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
-  .batt-bars i { width: 3px; height: 100%; border-radius: 1.5px; background: var(--edge); display: block; }
+  .batt-bars i { width: 3px; height: 100%; border-radius: 1.5px; background: var(--line-2); display: block; }
   .batt-bars i.on { background: var(--ink-2); }
   .batt.low .batt-bars i.on, .batt.low .batt-pct { color: var(--bad); background: var(--bad); }
   .batt.low .batt-pct { background: transparent; }

@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 1 · Estudio compacto (Presets + 2 columnas + Avanzado)</title>
+<style>
+:root, [data-theme="light"] {
+  --round: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ink:#3a414e; --ink-2:#5f6776; --ink-3:#757d8c;
+  --line:rgba(95,110,135,.24); --line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9; --face-hi:rgba(247,249,252,.94); --panel:rgba(255,255,255,.78);
+  --glass-in:rgba(255,255,255,.58); --glass-chip:rgba(255,255,255,.84);
+  --hl-ring:rgba(255,255,255,.7); --tint-base:#fff;
+  --f1:#007fb0; --f2:#00638c; --gf:linear-gradient(180deg,#008cc2,#006b96);
+  --v1:#00a0d8; --v2:#3f63e0; --gv:linear-gradient(135deg,#00a0d8,#3f63e0);
+  --g1:#60c8f0; --g2:#8ea6f8; --on:#fff;
+  --ok:#3bb54a; --ok-f:#27833a; --bad:#e8384f; --bad-f:#d92c44; --warn:#f2b807;
+  --arco:linear-gradient(90deg,#e8384f,#f27a1a,#f2b807,#3bb54a,#00a0d8,#3f63e0,#9a4bd8);
+  --r-xs:6px; --r-s:12px; --r-m:18px; --r-l:28px; --r-pill:999px;
+  --t-xs:11px; --t-s:13px; --t-m:15px; --t-l:17px; --t-xl:20px; --t-2xl:28px;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px;
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.08),0 18px 30px -16px rgba(40,50,70,.38);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 22px 2px color-mix(in srgb,var(--f1) 40%,transparent);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.48);
+  --ring:0 0 0 3px var(--f1),0 0 18px 2px color-mix(in srgb,var(--f2) 40%,transparent);
+  --bg:radial-gradient(circle at 18% 12%,rgba(0,160,216,.18),transparent 46%),radial-gradient(circle at 86% 84%,rgba(154,75,216,.16),transparent 48%),#e8edf4;
+}
+[data-theme="dark"] {
+  --ink:#e6e9f0; --ink-2:#b4bccb; --ink-3:#8f98a9;
+  --line:rgba(200,210,235,.16); --line-2:rgba(200,210,235,.26);
+  --face:#262a33; --face-hi:rgba(28,32,41,.95); --panel:rgba(30,34,43,.84);
+  --glass-in:rgba(255,255,255,.07); --glass-chip:rgba(42,47,60,.88);
+  --hl-ring:rgba(255,255,255,.08); --tint-base:#262a33;
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.65);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 10px 18px -6px rgba(0,0,0,.55),0 36px 64px -22px rgba(0,0,0,.85);
+  --ring:0 0 0 3px var(--g1),0 0 22px 3px color-mix(in srgb,var(--g2) 55%,transparent);
+  --bg:radial-gradient(circle at 18% 12%,rgba(0,160,216,.20),transparent 48%),radial-gradient(circle at 86% 84%,rgba(154,75,216,.18),transparent 48%),#14161c;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:500 var(--t-m)/1.35 var(--round);color:var(--ink);background:var(--bg);padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:16px;height:16px}
+.ic.l{width:24px;height:24px}
+
+/* Barra superior de demo */
+.demo-bar{width:100%;max-width:1232px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.demo-tag{font:800 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.pill-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);font:700 var(--t-s)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line),var(--sh-1);cursor:pointer;transition:transform 180ms}
+.pill-btn:hover{transform:scale(1.04)}
+
+/* Modal principal 1232x620 adaptable */
+.modal{width:100%;max-width:1232px;border-radius:var(--r-l);background:var(--face-hi);box-shadow:var(--sh-3);overflow:hidden;display:flex;flex-direction:column}
+.face{padding:var(--s-5);display:flex;flex-direction:column;gap:var(--s-3)}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+
+/* Cabecera */
+.head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-4);flex-wrap:wrap}
+.title-grp{display:flex;align-items:center;gap:var(--s-3)}
+.ico-tile{width:44px;height:44px;border-radius:var(--r-m);background:var(--gv);color:var(--on);display:grid;place-items:center;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45)}
+.title-grp h1{margin:0;font:800 var(--t-2xl)/1.12 var(--round)}
+.title-grp p{margin:2px 0 0;font:500 var(--t-s)/1.25 var(--round);color:var(--ink-2)}
+.badges{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);letter-spacing:.04em;text-transform:uppercase;background:var(--glass-chip);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 18%,var(--tint-base));color:var(--ok-f);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 45%,transparent)}
+[data-theme="dark"] .tag.ok{color:#86efac}
+.tag.acc{background:color-mix(in srgb,var(--f1) 14%,var(--tint-base));color:var(--f1)}
+[data-theme="dark"] .tag.acc{color:var(--g1)}
+
+/* Fila superior: Presets 1-clic + Mini DualSense vivo */
+.top-strip{padding:var(--s-3) var(--s-4);display:grid;grid-template-columns:1fr auto;align-items:center;gap:var(--s-4)}
+@media(max-width:900px){.top-strip{grid-template-columns:1fr}}
+.presets-wrap{display:flex;flex-direction:column;gap:var(--s-2)}
+.sec-lbl{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+.presets{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
+.preset{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);font:700 var(--t-s)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:transform 180ms,box-shadow 180ms,background 180ms}
+.preset:hover{transform:scale(1.04);box-shadow:var(--ring)}
+.preset.on{background:var(--gf);color:var(--on);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.p-dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+
+/* Preview DualSense */
+.ds-mini{display:flex;align-items:center;gap:var(--s-4);padding:8px 16px;border-radius:var(--r-m);background:color-mix(in srgb,var(--ink) 5%,var(--tint-base));box-shadow:inset 0 0 0 1px var(--line)}
+.ds-shell{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px}
+.ds-row{display:flex;align-items:center;gap:8px}
+.ds-bar{width:42px;height:8px;border-radius:var(--r-pill);background:var(--v1);box-shadow:0 0 14px 2px var(--v1);transition:background 180ms}
+.ds-tp{width:104px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--ink) 12%,var(--tint-base));box-shadow:inset 0 1px 3px rgba(0,0,0,.18),inset 0 0 0 1px var(--line);display:flex;align-items:flex-end;justify-content:center;gap:6px;padding-bottom:5px}
+.ds-pl{width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,var(--ink) 25%,transparent)}
+.ds-pl.on{background:#e6f6ff;box-shadow:0 0 7px #4cc3ff}
+.ds-mute{width:18px;height:3px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.ds-mute.on{background:#f27a1a;box-shadow:0 0 8px #f27a1a}
+.ds-meta{display:flex;flex-direction:column;gap:2px;min-width:130px}
+.ds-meta strong{font:800 var(--t-m)/1.15 var(--round)}
+.ds-meta small{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+/* Cuerpo principal 2 columnas */
+.cols{display:grid;grid-template-columns:1fr 1.25fr;gap:var(--s-4)}
+@media(max-width:920px){.cols{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:var(--s-3)}
+.box{padding:var(--s-4);display:flex;flex-direction:column;gap:var(--s-3)}
+
+/* Origen del color (4 tarjetas) */
+.src-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--s-2)}
+.card-btn{text-align:left;padding:10px 12px;border:0;border-radius:var(--r-s);background:var(--glass-chip);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;display:flex;flex-direction:column;gap:3px;transition:transform 160ms,box-shadow 160ms,background 160ms}
+.card-btn:hover{transform:scale(1.03);box-shadow:var(--ring)}
+.card-btn.on{background:color-mix(in srgb,var(--f1) 14%,var(--glass-chip));box-shadow:inset 0 0 0 1.5px var(--f1)}
+.card-btn b{font:800 var(--t-m)/1.15 var(--round);display:flex;align-items:center;justify-content:space-between}
+.card-btn small{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+.dot-on{width:8px;height:8px;border-radius:50%;background:var(--v1);box-shadow:0 0 8px var(--v1)}
+
+/* Paleta / swatches */
+.sw-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sw{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(0,0,0,.18);transition:transform 160ms}
+.sw:hover{transform:scale(1.12)}
+.sw.on{transform:scale(1.14);box-shadow:0 0 0 2.5px var(--face-hi),0 0 0 4.5px var(--f1)}
+.pal-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);font:700 var(--t-s)/1 var(--round)}
+.pal-dots{display:inline-flex;gap:4px}
+.pal-dots i{width:12px;height:12px;border-radius:50%;display:block}
+
+/* Efectos 4x2 */
+.eff-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s-2)}
+@media(max-width:640px){.eff-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* Sliders compactos */
+.ctl-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);flex-wrap:wrap}
+.ctl-row b{font:800 var(--t-s)/1 var(--round);min-width:86px}
+.segs{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;flex:1;min-width:160px}
+.seg{height:12px;border-radius:var(--r-xs);border:0;background:var(--line);cursor:pointer}
+.seg.on{background:var(--gv)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:30px;padding:0 12px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink-2);font:700 var(--t-s)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.chip.on{background:var(--gf);color:var(--on);box-shadow:none}
+
+/* Cajón Avanzado colapsable */
+.adv-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border:0;width:100%;font:inherit;color:var(--ink);cursor:pointer;background:var(--glass-in);border-radius:var(--r-m);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+.adv-bar:hover{box-shadow:var(--ring)}
+.adv-left{display:flex;align-items:center;gap:10px}
+.adv-left b{font:800 var(--t-m)/1 var(--round)}
+.adv-left small{font:500 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.adv-body{display:none;padding:var(--s-4);grid-template-columns:repeat(3,1fr);gap:var(--s-4)}
+.adv-body.open{display:grid}
+@media(max-width:860px){.adv-body.open{grid-template-columns:1fr}}
+.adv-col{display:flex;flex-direction:column;gap:var(--s-2)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:var(--r-s);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);font:700 var(--t-s)/1.2 var(--round);cursor:pointer;border:0;color:var(--ink)}
+.sw-pill{width:34px;height:18px;border-radius:var(--r-pill);background:var(--line-2);position:relative;flex:none}
+.sw-pill::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform 160ms}
+.toggle.on .sw-pill{background:var(--ok-f)}
+.toggle.on .sw-pill::after{transform:translateX(16px)}
+
+/* Banda inferior de pistas */
+.hints{width:100%;max-width:1232px;display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;padding:4px 8px}
+.hint{display:inline-flex;align-items:center;gap:6px;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.btn-g{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);color:#fff;background:var(--ink)}
+.btn-g.a{background:var(--ok-f)} .btn-g.b{background:var(--bad-f)} .btn-g.x{background:#0080b8} .btn-g.y{background:var(--warn);color:#2b2304}
+</style>
+</head>
+<body data-theme="light">
+
+<div class="demo-bar">
+  <span class="demo-tag">Propuesta 1 (Recomendada) · Estudio compacto · Presets + 2 columnas + Cajón Avanzado</span>
+  <button class="pill-btn" onclick="toggleTheme()">Alternar Claro / Noche ahumada</button>
+</div>
+
+<div class="modal">
+  <div class="face">
+    <header class="head">
+      <div class="title-grp">
+        <div class="ico-tile">
+          <svg class="ic l" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>
+        </div>
+        <div>
+          <h1>Barra de luz</h1>
+          <p>Elige un preset rápido o combina el origen del color y el efecto.</p>
+        </div>
+      </div>
+      <div class="badges">
+        <span class="tag ok">Motor activo</span>
+        <span class="tag acc">DualSense · USB · 60 FPS</span>
+      </div>
+    </header>
+
+    <!-- Presets 1-clic + Mini DualSense vivo -->
+    <section class="glass-in top-strip">
+      <div class="presets-wrap">
+        <span class="sec-lbl">Presets rápidos</span>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div class="ds-mini">
+        <div class="ds-shell">
+          <div class="ds-row">
+            <span class="ds-bar" id="barL"></span>
+            <div class="ds-tp">
+              <span class="ds-pl on" id="pl0"></span>
+              <span class="ds-pl on" id="pl1"></span>
+              <span class="ds-pl on" id="pl2"></span>
+              <span class="ds-pl on" id="pl3"></span>
+              <span class="ds-pl" id="pl4"></span>
+            </div>
+            <span class="ds-bar" id="barR"></span>
+          </div>
+          <span class="ds-mute" id="muteLed"></span>
+        </div>
+        <div class="ds-meta">
+          <strong id="liveTitle">Atmósfera Viva</strong>
+          <small id="liveSub">Cyberpunk 2077 · Brillo 80%</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dos columnas principales -->
+    <div class="cols">
+      <!-- Izquierda: Origen del color + selector contextual -->
+      <div class="col">
+        <div class="glass-in box" id="srcBox">
+          <span class="sec-lbl">1. Origen del color</span>
+          <div class="src-grid" id="srcGrid"></div>
+
+          <div id="srcContext" style="display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--line)"></div>
+        </div>
+      </div>
+
+      <!-- Derecha: Efecto + Brillo/Velocidad/Amplitud -->
+      <div class="col">
+        <div class="glass-in box">
+          <span class="sec-lbl">2. Efecto</span>
+          <div class="eff-grid" id="effGrid"></div>
+
+          <div id="slidersBox" style="display:flex;flex-direction:column;gap:10px;padding-top:8px;border-top:1px solid var(--line)">
+            <div class="ctl-row">
+              <b>Brillo · <span id="brLbl">80%</span></b>
+              <div class="segs" id="brSegs"></div>
+            </div>
+            <div class="ctl-row" id="spdRow">
+              <b>Velocidad</b>
+              <div class="chips" id="spdChips"></div>
+            </div>
+            <div class="ctl-row" id="spreadRow">
+              <b>Amplitud</b>
+              <div class="chips" id="spreadChips"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cajón Avanzado colapsable -->
+    <div>
+      <button class="adv-bar" onclick="toggleAdv()">
+        <span class="adv-left">
+          <svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <b>Avanzado</b>
+          <small>LEDs DualSense, Modo Noche y Cine, Destellos y Reactivo</small>
+        </span>
+        <span class="chip" id="advArrow">Mostrar</span>
+      </button>
+
+      <div class="glass-in adv-body" id="advBody" style="margin-top:8px">
+        <div class="adv-col">
+          <span class="sec-lbl">Hardware DualSense</span>
+          <div style="font:700 var(--t-s)/1 var(--round);color:var(--ink-2)">5 LEDs de jugador</div>
+          <div class="chips" id="pledChips"></div>
+          <div style="font:700 var(--t-s)/1 var(--round);color:var(--ink-2);margin-top:4px">LED de micrófono (Mute)</div>
+          <div class="chips" id="muteChips"></div>
+        </div>
+        <div class="adv-col">
+          <span class="sec-lbl">Modo Noche y Cine</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Modo Noche (23:00–07:00 · 25%)</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Modo Cine en pantalla completa (20%)</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Destellos sobre modo Nativo</span><span class="sw-pill"></span></button>
+        </div>
+        <div class="adv-col">
+          <span class="sec-lbl">Destellos y avisos</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Capturas y logros</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Batería y carga completa</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Conexión e inicio de juego</span><span class="sw-pill"></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hints">
+  <span class="hint"><span class="btn-g a">A</span> Aplicar</span>
+  <span class="hint"><span class="btn-g x">X</span> Probar destello</span>
+  <span class="hint"><span class="btn-g y">Y</span> Avanzado</span>
+  <span class="hint"><span class="btn-g b">B</span> Cerrar</span>
+</div>
+
+<script>
+const PRESETS = [
+  {id:'atmos', label:'Atmósfera Viva', src:'game', eff:'harmony', dot:'linear-gradient(135deg,#fcee0a,#00f0ff,#ff2a85)'},
+  {id:'classic', label:'Clásico Visor', src:'game', eff:'solid', dot:'#00a0d8'},
+  {id:'gamer', label:'Gamer Reactivo', src:'game', eff:'reactive', dot:'#f27a1a'},
+  {id:'rainbow', label:'Arcoíris', src:'game', eff:'rainbow', dot:'conic-gradient(#e8384f,#f2b807,#3bb54a,#00a0d8,#9a4bd8,#e8384f)'},
+  {id:'native', label:'Nativo', src:'game', eff:'passthru', dot:'#757d8c'},
+];
+const SOURCES = [
+  {id:'game', label:'Del juego', sub:'Paleta de Cyberpunk 2077'},
+  {id:'custom', label:'Personalizado', sub:'Color elegido por ti'},
+  {id:'duotone', label:'Dúo (2 colores)', sub:'Degradado entre dos tonos'},
+  {id:'battery', label:'Por batería', sub:'Rojo a verde según carga'},
+];
+const EFFECTS = [
+  {id:'solid', label:'Fijo', sub:'Estable · 0 CPU'},
+  {id:'harmony', label:'Armonía', sub:'Tonos análogos vivos'},
+  {id:'breathing', label:'Respiración', sub:'Pulso suave'},
+  {id:'organic', label:'Brasa', sub:'Energía orgánica'},
+  {id:'reactive', label:'Reactivo', sub:'Audio y vibración'},
+  {id:'rainbow', label:'Arcoíris', sub:'Espectro 360°'},
+  {id:'macro', label:'Secuencia', sub:'Pasos fluidos'},
+  {id:'passthru', label:'Nativo', sub:'Control del juego'},
+];
+const SWATCHES = ['#00a0d8','#e8384f','#f27a1a','#f2b807','#3bb54a','#3f63e0','#9a4bd8','#ff2a85'];
+const state = {src:'game', eff:'harmony', color:'#00a0d8', colorB:'#9a4bd8', br:80, spd:1.0, spread:'balanced', pled:'battery', mute:'native', adv:false};
+
+function toggleTheme(){
+  document.body.dataset.theme = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
+}
+function toggleAdv(){
+  state.adv = !state.adv;
+  document.getElementById('advBody').classList.toggle('open', state.adv);
+  document.getElementById('advArrow').textContent = state.adv ? 'Ocultar' : 'Mostrar';
+}
+function setState(p){ Object.assign(state, p); render(); }
+
+function render(){
+  document.getElementById('presets').innerHTML = PRESETS.map(p=>{
+    const on = state.eff===p.eff && (p.eff==='rainbow'||p.eff==='passthru'||state.src===p.src);
+    return `<button class="preset ${on?'on':''}" onclick="setState({src:'${p.src}',eff:'${p.eff}'})"><span class="p-dot" style="background:${p.dot}"></span>${p.label}</button>`;
+  }).join('');
+
+  const hideSrc = state.eff==='rainbow' || state.eff==='passthru';
+  document.getElementById('srcBox').style.opacity = hideSrc ? '.45' : '1';
+  document.getElementById('srcGrid').innerHTML = SOURCES.map(s=>`
+    <button class="card-btn ${state.src===s.id?'on':''}" onclick="setState({src:'${s.id}'})">
+      <b>${s.label}${state.src===s.id?'<span class="dot-on"></span>':''}</b>
+      <small>${s.sub}</small>
+    </button>
+  `).join('');
+
+  const ctx = document.getElementById('srcContext');
+  if(state.src==='game'){
+    ctx.innerHTML = `<span class="sec-lbl">Paleta detectada del juego</span>
+      <div class="pal-pill"><span class="pal-dots"><i style="background:#fcee0a"></i><i style="background:#00f0ff"></i><i style="background:#ff2a85"></i></span>Cyberpunk 2077 (3 colores)</div>`;
+  } else if(state.src==='duotone'){
+    ctx.innerHTML = `<span class="sec-lbl">Presets Dúo rápidos</span>
+      <div class="chips">
+        <button class="chip on" onclick="setState({color:'#ff441c',colorB:'#9a30eb'})">Atardecer</button>
+        <button class="chip" onclick="setState({color:'#00d4ff',colorB:'#ff551c'})">Hielo y Fuego</button>
+        <button class="chip" onclick="setState({color:'#ff2a85',colorB:'#00f0ff'})">Synthwave</button>
+        <button class="chip" onclick="setState({color:'#0060df',colorB:'#9a4bd8'})">PlayStation</button>
+      </div>`;
+  } else if(state.src==='battery'){
+    ctx.innerHTML = `<span class="sec-lbl">Estado actual</span><small style="color:var(--ink-2)">Batería al 78% · Verde lima (pulso verde al cargar)</small>`;
+  } else {
+    ctx.innerHTML = `<span class="sec-lbl">Color personalizado</span><div class="sw-row">${SWATCHES.map(c=>`<button class="sw ${state.color===c?'on':''}" style="background:${c}" onclick="setState({color:'${c}'})"></button>`).join('')}</div>`;
+  }
+
+  document.getElementById('effGrid').innerHTML = EFFECTS.map(e=>`
+    <button class="card-btn ${state.eff===e.id?'on':''}" onclick="setState({eff:'${e.id}'})">
+      <b>${e.label}${state.eff===e.id?'<span class="dot-on"></span>':''}</b>
+      <small>${e.sub}</small>
+    </button>
+  `).join('');
+
+  document.getElementById('slidersBox').style.display = state.eff==='passthru' ? 'none' : 'flex';
+  document.getElementById('brLbl').textContent = state.br + '%';
+  document.getElementById('brSegs').innerHTML = [10,20,30,40,50,60,70,80,90,100].map(v=>
+    `<button class="seg ${state.br>=v?'on':''}" onclick="setState({br:${v}})"></button>`
+  ).join('');
+  document.getElementById('spdRow').style.display = ['solid','passthru'].includes(state.eff) ? 'none' : 'flex';
+  document.getElementById('spdChips').innerHTML = [0.5,1.0,1.5,2.0,3.0].map(v=>
+    `<button class="chip ${state.spd===v?'on':''}" onclick="setState({spd:${v}})">${v}×</button>`
+  ).join('');
+  document.getElementById('spreadRow').style.display = state.eff==='harmony' ? 'flex' : 'none';
+  document.getElementById('spreadChips').innerHTML = [['subtle','Sutil'],['balanced','Equilibrado'],['wide','Amplio']].map(([id,l])=>
+    `<button class="chip ${state.spread===id?'on':''}" onclick="setState({spread:'${id}'})">${l}</button>`
+  ).join('');
+
+  document.getElementById('pledChips').innerHTML = [['slot','Slot'],['battery','Batería'],['reactive','Reactivo'],['profile','Perfil'],['off','Apagados']].map(([id,l])=>
+    `<button class="chip ${state.pled===id?'on':''}" onclick="setState({pled:'${id}'})">${l}</button>`
+  ).join('');
+  document.getElementById('muteChips').innerHTML = [['native','Nativo'],['always_off','Apagado'],['status','Estado']].map(([id,l])=>
+    `<button class="chip ${state.mute===id?'on':''}" onclick="setState({mute:'${id}'})">${l}</button>`
+  ).join('');
+
+  const effObj = EFFECTS.find(e=>e.id===state.eff);
+  const srcObj = SOURCES.find(s=>s.id===state.src);
+  document.getElementById('liveTitle').textContent = state.eff==='passthru' ? 'Nativo del juego' : `${effObj.label} · ${srcObj.label}`;
+  document.getElementById('liveSub').textContent = state.eff==='passthru' ? 'Control cedido al juego' : `Brillo ${state.br}% · LEDs ${state.pled}`;
+
+  const mask = state.pled==='off'?0 : state.pled==='slot'?4 : state.pled==='battery'?15 : 14;
+  for(let i=0;i<5;i++) document.getElementById('pl'+i).classList.toggle('on', (mask & (1<<i))!==0);
+  document.getElementById('muteLed').classList.toggle('on', state.mute==='status');
+}
+
+// Animación viva del DualSense en pantalla
+let t = 0;
+setInterval(()=>{
+  t += 0.05 * state.spd;
+  let col = state.color;
+  if(state.eff==='passthru') col = '#757d8c';
+  else if(state.eff==='rainbow') col = `hsl(${(t*50)%360},90%,55%)`;
+  else if(state.eff==='harmony'){
+    const h = state.src==='game' ? ((t*38)%360) : (200 + 40*Math.sin(t));
+    col = state.src==='game' ? ['#fcee0a','#00f0ff','#ff2a85'][Math.floor((t*0.6)%3)] : `hsl(${h},88%,55%)`;
+  } else if(state.src==='duotone'){
+    col = Math.sin(t)>0 ? state.color : state.colorB;
+  } else if(state.src==='battery'){
+    col = '#3bb54a';
+  }
+  const op = state.eff==='breathing' ? 0.25 + 0.75*(0.5+0.5*Math.sin(t*2)) : state.br/100;
+  for(const id of ['barL','barR']){
+    const el = document.getElementById(id);
+    el.style.background = col;
+    el.style.boxShadow = state.eff==='passthru' ? 'none' : `0 0 16px 2px ${col}`;
+    el.style.opacity = Math.max(0.25, op);
+  }
+}, 50);
+
+render();
+</script>
+</body>
+</html>

@@ -14,15 +14,18 @@ import { blip } from './sound';
 export const CONFIRM_MS = 3500;
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+let armed: { confirm: boolean } | undefined;
 
 /** Primera pulsación: arma y devuelve false. Segunda (aún armado): devuelve true y la acción sigue. */
 export function confirmTwice(s: { confirm: boolean }): boolean {
   // Armado: la acción sigue. La caducidad no se cancela, así un panel que siga abierto
   // (p. ej. tras un error) no se queda armado para siempre.
   if (s.confirm) return true;
+  if (armed && armed !== s) armed.confirm = false;
+  armed = s;
   s.confirm = true;
   blip(520);
   clearTimeout(timer);
-  timer = setTimeout(() => { s.confirm = false; }, CONFIRM_MS);
+  timer = setTimeout(() => { s.confirm = false; if (armed === s) armed = undefined; }, CONFIRM_MS);
   return false;
 }

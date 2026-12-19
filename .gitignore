@@ -13,3 +13,10 @@ prueba-logros-bin/
 sidecar/visor-nexus/**/bin/
 sidecar/visor-nexus/**/obj/
 sidecar/visor-nexus/dist/
+sidecar/visor-magpie/upstream/
+sidecar/visor-magpie/**/bin/
+sidecar/visor-magpie/**/obj/
+sidecar/visor-magpie/**/packages/
+sidecar/visor-magpie/dist/
+test-results/
+playwright-report/

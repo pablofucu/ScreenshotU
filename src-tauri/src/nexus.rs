@@ -145,6 +145,46 @@ pub struct NexusLightbarMacroStep {
     pub duration_ms: i32,
 }
 
+fn default_true() -> bool {
+    true
+}
+fn default_harmony_spread() -> String {
+    "balanced".to_string()
+}
+fn default_player_led_mode() -> String {
+    "profile".to_string()
+}
+fn default_mute_led_mode() -> String {
+    "visor".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarFlashFilter {
+    #[serde(default = "default_true")]
+    pub captures: bool,
+    #[serde(default = "default_true")]
+    pub achievements: bool,
+    #[serde(default = "default_true")]
+    pub battery: bool,
+    #[serde(default = "default_true")]
+    pub system: bool,
+    #[serde(default = "default_true")]
+    pub allow_over_passthru: bool,
+}
+
+impl Default for NexusLightbarFlashFilter {
+    fn default() -> Self {
+        Self {
+            captures: true,
+            achievements: true,
+            battery: true,
+            system: true,
+            allow_over_passthru: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NexusLightbarConfig {
@@ -158,6 +198,18 @@ pub struct NexusLightbarConfig {
     pub speed: f64,
     #[serde(default)]
     pub brightness: i32,
+    #[serde(default = "default_harmony_spread")]
+    pub harmony_spread: String,
+    #[serde(default = "default_true")]
+    pub macro_smooth: bool,
+    #[serde(default = "default_player_led_mode")]
+    pub player_led_mode: String,
+    #[serde(default = "default_mute_led_mode")]
+    pub mute_led_mode: String,
+    #[serde(default = "default_true")]
+    pub visor_window_open: bool,
+    #[serde(default)]
+    pub flashes: NexusLightbarFlashFilter,
     #[serde(default)]
     pub macro_steps: Vec<NexusLightbarMacroStep>,
 }
@@ -734,6 +786,24 @@ fn spawn_sidecar(
                                 ) {
                                     if let Ok(mut st) = manager().lock() {
                                         st.cached_controllers = list;
+                                    }
+                                }
+                            }
+                            if evt.event == "visor-toggle-window" {
+                                if let Some(ref handle) = app {
+                                    if let Some(win) = handle.get_webview_window("main") {
+                                        let visible = win.is_visible().unwrap_or(false);
+                                        let minimized = win.is_minimized().unwrap_or(false);
+                                        let now_open = if visible && !minimized {
+                                            let _ = win.minimize();
+                                            false
+                                        } else {
+                                            let _ = win.unminimize();
+                                            let _ = win.show();
+                                            let _ = win.set_focus();
+                                            true
+                                        };
+                                        let _ = handle.emit("nexus-visor-window-open", now_open);
                                     }
                                 }
                             }

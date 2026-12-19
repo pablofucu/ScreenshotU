@@ -82,6 +82,8 @@ pub struct Config {
     pub capture_rumble: bool,
     /// Ruta de `Magpie.exe` ("" = buscarlo solo).
     pub magpie_exe: String,
+    /// Motor de escalado de Magpie: "sidecar" (integrado, por defecto) | "external" (Magpie.exe de respaldo).
+    pub magpie_backend: String,
     /// Mostrar atenuados los juegos ocultos en las listas.
     pub show_hidden: bool,
     /// Clave de la API de SteamGridDB ("" = sin conexion).
@@ -253,6 +255,7 @@ impl Default for Config {
             capture_only_games: true,
             capture_rumble: true,
             magpie_exe: String::new(),
+            magpie_backend: crate::magpie::BACKEND_SIDECAR.into(),
             show_hidden: false,
             sgdb_key: String::new(),
             sgdb_auto: true,
@@ -381,6 +384,9 @@ impl Config {
         }
         if !["scaled", "source"].contains(&c.capture_magpie.as_str()) {
             c.capture_magpie = "scaled".into();
+        }
+        if ![crate::magpie::BACKEND_SIDECAR, crate::magpie::BACKEND_EXTERNAL].contains(&c.magpie_backend.as_str()) {
+            c.magpie_backend = crate::magpie::BACKEND_SIDECAR.into();
         }
         c.sgdb_key = c.sgdb_key.trim().to_string();
         c.deepseek_key = c.deepseek_key.trim().to_string();

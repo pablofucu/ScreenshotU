@@ -132,7 +132,7 @@ function validKey(view: View, key: string | undefined): string | undefined {
     if (/^plat\d+$/.test(key)) return app.config.root && n < app.lib.platforms.length ? key : undefined;
     if (/^space\d+$/.test(key)) return app.config.root && n >= 0 && n < SPACE_IDS.length ? key : undefined;
     // En la tablet no existe «Añadir juego» (dock1): solo funciona en el PC.
-    if (/^dock\d+$/.test(key)) return n >= 0 && n < DOCK_N && !(IS_TABLET && n === 1) ? key : undefined;
+    if (/^dock\d+$/.test(key)) return app.config.root && n >= 0 && n < DOCK_N && !(IS_TABLET && n === 1) ? key : undefined;
     if (/^rec\d+$/.test(key)) return app.config.root && n < app.recent.length ? key : undefined;
     if (key === 'read') return app.readCard ? key : undefined;
     if (key === 'audio') return app.audioOutputs.length ? key : undefined;
@@ -163,7 +163,7 @@ function validKey(view: View, key: string | undefined): string | undefined {
   } else if (view === 'shots') {
     if (/^shot\d+$/.test(key)) return n < app.cur.shots.length ? key : undefined;
   } else if (view === 'stats') {
-    if (/^(wk|fn|pn)\d+$/.test(key)) {
+    if (/^(wk|fn|pn)\d+(?:_\d+)?$/.test(key)) {
       // Al volver de la ficha la pantalla aún no está pintada: si no hay ninguna tarjeta de esa pestaña, se da por buena la clave guardada.
       const el = screenEl(), pre = key.slice(0, 2);
       if (!el?.querySelector(`[data-k^="${pre}"]`)) return key;
@@ -188,7 +188,7 @@ function validKey(view: View, key: string | undefined): string | undefined {
 }
 function defaultKey(view: View): string {
   if (view === 'home') {
-    if (!app.config.root) return IS_TABLET ? 'dock0' : 'welcome';
+    if (!app.config.root) return IS_TABLET ? '' : 'welcome';
     if (!app.lib.platforms.length) return 'space0';
     return validKey('home', 'plat' + app.resolvedHp) ?? ('plat' + firstHomePlat(app.lib.platforms));
   }
@@ -242,7 +242,7 @@ export function setFocus(k: string, mouse = false) {
     }
   } else if (app.view === 'stats') {
     // La lista se desplaza para que la fila enfocada se vea entera.
-    if (/^(wk|fn)\d+$/.test(k) && !mouse) chipReveal(k);
+    if (/^(wk|fn)\d+(?:_\d+)?$/.test(k) && !mouse) chipReveal(k);
   } else if (app.view === 'gstats') {
     // La clasificación de la categoría se desplaza para que la fila enfocada se vea entera.
     if (mouse || !/^gs\d+$/.test(k)) return;
@@ -687,11 +687,12 @@ export async function menuAct(item: MenuItem) {
     return;
   }
   if (item.startsWith('cat:')) {
+    if (!t.gameId) return;
     const to = item.slice(4);
     const name = app.config.platforms.find((p) => p.id === to)?.name ?? to;
     closeOverlay();
     try {
-      await backend.moveGamePlatform(t.gameId!, to);
+      await backend.moveGamePlatform(t.gameId, to);
       toast(`«${t.name}» movido a ${name}`);
       leaveGoneGame();
       await softRefresh();
@@ -749,7 +750,7 @@ async function changeGamePath(t: Title, item: 'setexe' | 'setdir') {
 export const MAGPIE_LABEL: Record<MagpieMode, string> = { off: 'Desactivado', auto: 'Automático', '2x': 'Forzar 2x', '4x': 'Forzar 4x' };
 export const MAGPIE_ORDER: MagpieMode[] = ['off', 'auto', '2x', '4x'];
 
-/** Fija el modo de Magpie (Desactivado, Automático, 2x o 4x). Se aplica (y Magpie se reinicia si hace falta) al lanzar el juego. */
+/** Fija el modo de Magpie (Desactivado, Automático, 2x o 4x). Con el motor integrado se aplica al vuelo si el juego está abierto. */
 export async function setMagpie(t: Title, next: MagpieMode) {
   try {
     await backend.setMagpieMode(t.gameId!, next);
@@ -757,7 +758,14 @@ export async function setMagpie(t: Title, next: MagpieMode) {
     app.magpieTick++;
     if (next !== 'off' && fgGame.gameId === t.gameId) void loadGameFg(t.gameId, true);
     blip(1320);
-    if (next !== 'off' && !t.magpieSummary) toast('Al lanzarlo se mide la ventana y Magpie se configura solo (pedirá permiso una vez)', 3600);
+    if (next !== 'off' && !t.magpieSummary) {
+      toast(
+        app.config.magpieBackend === 'external'
+          ? 'Al lanzarlo se mide la ventana y Magpie se configura solo (pedirá permiso una vez)'
+          : 'Al lanzarlo se mide la ventana y VisorMagpie escala el juego al vuelo',
+        3600,
+      );
+    }
   } catch (e) { toastErr('No se pudo cambiar el modo de Magpie', e, 3200); }
 }
 
@@ -1033,11 +1041,14 @@ const GS_CHIPS = 7;
 /** Categoría de la que se partió al abrir el nivel Categoría desde la lista (B la restaura). */
 let gsP0 = 0;
 
+let gsDbSeq = 0;
+
 function loadGsDb() {
+  const seq = ++gsDbSeq;
   app.gsDb = null;
   const id = app.platform?.titles[app.t]?.gameId;
   // Lanzamientos, primer inicio y tiempo interactivo viven en la base: se piden al abrir.
-  if (id) backend.gameStats(id).then((d) => { if (app.view === 'gstats' && app.gsScope === 'title') app.gsDb = d; }).catch((e) => console.error(e));
+  if (id) backend.gameStats(id).then((d) => { if (seq === gsDbSeq && app.view === 'gstats' && app.gsScope === 'title') app.gsDb = d; }).catch((e) => console.error(e));
 }
 
 /** Estadísticas de juego: nivel Juego de un título (Y en Evolución) o nivel Categoría de la categoría abierta
@@ -1935,7 +1946,7 @@ export type SubmenuId =
 
 export type SettingId =
   | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
-  | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'minimize' | 'quit'
+  | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpiebackend' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'minimize' | 'quit'
   | 'sgdbkey' | 'sgdbauto' | 'sgdbnow' | 'sgdbgame'
   | 'ntaccount' | 'ntmin' | 'ntimport'
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
@@ -2005,7 +2016,7 @@ export function submenuRows(id: SubmenuId): SettingId[] {
     case 'sub_fg': return ['sub_fg_ls', 'sub_fg_opti', 'fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_refresh'];
     case 'sub_fg_ls': return ['fg_lsexe', 'fg_lstask', 'fg_lsrestore'];
     case 'sub_fg_opti': return fgSettingsRows().filter((r) => r === 'fg_optipkg' || r === 'fg_optipatcher' || r === 'fg_opticompat' || r === 'fg_optiremove');
-    case 'sub_magpie': return ['magpieexe', 'magpie'];
+    case 'sub_magpie': return ['magpiebackend', 'magpieexe', 'magpie'];
     case 'sub_deepseek': return hasDs ? ['dskey', 'dsmodel'] : ['dskey'];
     case 'sub_anki': {
       const r: SettingId[] = ['ankitest', 'ankiurl', 'ankiauto'];
@@ -2127,7 +2138,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
   }]),
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || NEXUS_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
 /** Secciones visibles de Ajustes. */
 export const settingSections = () => SETTING_SECTIONS;
@@ -2312,6 +2323,8 @@ export function openSettings() {
 }
 export function closeSettings() {
   dropRestore();
+  rowArm.confirm = false;
+  rowArm.id = '';
   setNav.subStack = [];
   app.overlay = '';
   flushRefresh();
@@ -2347,6 +2360,8 @@ async function quit() {
 
 export function setSection(i: number) {
   dropRestore();
+  rowArm.confirm = false;
+  rowArm.id = '';
   const n = settingSections().length;
   app.setSec = ((i % n) + n) % n;
   app.setRow = 0;
@@ -2383,6 +2398,11 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'hotkey') { if (dir === 0) startLearn('key'); else void patchConfig({ captureHotkey: cycleIn(HOTKEY_PRESETS, app.config.captureHotkey, dir) }); }
   else if (id === 'combo') { if (dir === 0) startLearn('pad'); else void patchConfig({ captureCombo: cycleIn(COMBO_PRESETS, app.config.captureCombo, dir) }); }
   else if (id === 'mouse') { if (dir === 0) startLearn('mouse'); else void patchConfig({ captureMouse: cycleIn(MOUSE_PRESETS, app.config.captureMouse, dir) }); }
+  else if (id === 'magpiebackend') {
+    const next = app.config.magpieBackend === 'external' ? 'sidecar' : 'external';
+    void patchConfig({ magpieBackend: next }).then(() => refreshMagpieStatus());
+    blip(1320);
+  }
   else if (id === 'magpie') { void patchConfig({ captureMagpie: app.config.captureMagpie === 'source' ? 'scaled' : 'source' }); blip(1320); }
   else if (id === 'magpieexe') void chooseMagpieExe(dir);
   else if (id === 'qmkey') { if (dir === 0) startLearn('key', 'overlay'); else void patchConfig({ overlayHotkey: cycleIn(OVERLAY_HOTKEY_PRESETS, app.config.overlayHotkey, dir) }); }
@@ -2487,7 +2507,7 @@ function overlayCmd(c: string) {
     if (c === 'up' || c === 'down') blip(880);
     return;
   }
-  if (c === 'up' || c === 'down') disarmConnections();
+  if (c === 'up' || c === 'down') { disarmConnections(); rowArm.confirm = false; rowArm.id = ''; }
   if (c === 'up') {
     if (app.setRow > 0) app.setRow--;
     else if (!setNav.subStack.length && app.setSec > 0) { setSection(app.setSec - 1); app.setRow = secRows().length - 1; }
@@ -2591,6 +2611,7 @@ async function refreshOnce() {
   // resuelto por ids contra la biblioteca que aún está en memoria (a la que apuntan los índices).
   const old = app.lib;
   const pid = old.platforms[app.p]?.id;
+  const statsCatId = app.statsCat >= 0 ? old.platforms[app.statsCat]?.id : undefined;
   const tkey = titleKey(old.platforms[app.p]?.titles[app.t]);
   const spath = app.cur.shots[app.s]?.path;
   // Los paneles abiertos sobre un juego guardan su índice en la lista: se reubican por id como `app.t`.
@@ -2608,6 +2629,9 @@ async function refreshOnce() {
   if (app.isAlbum) app.albumSnap = collectAlbumShots();
   const pi = lib.platforms.findIndex((p) => p.id === pid);
   app.p = pi < 0 ? 0 : pi;
+  if (statsCatId !== undefined) {
+    app.statsCat = lib.platforms.findIndex((p) => p.id === statsCatId);
+  }
   const titles = lib.platforms[app.p]?.titles ?? [];
   const ti = titles.findIndex((t) => titleKey(t) === tkey);
   app.t = ti < 0 ? Math.min(app.t, Math.max(0, titles.length - 1)) : ti;
@@ -2664,7 +2688,7 @@ function onBackendEvent(e: BackendEvent) {
     void softRefresh();
   } else if (e.type === 'magpie-status') {
     toast(e.message, e.error ? 4200 : 3200);
-    if (!e.error) {
+    if (!e.error && e.message.startsWith('Magpie: ')) {
       const summary = e.message.replace(/^Magpie: /, '');
       for (const p of app.lib.platforms) for (const t of p.titles) if (t.gameId === e.id) t.magpieSummary = summary;
       app.magpieTick++;
@@ -2777,6 +2801,7 @@ export function cmd(c: string) {
   }
   if (c.startsWith('pshift:')) { statsShift(+c.slice(7)); return; }
   if (c.startsWith('cat:')) { setStatsCat(+c.slice(4)); blip(700); return; }
+  if (c.startsWith('sr:')) { runAct(c, undefined); return; }
   if (c.startsWith('stab:')) { setStatsTab(c.slice(5) as typeof app.statsTab); return; }
   // Píldoras de las pantallas (clic): cada una lleva su destino fijo.
   if (c.startsWith('gm:')) { setGsMetric(c.slice(3)); return; }

@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 3 · Riel lateral Wii U (Consistente con Ajustes)</title>
+<style>
+:root, [data-theme="light"] {
+  --round: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ink:#3a414e; --ink-2:#5f6776; --ink-3:#757d8c;
+  --line:rgba(95,110,135,.24); --line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9; --face-hi:rgba(247,249,252,.94);
+  --glass-in:rgba(255,255,255,.58); --glass-chip:rgba(255,255,255,.84);
+  --hl-ring:rgba(255,255,255,.7); --tint-base:#fff;
+  --f1:#007fb0; --f2:#00638c; --gf:linear-gradient(180deg,#008cc2,#006b96);
+  --v1:#00a0d8; --v2:#3f63e0; --gv:linear-gradient(135deg,#00a0d8,#3f63e0);
+  --g1:#60c8f0; --g2:#8ea6f8; --on:#fff;
+  --ok:#3bb54a; --ok-f:#27833a; --bad:#e8384f; --bad-f:#d92c44; --warn:#f2b807;
+  --r-xs:6px; --r-s:12px; --r-m:18px; --r-l:28px; --r-pill:999px;
+  --t-xs:11px; --t-s:13px; --t-m:15px; --t-l:17px; --t-xl:20px; --t-2xl:28px;
+  --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px;
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.08),0 18px 30px -16px rgba(40,50,70,.38);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.48);
+  --ring:0 0 0 3px var(--f1),0 0 18px 2px color-mix(in srgb,var(--f2) 40%,transparent);
+  --bg:radial-gradient(circle at 18% 12%,rgba(0,160,216,.18),transparent 46%),radial-gradient(circle at 86% 84%,rgba(154,75,216,.16),transparent 48%),#e8edf4;
+}
+[data-theme="dark"] {
+  --ink:#e6e9f0; --ink-2:#b4bccb; --ink-3:#8f98a9;
+  --line:rgba(200,210,235,.16); --line-2:rgba(200,210,235,.26);
+  --face:#262a33; --face-hi:rgba(28,32,41,.95);
+  --glass-in:rgba(255,255,255,.07); --glass-chip:rgba(42,47,60,.88);
+  --hl-ring:rgba(255,255,255,.08); --tint-base:#262a33;
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.65);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 10px 18px -6px rgba(0,0,0,.55),0 36px 64px -22px rgba(0,0,0,.85);
+  --ring:0 0 0 3px var(--g1),0 0 22px 3px color-mix(in srgb,var(--g2) 55%,transparent);
+  --bg:radial-gradient(circle at 18% 12%,rgba(0,160,216,.20),transparent 48%),radial-gradient(circle at 86% 84%,rgba(154,75,216,.18),transparent 48%),#14161c;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:500 var(--t-m)/1.35 var(--round);color:var(--ink);background:var(--bg);padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.demo-bar{width:100%;max-width:1232px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.demo-tag{font:800 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.pill-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);font:700 var(--t-s)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line),var(--sh-1);cursor:pointer}
+
+.modal{width:100%;max-width:1232px;border-radius:var(--r-l);background:var(--face-hi);box-shadow:var(--sh-3);overflow:hidden;display:flex;flex-direction:column}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+
+/* Barra superior viva siempre visible */
+.live-bar{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.live-left{display:flex;align-items:center;gap:14px}
+.live-left h1{margin:0;font:800 var(--t-xl)/1.1 var(--round)}
+.live-left small{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+.ds-pill{display:flex;align-items:center;gap:10px;padding:8px 16px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line-2)}
+.ds-bar{width:44px;height:8px;border-radius:var(--r-pill);transition:background 160ms}
+.ds-tp{width:96px;height:28px;border-radius:8px;background:color-mix(in srgb,var(--ink) 12%,var(--tint-base));display:flex;align-items:center;justify-content:center;gap:6px}
+.ds-pl{width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,var(--ink) 25%,transparent)}
+.ds-pl.on{background:#e8f6ff;box-shadow:0 0 7px #58caff}
+
+/* Cuerpo con riel vertical estilo Ajustes Wii U */
+.body-grid{display:grid;grid-template-columns:224px 1fr;min-height:520px}
+@media(max-width:860px){.body-grid{grid-template-columns:1fr}}
+.rail{padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+@media(max-width:860px){.rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}}
+.rail-btn{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:var(--r-m);background:transparent;color:var(--ink);font:700 var(--t-m)/1.15 var(--round);cursor:pointer;text-align:left;transition:transform 160ms,background 160ms}
+.rail-btn:hover{background:var(--glass-in)}
+.rail-btn.on{background:var(--glass-chip);box-shadow:inset 0 0 0 1.5px var(--f1),var(--sh-1)}
+.r-ico{width:34px;height:34px;border-radius:var(--r-s);color:#fff;display:grid;place-items:center;flex:none}
+.rail-btn small{display:block;font:500 var(--t-s)/1.15 var(--round);color:var(--ink-2)}
+
+.content{padding:24px;display:flex;flex-direction:column;gap:16px}
+.pane{display:none;flex-direction:column;gap:16px}
+.pane.on{display:flex}
+.sec-lbl{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+
+/* Vista 1: Presets grandes estilo sofá (0 ruido) */
+.big-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:740px){.big-presets{grid-template-columns:1fr}}
+.big-card{position:relative;overflow:hidden;text-align:left;padding:18px;border:0;border-radius:var(--r-m);background:var(--glass-chip);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line),var(--sh-1);cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:transform 180ms,box-shadow 180ms}
+.big-card:hover{transform:scale(1.03);box-shadow:var(--ring)}
+.big-card.on{box-shadow:inset 0 0 0 2px var(--f1),var(--sh-1)}
+.big-swatch{height:10px;border-radius:var(--r-pill)}
+.big-card b{font:800 var(--t-l)/1.15 var(--round)}
+.big-card small{font:500 var(--t-s)/1.3 var(--round);color:var(--ink-2)}
+
+.box{padding:16px;display:flex;flex-direction:column;gap:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:34px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink-2);font:700 var(--t-s)/1 var(--round);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.chip.on{background:var(--gf);color:var(--on);box-shadow:none}
+.segs{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;flex:1;min-width:160px}
+.seg{height:12px;border-radius:var(--r-xs);border:0;background:var(--line);cursor:pointer}
+.seg.on{background:var(--gv)}
+.ctl-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:var(--r-s);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);font:700 var(--t-s)/1.2 var(--round);cursor:pointer;border:0;color:var(--ink);width:100%}
+.sw-pill{width:36px;height:20px;border-radius:var(--r-pill);background:var(--line-2);position:relative;flex:none}
+.sw-pill::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform 160ms}
+.toggle.on .sw-pill{background:var(--ok-f)}
+.toggle.on .sw-pill::after{transform:translateX(16px)}
+
+.hints{width:100%;max-width:1232px;display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;padding:4px 8px}
+.hint{display:inline-flex;align-items:center;gap:6px;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.btn-g{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);color:#fff;background:var(--ink)}
+.btn-g.a{background:var(--ok-f)} .btn-g.b{background:var(--bad-f)}
+</style>
+</head>
+<body data-theme="light">
+
+<div class="demo-bar">
+  <span class="demo-tag">Propuesta 3 · Riel lateral Wii U · Primera vista ultra-limpia de Presets + Riel como Ajustes</span>
+  <button class="pill-btn" onclick="document.body.dataset.theme=document.body.dataset.theme==='dark'?'light':'dark'">Alternar Claro / Noche ahumada</button>
+</div>
+
+<div class="modal">
+  <header class="live-bar">
+    <div class="live-left">
+      <div>
+        <h1>Barra de luz</h1>
+        <small id="subTxt">Atmósfera Viva · Cyberpunk 2077 · Brillo 80%</small>
+      </div>
+    </div>
+    <div class="ds-pill">
+      <span class="ds-bar" id="barL"></span>
+      <div class="ds-tp">
+        <span class="ds-pl on"></span><span class="ds-pl on"></span><span class="ds-pl on"></span><span class="ds-pl on"></span><span class="ds-pl"></span>
+      </div>
+      <span class="ds-bar" id="barR"></span>
+      <span style="font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);margin-left:6px">USB · 60 FPS</span>
+    </div>
+  </header>
+
+  <div class="body-grid">
+    <nav class="rail">
+      <button class="rail-btn on" data-s="presets" onclick="setSec('presets')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#00a0d8,#3f63e0)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>
+        <span>Presets<small>Un clic desde el sofá</small></span>
+      </button>
+      <button class="rail-btn" data-s="custom" onclick="setSec('custom')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#9a4bd8,#e8384f)"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg></span>
+        <span>Personalizar<small>Origen, efecto y brillo</small></span>
+      </button>
+      <button class="rail-btn" data-s="ds" onclick="setSec('ds')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#3bb54a,#00a0d8)"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 13h4M10 11v4M16 12h.01M18 14h.01"/></svg></span>
+        <span>DualSense<small>5 LEDs, Mute y Noche</small></span>
+      </button>
+      <button class="rail-btn" data-s="fl" onclick="setSec('fl')">
+        <span class="r-ico" style="background:linear-gradient(135deg,#f27a1a,#f2b807)"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2L3 14h7l-1 8 10-12h-7z"/></svg></span>
+        <span>Destellos<small>Avisos y pruebas</small></span>
+      </button>
+    </nav>
+
+    <main class="content">
+      <section class="pane on" id="sec-presets">
+        <span class="sec-lbl">Elige un ambiente de un clic</span>
+        <div class="big-presets" id="bigPresets"></div>
+        <div class="glass-in box">
+          <div class="ctl-row">
+            <b style="font:800 var(--t-s)/1 var(--round);min-width:92px">Brillo · <span id="brLbl">80%</span></b>
+            <div class="segs" id="brSegs"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pane" id="sec-custom">
+        <div class="glass-in box">
+          <span class="sec-lbl">Origen del color</span>
+          <div class="chips" id="srcChips"></div>
+        </div>
+        <div class="glass-in box">
+          <span class="sec-lbl">Efecto</span>
+          <div class="chips" id="effChips"></div>
+        </div>
+        <div class="glass-in box">
+          <div class="ctl-row">
+            <b style="font:800 var(--t-s)/1 var(--round)">Velocidad</b>
+            <div class="chips" id="spdChips"></div>
+          </div>
+          <div class="ctl-row">
+            <b style="font:800 var(--t-s)/1 var(--round)">Amplitud de Armonía</b>
+            <div class="chips" id="spreadChips"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pane" id="sec-ds">
+        <div class="glass-in box">
+          <span class="sec-lbl">5 LEDs de jugador</span>
+          <div class="chips">
+            <button class="chip" onclick="pickOne(this)">Slot</button>
+            <button class="chip on" onclick="pickOne(this)">Batería</button>
+            <button class="chip" onclick="pickOne(this)">Reactivo</button>
+            <button class="chip" onclick="pickOne(this)">Perfil</button>
+            <button class="chip" onclick="pickOne(this)">Apagados</button>
+          </div>
+          <span class="sec-lbl" style="margin-top:6px">LED de Mute</span>
+          <div class="chips">
+            <button class="chip on" onclick="pickOne(this)">Nativo</button>
+            <button class="chip" onclick="pickOne(this)">Siempre apagado</button>
+            <button class="chip" onclick="pickOne(this)">Estado</button>
+          </div>
+        </div>
+        <div class="glass-in box">
+          <span class="sec-lbl">Modo Noche y Cine</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Modo Noche (23:00–07:00 · máx. 25%)</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Modo Cine al ver capturas a pantalla completa</span><span class="sw-pill"></span></button>
+        </div>
+      </section>
+
+      <section class="pane" id="sec-fl">
+        <div class="glass-in box">
+          <span class="sec-lbl">Avisos activos</span>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Capturas y logros</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Batería y carga completa</span><span class="sw-pill"></span></button>
+          <button class="toggle on" onclick="this.classList.toggle('on')"><span>Destellos sobre modo Nativo</span><span class="sw-pill"></span></button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="hints">
+  <span class="hint"><span class="btn-g">LT/RT</span> Sección</span>
+  <span class="hint"><span class="btn-g a">A</span> Aplicar</span>
+  <span class="hint"><span class="btn-g b">B</span> Cerrar</span>
+</div>
+
+<script>
+const PRESETS = [
+  {id:'atmos', label:'Atmósfera Viva', desc:'Degradado suave con la paleta real del juego.', eff:'harmony', bg:'linear-gradient(90deg,#fcee0a,#00f0ff,#ff2a85)'},
+  {id:'classic', label:'Clásico Visor', desc:'Color dominante fijo del juego; arcoíris en Inicio.', eff:'solid', bg:'#00a0d8'},
+  {id:'gamer', label:'Gamer Reactivo', desc:'Pulsa con la vibración y el audio de la partida.', eff:'reactive', bg:'linear-gradient(90deg,#f27a1a,#e8384f)'},
+  {id:'brasa', label:'Brasa viva', desc:'Luz orgánica tipo fuego o energía.', eff:'organic', bg:'linear-gradient(90deg,#ff5514,#f2b807)'},
+  {id:'rainbow', label:'Arcoíris total', desc:'Espectro completo de 360 grados.', eff:'rainbow', bg:'linear-gradient(90deg,#e8384f,#f2b807,#3bb54a,#00a0d8,#9a4bd8)'},
+  {id:'native', label:'Nativo del juego', desc:'Cede el control de la luz al juego.', eff:'passthru', bg:'repeating-linear-gradient(90deg,#757d8c 0 8px,transparent 8px 16px)'},
+];
+const st = {preset:'atmos', src:'game', eff:'harmony', br:80, spd:1.0, spread:'balanced'};
+
+function setSec(id){
+  document.querySelectorAll('.rail-btn').forEach(b=>b.classList.toggle('on', b.dataset.s===id));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='sec-'+id));
+}
+function pickOne(el){
+  el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+}
+function setSt(p){ Object.assign(st,p); render(); }
+
+function render(){
+  document.getElementById('bigPresets').innerHTML = PRESETS.map(p=>`
+    <button class="big-card ${st.preset===p.id?'on':''}" onclick="setSt({preset:'${p.id}',eff:'${p.eff}'})">
+      <div class="big-swatch" style="background:${p.bg}"></div>
+      <b>${p.label}</b>
+      <small>${p.desc}</small>
+    </button>
+  `).join('');
+  document.getElementById('brLbl').textContent = st.br + '%';
+  document.getElementById('brSegs').innerHTML = [10,20,30,40,50,60,70,80,90,100].map(v=>`<button class="seg ${st.br>=v?'on':''}" onclick="setSt({br:${v}})"></button>`).join('');
+  document.getElementById('srcChips').innerHTML = [['game','Del juego'],['custom','Personalizado'],['duotone','Dúo (2 colores)'],['battery','Por batería']].map(([id,l])=>`<button class="chip ${st.src===id?'on':''}" onclick="setSt({src:'${id}'})">${l}</button>`).join('');
+  document.getElementById('effChips').innerHTML = [['solid','Fijo'],['harmony','Armonía'],['breathing','Respiración'],['organic','Brasa'],['reactive','Reactivo'],['rainbow','Arcoíris'],['macro','Secuencia'],['passthru','Nativo']].map(([id,l])=>`<button class="chip ${st.eff===id?'on':''}" onclick="setSt({eff:'${id}'})">${l}</button>`).join('');
+  document.getElementById('spdChips').innerHTML = [0.5,1.0,1.5,2.0,3.0].map(v=>`<button class="chip ${st.spd===v?'on':''}" onclick="setSt({spd:${v}})">${v}×</button>`).join('');
+  document.getElementById('spreadChips').innerHTML = [['subtle','Sutil'],['balanced','Equilibrado'],['wide','Amplio']].map(([id,l])=>`<button class="chip ${st.spread===id?'on':''}" onclick="setSt({spread:'${id}'})">${l}</button>`).join('');
+  const cur = PRESETS.find(p=>p.id===st.preset) || PRESETS[0];
+  document.getElementById('subTxt').textContent = `${cur.label} · Brillo ${st.br}% · ${st.spd}×`;
+}
+
+let t=0;
+setInterval(()=>{
+  t += 0.05 * st.spd;
+  let col = '#00a0d8';
+  if(st.eff==='passthru') col='#757d8c';
+  else if(st.eff==='rainbow') col=`hsl(${(t*50)%360},90%,55%)`;
+  else if(st.eff==='harmony') col=['#fcee0a','#00f0ff','#ff2a85'][Math.floor((t*0.6)%3)];
+  else if(st.eff==='organic') col=`hsl(${18+14*Math.sin(t*1.7)},95%,54%)`;
+  ['barL','barR'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.style.background=col; el.style.opacity=Math.max(0.25,st.br/100);
+    el.style.boxShadow=st.eff==='passthru'?'none':`0 0 14px 2px ${col}`;
+  });
+},50);
+
+render();
+</script>
+</body>
+</html>

@@ -80,6 +80,11 @@ pub fn of_window(hwnd: isize) -> Option<Monitor> {
     imp::of_window(hwnd)
 }
 
+/// Lleva la ventana `hwnd` al monitor `device` si esta en otro (manteniendo tamano nativo).
+pub fn move_to_monitor(hwnd: isize, device: &str) {
+    imp::move_to_monitor(hwnd, device);
+}
+
 /// Monitor donde esta el cursor ahora (al arrancar, el del icono que se pulso).
 pub fn of_cursor() -> Option<Monitor> {
     imp::of_cursor()
@@ -131,10 +136,13 @@ mod imp {
         CDS_SET_PRIMARY, CDS_UPDATEREGISTRY, DEVMODEW, DISPLAY_DEVICEW, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, DISP_CHANGE_SUCCESSFUL, DM_POSITION,
         ENUM_CURRENT_SETTINGS, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
     };
+    use windows::Win32::UI::HiDpi::{
+        AdjustWindowRectExForDpi, GetDpiForWindow, GetWindowDpiAwarenessContext, SetThreadDpiAwarenessContext,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetCursorPos, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-        SetForegroundWindow, SetWindowPos, GWL_EXSTYLE, GW_OWNER, MONITORINFOF_PRIMARY, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-        WS_EX_TOPMOST,
+        EnumWindows, GetClientRect, GetCursorPos, GetForegroundWindow, GetMenu, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
+        IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, MONITORINFOF_PRIMARY, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_NOZORDER, WINDOW_EX_STYLE, WINDOW_STYLE, WS_EX_TOPMOST,
     };
 
     fn wide(s: &str) -> Vec<u16> {
@@ -291,7 +299,23 @@ mod imp {
         best.map(|(_, h)| h.0 as isize)
     }
 
-    /// Si la ventana salio en otro monitor y cabe en el bueno, la centra en el bueno.
+    /// Tamano del area cliente tal y como la ve el propio juego (en su contexto de PPP).
+    fn client_size(h: HWND) -> Option<(i32, i32)> {
+        unsafe {
+            let prev = SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(h));
+            let mut r = RECT::default();
+            let ok = GetClientRect(h, &mut r).is_ok();
+            if !prev.is_invalid() {
+                SetThreadDpiAwarenessContext(prev);
+            }
+            (ok && r.right > 0 && r.bottom > 0).then_some((r.right, r.bottom))
+        }
+    }
+
+    /// Si la ventana salio en otro monitor, la centra en el bueno sin encogerla.
+    /// Al cruzar monitores con distinto PPP (p. ej. 300% <-> 125%), Windows envia `WM_DPICHANGED` y
+    /// motores PerMonitorV2 como Kirikiri encogen la ventana y guardan ese zoom reducido: si ocurre,
+    /// restauramos el tamano cliente original para que mantenga su resolucion nativa 1:1.
     pub fn move_to_monitor(hwnd: isize, device: &str) {
         let h = HWND(hwnd as _);
         let Some(cur) = of_window(hwnd) else { return };
@@ -306,13 +330,39 @@ mod imp {
         let (w, hh) = (r.right - r.left, r.bottom - r.top);
         // Ventana que ocupaba su monitor entero (sin bordes a pantalla completa): se ajusta al monitor bueno.
         let covered = w >= cur.w as i32 && hh >= cur.h as i32;
+        if covered {
+            unsafe {
+                let _ = SetWindowPos(h, None, t.x, t.y, t.w as i32, t.h as i32, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            return;
+        }
+        let orig_client = client_size(h);
+        let old_dpi = unsafe { GetDpiForWindow(h) };
+        let x = t.x + ((t.w as i32 - w) / 2).max(0);
+        let y = t.y + ((t.h as i32 - hh) / 2).max(0);
         unsafe {
-            if covered || w > t.w as i32 || hh > t.h as i32 {
-                let (nw, nh) = if covered { (t.w as i32, t.h as i32) } else { (w.min(t.w as i32), hh.min(t.h as i32)) };
-                let _ = SetWindowPos(h, None, t.x, t.y, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE);
-            } else {
-                let (x, y) = (t.x + (t.w as i32 - w) / 2, t.y + (t.h as i32 - hh) / 2);
-                let _ = SetWindowPos(h, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            let _ = SetWindowPos(h, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        let new_dpi = unsafe { GetDpiForWindow(h) };
+        if let Some((cw, ch)) = orig_client {
+            if old_dpi != 0 && new_dpi != 0 && old_dpi != new_dpi {
+                // Breve pausa para que la ventana procese WM_DPICHANGED si es PerMonitorV2.
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                if client_size(h) != Some((cw, ch)) {
+                    unsafe {
+                        let style = WINDOW_STYLE(GetWindowLongPtrW(h, GWL_STYLE) as u32);
+                        let ex_style = WINDOW_EX_STYLE(GetWindowLongPtrW(h, GWL_EXSTYLE) as u32);
+                        let has_menu = !GetMenu(h).is_invalid();
+                        let mut cr = RECT { left: 0, top: 0, right: cw, bottom: ch };
+                        if AdjustWindowRectExForDpi(&mut cr, style, has_menu, ex_style, new_dpi).is_ok() {
+                            let nw = cr.right - cr.left;
+                            let nh = cr.bottom - cr.top;
+                            let nx = t.x + ((t.w as i32 - nw) / 2).max(0);
+                            let ny = t.y + ((t.h as i32 - nh) / 2).max(0);
+                            let _ = SetWindowPos(h, None, nx, ny, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE);
+                        }
+                    }
+                }
             }
         }
     }

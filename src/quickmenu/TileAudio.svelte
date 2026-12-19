@@ -74,9 +74,11 @@
     if (!audio) return;
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      e.stopPropagation();
       onSetVolume?.(Math.max(0, audio.volume - 5));
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
+      e.stopPropagation();
       onSetVolume?.(Math.min(100, audio.volume + 5));
     }
   }
@@ -84,9 +86,11 @@
   function handleAppSliderKey(e: KeyboardEvent, pid: number, curVol: number) {
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      e.stopPropagation();
       onSetAppVolume?.(pid, Math.max(0, curVol - 5));
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
+      e.stopPropagation();
       onSetAppVolume?.(pid, Math.min(100, curVol + 5));
     }
   }
@@ -110,7 +114,7 @@
           data-f
           data-id="mute"
           onclick={onToggleMute}
-          onkeydown={(e) => { if (e.key === 'Enter') onToggleMute?.(); }}
+          onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onToggleMute?.(); } }}
           role="button"
           tabindex="0"
           title="Silenciar sonido"
@@ -152,7 +156,7 @@
             data-f
             data-id="o{i}"
             onclick={() => onSelectOutput?.(o.id)}
-            onkeydown={(e) => { if (e.key === 'Enter') onSelectOutput?.(o.id); }}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onSelectOutput?.(o.id); } }}
             role="button"
             tabindex="0"
           >
@@ -173,7 +177,7 @@
           data-f
           data-id="mic"
           onclick={onToggleMicMute}
-          onkeydown={(e) => { if (e.key === 'Enter') onToggleMicMute?.(); }}
+          onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onToggleMicMute?.(); } }}
           role="button"
           tabindex="0"
           title="Silenciar micrófono"
@@ -186,7 +190,7 @@
           data-f
           data-id="amore"
           onclick={onOpenSheet}
-          onkeydown={(e) => { if (e.key === 'Enter') onOpenSheet?.(); }}
+          onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpenSheet?.(); } }}
           role="button"
           tabindex="0"
         >
@@ -214,7 +218,7 @@
               data-f
               data-id="sh-out-{o.id}"
               onclick={() => onSelectOutput?.(o.id)}
-              onkeydown={(e) => { if (e.key === 'Enter') onSelectOutput?.(o.id); }}
+              onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onSelectOutput?.(o.id); } }}
               role="button"
               tabindex="0"
             >
@@ -249,7 +253,7 @@
               data-f
               data-id="sh-inp-{inp.id}"
               onclick={() => onSelectInput?.(inp.id)}
-              onkeydown={(e) => { if (e.key === 'Enter') onSelectInput?.(inp.id); }}
+              onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onSelectInput?.(inp.id); } }}
               role="button"
               tabindex="0"
             >
@@ -275,7 +279,7 @@
           data-f
           data-id="sh-micmute"
           onclick={onToggleMicMute}
-          onkeydown={(e) => { if (e.key === 'Enter') onToggleMicMute?.(); }}
+          onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onToggleMicMute?.(); } }}
           role="button"
           tabindex="0"
         >
@@ -308,7 +312,7 @@
                 data-f
                 data-id="app-mute-{app.pid}"
                 onclick={() => onSetAppMute?.(app.pid, !app.mute)}
-                onkeydown={(e) => { if (e.key === 'Enter') onSetAppMute?.(app.pid, !app.mute); }}
+                onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onSetAppMute?.(app.pid, !app.mute); } }}
                 role="button"
                 tabindex="0"
                 title="Silenciar {app.name}"

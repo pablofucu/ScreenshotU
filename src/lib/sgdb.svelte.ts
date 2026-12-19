@@ -2,6 +2,7 @@
 // (desde Ajustes o desde la ficha del juego). Las imágenes se guardan en la caché de la app; la carpeta del juego gana.
 import { app } from './store.svelte';
 import { backend, IS_TAURI } from './backend';
+import { isClient } from './clientgames';
 import { blip } from './sound';
 import { openOsk } from './osk.svelte';
 import { errMessage } from './errtext';
@@ -350,13 +351,16 @@ function searchOther() {
     onDone: async (v) => {
       const term = v.trim();
       if (!term) return;
+      const session = pickSession;
       const p = sg.pick;
       p.loading = true; p.error = ''; p.mode = 'games'; p.games = []; p.gi = 0;
       try {
-        p.games = await call<SgdbGame[]>('sgdb_search', { term });
+        const games = await call<SgdbGame[]>('sgdb_search', { term });
+        if (session !== pickSession) return;
+        p.games = games;
         if (!p.games.length) p.error = `Sin resultados para «${term}»`;
-      } catch (e) { p.error = errText(e); }
-      finally { p.loading = false; }
+      } catch (e) { if (session !== pickSession) return; p.error = errText(e); }
+      finally { if (session === pickSession) p.loading = false; }
     },
   });
 }
@@ -388,6 +392,7 @@ export async function applyImage(i = sg.pick.i) {
 
 /** Elige una imagen del PC como grafismo del tipo actual (funciona sin clave y sin conexión). */
 async function pickLocal() {
+  if (isClient()) return;
   const p = sg.pick, t = pickTitle();
   if (!t || p.busy) return;
   const kind = p.kind;

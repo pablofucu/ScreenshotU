@@ -15,7 +15,7 @@
       data-f
       data-id="back"
       onclick={onBack}
-      onkeydown={(e) => { if (e.key === 'Enter') onBack(); }}
+      onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onBack(); } }}
       role="button"
       tabindex="0"
     >

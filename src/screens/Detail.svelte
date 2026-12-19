@@ -3,13 +3,12 @@
   import { IS_TABLET, backend, decodeImg, thumbNow } from '../lib/backend';
   import { canCopyHere, installedHere, isClient } from '../lib/clientgames';
   import { clientMode } from '../lib/ipc';
-  import { clientSync, copying, copyPct, fmtSpeed, openCopyModal, saveSync, syncPullSave, syncPushSave } from '../lib/clientsync.svelte';
+  import { clientSync, copying, copyPct, fmtSpeed, saveSync } from '../lib/clientsync.svelte';
   import { ICON, stars } from '../lib/icons';
   import { fmtDur, nCapturas, z } from '../lib/format';
   import { DETAIL_SHOTS, canResume } from '../lib/controller.svelte';
-  import { openStatusBar } from '../lib/milista.svelte';
   import { openPhrases } from '../lib/phrases.svelte';
-  import { fmtRelease, openRelease } from '../lib/release.svelte';
+  import { fmtRelease } from '../lib/release.svelte';
   import TopBar from '../components/TopBar.svelte';
   import Hints from '../components/Hints.svelte';
   import Thumb from '../components/Thumb.svelte';
@@ -188,7 +187,6 @@
       data-act="status"
       role="button"
       tabindex="-1"
-      onclick={() => openStatusBar(app.t)}
       style={T.status ? `--c:${LIST_COLOR[T.status].c}` : ''}
       title="Cambiar estado del juego"
     >
@@ -212,7 +210,6 @@
         role="button"
         tabindex="-1"
         title="Cambiar fecha de lanzamiento"
-        onclick={() => openRelease(app.t)}
       >
         {@html ICON.calendar}
         {#if T.release}
@@ -237,7 +234,6 @@
           role="button"
           tabindex="-1"
           title={copyingThis ? 'Ver progreso de descarga' : 'Descargar el juego a este equipo para jugarlo en local'}
-          onclick={() => openCopyModal(T.id, T.name)}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
           {#if copyingThis}
@@ -260,7 +256,6 @@
           role="button"
           tabindex="-1"
           title="Traer la última partida guardada del PC principal a este equipo"
-          onclick={() => void syncPullSave(T.id, T.name)}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
           <b>{saveSync.busy === 'pull' && saveSync.id === T.id ? 'Trayendo…' : confirmPull ? '¿Sobrescribir?' : 'Traer partida'}</b>
@@ -275,7 +270,6 @@
           role="button"
           tabindex="-1"
           title="Subir la partida actual de este equipo al PC principal"
-          onclick={() => void syncPushSave(T.id, T.name)}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0l-4 4m4-4l4 4M4 19h16" /></svg>
           <b>{saveSync.busy === 'push' && saveSync.id === T.id ? 'Subiendo…' : confirmPush ? '¿Sobrescribir?' : 'Subir partida'}</b>

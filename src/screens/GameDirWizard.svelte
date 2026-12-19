@@ -19,7 +19,7 @@
     if (r === 'exe') {
       const e = gdirExe(it);
       const n = it.exes.length + (it.custom ? 1 : 0);
-      return e ? `${n > 1 ? '◀ ' : ''}${short(e.replace(/^.*[\/]([^\/]+[\/][^\/]+)$/, '$1'), 30)}${n > 1 ? ' ▶' : ''}` : 'Elegir…';
+      return e ? `${n > 1 ? '◀ ' : ''}${short(e.replace(/^.*[\/\\]([^\/\\]+[\/\\][^\/\\]+)$/, '$1'), 30)}${n > 1 ? ' ▶' : ''}` : 'Elegir…';
     }
     if (r === 'name') return it.name || 'Escribir…';
     if (r === 'platform') return `◀ ${plat} ▶`;

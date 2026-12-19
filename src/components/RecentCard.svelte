@@ -34,7 +34,7 @@
   {#if showHero}
     <img class="rhero" alt="" src={heroUrl} draggable="false" onerror={() => (heroBad = heroUrl ?? '')} />
   {:else if fb}
-    <div class="rfb" class:blur={fbBlur} style="background-image:url({fb})"></div>
+    <div class="rfb" class:blur={fbBlur} style="background-image:url(&quot;{fb}&quot;)"></div>
   {:else}
     <div class="rfb plain"></div>
   {/if}

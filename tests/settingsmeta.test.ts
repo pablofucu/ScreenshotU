@@ -41,7 +41,7 @@ const SECTIONS: Record<string, string[]> = {
   sub_fg: ['sub_fg_ls', 'sub_fg_opti', 'fg_gpu', 'fg_monitor', 'fg_hags', 'fg_limiter', 'fg_refresh'],
   sub_fg_ls: ['fg_lsexe', 'fg_lstask', 'fg_lsrestore'],
   sub_fg_opti: ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremove'],
-  sub_magpie: ['magpieexe', 'magpie'],
+  sub_magpie: ['magpiebackend', 'magpieexe', 'magpie'],
   // 1.6 Lectura e idioma
   lectura: ['phrasesreview', 'rechotkey', 'sub_deepseek', 'sub_anki'],
   lecturaTablet: ['phrasesreview', 'sub_deepseek'],

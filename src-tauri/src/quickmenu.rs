@@ -755,6 +755,7 @@ pub fn force_close_game(app: &AppHandle) {
         return;
     }
     FORCED.store(true, Ordering::SeqCst);
+    crate::magpie::stop_if_running();
     log(&format!("cierre forzado pedido; pids: {pids:?}"));
     for pid in pids {
         let exe = crate::snap::exe_of(pid).unwrap_or_default();

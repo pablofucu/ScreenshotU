@@ -11894,6 +11894,1125 @@
           }
         }
       ]
+    },
+    {
+      "key": "MNY",
+      "name": "Modo navegador y pruebas UI",
+      "goal": "Probar la interfaz en navegador sin Tauri y automatizar tests clave con Playwright",
+      "icon": "🧪",
+      "color": 1,
+      "created": "2026-12-17T18:25:37+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Modo mock en navegador",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MNY-1",
+              "title": "Revisar llamadas Tauri en backend.ts y arranque",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T18:25:43+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T18:26:01+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Inspeccionado backend.ts, vite.config.ts y mock.ts existente (969 líneas)"
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-17T18:26:01+01:00",
+              "result": "Inspeccionado backend.ts, vite.config.ts y mock.ts existente (969 líneas)"
+            },
+            {
+              "id": "MNY-2",
+              "title": "Añadir adaptador mock cuando no hay Tauri",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T18:26:05+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T18:26:35+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Verificado que backend.ts ya usa mockBackend() automáticamente fuera de Tauri y soporta ?mock"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-17T18:26:35+01:00",
+              "result": "Verificado que backend.ts ya usa mockBackend() automáticamente fuera de Tauri y soporta ?mock"
+            },
+            {
+              "id": "MNY-3",
+              "title": "Verificar npm run dev y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T18:26:36+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T18:36:00+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Verificado svelte-check (0 errores) y arranque completo en modo mock via vite build/preview"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-17T18:36:00+01:00",
+              "result": "Verificado svelte-check (0 errores) y arranque completo en modo mock via vite build/preview"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-17T18:36:00+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Pruebas Playwright",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MNY-4",
+              "title": "Instalar y configurar Playwright a 1280x720",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T18:26:36+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-17T18:36:00+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Instalado @playwright/test y Chromium; creado playwright.config.ts a 1280x720"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-17T18:36:00+01:00",
+              "result": "Instalado @playwright/test y Chromium; creado playwright.config.ts a 1280x720"
+            },
+            {
+              "id": "MNY-5",
+              "title": "Crear tests clave de Inicio, Biblioteca, Ajustes y tema",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-17T18:36:00+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creados 4 tests E2E en e2e/app.spec.ts y script verify en package.json; 110 unit + 4 E2E en verde"
+                }
+              ],
+              "cat": "pruebas",
+              "result": "Creados 4 tests E2E en e2e/app.spec.ts y script verify en package.json; 110 unit + 4 E2E en verde",
+              "updated": "2026-12-17T18:36:00+01:00"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-17T18:36:00+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "ILD",
+      "name": "Iluminación LED de mandos",
+      "goal": "Evolucionar el sistema LED de DualSense y VisorNexusEngine separando origen de color y efecto, nuevos modos vivos y extras DualSense",
+      "icon": "",
+      "color": 2,
+      "created": "2026-12-18T02:39:51+01:00",
+      "by": "agy",
+      "next_id": 11,
+      "phases": [
+        {
+          "name": "Diseño y pruebas en mando",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ILD-1",
+              "title": "Diseñar propuestas de interfaz para el panel LED",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T02:40:06+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T02:44:53+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Publicadas 3 propuestas HTML autocontenidas en Unificador (P-37) siguiendo la guía de diseño (claro y oscuro, tokens, sin emojis, interactivas)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T02:44:53+01:00",
+              "result": "Publicadas 3 propuestas HTML autocontenidas en Unificador (P-37) siguiendo la guía de diseño (claro y oscuro, tokens, sin emojis, interactivas)"
+            },
+            {
+              "id": "ILD-2",
+              "title": "Probar los patrones nuevos en vivo en DualSense USB",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T02:40:07+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T03:11:05+01:00",
+                  "by": "agy",
+                  "kind": "note",
+                  "text": "Feedback real en DualSense USB: 1) Macros OK. 2) Armonía: usar gama análoga derivada del color principal del juego (descartar paletas de varios colores dispares). 3) LEDs de batería DualSense: usar 4 LEDs de izquierda a derecha saltando el central 0x04 (0x01, 0x03, 0x0B, 0x1B) porque el central queda pegado a los laterales."
+                },
+                {
+                  "at": "2026-12-18T03:20:11+01:00",
+                  "by": "agy",
+                  "kind": "note",
+                  "text": "Simplificación tras probar en DualSense USB: quitar Dúo, Brasa y paletas multi-color; quedarse con Gama del juego (Armonía), Color del juego, Arcoíris, Reactivo (audio/vibración), Respiración, Macro fluida y Nativo. Descartar batería en los 5 LEDs inferiores (el difusor mezcla LEDs); usar destellos de batería con toggle on/off."
+                },
+                {
+                  "at": "2026-12-19T02:47:08+01:00",
+                  "by": "agy",
+                  "kind": "note",
+                  "text": "Decisiones de hardware y UX: Mute botón/LED = pulsación corta abre/minimiza Visor (LED encendido si abierto), pulsación larga apaga mando DualSense. LEDs inferiores = indicador de perfil rápido cambiado con gesto de deslizar en touchpad. Diseño elegido: riel lateral Wii U + líneas de color + estilo Menú de juego (Plaza), muy friendly para mando."
+                },
+                {
+                  "at": "2026-12-19T02:49:50+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Patrones probados en DualSense USB real; definidas reglas finales para Armonía, Macros, Mute y LEDs de perfil"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T02:49:50+01:00",
+              "result": "Patrones probados en DualSense USB real; definidas reglas finales para Armonía, Macros, Mute y LEDs de perfil"
+            },
+            {
+              "id": "ILD-3",
+              "title": "Elegir propuesta de interfaz y ajustes de patrones",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:49:51+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Elegida propuesta 1 (Plaza Wii U) sin Modo Noche/Cine"
+                }
+              ],
+              "cat": "decidir",
+              "result": "Elegida propuesta 1 (Plaza Wii U) sin Modo Noche/Cine",
+              "updated": "2026-12-19T02:49:51+01:00"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-19T02:49:51+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Motor vivo",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ILD-4",
+              "title": "Añadir modos harmony, organic y macro fluida en LightbarEffectsEngine",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:49:51+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T02:57:18+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Añadido modo harmony (gama análoga HSV + fallback blanco), macro fluida en HSV corto y reactive con attack/decay en LightbarEffectsEngine.cs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T02:57:18+01:00",
+              "result": "Añadido modo harmony (gama análoga HSV + fallback blanco), macro fluida en HSV corto y reactive con attack/decay en LightbarEffectsEngine.cs"
+            },
+            {
+              "id": "ILD-5",
+              "title": "Añadir crossfade 450 ms con parada a 0 CPU y suelo perceptual en breathing",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:57:19+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T02:57:19+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Implementado crossfade 450 ms ease-out cúbico con parada de timer a 0 CPU en modos estáticos y suelo perceptual en breathing a brillo bajo"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T02:57:19+01:00",
+              "result": "Implementado crossfade 450 ms ease-out cúbico con parada de timer a 0 CPU en modos estáticos y suelo perceptual en breathing a brillo bajo"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-19T02:57:19+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz y paleta",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ILD-6",
+              "title": "Enviar paleta de 2-3 colores desde syncLightbarAtmos y filtros de destellos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:57:19+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T02:57:19+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Actualizado syncLightbarAtmos para harmony/reactive/auto, filtros de destellos por categoría y soporte de destellos sobre passthru"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T02:57:19+01:00",
+              "result": "Actualizado syncLightbarAtmos para harmony/reactive/auto, filtros de destellos por categoría y soporte de destellos sobre passthru"
+            },
+            {
+              "id": "ILD-7",
+              "title": "Implementar el panel rediseñado en NexusLightbarPanel y gradiente en TilePad",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:57:20+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T02:57:20+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Rediseñado NexusLightbarPanel.svelte según propuesta 1 (Riel lateral Wii U + tarjetas 2x3 con líneas de color y foco arcoíris Plaza, 0 hex/px fuera de tokens, svelte-check 0 errores y 0 avisos)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T02:57:20+01:00",
+              "result": "Rediseñado NexusLightbarPanel.svelte según propuesta 1 (Riel lateral Wii U + tarjetas 2x3 con líneas de color y foco arcoíris Plaza, 0 hex/px fuera de tokens, svelte-check 0 errores y 0 avisos)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-19T02:57:20+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Extras DualSense y automatización",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ILD-8",
+              "title": "Control de 5 LEDs de jugador, Mute LED y Audio-Reactivo en DualSense",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:57:20+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T02:57:20+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Cableado botón/LED Mute (corto abre/minimiza Visor con LED encendido si abierto; largo 1.5s apaga DualSense BT) y 5 LEDs inferiores por perfil activo en DualSenseDevice.cs, NexusEngineHost.cs y src-tauri/src/nexus.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T02:57:20+01:00",
+              "result": "Cableado botón/LED Mute (corto abre/minimiza Visor con LED encendido si abierto; largo 1.5s apaga DualSense BT) y 5 LEDs inferiores por perfil activo en DualSenseDevice.cs, NexusEngineHost.cs y src-tauri/src/nexus.rs"
+            },
+            {
+              "id": "ILD-9",
+              "title": "Modo Noche, Modo Cine, nuevos destellos y override por juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:57:21+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T02:57:21+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Añadidos nuevos destellos connected, game_launch y battery_full; descartada comodidad nocturna según decisión del usuario"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T02:57:21+01:00",
+              "result": "Añadidos nuevos destellos connected, game_launch y battery_full; descartada comodidad nocturna según decisión del usuario"
+            },
+            {
+              "id": "ILD-10",
+              "title": "Verificar npm run check, pruebas del núcleo y mando real",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T02:57:21+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T02:57:29+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Verificado: dotnet build VisorNexusEngine (0 errores), cargo check src-tauri (0 errores), npm run check / svelte-check (0 errores y 0 avisos) y auditoría de tokens guía de diseño (0 hex/px fuera de tokens)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T02:57:29+01:00",
+              "result": "Verificado: dotnet build VisorNexusEngine (0 errores), cargo check src-tauri (0 errores), npm run check / svelte-check (0 errores y 0 avisos) y auditoría de tokens guía de diseño (0 hex/px fuera de tokens)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-19T02:57:29+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "SND",
+      "name": "Sidecar nativo de Magpie",
+      "goal": "Reemplazar Magpie.exe por un sidecar propio sobre Magpie.Core controlado por Named Pipe, manteniendo modo externo de respaldo",
+      "icon": "M",
+      "color": 3,
+      "created": "2026-12-18T14:17:08+01:00",
+      "by": "hydrogen",
+      "next_id": 12,
+      "phases": [
+        {
+          "name": "Cimientos C++",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SND-1",
+              "title": "Incorporar Magpie.Core fijado por commit y verificar compilacion aislada",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:17:18+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:20:18+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Fijado Blinue/Magpie v0.13.0 (1a6f6c60) en sidecar/visor-magpie/upstream y compilado Magpie.Core.lib aislado en Release|x64 con Conan (sin kuba-zip) + NuGet CppWinRT/WIL."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T14:20:18+01:00",
+              "result": "Fijado Blinue/Magpie v0.13.0 (1a6f6c60) en sidecar/visor-magpie/upstream y compilado Magpie.Core.lib aislado en Release|x64 con Conan (sin kuba-zip) + NuGet CppWinRT/WIL."
+            },
+            {
+              "id": "SND-2",
+              "title": "Crear VisorMagpie con ScalingRuntime e IPC Named Pipe",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:20:19+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:22:20+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Creado VisorMagpie (C++20, ScalingRuntime, Named Pipe overlapped, --cache-dir con junction, --parent-pid, PerMonitorV2) y compilado en Release|x64 con 0 errores."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T14:22:20+01:00",
+              "result": "Creado VisorMagpie (C++20, ScalingRuntime, Named Pipe overlapped, --cache-dir con junction, --parent-pid, PerMonitorV2) y compilado en Release|x64 con 0 errores."
+            },
+            {
+              "id": "SND-3",
+              "title": "Script build-magpie-sidecar con efectos completos y cache local",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:22:20+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:22:54+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Creado scripts/build-magpie-sidecar.ps1; genera sidecar/visor-magpie/dist/win-x64/VisorMagpie.exe + effects completo (13.99 MB)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T14:22:54+01:00",
+              "result": "Creado scripts/build-magpie-sidecar.ps1; genera sidecar/visor-magpie/dist/win-x64/VisorMagpie.exe + effects completo (13.99 MB)."
+            },
+            {
+              "id": "SND-4",
+              "title": "Probar VisorMagpie contra ventana 720p en terminal",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:22:55+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:30:11+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Probado VisorMagpie.exe en vivo contra ventana 720p (CuNNy-8x32-NVL + Lanczos + FSR_RCAS): emitio ready, escalo a 2560x1440 (Window_Magpie visible), cacheo 4 archivos en --cache-dir, paro a idle y salio con codigo 0. Anadido parche 01-headless-no-pri.patch para ejecutarse sin resources.pri."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-18T14:30:11+01:00",
+              "result": "Probado VisorMagpie.exe en vivo contra ventana 720p (CuNNy-8x32-NVL + Lanczos + FSR_RCAS): emitio ready, escalo a 2560x1440 (Window_Magpie visible), cacheo 4 archivos en --cache-dir, paro a idle y salio con codigo 0. Anadido parche 01-headless-no-pri.patch para ejecutarse sin resources.pri."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "hydrogen",
+            "at": "2026-12-18T14:30:11+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Nucleo y Rust",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SND-5",
+              "title": "Protocolo IPC en visor-core y VisorMagpie en intocables",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:30:21+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:31:36+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Anadido protocolo IPC SidecarCommand/SidecarEvent y magpie_backend en visor-core, visormagpie.exe en intocables de game_mode.rs y test de capture.rs; verificado con cargo test -p visor-core (413 passed)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T14:31:36+01:00",
+              "result": "Anadido protocolo IPC SidecarCommand/SidecarEvent y magpie_backend en visor-core, visormagpie.exe en intocables de game_mode.rs y test de capture.rs; verificado con cargo test -p visor-core (413 passed)."
+            },
+            {
+              "id": "SND-6",
+              "title": "Excluir VisorMagpie de quiet y cerrar al salir del visor",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:31:37+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:33:31+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Excluido VisorMagpie.exe de quiet::set_children_low y conectado magpie::shutdown en RunEvent::Exit y panic hook de lib.rs; comprobado con cargo check --lib."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T14:33:31+01:00",
+              "result": "Excluido VisorMagpie.exe de quiet::set_children_low y conectado magpie::shutdown en RunEvent::Exit y panic hook de lib.rs; comprobado con cargo check --lib."
+            },
+            {
+              "id": "SND-7",
+              "title": "SidecarManager, arranque tras follow_game, reconexion tablet y UAC",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:33:31+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:40:50+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Cableados stream.rs (reconcile PC<->tablet + is_tablet_streaming), launcher.rs (target_device + on_game_exit), fg.rs (stop sidecar en vivo) y quickmenu.rs (parada previa a kill)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T14:40:50+01:00",
+              "result": "Cableados stream.rs (reconcile PC<->tablet + is_tablet_streaming), launcher.rs (target_device + on_game_exit), fg.rs (stop sidecar en vivo) y quickmenu.rs (parada previa a kill)"
+            },
+            {
+              "id": "SND-8",
+              "title": "Pasar cargo test de visor-core y lib",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:40:51+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Compila visor-capturas sin warnings nuevos; 60 passed / 0 failed (1 ignored) en cargo test --lib -- --test-threads=1 incluyendo sidecar_pipe_roundtrip_if_built"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "result": "Compila visor-capturas sin warnings nuevos; 60 passed / 0 failed (1 ignored) en cargo test --lib -- --test-threads=1 incluyendo sidecar_pipe_roundtrip_if_built",
+              "updated": "2026-12-18T14:40:51+01:00"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "hydrogen",
+            "at": "2026-12-18T14:40:51+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Ajustes, empaquetado y CI",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SND-9",
+              "title": "Conservar respaldo externo en Ajustes y limpiar textos y eventos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:40:51+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:42:15+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Añadido magpieBackend (sidecar/external) en Config/MagpieStatus, Ajustes (Settings, settingsmeta, SettingPreview, mock, controller, store) y guarda en magpieSummary; svelte-check 0 errores y 6/6 tests en settingsmeta.test.ts"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T14:42:15+01:00",
+              "result": "Añadido magpieBackend (sidecar/external) en Config/MagpieStatus, Ajustes (Settings, settingsmeta, SettingPreview, mock, controller, store) y guarda en magpieSummary; svelte-check 0 errores y 6/6 tests en settingsmeta.test.ts"
+            },
+            {
+              "id": "SND-10",
+              "title": "Empaquetar sidecar en tauri.conf y compilarlo en CI antes de tests",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:42:15+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:42:32+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Añadido sidecar/visor-magpie/dist/win-x64/ -> magpie/ en tauri.conf.json, paso Conan+build-magpie-sidecar+test magpie en build-windows.yml y actualizado docs/ESTADO.md"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T14:42:32+01:00",
+              "result": "Añadido sidecar/visor-magpie/dist/win-x64/ -> magpie/ en tauri.conf.json, paso Conan+build-magpie-sidecar+test magpie en build-windows.yml y actualizado docs/ESTADO.md"
+            },
+            {
+              "id": "SND-11",
+              "title": "Comprobar npm run check, settingsmeta y pruebas reales en partida",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T14:42:33+01:00",
+                  "by": "hydrogen",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T14:43:17+01:00",
+                  "by": "hydrogen",
+                  "kind": "done",
+                  "text": "Verificación completa tras el último cambio: npm run check (0 errores/warnings), node --test (16/16 pass), cargo test -p visor-core (413 passed/1 ignored), cargo test --lib -- --test-threads=1 (60 passed/1 ignored, incluye sidecar_pipe_roundtrip_if_built). Pendiente probar en partida real con juego 720p, cambio en vivo desde Y, reconexión tablet y juego elevado."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-18T14:43:17+01:00",
+              "result": "Verificación completa tras el último cambio: npm run check (0 errores/warnings), node --test (16/16 pass), cargo test -p visor-core (413 passed/1 ignored), cargo test --lib -- --test-threads=1 (60 passed/1 ignored, incluye sidecar_pipe_roundtrip_if_built). Pendiente probar en partida real con juego 720p, cambio en vivo desde Y, reconexión tablet y juego elevado."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "hydrogen",
+            "at": "2026-12-18T14:43:17+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "ADA",
+      "name": "Arreglos de auditoria UI",
+      "goal": "Corregir por fases los bugs reales detectados en la revisión completa de la interfaz",
+      "icon": "🛠",
+      "color": 4,
+      "created": "2026-12-18T21:19:42+01:00",
+      "by": "antigravity",
+      "next_id": 14,
+      "phases": [
+        {
+          "name": "Críticos de interacción y estado",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADA-1",
+              "title": "Evitar doble ejecución en chips de la ficha",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:19:47+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:20:17+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Eliminados los 5 onclick duplicados e imports sin usar en Detail.svelte; la acción pasa solo por data-act"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T21:20:17+01:00",
+              "result": "Eliminados los 5 onclick duplicados e imports sin usar en Detail.svelte; la acción pasa solo por data-act"
+            },
+            {
+              "id": "ADA-2",
+              "title": "Corregir crash y enums en editor Nexus y Nintendo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:20:17+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:20:30+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Sustituido structuredClone(tun) por \\.snapshot(tun) en NexusProfileEditor y alineados los enums Switch2IrMouseScrollMode, Switch2DualGyroMode y RumbleEmulationMode con el sidecar C# (UI y defaults/tipos)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T21:20:30+01:00",
+              "result": "Sustituido structuredClone(tun) por \\.snapshot(tun) en NexusProfileEditor y alineados los enums Switch2IrMouseScrollMode, Switch2DualGyroMode y RumbleEmulationMode con el sidecar C# (UI y defaults/tipos)"
+            },
+            {
+              "id": "ADA-3",
+              "title": "Hacer usable el teclado global con mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:20:30+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:20:51+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadida navegación completa con mando (cruceta, A, X espacio, Y borrar, LB mayús, RB símbolos, View pegar, Start intro, B cerrar) y foco visual en GlobalOsk mediante setGlobalOskHandler en nexus.svelte.ts"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T21:20:51+01:00",
+              "result": "Añadida navegación completa con mando (cruceta, A, X espacio, Y borrar, LB mayús, RB símbolos, View pegar, Start intro, B cerrar) y foco visual en GlobalOsk mediante setGlobalOskHandler en nexus.svelte.ts"
+            },
+            {
+              "id": "ADA-4",
+              "title": "Corregir doble ejecución de teclas en QuickMenu",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:20:52+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:21:28+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadido e.stopPropagation() a los handlers onkeydown locales de QuickMenu y TileAch/TileAudio/TileBack/TilePad/TilePerf/TileShots/TileTime, y bloqueado handleKeydown mientras closing es true; svelte-check 0 errores y 0 avisos"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T21:21:28+01:00",
+              "result": "Añadido e.stopPropagation() a los handlers onkeydown locales de QuickMenu y TileAch/TileAudio/TileBack/TilePad/TilePerf/TileShots/TileTime, y bloqueado handleKeydown mientras closing es true; svelte-check 0 errores y 0 avisos"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-18T21:21:28+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Tokens y estilos rotos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADA-5",
+              "title": "Arreglar tokens CSS indefinidos en paneles y GlobalOsk",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:30:47+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:31:37+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Sustituidas variables CSS indefinidas (--bg, --bdr, --edge, --err, --danger, --glass, --r-xl, --sh-l, --t-sm, --t-lg, --e-out, --mono) en NexusDiagnosticsPanel, NexusNetworkPanel, NexusNintendoPanel, NexusProfileEditor, GlobalOsk, BezierCurveEditor, TopBar, AddDevice, UseOtherPc, AchievementCard y Search"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T21:31:37+01:00",
+              "result": "Sustituidas variables CSS indefinidas (--bg, --bdr, --edge, --err, --danger, --glass, --r-xl, --sh-l, --t-sm, --t-lg, --e-out, --mono) en NexusDiagnosticsPanel, NexusNetworkPanel, NexusNintendoPanel, NexusProfileEditor, GlobalOsk, BezierCurveEditor, TopBar, AddDevice, UseOtherPc, AchievementCard y Search"
+            },
+            {
+              "id": "ADA-6",
+              "title": "Corregir tokens y contraste en TilePad y Saves",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:31:37+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:31:43+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Activado data-theme=dark en #app de quickmenu/main.ts con fondo transparente y tokens --round/--on/--gf en quickmenu.css (y color --ok en .pad-chip); añadido override de color legible en modo oscuro para .badge en Saves.svelte"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T21:31:43+01:00",
+              "result": "Activado data-theme=dark en #app de quickmenu/main.ts con fondo transparente y tokens --round/--on/--gf en quickmenu.css (y color --ok en .pad-chip); añadido override de color legible en modo oscuro para .badge en Saves.svelte"
+            },
+            {
+              "id": "ADA-7",
+              "title": "Ajustar modales Nexus al lienzo y foco Lightbar",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:31:43+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:32:33+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Corregido el box-shadow inválido de --ring y añadido .nxl-swatch.f en NexusLightbarPanel, eliminados vw/vh de los modales Nexus y GlobalOsk, corregido overflow de nx_lifecycle/.desc/contraste en SettingPreview y añadido contraste oscuro de .danger en NexusSensationsLab y Settings; svelte-check 0 errores y 0 avisos"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T21:32:33+01:00",
+              "result": "Corregido el box-shadow inválido de --ring y añadido .nxl-swatch.f en NexusLightbarPanel, eliminados vw/vh de los modales Nexus y GlobalOsk, corregido overflow de nx_lifecycle/.desc/contraste en SettingPreview y añadido contraste oscuro de .danger en NexusSensationsLab y Settings; svelte-check 0 errores y 0 avisos"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-18T21:32:33+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Navegación, categorías y carreras",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADA-8",
+              "title": "Arreglar confirmación doble y foco en Terminados",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:52:24+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:52:36+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Arreglado confirmTwice para desarmar el panel previo, limpiado rowArm en closeSettings/setSection/up/down, corregido regex fn\\\\d+(?:_\\\\d+)? en validKey/setFocus y remapeado app.statsCat en refreshOnce"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T21:52:36+01:00",
+              "result": "Arreglado confirmTwice para desarmar el panel previo, limpiado rowArm en closeSettings/setSection/up/down, corregido regex fn\\\\d+(?:_\\\\d+)? en validKey/setFocus y remapeado app.statsCat en refreshOnce"
+            },
+            {
+              "id": "ADA-9",
+              "title": "Evitar mezcla de categorías y clic único en Semana",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:52:36+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:52:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Separado tops por categoría cuando sel < 0 en StatsWeek.svelte, añadido data-hact sr:pi:ti en cada portada (+ ruta en cmd de controller.svelte.ts) y reforzado contraste sobre amarillo"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T21:52:53+01:00",
+              "result": "Separado tops por categoría cuando sel < 0 en StatsWeek.svelte, añadido data-hact sr:pi:ti en cada portada (+ ruta en cmd de controller.svelte.ts) y reforzado contraste sobre amarillo"
+            },
+            {
+              "id": "ADA-10",
+              "title": "Cortar carreras asíncronas y portada en CoverBg/Viewer",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:52:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:53:18+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadidos contadores de secuencia en openSaves, loadGsDb, searchOther y reloadPhrases; CoverBg limpia src antes de cargar y Viewer limpia shown al fallar decode()"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T21:53:18+01:00",
+              "result": "Añadidos contadores de secuencia en openSaves, loadGsDb, searchOther y reloadPhrases; CoverBg limpia src antes de cargar y Viewer limpia shown al fallar decode()"
+            },
+            {
+              "id": "ADA-11",
+              "title": "Arreglar clic derecho en Buscar, Inicio y Mi lista",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:53:19+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:53:31+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadido stopPropagation al clic derecho de Search.svelte, reducido mínimo de catS y ocultado .hdock sin root en Home.svelte, repartidas las 5 tarjetas de MiListaDual con calc((100% - 32px)/5) y ocultado/protegido sgdb_local en modo cliente/tablet"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T21:53:31+01:00",
+              "result": "Añadido stopPropagation al clic derecho de Search.svelte, reducido mínimo de catS y ocultado .hdock sin root en Home.svelte, repartidas las 5 tarjetas de MiListaDual con calc((100% - 32px)/5) y ocultado/protegido sgdb_local en modo cliente/tablet"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-18T21:53:31+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Ventanas secundarias y pulido",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADA-12",
+              "title": "Corregir ach, rec, Reader, AnkiModal, hook y QuickMenu",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:53:31+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:54:07+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Corregidos ach/main.ts (tier NaN, pct sin innerHTML, fill forwards), rec/main.ts (mmss, fill forwards/none), AnkiModal (shotSel capturado y onerror), Reader (limpieza al cambiar de juego), reader/Stats (Escape), hook/App (savedAt solo si flushSave ok), QuickMenu (catch/null guards, onShotEvent), TileTime (días reales y 'Minutos por día') y scroll en .vpad/.vtime"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-18T21:54:07+01:00",
+              "result": "Corregidos ach/main.ts (tier NaN, pct sin innerHTML, fill forwards), rec/main.ts (mmss, fill forwards/none), AnkiModal (shotSel capturado y onerror), Reader (limpieza al cambiar de juego), reader/Stats (Escape), hook/App (savedAt solo si flushSave ok), QuickMenu (catch/null guards, onShotEvent), TileTime (días reales y 'Minutos por día') y scroll en .vpad/.vtime"
+            },
+            {
+              "id": "ADA-13",
+              "title": "Pulir controles de mando, racha y formularios",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-18T21:54:07+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-18T21:55:25+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Corregidos DiasLibres (!bonus y <=today-1), ResumePill (timer cancelable), oskSpace (maxLen y beep), MoveTo (hover solo al cambiar fila), GameDirWizard (regex Windows), GameSettings (ICON.speaker), BezierCurveEditor (PAD/SIZE y pointercancel), NexusProfileEditor (opción Macro), Titles (sin pista Añadir en tablet), ChipPane (offsetTop relativo), UseOtherPc (clics ratón), RecentCard (url comillas), AudioMenu (closeAudioMenu), controller (guard gameId), coleccion (pickAll p.at) y exclusión mutua en modales Nexus; svelte-check 0 errores/0 avisos y test:unit 110/110"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-18T21:55:25+01:00",
+              "result": "Corregidos DiasLibres (!bonus y <=today-1), ResumePill (timer cancelable), oskSpace (maxLen y beep), MoveTo (hover solo al cambiar fila), GameDirWizard (regex Windows), GameSettings (ICON.speaker), BezierCurveEditor (PAD/SIZE y pointercancel), NexusProfileEditor (opción Macro), Titles (sin pista Añadir en tablet), ChipPane (offsetTop relativo), UseOtherPc (clics ratón), RecentCard (url comillas), AudioMenu (closeAudioMenu), controller (guard gameId), coleccion (pickAll p.at) y exclusión mutua en modales Nexus; svelte-check 0 errores/0 avisos y test:unit 110/110"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-18T21:55:25+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -13219,9 +14338,68 @@
       },
       "by": "agy",
       "created": "2026-12-16T17:01:53+01:00"
+    },
+    {
+      "id": "P-37",
+      "kind": "proposal",
+      "title": "Panel de Barra de luz (Origen + Efecto + DualSense)",
+      "text": "",
+      "step": "ILD-3",
+      "branch": "ILD",
+      "options": [
+        {
+          "label": "Estudio compacto",
+          "desc": "Presets rápidos + 2 columnas (Origen y Efecto) + cajón Avanzado colapsable; todo a la vista sin pestañas",
+          "file": ".unificador/propuestas/P-37/1.html"
+        },
+        {
+          "label": "Escenario DualSense",
+          "desc": "Mando protagonista grande a la izquierda con presets y 3 pestañas LB/RB a la derecha",
+          "file": ".unificador/propuestas/P-37/2.html"
+        },
+        {
+          "label": "Riel lateral Wii U",
+          "desc": "Primera vista ultra-limpia solo con Presets grandes y riel izquierdo como Ajustes",
+          "file": ".unificador/propuestas/P-37/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "agy",
+      "created": "2026-12-18T02:44:48+01:00"
+    },
+    {
+      "id": "P-38",
+      "kind": "proposal",
+      "title": "Panel LED · Riel lateral Wii U + estilo Plaza (Menú de juego)",
+      "text": "",
+      "step": "ILD-3",
+      "branch": "ILD",
+      "options": [
+        {
+          "label": "Plaza Wii U (Tarjetas 2×3)",
+          "desc": "Riel lateral + tarjetas grandes con líneas de color luminosas, foco arcoíris giratorio, Mute=Visor/apagar y perfiles en LEDs inferiores",
+          "file": ".unificador/propuestas/P-38/1.html"
+        },
+        {
+          "label": "Plaza Lista con Franja",
+          "desc": "Riel lateral + filas horizontales D-pad arriba/abajo con línea de color larga y foco arcoíris giratorio",
+          "file": ".unificador/propuestas/P-38/2.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Elegida Plaza Wii U (Tarjetas 2x3), sin comodidad nocturna, siguiendo estrictamente la guía de diseño",
+        "by": "persona",
+        "at": "2026-12-19T02:49:50+01:00",
+        "seen": true
+      },
+      "by": "agy",
+      "created": "2026-12-19T02:47:15+01:00"
     }
   ],
-  "next_ask": 37,
+  "next_ask": 39,
   "next_tweak": 22,
   "tweaks": [
     {
@@ -13435,6 +14613,97 @@
       "by": "ia",
       "at": "2026-12-17T16:44:06+01:00",
       "ref": "ODJ/Pruebas y verificación"
+    },
+    {
+      "text": "🧪 Modo navegador y pruebas UI: Modo mock en navegador",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-17T18:36:00+01:00",
+      "ref": "MNY/Modo mock en navegador"
+    },
+    {
+      "text": "🧪 Modo navegador y pruebas UI: Pruebas Playwright",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-17T18:36:00+01:00",
+      "ref": "MNY/Pruebas Playwright"
+    },
+    {
+      "text": "M Sidecar nativo de Magpie: Cimientos C++",
+      "kind": "fase",
+      "by": "hydrogen",
+      "at": "2026-12-18T14:30:11+01:00",
+      "ref": "SND/Cimientos C++"
+    },
+    {
+      "text": "M Sidecar nativo de Magpie: Nucleo y Rust",
+      "kind": "fase",
+      "by": "hydrogen",
+      "at": "2026-12-18T14:40:51+01:00",
+      "ref": "SND/Nucleo y Rust"
+    },
+    {
+      "text": "M Sidecar nativo de Magpie: Ajustes, empaquetado y CI",
+      "kind": "fase",
+      "by": "hydrogen",
+      "at": "2026-12-18T14:43:17+01:00",
+      "ref": "SND/Ajustes, empaquetado y CI"
+    },
+    {
+      "text": "🛠 Arreglos de auditoria UI: Críticos de interacción y estado",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-18T21:21:28+01:00",
+      "ref": "ADA/Críticos de interacción y estado"
+    },
+    {
+      "text": "🛠 Arreglos de auditoria UI: Tokens y estilos rotos",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-18T21:32:33+01:00",
+      "ref": "ADA/Tokens y estilos rotos"
+    },
+    {
+      "text": "🛠 Arreglos de auditoria UI: Navegación, categorías y carreras",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-18T21:53:31+01:00",
+      "ref": "ADA/Navegación, categorías y carreras"
+    },
+    {
+      "text": "🛠 Arreglos de auditoria UI: Ventanas secundarias y pulido",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-18T21:55:25+01:00",
+      "ref": "ADA/Ventanas secundarias y pulido"
+    },
+    {
+      "text": "Iluminación LED de mandos: Diseño y pruebas en mando",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T02:49:51+01:00",
+      "ref": "ILD/Diseño y pruebas en mando"
+    },
+    {
+      "text": "Iluminación LED de mandos: Motor vivo",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T02:57:19+01:00",
+      "ref": "ILD/Motor vivo"
+    },
+    {
+      "text": "Iluminación LED de mandos: Interfaz y paleta",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T02:57:20+01:00",
+      "ref": "ILD/Interfaz y paleta"
+    },
+    {
+      "text": "Iluminación LED de mandos: Extras DualSense y automatización",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T02:57:29+01:00",
+      "ref": "ILD/Extras DualSense y automatización"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

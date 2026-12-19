@@ -126,11 +126,12 @@
   const weekBarsList = $derived.by(() => {
     const raw = context?.title.week ?? [0, 0, 0, 0, 0, 0, 0];
     const mx = Math.max(...raw, 0.1);
-    const dayLetters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    const dow = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+    const today = new Date(now).getDay();
     return raw.map((v, i) => ({
       val: v,
       pct: Math.min(100, Math.max(4, Math.round((v / mx) * 100))),
-      letter: dayLetters[i] ?? '',
+      letter: dow[(today - (raw.length - 1 - i) + 70) % 7] ?? '',
       isToday: i === raw.length - 1,
     }));
   });
@@ -154,7 +155,7 @@
     data-f
     data-id="time"
     onclick={onOpenSheet}
-    onkeydown={(e) => { if (e.key === 'Enter') onOpenSheet?.(); }}
+    onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpenSheet?.(); } }}
     role="button"
     tabindex="0"
   >
@@ -452,7 +453,7 @@
         {/each}
       </div>
       <div class="sub">
-        Horas por día esta semana · Sesión récord: <b>{longestStr}</b> ({beatsRecord ? 'superada en esta partida' : `faltan ${leftToBeat}`})
+        Minutos por día esta semana · Sesión récord: <b>{longestStr}</b> ({beatsRecord ? 'superada en esta partida' : `faltan ${leftToBeat}`})
       </div>
     {/if}
   </div>

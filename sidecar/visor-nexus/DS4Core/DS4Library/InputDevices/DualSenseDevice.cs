@@ -8595,11 +8595,25 @@ namespace DS4Windows.InputDevices
             }
         }
 
+        private int customPlayerLedMaskOverride = -1;
+
+        public void SetCustomPlayerLedMaskOverride(byte? mask)
+        {
+            int next = mask.HasValue ? mask.Value : -1;
+            System.Threading.Volatile.Write(ref customPlayerLedMaskOverride, next);
+            PreparePlayerLEDBarByte();
+        }
+
         private void PreparePlayerLEDBarByte()
         {
             byte value = physicalOutputStateMailbox.ReadLatest().
                 ActivePlayerLedMask;
-            if (nativeOptionsStore != null)
+            int customOverride = System.Threading.Volatile.Read(ref customPlayerLedMaskOverride);
+            if (customOverride >= 0)
+            {
+                value = (byte)customOverride;
+            }
+            else if (nativeOptionsStore != null)
             {
                 if (nativeOptionsStore.LedMode == DualSenseControllerOptions.LEDBarMode.Off)
                 {

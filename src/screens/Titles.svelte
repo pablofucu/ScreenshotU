@@ -363,7 +363,7 @@
     ['B', 'Volver', 'b'],
   ]} />
 {:else if titles.length === 0}
-  <Hints list={[['A', 'Añadir juego', 'a'], ['LB/RB', 'Pestaña', 'rb'], ['B', 'Volver', 'b']]} />
+  <Hints list={[...(IS_TABLET ? [] : [['A', 'Añadir juego', 'a'] as H]), ['LB/RB', 'Pestaña', 'rb'], ['B', 'Volver', 'b']]} />
 {:else}
   <Hints list={[
     ['A', 'Abrir', 'a'],

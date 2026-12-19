@@ -17,6 +17,8 @@
     void app.artVer;
     const ctl = new AbortController();
     failed = false;
+    src = list[0] ? (thumbNow(list[0]) ?? '') : '';
+    if (!list.length) { failed = true; return () => ctl.abort(); }
     (async () => {
       for (const p of list) {
         try { const u = await backend.thumb(p, ctl.signal); if (ctl.signal.aborted) return; if (u) { src = u; return; } } catch { if (ctl.signal.aborted) return; }

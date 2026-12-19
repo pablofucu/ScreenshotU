@@ -282,6 +282,7 @@ pub fn is_untouchable(exe_name: &str) -> bool {
             | "apollo.exe"
             | "apollosvc.exe"
             | "magpie.exe"
+            | "visormagpie.exe"
             | "hyperhdr.exe"
             | "ds4windows.exe"
             | "eartrumpet.exe"
@@ -620,6 +621,7 @@ mod tests {
         let mut cfg = GameModeConfig::default();
         cfg.rules.insert("sunshine.exe".into(), ActionLevel::Close);
         cfg.rules.insert("magpie.exe".into(), ActionLevel::Pause);
+        cfg.rules.insert("visormagpie.exe".into(), ActionLevel::Pause);
         cfg.rules.insert("hyperhdr.exe".into(), ActionLevel::Lower);
         cfg.rules.insert("discord.exe".into(), ActionLevel::Pause);
         cfg.rules.insert("steam.exe".into(), ActionLevel::Close);
@@ -631,6 +633,7 @@ mod tests {
             "sunshine.exe",
             "Sunshine.EXE",
             "magpie.exe",
+            "visormagpie.exe",
             "hyperhdr.exe",
             "discord.exe",
             "steam.exe",

@@ -32,6 +32,7 @@ export const DEFAULT_CONFIG: Config = {
   captureMouse: '',
   captureMagpie: 'scaled',
   magpieExe: '',
+  magpieBackend: 'sidecar',
   captureSound: true,
   capturePeek: true,
   captureOnlyGames: true,

@@ -385,6 +385,7 @@
   .bt.icb { width: 36px; padding: 0; }
   .btn.mini { min-width: 20px; height: 20px; font-size: var(--t-xs); border-radius: var(--r-s); padding: 0 5px; }
   .badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--t-s); font-weight: 800; white-space: nowrap; background: color-mix(in srgb, var(--k) 16%, var(--tint-base)); color: color-mix(in srgb, var(--k) 62%, black); }
+  :global(#stage[data-theme=dark]) .badge { color: color-mix(in srgb, var(--k) 75%, white); }
   .badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--k); }
 
   /* cabecera de la copia */

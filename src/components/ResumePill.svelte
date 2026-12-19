@@ -13,13 +13,28 @@
   const here = $derived(app.view === 'detail' && app.platform?.titles[app.t]?.gameId === app.playing?.id);
   let confirming = $state(false);
   let force = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  $effect(() => () => clearTimeout(timer));
 
   async function close() {
-    if (!confirming && !force) { confirming = true; setTimeout(() => { confirming = false; }, 4000); toast('Toca otra vez para cerrar el juego (se pierde lo no guardado)', 3000); return; }
+    if (!confirming && !force) {
+      confirming = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => { confirming = false; }, 4000);
+      toast('Toca otra vez para cerrar el juego (se pierde lo no guardado)', 3000);
+      return;
+    }
+    clearTimeout(timer);
     confirming = false;
     try {
       force = await closeRunning(force);
-      if (force) { confirming = true; setTimeout(() => { confirming = false; force = false; }, 5000); toast('El juego no se cierra: toca «Forzar» para cerrarlo a la fuerza', 3500); }
+      if (force) {
+        confirming = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => { confirming = false; force = false; }, 5000);
+        toast('El juego no se cierra: toca «Forzar» para cerrarlo a la fuerza', 3500);
+      }
     } catch (e) { toastErr('No se pudo cerrar el juego', e, 3200); }
   }
 </script>

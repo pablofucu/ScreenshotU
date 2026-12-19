@@ -181,9 +181,8 @@
             <label class="nxn-field">
               <span>Scroll con stick al apoyar</span>
               <select class="nxn-select" value={cfg.irMouseScrollMode} onchange={(e) => patchCfg({ irMouseScrollMode: (e.target as HTMLSelectElement).value })}>
-                <option value="Off">Desactivado</option>
-                <option value="ActiveStick">Stick del lado apoyado</option>
-                <option value="BothSticks">Ambos sticks</option>
+                <option value="Vertical">Vertical</option>
+                <option value="FourWay">Cuatro direcciones</option>
               </select>
             </label>
             <label class="nxn-slider"><span>Sensibilidad IR Izquierdo: <b>{cfg.leftIrSensitivity.toFixed(2)}×</b></span><input type="range" min="0.2" max="4" step="0.1" value={cfg.leftIrSensitivity} oninput={(e) => patchCfg({ leftIrSensitivity: Number((e.target as HTMLInputElement).value) })} /></label>
@@ -209,10 +208,10 @@
             <label class="nxn-field">
               <span>Modo giroscopio dual</span>
               <select class="nxn-select" value={cfg.dualGyroMode} onchange={(e) => patchCfg({ dualGyroMode: (e.target as HTMLSelectElement).value })}>
-                <option value="Combined">Combinado (promedio)</option>
-                <option value="Dominant">Lado dominante</option>
-                <option value="LeftOnly">Solo izquierdo</option>
-                <option value="RightOnly">Solo derecho</option>
+                <option value="Invalid">Desactivado</option>
+                <option value="SwitchDominantSide">Cambiar lado dominante</option>
+                <option value="SwitchGyroSide">Cambiar lado del giroscopio</option>
+                <option value="SingleSideToggle">Alternar un solo lado</option>
               </select>
             </label>
             <label class="nxn-field">
@@ -264,36 +263,36 @@
     background: var(--scrim); backdrop-filter: blur(10px);
   }
   .nxn-card {
-    width: min(1060px, 95vw); max-height: 88vh;
+    width: min(1060px, 100%); max-height: 100%;
     display: flex; flex-direction: column; gap: 14px;
-    padding: 20px 22px; border-radius: var(--r-xl);
-    background: var(--glass); border: 1px solid var(--edge);
-    box-shadow: var(--sh-l); color: var(--ink);
+    padding: 20px 22px; border-radius: var(--r-l);
+    background: var(--face-hi); border: 1px solid var(--line);
+    box-shadow: var(--sh-3); color: var(--ink);
   }
   .nxn-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
   .nxn-head h2 { margin: 0; font: 800 var(--t-xl)/1.15 var(--round); }
-  .nxn-head p { margin: 3px 0 0; font-size: var(--t-sm); color: var(--ink-2); }
-  .nxn-tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--edge); padding-bottom: 10px; }
+  .nxn-head p { margin: 3px 0 0; font-size: var(--t-s); color: var(--ink-2); }
+  .nxn-tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
   .nxn-tab {
-    padding: 7px 14px; border-radius: var(--r-pill); border: 1px solid var(--edge);
-    background: var(--glass-in); color: var(--ink-2); font: 700 var(--t-sm)/1 var(--round); cursor: pointer;
+    padding: 7px 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+    background: var(--glass-in); color: var(--ink-2); font: 700 var(--t-s)/1 var(--round); cursor: pointer;
   }
   .nxn-tab.on { background: var(--acc); color: var(--on); border-color: var(--acc); }
   .nxn-body { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
   .nxn-2col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
   .nxn-panel {
     padding: 14px 16px; border-radius: var(--r-l);
-    background: var(--glass-in); border: 1px solid var(--edge);
+    background: var(--glass-in); border: 1px solid var(--line);
     display: flex; flex-direction: column; gap: 12px;
   }
   .nxn-subbox {
     padding: 12px; border-radius: var(--r-m);
-    background: color-mix(in srgb, var(--face) 55%, transparent); border: 1px solid var(--edge);
+    background: color-mix(in srgb, var(--face) 55%, transparent); border: 1px solid var(--line);
     display: flex; flex-direction: column; gap: 8px;
   }
   .nxn-row {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 9px 12px; border-radius: var(--r-m); background: var(--face); border: 1px solid var(--edge);
+    padding: 9px 12px; border-radius: var(--r-m); background: var(--face); border: 1px solid var(--line);
     font-size: 13px;
   }
   .nxn-tag {
@@ -304,7 +303,7 @@
   .nxn-bar-a { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .nxn-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
   .nxn-select {
-    padding: 7px 10px; border-radius: var(--r-m); border: 1px solid var(--edge);
+    padding: 7px 10px; border-radius: var(--r-m); border: 1px solid var(--line);
     background: var(--face); color: var(--ink); font: 600 13px/1.2 var(--round);
   }
   .nxn-slider { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
@@ -312,8 +311,8 @@
   .nxn-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
   .nxn-muted { display: block; color: var(--ink-2); font-size: 12px; margin: 0; }
   .nxn-btn {
-    padding: 7px 13px; border-radius: var(--r-m); border: 1px solid var(--edge);
-    background: var(--face); color: var(--ink); font: 700 var(--t-sm)/1 var(--round); cursor: pointer;
+    padding: 7px 13px; border-radius: var(--r-m); border: 1px solid var(--line);
+    background: var(--face); color: var(--ink); font: 700 var(--t-s)/1 var(--round); cursor: pointer;
   }
   .nxn-btn.sm { padding: 6px 10px; font-size: 12px; }
   .nxn-btn.xs { padding: 4px 8px; font-size: 11px; }

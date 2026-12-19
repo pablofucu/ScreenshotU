@@ -381,12 +381,13 @@
     if (!row) return;
     row.volume = Math.max(0, Math.min(100, row.volume + d));
     row.mute = false;
-    void quickmenuSetAppVolume(pid, row.volume);
+    void quickmenuSetAppVolume(pid, row.volume).catch(() => {});
   }
 
   function onShotEvent(shot: { path: string; thumb: string; at: number }) {
     if (!qmState) return;
     qmState.shots.unshift(shot);
+    if (sheet === 'capturas' && selShotIdx >= 0) selShotIdx++;
     triggerShutterFlash();
   }
 
@@ -460,9 +461,9 @@
 
   function handleKeydown(e: KeyboardEvent) {
     if (isTauri()) return;
+    if (closing) { e.preventDefault(); return; }
     if (e.key === ' ' && !e.repeat) {
       e.preventDefault();
-      if (closing) return;
       backAction();
       return;
     }
@@ -637,7 +638,7 @@
       <div
         class="scrim"
         onclick={() => { if (sheet !== null) backAction(); }}
-        onkeydown={(e) => { if (e.key === 'Enter' && sheet !== null) backAction(); }}
+        onkeydown={(e) => { if (e.key === 'Enter' && sheet !== null) { e.stopPropagation(); backAction(); } }}
         role="button"
         tabindex="-1"
       ></div>
@@ -708,18 +709,18 @@
           }}
           onToggleMute={async () => {
             if (qmState?.audio) {
-              const res = await quickmenuSetMute(!qmState.audio.mute);
-              if (res) qmState.audio = res;
+              const res = await quickmenuSetMute(!qmState.audio.mute).catch(() => null);
+              if (res && qmState) qmState.audio = res;
             }
           }}
           onToggleMicMute={async () => {
             if (qmState?.audio) {
-              const res = await quickmenuSetMicMute(!qmState.audio.micMute);
-              if (res) qmState.audio = res;
+              const res = await quickmenuSetMicMute(!qmState.audio.micMute).catch(() => null);
+              if (res && qmState) qmState.audio = res;
             }
           }}
           onSelectOutput={async (id) => {
-            const res = await quickmenuSelectOutput(id);
+            const res = await quickmenuSelectOutput(id).catch(() => null);
             if (res && qmState) qmState.audio = res;
           }}
         />
@@ -808,7 +809,7 @@
             data-f
             data-id="sh-close"
             onclick={() => backAction()}
-            onkeydown={(e) => { if (e.key === 'Enter') backAction(); }}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); backAction(); } }}
             role="button"
             tabindex="0"
           >
@@ -853,24 +854,24 @@
               view="sheet"
               onToggleMicMute={async () => {
                 if (qmState?.audio) {
-                  const res = await quickmenuSetMicMute(!qmState.audio.micMute);
-                  if (res) qmState.audio = res;
+                  const res = await quickmenuSetMicMute(!qmState.audio.micMute).catch(() => null);
+                  if (res && qmState) qmState.audio = res;
                 }
               }}
               onSelectOutput={async (id) => {
-                const res = await quickmenuSelectOutput(id);
+                const res = await quickmenuSelectOutput(id).catch(() => null);
                 if (res && qmState) qmState.audio = res;
               }}
               onSelectInput={async (id) => {
-                const res = await quickmenuSelectInput(id);
+                const res = await quickmenuSelectInput(id).catch(() => null);
                 if (res && qmState) qmState.audio = res;
               }}
               onSetAppVolume={async (pid, v) => {
-                const res = await quickmenuSetAppVolume(pid, v);
+                const res = await quickmenuSetAppVolume(pid, v).catch(() => null);
                 if (res && qmState) qmState.audio = res;
               }}
               onSetAppMute={async (pid, m) => {
-                const res = await quickmenuSetAppMute(pid, m);
+                const res = await quickmenuSetAppMute(pid, m).catch(() => null);
                 if (res && qmState) qmState.audio = res;
               }}
             />
@@ -885,7 +886,7 @@
               pads={qmState?.pads ?? 0}
               padNexus={qmState?.padNexus ?? null}
               view="sheet"
-              onRumble={(p) => quickmenuRumble(p)}
+              onRumble={(p) => void quickmenuRumble(p).catch(() => {})}
             />
           {/if}
         </div>

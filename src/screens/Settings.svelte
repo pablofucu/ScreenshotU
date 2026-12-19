@@ -70,12 +70,35 @@
     qmmouse: () => ({ l: 'Abrir el menú con el ratón', v: mouseLabel(app.config.overlayMouse), d: 'Un botón del ratón (central o lateral). No puede ser el mismo que el de captura.' }),
     qmhold: () => ({ l: 'Mantener el atajo para forzar el cierre', v: app.config.overlayHoldForce ? `Sí · ${String(app.config.overlayHoldMs / 1000).replace('.', ',')} s` : 'No', d: 'Mantener cualquiera de los tres atajos cierra el juego a la fuerza, se abra o no el menú (sirve en pantalla completa exclusiva, donde el menú no se ve). Con el menú visible sale una barra que se llena; sin él, el mando da toques cada vez más seguidos y una vibración larga al cerrar. Una pulsación corta en exclusiva solo da dos toques de aviso.' }),
     qmpause: () => ({ l: 'Pausar el juego con el menú abierto', v: yn(app.config.overlayPause), d: 'Congela el juego mientras el menú está abierto (no recibe el mando ni sigue la partida). Desactívalo para juegos en línea o con antitrampas.' }),
+    magpiebackend: () => {
+      const ext = app.config.magpieBackend === 'external';
+      const s = app.magpieStatus;
+      const cunny = !s?.exe ? '' : s.cunny ? ' Modelos CuNNy2 listos (recomendado para novelas visuales).' : ' Sin CuNNy2: usará Anime4K.';
+      return {
+        l: 'Motor de escalado',
+        v: ext ? 'Externo · Magpie.exe' : 'Integrado · VisorMagpie',
+        d: ext
+          ? 'Modo de respaldo: delega el escalado en un Magpie.exe externo, escribe su config.json y lo reinicia cuando cambia el perfil.' + cunny
+          : 'Por defecto: Visor escala el juego en vivo con el núcleo integrado de Magpie, sin reiniciar procesos ni tocar config.json (solo pide permiso si el juego corre elevado).' + cunny,
+      };
+    },
     magpie: () => ({ l: 'Capturas de juegos escalados', v: app.config.captureMagpie === 'source' ? 'Imagen original' : 'Imagen escalada', d: 'Si Magpie está escalando el juego, guarda lo que ves (escalada) o la imagen original del juego, sin escalar. Si Magpie no deja capturar su ventana, se guarda la original.' }),
     magpieexe: () => {
       const s = app.magpieStatus;
+      const ext = app.config.magpieBackend === 'external';
+      if (!ext) {
+        const v = app.config.magpieExe
+          ? app.config.magpieExe.split(/[\\/]/).slice(-2).join('\\')
+          : s?.exe ? 'Auto · Solo en respaldo' : 'Sin ruta · Integrado no compilado';
+        return {
+          l: 'Magpie.exe de respaldo',
+          v,
+          d: 'Opcional mientras uses «Integrado · VisorMagpie». Pulsa A para señalar un Magpie.exe externo de respaldo; ‹ › vuelve a detección automática.' + (s?.exe ? ` Motor activo detectado: ${s.exe.split(/[\\/]/).slice(-2).join('\\')}.` : ' Aviso: no se encontró VisorMagpie.exe.'),
+        };
+      }
       const v = !s ? 'Buscando…' : !s.exe ? 'No encontrado' : (app.config.magpieExe ? '' : 'Auto · ') + s.exe.split(/[\\/]/).slice(-2).join('\\');
       const extra = !s?.exe ? '' : s.cunny ? ' Tiene los modelos CuNNy2 (los mejores para novelas visuales).' : ' No tiene los modelos CuNNy2: se usará Anime4K.';
-      return { l: 'Programa Magpie', v, d: 'Magpie escala solo los juegos que tengan activado «Escalado con Magpie» en su ficha (Y). El visor mide la ventana del juego al lanzarlo, elige 2x o 4x según su resolución y el monitor, y reinicia Magpie con el perfil nuevo (pide permiso de administrador cuando cambia algo). Pulsa A para elegir Magpie.exe a mano; ‹ › vuelve a buscarlo solo.' + extra };
+      return { l: 'Programa Magpie (respaldo)', v, d: 'Modo externo activo: mide la ventana al lanzar el juego, elige 2x o 4x y reinicia Magpie.exe con su perfil nuevo (pide administrador cuando cambia algo). Pulsa A para elegir Magpie.exe a mano; ‹ › vuelve a buscarlo solo.' + extra };
     },
     capsound: () => ({ l: 'Sonido al capturar', v: yn(app.config.captureSound), d: 'Suena un aviso corto cada vez que se guarda una captura.' }),
     caponly: () => ({ l: 'Capturar solo en juegos', v: yn(app.config.captureOnlyGames), d: 'Solo se captura con un juego abierto desde el visor, una ventana de un juego conocido o una ventana a pantalla completa. En el escritorio u otras aplicaciones no se hace la captura.' }),
@@ -213,8 +236,10 @@
     }),
     sub_magpie: () => ({
       l: 'Escalado con Magpie',
-      v: app.magpieStatus?.exe ? 'Auto' : 'No encontrado',
-      d: 'Configura el ejecutable de Magpie y cómo se guardan las capturas en juegos escalados.',
+      v: app.config.magpieBackend === 'external'
+        ? (app.magpieStatus?.exe ? 'Externo' : 'Sin Magpie.exe')
+        : (app.magpieStatus?.exe ? 'Integrado' : 'Sin sidecar'),
+      d: 'Elige entre el motor integrado (por defecto) o Magpie.exe externo, y cómo se guardan las capturas escaladas.',
     }),
     sub_deepseek: () => ({
       l: 'Traducción (DeepSeek)',
@@ -574,6 +599,7 @@
   .act { flex: none; height: 32px; padding: 0 14px; border-radius: var(--r-pill); display: flex; align-items: center; font-size: var(--t-m); font-weight: 800; color: var(--f1); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
   .st-row.f .act { color: var(--on); background: var(--gf); box-shadow: none; }
   .act.danger { color: var(--bad-f); } .st-row.f .act.danger { color: var(--on); background: var(--bad); }
+  :global(#stage[data-theme="dark"]) .act.danger { color: color-mix(in srgb, var(--bad) 80%, white); }
   .act.dis { opacity: .45; }
   .seg { flex: none; display: flex; gap: 3px; padding: 3px; border-radius: var(--r-pill); background: var(--line); }
   .seg span { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--t-s); font-weight: 800; color: var(--ink-2); }

@@ -369,7 +369,7 @@
     if (id === 'bt_policy') return ICON.link;
     if (id === 'open_wizard') return ic(SET_ICON.shield);
     if (id === 'haptics' || id === 'haptics_gain' || id === 'test_haptics') return ICON.sliders;
-    if (id === 'audio_device') return ic(SET_ICON.sound ?? SET_ICON.shield);
+    if (id === 'audio_device') return ICON.speaker;
     return ICON.pad;
   }
 

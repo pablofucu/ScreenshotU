@@ -399,61 +399,61 @@
 </div>
 
 <style>
-  .nxd-back { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 68%, transparent); padding: 20px; }
-  .nxd-card { width: min(1180px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--bdr); overflow: hidden; }
+  .nxd-back { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; background: var(--scrim); backdrop-filter: blur(10px); padding: 20px; }
+  .nxd-card { width: min(1180px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: var(--r-l); border: 1px solid var(--line); background: var(--face-hi); box-shadow: var(--sh-3); overflow: hidden; }
   .nxd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .nxd-head h2 { margin: 0; font-size: 20px; color: var(--ink); }
   .nxd-head p { margin: 3px 0 0; font-size: 12px; color: var(--ink-3); }
   .nxd-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .nxd-tab { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--bdr); background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .nxd-tab { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 600; cursor: pointer; }
   .nxd-tab.on { background: color-mix(in srgb, var(--v1) 20%, transparent); border-color: var(--v1); color: var(--ink); }
   .nxd-body { overflow: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
   .nxd-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .nxd-panel { padding: 14px; border-radius: 14px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 55%, transparent); display: flex; flex-direction: column; gap: 10px; }
-  .nxd-subbox { padding: 12px; border-radius: 12px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 42%, transparent); display: flex; flex-direction: column; gap: 8px; }
+  .nxd-panel { padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass-in); display: flex; flex-direction: column; gap: 10px; }
+  .nxd-subbox { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--face) 55%, transparent); display: flex; flex-direction: column; gap: 8px; }
   .nxd-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .nxd-bar-a { display: flex; gap: 8px; align-items: center; }
   .nxd-wrap { flex-wrap: wrap; }
   .nxd-slot { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
-  .nxd-sel, .nxd-in { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--ink); font-size: 12px; }
-  .nxd-btn { padding: 7px 14px; border-radius: 10px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .nxd-sel, .nxd-in { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--face); color: var(--ink); font-size: 12px; }
+  .nxd-btn { padding: 7px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--face); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
   .nxd-btn.sm { padding: 6px 11px; }
   .nxd-btn.xs { padding: 4px 9px; font-size: 11px; }
   .nxd-btn.acc { border-color: var(--v1); background: color-mix(in srgb, var(--v1) 20%, transparent); }
-  .nxd-btn.danger { border-color: var(--err, #e05d5d); color: var(--ink); }
-  .nxd-pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--bdr); color: var(--ink-3); }
+  .nxd-btn.danger { border-color: var(--bad); color: var(--ink); }
+  .nxd-pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--line); color: var(--ink-3); }
   .nxd-pill.ok { border-color: var(--v1); color: var(--ink); background: color-mix(in srgb, var(--v1) 18%, transparent); }
   .nxd-sticks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .nxd-stick-box { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .nxd-svg { width: 120px; height: 120px; }
-  .nxd-ring { fill: none; stroke: var(--bdr); stroke-width: 1.5; }
+  .nxd-ring { fill: none; stroke: var(--line-2); stroke-width: 1.5; }
   .nxd-dz { fill: none; stroke: var(--v1); stroke-dasharray: 2 2; stroke-opacity: 0.7; }
-  .nxd-axis { stroke: var(--bdr); stroke-width: 1; stroke-opacity: 0.5; }
+  .nxd-axis { stroke: var(--line-2); stroke-width: 1; stroke-opacity: 0.6; }
   .nxd-dot { fill: var(--v1); }
   .nxd-triggers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .nxd-trig { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
-  .nxd-bar { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 80%, transparent); border: 1px solid var(--bdr); overflow: hidden; }
+  .nxd-bar { height: 8px; border-radius: 999px; background: var(--face); border: 1px solid var(--line); overflow: hidden; }
   .nxd-fill { height: 100%; background: var(--v1); }
   .nxd-kv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .nxd-kv-grid > div { padding: 8px; border-radius: 10px; border: 1px solid var(--bdr); display: flex; flex-direction: column; gap: 2px; }
+  .nxd-kv-grid > div { padding: 8px; border-radius: 10px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
   .nxd-kv-grid span { font-size: 11px; color: var(--ink-3); }
   .nxd-kv-grid b { font-size: 13px; color: var(--ink); }
   .nxd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .nxd-chip { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--v1) 20%, transparent); border: 1px solid var(--v1); color: var(--ink); }
   .nxd-axes-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .nxd-axis-badge { font-size: 11px; padding: 3px 7px; border-radius: 8px; border: 1px solid var(--bdr); color: var(--ink-2); }
+  .nxd-axis-badge { font-size: 11px; padding: 3px 7px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink-2); }
   .nxd-btn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-  .nxd-btn-chk { font-size: 11px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--bdr); color: var(--ink-3); }
+  .nxd-btn-chk { font-size: 11px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink-3); }
   .nxd-btn-chk.seen { border-color: var(--v1); color: var(--ink); background: color-mix(in srgb, var(--v1) 16%, transparent); font-weight: 600; }
   .nxd-test-list { display: flex; flex-direction: column; gap: 8px; }
-  .nxd-test-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--bdr); }
+  .nxd-test-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
   .nxd-test-row b { display: block; font-size: 13px; color: var(--ink); }
   .nxd-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow: auto; }
-  .nxd-item { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--bdr); }
+  .nxd-item { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
   .nxd-item b { display: block; font-size: 12px; color: var(--ink); }
   .nxd-notice { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--v1); background: color-mix(in srgb, var(--v1) 14%, transparent); font-size: 12px; color: var(--ink); }
   .nxd-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); cursor: pointer; }
-  .nxd-logbox { max-height: 360px; overflow: auto; padding: 10px; border-radius: 10px; border: 1px solid var(--bdr); background: color-mix(in srgb, var(--bg) 75%, transparent); font-family: ui-monospace, Consolas, monospace; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .nxd-logbox { max-height: 360px; overflow: auto; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--face); font-family: ui-monospace, Consolas, monospace; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
   .nxd-logline { color: var(--ink-2); line-height: 1.4; }
   .nxd-logline.warn { color: var(--ink); font-weight: 600; }
   .nxd-time { color: var(--ink-3); margin-right: 6px; }

@@ -214,8 +214,9 @@
 
     {:else if kind === 'magpie'}
       {@const src = app.config.captureMagpie === 'source'}
+      {@const ext = app.config.magpieBackend === 'external'}
       <div class="split-box">
-        <div class="split-half orig" class:hi={src}>Original</div>
+        <div class="split-half orig" class:hi={src}>Original · {ext ? 'Externo' : 'Integrado'}</div>
         <div class="split-half up" class:hi={!src}>Escalada · {app.magpieStatus?.cunny ? 'CuNNy2' : 'Anime4K'}</div>
       </div>
 
@@ -837,7 +838,7 @@
   .state i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); flex: none; }
   .state.on { color: var(--ink); } .state.on i { background: var(--v1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v1) 30%, transparent); }
   .state.val { color: var(--f1); font-weight: 800; }
-  .desc { margin: 0; font-size: var(--t-m); font-weight: 500; line-height: 1.4; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 6; line-clamp: 6; -webkit-box-orient: vertical; }
+  .desc { margin: 0; font-size: var(--t-m); font-weight: 500; line-height: 1.4; color: var(--ink-2); overflow-y: auto; max-height: 140px; padding-right: 4px; }
   .pv-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--ink-3); }
   .pv-foot b { color: var(--f1); }
   .empty { font-size: var(--t-m); font-weight: 700; color: var(--ink-2); padding: var(--s-5); text-align: center; }
@@ -879,7 +880,7 @@
   .chip { margin-left: auto; padding: 3px 9px; border-radius: var(--r-pill); font-size: 11px; font-weight: 800; background: var(--glass-in); color: var(--ink-2); white-space: nowrap; }
   .chip.on { background: var(--gf); color: var(--on); }
   .chip.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
-  .chip.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: #c47d00; }
+  .chip.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--amk); }
   .chip.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
   .meter { width: 100%; height: 9px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
   .meter i { display: block; height: 100%; border-radius: 99px; background: var(--gv); transition: width 260ms var(--e-soft); }
@@ -943,7 +944,7 @@
   .mini-qr { width: 106px; height: 106px; background: #fff; padding: 8px; border-radius: 12px; box-shadow: 0 6px 16px rgba(0, 0, 0, .14); }
   .pin-lbl { font-size: 11.5px; font-weight: 800; color: var(--ink-2); margin-bottom: 6px; }
   .pin-digits { display: flex; gap: 6px; }
-  .pin-digits span { width: 34px; height: 46px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--v1) 45%, transparent); display: grid; place-items: center; font: 900 22px var(--mono); color: var(--ink); }
+  .pin-digits span { width: 34px; height: 46px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--v1) 45%, transparent); display: grid; place-items: center; font: 900 22px ui-monospace, Consolas, monospace; color: var(--ink); }
 
   /* Biblioteca: árbol y ocultos */
   .tree { width: 100%; max-width: 330px; background: var(--panel); border-radius: 14px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--line); }
@@ -988,7 +989,7 @@
   .taskbar { width: 332px; height: 46px; border-radius: 12px; background: rgba(22, 26, 36, .92); border: 1px solid rgba(255, 255, 255, .14); padding: 0 14px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; color: #eef2f8; }
   .task-chev { font-size: 11px; opacity: .6; }
   .task-clk { font-size: 12px; font-weight: 700; }
-  .tray-ico { width: 28px; height: 28px; border-radius: 8px; background: var(--gf); display: grid; place-items: center; color: #fff; box-shadow: 0 0 12px color-mix(in srgb, var(--v1) 60%, transparent); transition: opacity 220ms, filter 220ms; }
+  .tray-ico { width: 28px; height: 28px; border-radius: 8px; background: var(--gf); display: grid; place-items: center; color: var(--on); box-shadow: 0 0 12px color-mix(in srgb, var(--v1) 60%, transparent); transition: opacity 220ms, filter 220ms; }
   .tray-ico :global(svg) { width: 16px; height: 16px; }
   .tray-ico.off { opacity: .2; filter: grayscale(1); box-shadow: none; }
 
@@ -1174,8 +1175,8 @@
   .nx-sn-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--gv); transition: width var(--d-2) var(--e-soft); }
 
   /* Ciclo de vida e IPC (MDM-4 · Pulso de canal vivo) */
-  .nx-lc { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-  .nx-pipe-box { padding: 10px 11px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .nx-lc { width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+  .nx-pipe-box { padding: 8px 10px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 6px; }
   .nx-pipe-nodes { display: grid; grid-template-columns: 84px 1fr 88px; align-items: center; gap: 8px; }
   .nx-pnode { padding: 7px 6px; border-radius: var(--r-s); background: var(--glass-in); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
   .nx-pico { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--gv); color: var(--on); }

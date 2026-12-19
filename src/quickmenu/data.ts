@@ -643,7 +643,7 @@ export function setupQuickMenuListeners(events: QuickMenuEvents): () => void {
       p.then((u) => {
         if (cleaned) u();
         else unlistens.push(u);
-      });
+      }).catch(() => {});
     };
     reg(listen<QuickMenuState>('qm-open', (e) => events.onOpen(e.payload)));
     reg(listen('qm-close', () => events.onClose()));

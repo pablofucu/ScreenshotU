@@ -69,15 +69,15 @@
           </div>
           <div class="alt2 glass-in">
             <p><b>¿El PC no sale en la lista?</b>Otra red o Tailscale: escribe su dirección y el billete de un solo uso que ese PC te muestra.</p>
-            <span class="b-soft pill"><span class="btn x">X</span>Escribir dirección y billete</span>
+            <button type="button" class="b-soft pill" onclick={() => useCmd('x')}><span class="btn x">X</span>Escribir dirección y billete</button>
           </div>
         {:else if up.phase === 'manual'}
           <h1>Escribir dirección y billete</h1>
           <p class="lead">En el otro PC: Conexiones › Añadir dispositivo › Mostrar QR de un solo uso. Copia la dirección y el billete tal como salen allí.</p>
           <div class="mform">
-            <div class="fld"><span class="lab">Dirección del PC</span><div class="in mono" class:f={up.field === 0}>{#if up.mAddr}{up.mAddr}{:else}<span class="ph">192.168.1.20:8787</span>{/if}</div><small>La que sale junto al QR, la de casa o la de Tailscale.</small></div>
-            <div class="fld"><span class="lab">Billete</span><div class="in mono" class:f={up.field === 1}>{#if up.mTicket}{up.mTicket}{:else}<span class="ph">ABCD-EFGH</span>{/if}</div><small>8 letras y cifras. Vale una vez y caduca a los 5 minutos.</small></div>
-            <div class="cbtn left"><span class="b-main" class:f={up.field === 2} style:opacity={up.mAddr && up.mTicket ? 1 : 0.55}>{up.busy ? 'Conectando…' : 'Conectar'}</span></div>
+            <div class="fld"><span class="lab">Dirección del PC</span><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><div class="in mono" class:f={up.field === 0} onclick={() => { up.field = 0; useCmd('a'); }}>{#if up.mAddr}{up.mAddr}{:else}<span class="ph">192.168.1.20:8787</span>{/if}</div><small>La que sale junto al QR, la de casa o la de Tailscale.</small></div>
+            <div class="fld"><span class="lab">Billete</span><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><div class="in mono" class:f={up.field === 1} onclick={() => { up.field = 1; useCmd('a'); }}>{#if up.mTicket}{up.mTicket}{:else}<span class="ph">ABCD-EFGH</span>{/if}</div><small>8 letras y cifras. Vale una vez y caduca a los 5 minutos.</small></div>
+            <div class="cbtn left"><button type="button" class="b-main" class:f={up.field === 2} style:opacity={up.mAddr && up.mTicket ? 1 : 0.55} onclick={() => { up.field = 2; useCmd('a'); }}>{up.busy ? 'Conectando…' : 'Conectar'}</button></div>
           </div>
         {:else if up.phase === 'wait'}
           {@render steps()}
@@ -186,7 +186,7 @@
   .alt2 p { margin: 0; flex: 1; font-size: var(--t-s); font-weight: 500; line-height: 1.35; color: var(--ink-2); }
   .alt2 p b { display: block; font-size: var(--t-m); font-weight: 800; color: var(--ink); }
   .alt2 .b-soft { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 8px; font-weight: 700; color: var(--ink); }
-  .mono { font-family: var(--mono, ui-monospace, Consolas, monospace); }
+  .mono { font-family: ui-monospace, Consolas, monospace; }
   .num { margin: 12px auto 0; display: inline-block; padding: 6px 40px 10px 54px; border-radius: var(--r-l); background: var(--face-hi); box-shadow: inset 0 0 0 1px var(--line), inset 0 3px 8px -4px rgba(40,50,70,.25); font-size: 120px; font-weight: 800; line-height: 1.05; letter-spacing: 18px; color: var(--ink); }
   .cd { display: flex; align-items: center; gap: 12px; margin: 22px 0 4px; width: 420px; font-size: var(--t-l); font-weight: 800; color: var(--ink); }
   .cd .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }

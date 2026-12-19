@@ -184,18 +184,20 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
             crate::display::follow_game(ours, device, pids2, alive)
         });
     }
-    let monitor = target.map(|t| t.size());
+    let monitor = target.as_ref().map(|t| t.size());
+    let target_device = target.as_ref().map(|t| t.device.clone());
     let magpie_target = if streaming { visor_core::magpie::Target::Tablet } else { visor_core::magpie::Target::Pc };
     let skip_magpie = {
         let prefs = st.prefs.lock().unwrap();
         let tp = prefs.get(&game.id);
         let fg_on = tp.and_then(|p| p.framegen.as_ref()).is_some_and(|fg| fg.enabled());
         let magpie_managed = tp.and_then(|p| p.magpie.as_ref()).is_some_and(|m| m.managed);
-        fg_on && !magpie_managed
+        let external = st.config.lock().unwrap().magpie_backend == visor_core::magpie::BACKEND_EXTERNAL;
+        fg_on && !(external && magpie_managed)
     };
     if !skip_magpie {
         let (app2, game2, pids2) = (app.clone(), game.clone(), pids.clone());
-        std::thread::spawn(move || crate::magpie::on_launch(app2, game2, pids2, monitor, magpie_target));
+        std::thread::spawn(move || crate::magpie::on_launch(app2, game2, pids2, monitor, target_device, magpie_target));
     }
     if let Some(fg) = fg_launch {
         crate::fg::after_game_spawned(app.clone(), pids.clone(), fg);
@@ -438,6 +440,7 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     if forced_at.is_none() {
         crate::quickmenu::log("vigilante: la partida termino por si sola");
     }
+    crate::magpie::on_game_exit();
     crate::quickmenu::destroy(&app);
     crate::hud::reset_for_new_game();
     // En un hilo propio: nada del menu puede impedir guardar la sesion.

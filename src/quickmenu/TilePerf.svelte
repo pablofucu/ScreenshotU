@@ -131,7 +131,7 @@
     data-f
     data-id="perf"
     onclick={onOpenSheet}
-    onkeydown={(e) => { if (e.key === 'Enter') onOpenSheet?.(); }}
+    onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpenSheet?.(); } }}
     role="button"
     tabindex="0"
   >
@@ -373,7 +373,7 @@
               data-f
               data-id="hud-pin"
               onclick={() => onToggleHud?.()}
-              onkeydown={(e) => { if (e.key === 'Enter') onToggleHud?.(); }}
+              onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onToggleHud?.(); } }}
               role="button"
               tabindex="0"
             >
@@ -388,7 +388,7 @@
                 data-f
                 data-id="hud-dens-compact"
                 onclick={() => onChangeHudPrefs?.(hud.corner, 'compact')}
-                onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(hud.corner, 'compact'); }}
+                onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onChangeHudPrefs?.(hud.corner, 'compact'); } }}
                 role="button"
                 tabindex="0"
               >Compacto</div>
@@ -398,7 +398,7 @@
                 data-f
                 data-id="hud-dens-full"
                 onclick={() => onChangeHudPrefs?.(hud.corner, 'full')}
-                onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(hud.corner, 'full'); }}
+                onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onChangeHudPrefs?.(hud.corner, 'full'); } }}
                 role="button"
                 tabindex="0"
               >Completo</div>
@@ -413,7 +413,7 @@
                   data-f
                   data-id={`hud-corner-${c.id}`}
                   onclick={() => onChangeHudPrefs?.(c.id, hud.density)}
-                  onkeydown={(e) => { if (e.key === 'Enter') onChangeHudPrefs?.(c.id, hud.density); }}
+                  onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onChangeHudPrefs?.(c.id, hud.density); } }}
                   role="button"
                   tabindex="0"
                 >
@@ -450,7 +450,7 @@
                   data-f
                   data-id="fg-toggle"
                   onclick={() => onFgToggle?.()}
-                  onkeydown={(e) => { if (e.key === 'Enter') onFgToggle?.(); }}
+                  onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onFgToggle?.(); } }}
                   role="button"
                   tabindex="0"
                 >
@@ -464,7 +464,7 @@
                   data-f
                   data-id="fg-retry"
                   onclick={() => onFgRetry?.()}
-                  onkeydown={(e) => { if (e.key === 'Enter') onFgRetry?.(); }}
+                  onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onFgRetry?.(); } }}
                   role="button"
                   tabindex="0"
                 >

@@ -10,7 +10,7 @@ const g = document.getElementById('g')!;
 const gn = document.getElementById('gn') as unknown as SVGSVGElement;
 const gfx = document.getElementById('gfx')!;
 const gbl = document.getElementById('gbl')!;
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const mmss = (s: number) => { const n = Number.isFinite(s) && s > 0 ? Math.floor(s) : 0; return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
 const TOTAL = 4500;
 const OUT = 'cubic-bezier(.16,1,.3,1)';
@@ -173,7 +173,7 @@ function playGoal(raw: string) {
 
   // Entrada y salida arriba a la derecha (TOTAL = 4500 ms)
   anim(g, [{ opacity: 0, transform: 'translateY(-8px) scale(.94)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 280, easing: OUT });
-  anim(g, [{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(-8px) scale(.94)' }], { duration: 380, delay: TOTAL - 400, easing: IN });
+  anim(g, [{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(-8px) scale(.94)' }], { duration: 380, delay: TOTAL - 400, easing: IN, fill: 'forwards' });
 
   // Perímetro neón degradado + cometas
   traces.forEach((el) => anim(el, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 540, delay: 80, easing: 'cubic-bezier(.4,0,.2,1)' }));
@@ -214,7 +214,7 @@ function playGoal(raw: string) {
     { opacity: 0.28, transform: 'scale(.95)' },
   ], { duration: 760, delay: 610, easing: OUT });
 
-  anim(q('.badge'), [{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 340, delay: 930, easing: OUT });
+  anim(q('.badge'), [{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 340, delay: 930, easing: OUT, fill: 'none' });
 
   spawnStar(w - 10, h / 2, '#fff', 36, 595);
   spawnInwardSparks(w - 6, h / 2, colors, 14, 595);

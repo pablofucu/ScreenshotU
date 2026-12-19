@@ -132,6 +132,15 @@ namespace VisorNexusEngine.Ipc
         public int DurationMs { get; set; } = 800;
     }
 
+    public sealed class LightbarFlashFilterDto
+    {
+        public bool Captures { get; set; } = true;
+        public bool Achievements { get; set; } = true;
+        public bool Battery { get; set; } = true;
+        public bool System { get; set; } = true;
+        public bool AllowOverPassthru { get; set; } = true;
+    }
+
     public sealed class LightbarConfigDto
     {
         public string Mode { get; set; } = "auto";
@@ -141,6 +150,12 @@ namespace VisorNexusEngine.Ipc
         public byte B { get; set; } = 255;
         public double Speed { get; set; } = 1.0;
         public int Brightness { get; set; } = 100;
+        public string HarmonySpread { get; set; } = "balanced";
+        public bool MacroSmooth { get; set; } = true;
+        public string PlayerLedMode { get; set; } = "profile";
+        public string MuteLedMode { get; set; } = "visor";
+        public bool VisorWindowOpen { get; set; } = true;
+        public LightbarFlashFilterDto Flashes { get; set; } = new();
         public List<LightbarMacroStepDto> MacroSteps { get; set; } = new();
     }
 

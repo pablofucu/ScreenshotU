@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { isClient } from '../lib/clientgames';
   import { app } from '../lib/store.svelte';
   import {
     applyImage, ART_KINDS, closeSgdbPicker, isSgdbPath, KIND_COLS, KIND_LABEL, pickTitle, setKind, sg, sgdbCmd, sgdbFocus, usedImageId,
@@ -45,8 +46,8 @@
           <h2>{t?.name ?? ''}</h2>
           <p class="msub">
             {#if own}La carpeta del juego tiene su propio {KIND_LABEL[p.kind].toLowerCase()}: tiene prioridad sobre SteamGridDB y el PC.
-            {:else if p.game}SteamGridDB: <b>{p.game.name}</b> · Y para buscar otro juego · View para elegir una imagen del PC
-            {:else}SteamGridDB · View para elegir una imagen del PC{/if}
+            {:else if p.game}SteamGridDB: <b>{p.game.name}</b> · Y para buscar otro juego{isClient() ? '' : ' · View para elegir una imagen del PC'}
+            {:else}SteamGridDB{isClient() ? '' : ' · View para elegir una imagen del PC'}{/if}
           </p>
         </div>
         <div class="sgtabs">
@@ -93,7 +94,7 @@
             {/if}
           </div>
         {:else if p.error}<p class="sgmsg" style="white-space:pre-line">{p.error}</p>
-        {:else if p.mode === 'images' && !p.items.length && p.game}<p class="sgmsg">SteamGridDB no tiene ningún {KIND_LABEL[p.kind].toLowerCase()} para «{p.game.name}».<br />Prueba con otro juego (Y) o elige una imagen del PC (View).</p>{/if}
+        {:else if p.mode === 'images' && !p.items.length && p.game}<p class="sgmsg">SteamGridDB no tiene ningún {KIND_LABEL[p.kind].toLowerCase()} para «{p.game.name}».<br />Prueba con otro juego (Y){isClient() ? '' : ' o elige una imagen del PC (View)'}.</p>{/if}
       </div>
 
       <div class="sgfoot">
@@ -109,5 +110,5 @@
   </div>
   <Hints list={p.mode === 'games'
     ? [['A', 'Elegir juego', 'a'], ['Y', 'Buscar', 'y'], ['B', 'Volver', 'b']]
-    : [['A', 'Usar', 'a'], ['View', 'Del PC', 'view'], ['X', 'Quitar', 'x'], ['Y', 'Otro juego', 'y'], ['LB/RB', 'Tipo', 'rb'], ['B', 'Atrás', 'b']]} />
+    : [['A', 'Usar', 'a'], ...(isClient() ? [] : [['View', 'Del PC', 'view'] as [string, string, string]]), ['X', 'Quitar', 'x'], ['Y', 'Otro juego', 'y'], ['LB/RB', 'Tipo', 'rb'], ['B', 'Atrás', 'b']]} />
 </div>

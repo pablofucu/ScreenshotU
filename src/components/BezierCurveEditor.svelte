@@ -61,8 +61,10 @@
   function updateFromPointer(e: PointerEvent) {
     if (!dragging || !svgEl) return;
     const rect = svgEl.getBoundingClientRect();
-    const u = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const v = Math.max(0, Math.min(1, 1 - (e.clientY - rect.top) / rect.height));
+    const sx = ((e.clientX - rect.left) / rect.width) * 220;
+    const sy = ((e.clientY - rect.top) / rect.height) * 220;
+    const u = Math.max(0, Math.min(1, (sx - PAD) / SIZE));
+    const v = Math.max(0, Math.min(1, 1 - (sy - PAD) / SIZE));
     const next: [number, number, number, number] = [...pts];
     if (dragging === 1) {
       next[0] = u;
@@ -111,6 +113,7 @@
       aria-label="Editor de curva Bézier"
       onpointermove={updateFromPointer}
       onpointerup={() => (dragging = 0)}
+      onpointercancel={() => (dragging = 0)}
       onpointerleave={() => (dragging = 0)}
     >
       <!-- Grid -->
@@ -184,21 +187,21 @@
 <style>
   .bz-box {
     padding: 12px 14px; border-radius: var(--r-l);
-    background: var(--glass-in); border: 1px solid var(--edge);
+    background: var(--glass-in); border: 1px solid var(--line);
     display: flex; flex-direction: column; gap: 10px;
   }
-  .bz-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-sm); }
+  .bz-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-s); }
   .bz-code { font-family: monospace; font-size: 12px; color: var(--ink-2); }
   .bz-modes { display: flex; flex-wrap: wrap; gap: 6px; }
   .bz-pill {
-    padding: 5px 10px; border-radius: var(--r-pill); border: 1px solid var(--edge);
+    padding: 5px 10px; border-radius: var(--r-pill); border: 1px solid var(--line);
     background: var(--face); color: var(--ink-2); font: 700 12px/1 var(--round); cursor: pointer;
   }
   .bz-pill.on { background: var(--acc); border-color: var(--acc); color: var(--on); }
   .bz-body { display: grid; grid-template-columns: 200px 1fr; gap: 14px; align-items: center; }
   .bz-svg { width: 200px; height: 200px; touch-action: none; user-select: none; }
-  .bz-bg { fill: color-mix(in srgb, var(--face) 70%, transparent); stroke: var(--edge); stroke-width: 1; }
-  .bz-grid { stroke: var(--edge); stroke-width: 0.7; stroke-dasharray: 3 3; opacity: 0.65; }
+  .bz-bg { fill: color-mix(in srgb, var(--face) 70%, transparent); stroke: var(--line); stroke-width: 1; }
+  .bz-grid { stroke: var(--line); stroke-width: 0.7; stroke-dasharray: 3 3; opacity: 0.65; }
   .bz-diag { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.45; }
   .bz-arm { stroke: color-mix(in srgb, var(--acc) 55%, var(--ink-2)); stroke-width: 1.5; }
   .bz-curve { fill: none; stroke: var(--acc); stroke-width: 3; stroke-linecap: round; }
@@ -210,7 +213,7 @@
   .bz-pad-mid { display: flex; gap: 22px; }
   .bz-step {
     min-width: 40px; padding: 5px 8px; border-radius: var(--r-m);
-    border: 1px solid var(--edge); background: var(--face); color: var(--ink);
+    border: 1px solid var(--line); background: var(--face); color: var(--ink);
     font: 700 12px/1 var(--round); cursor: pointer;
   }
   .bz-tip { color: var(--ink-2); font-size: 11px; line-height: 1.3; }

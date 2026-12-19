@@ -86,6 +86,7 @@ import {
   onNexusSelfTestStep,
   onNexusSetupProgress,
   onNexusStatus,
+  onNexusVisorWindowOpen,
   type DefaultPadMode,
   type NativeBtPolicy,
   type NexusAudioHaptics,
@@ -98,8 +99,12 @@ import {
   type NexusGamePadInfo,
   type NexusGamePadPatch,
   type NexusLifecycleEvent,
+  type NexusHarmonySpread,
   type NexusLightbarConfig,
+  type NexusLightbarFlashFilter,
   type NexusLightbarMode,
+  type NexusMuteLedMode,
+  type NexusPlayerLedMode,
   type NexusNativeStatus,
   type NexusBackupList,
   type NexusHealthReport,
@@ -182,37 +187,52 @@ export const NEXUS_CYCLE = new Set<NexusSettingId>([
   'nx_reclaim_auto',
 ]);
 
-export const LIGHTBAR_MODE_ORDER: NexusLightbarMode[] = [
+export type LightbarSectionTab = 'modes' | 'custom' | 'dualsense' | 'flashes';
+export const LIGHTBAR_SECTION_ORDER: LightbarSectionTab[] = ['modes', 'custom', 'dualsense', 'flashes'];
+
+export const LIGHTBAR_MAIN_MODES: NexusLightbarMode[] = [
+  'harmony',
   'auto',
-  'solid',
-  'breathing',
-  'rainbow',
   'reactive',
-  'battery',
+  'rainbow',
   'macro',
   'passthru',
 ];
 
+export const LIGHTBAR_MODE_ORDER: NexusLightbarMode[] = [
+  'harmony',
+  'auto',
+  'reactive',
+  'rainbow',
+  'macro',
+  'passthru',
+  'solid',
+  'breathing',
+  'battery',
+];
+
 export const LIGHTBAR_MODE_LABEL: Record<NexusLightbarMode, string> = {
-  auto: 'Automático',
-  solid: 'Sólido',
+  harmony: 'Gama del juego',
+  auto: 'Color del juego',
+  solid: 'Color fijo',
   breathing: 'Respiración',
-  rainbow: 'Arcoíris fluido',
+  rainbow: 'Arcoíris',
   reactive: 'Reactivo',
   battery: 'Por batería',
-  macro: 'Macro',
+  macro: 'Secuencia',
   passthru: 'Nativo del juego',
 };
 
 export const LIGHTBAR_MODE_DESC: Record<NexusLightbarMode, string> = {
-  auto: 'Sigue la atmósfera viva de Visor',
+  harmony: 'Fluye suavemente en tonos análogos del color del juego',
+  auto: 'Fijo con el color del juego · arcoíris en Inicio',
   solid: 'Color fijo de tu elección',
-  breathing: 'Pulso suave continuo',
-  rainbow: 'Espectro cromático continuo',
-  reactive: 'Brilla al ritmo de la vibración',
+  breathing: 'Pulso suave calibrado para brillos bajos',
+  rainbow: 'Espectro cromático continuo de 360°',
+  reactive: 'Pulsa con la vibración y el ritmo de la partida',
   battery: 'Verde a rojo · pulso al cargar',
-  macro: 'Secuencia cíclica de colores',
-  passthru: 'Cede el control LED al juego',
+  macro: 'Transición fluida entre los colores de tu secuencia',
+  passthru: 'Cede el control LED directamente al juego',
 };
 
 export interface LightbarSwatch {
@@ -295,14 +315,17 @@ export interface LightbarFlashPreset {
 
 export const LIGHTBAR_FLASH_PRESETS: LightbarFlashPreset[] = [
   { kind: 'capture', label: 'Captura', sub: '2 pulsos · celeste', hex: '#00A0D8', pulses: 2 },
-  { kind: 'achievement_common', label: 'Logro común', sub: '2 pulsos · azul', hex: '#3F63E0', pulses: 2 },
-  { kind: 'achievement_uncommon', label: 'Logro poco común', sub: '2 pulsos · verde', hex: '#3BB54A', pulses: 2 },
-  { kind: 'achievement_rare', label: 'Logro raro', sub: '2 pulsos · naranja', hex: '#F27A1A', pulses: 2 },
-  { kind: 'achievement_epic', label: 'Logro ultra raro', sub: '3 pulsos · rojo', hex: '#E8384F', pulses: 3 },
-  { kind: 'achievement_legendary', label: 'Logro legendario', sub: '3 pulsos · violeta', hex: '#9A4BD8', pulses: 3 },
   { kind: 'achievement_platinum', label: 'Logro platino', sub: '3 pulsos · oro', hex: '#F2B807', pulses: 3 },
+  { kind: 'achievement_legendary', label: 'Logro legendario', sub: '3 pulsos · violeta', hex: '#9A4BD8', pulses: 3 },
+  { kind: 'achievement_epic', label: 'Logro ultra raro', sub: '3 pulsos · rojo', hex: '#E8384F', pulses: 3 },
+  { kind: 'achievement_rare', label: 'Logro raro', sub: '2 pulsos · naranja', hex: '#F27A1A', pulses: 2 },
+  { kind: 'achievement_common', label: 'Logro común', sub: '2 pulsos · azul', hex: '#3F63E0', pulses: 2 },
   { kind: 'battery_low', label: 'Batería baja', sub: '2 pulsos · alerta roja', hex: '#E8384F', pulses: 2 },
   { kind: 'charging', label: 'Cargando', sub: '1 pulso · verde', hex: '#3BB54A', pulses: 1 },
+  { kind: 'battery_full', label: 'Batería al 100%', sub: '1 pulso · esmeralda', hex: '#3BB54A', pulses: 1 },
+  { kind: 'connected', label: 'Mando conectado', sub: '1 pulso · celeste', hex: '#00A0D8', pulses: 1 },
+  { kind: 'game_launch', label: 'Inicio de juego', sub: '1 pulso · violeta', hex: '#9A4BD8', pulses: 1 },
+  { kind: 'profile', label: 'Cambio de perfil', sub: '1 pulso · azul', hex: '#00A0D8', pulses: 1 },
 ];
 
 export const LIGHTBAR_SPEED_STEPS = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0] as const;
@@ -311,7 +334,7 @@ export const lightbarSupportsColor = (mode: string) =>
   mode === 'solid' || mode === 'breathing' || mode === 'reactive';
 
 export const lightbarSupportsSpeed = (mode: string) =>
-  mode === 'auto' || mode === 'rainbow' || mode === 'breathing' || mode === 'macro';
+  mode === 'harmony' || mode === 'auto' || mode === 'rainbow' || mode === 'breathing' || mode === 'macro';
 
 export const lightbarNeedsMacro = (mode: string) => mode === 'macro';
 
@@ -543,8 +566,8 @@ export const nx = $state({
   panelCol: 0,
   panelLoading: false,
   lightbarOpen: false,
-  lightbarTab: 'mode' as 'mode' | 'flashes',
-  lightbarZone: 'modes' as 'modes' | 'color' | 'brightness' | 'speed',
+  lightbarTab: 'modes' as LightbarSectionTab,
+  lightbarZone: 'modes' as 'modes' | 'color' | 'brightness' | 'speed' | 'spread',
   lightbarModeIdx: 0,
   lightbarColorIdx: 4,
   lightbarMacroIdx: 0,
@@ -670,6 +693,9 @@ async function ensureListeners() {
     });
     await onNexusControllers((list) => {
       nx.controllers = list;
+    });
+    await onNexusVisorWindowOpen((open) => {
+      void updateNexusLightbar({ visorWindowOpen: open });
     });
     await onNexusNative((s) => {
       nx.native = s;
@@ -1777,9 +1803,9 @@ function nearestSwatchIdx(r: number, g: number, b: number): number {
 export async function updateNexusLightbar(patch: Partial<NexusLightbarConfig>) {
   const next: NexusLightbarConfig = { ...nx.lightbar, ...patch };
   nx.lightbar = next;
-  if (patch.mode === 'auto') lastLightbarSyncKey = '';
+  if (patch.mode === 'auto' || patch.mode === 'harmony' || patch.mode === 'reactive') lastLightbarSyncKey = '';
   if (patch.mode) {
-    const idx = LIGHTBAR_MODE_ORDER.indexOf(patch.mode as NexusLightbarMode);
+    const idx = LIGHTBAR_MAIN_MODES.indexOf(patch.mode as NexusLightbarMode);
     if (idx >= 0) nx.lightbarModeIdx = idx;
   }
   if (!isTauriRuntime()) return;
@@ -1788,6 +1814,40 @@ export async function updateNexusLightbar(patch: Partial<NexusLightbarConfig>) {
   } catch (e) {
     toastErr('No se pudo actualizar la barra de luz', e);
   }
+}
+
+export function setLightbarHarmonySpread(harmonySpread: NexusHarmonySpread) {
+  blip(580);
+  void updateNexusLightbar({ harmonySpread });
+}
+
+export function setLightbarPlayerLedMode(playerLedMode: NexusPlayerLedMode) {
+  blip(580);
+  void updateNexusLightbar({ playerLedMode });
+}
+
+export function setLightbarMuteLedMode(muteLedMode: NexusMuteLedMode) {
+  blip(580);
+  void updateNexusLightbar({ muteLedMode });
+}
+
+export function toggleLightbarMacroSmooth() {
+  blip(580);
+  const cur = nx.lightbar?.macroSmooth !== false;
+  void updateNexusLightbar({ macroSmooth: !cur });
+}
+
+export function toggleLightbarFlashFilter(key: keyof NexusLightbarFlashFilter) {
+  blip(580);
+  const cur: NexusLightbarFlashFilter = {
+    captures: true,
+    achievements: true,
+    battery: true,
+    system: true,
+    allowOverPassthru: true,
+    ...(nx.lightbar?.flashes ?? {}),
+  };
+  void updateNexusLightbar({ flashes: { ...cur, [key]: !cur[key] } });
 }
 
 export async function setNexusLightbarMode(mode: NexusLightbarMode) {
@@ -1844,8 +1904,20 @@ export function resetNexusLightbar() {
   nx.lightbarModeIdx = 0;
   nx.lightbarColorIdx = 4;
   nx.lightbarMacroIdx = 0;
-  void updateNexusLightbar({ mode: 'auto', r: 0, g: 160, b: 216, brightness: 100, speed: 1.0 });
-  toast('Barra de luz restablecida a Automático', 1800);
+  void updateNexusLightbar({
+    mode: 'harmony',
+    r: 0,
+    g: 160,
+    b: 216,
+    brightness: 100,
+    speed: 1.0,
+    harmonySpread: 'balanced',
+    macroSmooth: true,
+    playerLedMode: 'profile',
+    muteLedMode: 'visor',
+    flashes: { captures: true, achievements: true, battery: true, system: true, allowOverPassthru: true },
+  });
+  toast('Barra de luz restablecida a Gama del juego', 1800);
 }
 
 export async function fireLightbarFlashPreset(idx: number) {
@@ -1860,22 +1932,22 @@ export async function fireLightbarFlashPreset(idx: number) {
   toast(`Destello enviado: ${preset.label}`, 1800);
 }
 
-export function openLightbarPanel(tab: 'mode' | 'flashes' = 'mode') {
+export function openLightbarPanel(tab: LightbarSectionTab | 'mode' = 'modes') {
   nx.wizardOpen = false;
   nx.panelOpen = false;
   nx.sensationsOpen = false;
   nx.globalOskOpen = false;
-  nx.lightbarTab = tab;
+  nx.lightbarTab = tab === 'mode' ? 'modes' : tab;
   nx.lightbarZone = 'modes';
-  const curMode = (nx.lightbar?.mode ?? 'auto') as NexusLightbarMode;
-  nx.lightbarModeIdx = Math.max(0, LIGHTBAR_MODE_ORDER.indexOf(curMode));
+  const curMode = (nx.lightbar?.mode ?? 'harmony') as NexusLightbarMode;
+  nx.lightbarModeIdx = Math.max(0, LIGHTBAR_MAIN_MODES.indexOf(curMode));
   nx.lightbarColorIdx = nearestSwatchIdx(nx.lightbar?.r ?? 0, nx.lightbar?.g ?? 160, nx.lightbar?.b ?? 216);
   nx.lightbarOpen = true;
   blip(620);
   if (isTauriRuntime()) {
     void nexusLightbarConfig().then((cfg) => {
       nx.lightbar = cfg;
-      const idx = LIGHTBAR_MODE_ORDER.indexOf((cfg.mode ?? 'auto') as NexusLightbarMode);
+      const idx = LIGHTBAR_MAIN_MODES.indexOf((cfg.mode ?? 'harmony') as NexusLightbarMode);
       if (idx >= 0) nx.lightbarModeIdx = idx;
       nx.lightbarColorIdx = nearestSwatchIdx(cfg.r, cfg.g, cfg.b);
     }).catch(() => {});
@@ -1887,7 +1959,7 @@ export function closeLightbarPanel() {
   blip(420);
 }
 
-export function setLightbarTab(tab: 'mode' | 'flashes') {
+export function setLightbarTab(tab: LightbarSectionTab) {
   if (nx.lightbarTab === tab) return;
   nx.lightbarTab = tab;
   nx.lightbarZone = 'modes';
@@ -1900,8 +1972,8 @@ export function syncLightbarAtmos(context: 'home' | 'app', rgb: [number, number,
     lastLightbarSyncKey = '';
     return;
   }
-  const mode = (nx.lightbar?.mode ?? 'auto') as NexusLightbarMode;
-  if (mode !== 'auto') return;
+  const mode = (nx.lightbar?.mode ?? 'harmony') as NexusLightbarMode;
+  if (mode !== 'auto' && mode !== 'harmony' && mode !== 'reactive') return;
   const r = Math.max(0, Math.min(255, Math.round(rgb[0])));
   const g = Math.max(0, Math.min(255, Math.round(rgb[1])));
   const b = Math.max(0, Math.min(255, Math.round(rgb[2])));
@@ -2143,6 +2215,12 @@ export async function testCombinedSensations() {
   } catch (e) {
     toastErr('No se pudo lanzar la prueba combinada', e);
   }
+}
+
+let globalOskHandler: ((c: string) => boolean) | null = null;
+
+export function setGlobalOskHandler(fn: ((c: string) => boolean) | null) {
+  globalOskHandler = fn;
 }
 
 export function openGlobalOsk() {
@@ -2481,7 +2559,7 @@ function defaultProfileTuning(profileName = 'Default'): NexusProfileTuning {
       steeringWheelAxis: 'None', steeringWheelRange: 360,
     },
     advanced: {
-      rumbleBoost: 100, rumbleAutostopTime: 0, dualSenseRumbleMode: 'AccurateRumble',
+      rumbleBoost: 100, rumbleAutostopTime: 0, dualSenseRumbleMode: 'Accurate',
       btPollRate: 4, idleDisconnectTimeout: 0, debouncingMs: 0, dinputOnly: false,
     },
   };
@@ -2500,10 +2578,10 @@ function defaultNintendoStatus(profileName = 'Default'): NexusNintendoStatus {
       switchProHomeLed: true, joyConHomeLed: true,
       faceButtonLayout: 'Nintendo', joyConHoldMode: 'Vertical',
       connectionHapticEnabled: true, autoDisconnectMode: 'Off', autoDisconnectTimeoutSeconds: 0,
-      irMouseEnabled: false, irMouseSource: 'Both', irMouseScrollMode: 'Off',
+      irMouseEnabled: false, irMouseSource: 'Both', irMouseScrollMode: 'Vertical',
       leftIrSensitivity: 1.0, rightIrSensitivity: 1.0, leftIrThreshold: 'Medium', rightIrThreshold: 'Medium',
       highRateMousePresentation: true, leftStickMouseSensitivity: 1.0, rightStickMouseSensitivity: 1.0,
-      dualGyroFusionEnabled: true, dualGyroMode: 'Combined', dualGyroDominantSide: 'Right', dualGyroActivationMode: 'Always',
+      dualGyroFusionEnabled: true, dualGyroMode: 'SwitchDominantSide', dualGyroDominantSide: 'Right', dualGyroActivationMode: 'Always',
       horizonStabilizationEnabled: true, magnetometerYawAssistEnabled: false,
       virtualGyroSoftDeadzone: 0, cemuhookYawSensitivity: 100,
       mapXboxImpulseTriggers: true, xboxImpulseDynamicFrequency: true, xboxImpulseFrequency: 160, xboxImpulseStrength: 80,
@@ -2512,7 +2590,20 @@ function defaultNintendoStatus(profileName = 'Default'): NexusNintendoStatus {
   };
 }
 
+function closeNexusModals() {
+  nx.wizardOpen = false;
+  nx.panelOpen = false;
+  nx.lightbarOpen = false;
+  nx.sensationsOpen = false;
+  nx.globalOskOpen = false;
+  nx.editorOpen = false;
+  nx.nintendoOpen = false;
+  nx.networkOpen = false;
+  nx.diagnosticsOpen = false;
+}
+
 export function openProfileEditor(tab: typeof nx.editorTab = 'map', profile?: string) {
+  closeNexusModals();
   if (profile) nx.editorProfile = profile;
   else if (nx.controllers[0]?.activeProfile) nx.editorProfile = nx.controllers[0].activeProfile;
   nx.editorTab = tab;
@@ -2627,6 +2718,7 @@ export async function saveProfileTuning(next: NexusProfileTuning, slot = 0) {
 }
 
 export function openNintendoPanel(tab: typeof nx.nintendoTab = 'devices') {
+  closeNexusModals();
   nx.nintendoTab = tab;
   nx.nintendoOpen = true;
   blip(620);
@@ -2744,6 +2836,7 @@ function defaultNetworkStatus(): NexusNetworkStatus {
 }
 
 export function openNetworkPanel(tab: typeof nx.networkTab = 'dsu') {
+  closeNexusModals();
   nx.networkTab = tab;
   nx.networkOpen = true;
   blip(620);
@@ -2793,6 +2886,7 @@ export async function triggerGameBarTest() {
 }
 
 export function openDiagnosticsPanel(tab: typeof nx.diagnosticsTab = 'readings') {
+  closeNexusModals();
   nx.diagnosticsTab = tab;
   nx.diagnosticsOpen = true;
   blip(620);
@@ -2980,8 +3074,10 @@ export function nexusWizardCmd(c: string): boolean {
   }
   if (nx.lightbarOpen) {
     if (c === 'b') { closeLightbarPanel(); return true; }
-    if (c === 'lb' || c === 'rb') {
-      setLightbarTab(nx.lightbarTab === 'mode' ? 'flashes' : 'mode');
+    if (c === 'lb' || c === 'rb' || c === 'lt' || c === 'rt') {
+      const idx = LIGHTBAR_SECTION_ORDER.indexOf(nx.lightbarTab);
+      const dir = (c === 'rb' || c === 'rt') ? 1 : -1;
+      setLightbarTab(LIGHTBAR_SECTION_ORDER[(idx + dir + LIGHTBAR_SECTION_ORDER.length) % LIGHTBAR_SECTION_ORDER.length]);
       return true;
     }
     if (c === 'y') {
@@ -3000,73 +3096,90 @@ export function nexusWizardCmd(c: string): boolean {
       else if (c === 'down' && nx.lightbarFlashIdx + 3 < n) { nx.lightbarFlashIdx += 3; blip(500); }
       return true;
     }
-    // Pestaña 'mode': rejilla 4×2 de modos + controles de color/macro, brillo y velocidad.
-    const curMode = (nx.lightbar?.mode ?? 'auto') as NexusLightbarMode;
-    const hasColorOrMacro = lightbarSupportsColor(curMode) || lightbarNeedsMacro(curMode);
+    if (nx.lightbarTab === 'custom') {
+      if (c === 'x') { void fireLightbarFlashPreset(0); return true; }
+      if (nx.lightbarZone === 'modes') {
+        if (c === 'left' && nx.lightbarColorIdx > 0) applyLightbarColor(nx.lightbarColorIdx - 1);
+        else if (c === 'right' && nx.lightbarColorIdx < LIGHTBAR_SWATCHES.length - 1) applyLightbarColor(nx.lightbarColorIdx + 1);
+        else if (c === 'a') applyLightbarColor(nx.lightbarColorIdx);
+        else if (c === 'down') { nx.lightbarZone = 'color'; blip(500); }
+        return true;
+      }
+      if (c === 'left' && nx.lightbarMacroIdx > 0) applyLightbarMacro(nx.lightbarMacroIdx - 1);
+      else if (c === 'right' && nx.lightbarMacroIdx < LIGHTBAR_MACRO_PRESETS.length - 1) applyLightbarMacro(nx.lightbarMacroIdx + 1);
+      else if (c === 'a') applyLightbarMacro(nx.lightbarMacroIdx);
+      else if (c === 'up') { nx.lightbarZone = 'modes'; blip(500); }
+      return true;
+    }
+    if (nx.lightbarTab === 'dualsense') {
+      const muteOpts: NexusMuteLedMode[] = ['visor', 'native', 'always_off'];
+      const pledOpts: NexusPlayerLedMode[] = ['profile', 'slot', 'off'];
+      const curMute = (nx.lightbar?.muteLedMode ?? 'visor') as NexusMuteLedMode;
+      const curPled = (nx.lightbar?.playerLedMode ?? 'profile') as NexusPlayerLedMode;
+      if (nx.lightbarZone === 'modes') {
+        const mi = Math.max(0, muteOpts.indexOf(curMute));
+        if (c === 'left' && mi > 0) setLightbarMuteLedMode(muteOpts[mi - 1]);
+        else if (c === 'right' && mi < muteOpts.length - 1) setLightbarMuteLedMode(muteOpts[mi + 1]);
+        else if (c === 'down') { nx.lightbarZone = 'color'; blip(500); }
+        return true;
+      }
+      const pi = Math.max(0, pledOpts.indexOf(curPled));
+      if (c === 'left' && pi > 0) setLightbarPlayerLedMode(pledOpts[pi - 1]);
+      else if (c === 'right' && pi < pledOpts.length - 1) setLightbarPlayerLedMode(pledOpts[pi + 1]);
+      else if (c === 'up') { nx.lightbarZone = 'modes'; blip(500); }
+      return true;
+    }
+    // Pestaña 'modes': rejilla 2×3 de modos principales + brillo, velocidad y amplitud (harmony).
+    const curMode = (nx.lightbar?.mode ?? 'harmony') as NexusLightbarMode;
     const hasSpeed = lightbarSupportsSpeed(curMode);
+    const hasSpread = curMode === 'harmony';
     const isPassthru = curMode === 'passthru';
 
     if (c === 'x') {
-      void fireLightbarFlashPreset(0); // Destello rápido de captura
+      void fireLightbarFlashPreset(0);
       return true;
     }
     if (nx.lightbarZone === 'modes') {
       if (c === 'a') {
-        const m = LIGHTBAR_MODE_ORDER[nx.lightbarModeIdx];
+        const m = LIGHTBAR_MAIN_MODES[nx.lightbarModeIdx];
         if (m) void setNexusLightbarMode(m);
         return true;
       }
-      if (c === 'left' && nx.lightbarModeIdx % 4 > 0) { nx.lightbarModeIdx -= 1; blip(500); }
-      else if (c === 'right' && nx.lightbarModeIdx % 4 < 3 && nx.lightbarModeIdx + 1 < LIGHTBAR_MODE_ORDER.length) { nx.lightbarModeIdx += 1; blip(500); }
-      else if (c === 'up' && nx.lightbarModeIdx >= 4) { nx.lightbarModeIdx -= 4; blip(500); }
+      if (c === 'left' && nx.lightbarModeIdx % 2 > 0) { nx.lightbarModeIdx -= 1; blip(500); }
+      else if (c === 'right' && nx.lightbarModeIdx % 2 === 0 && nx.lightbarModeIdx + 1 < LIGHTBAR_MAIN_MODES.length) { nx.lightbarModeIdx += 1; blip(500); }
+      else if (c === 'up' && nx.lightbarModeIdx >= 2) { nx.lightbarModeIdx -= 2; blip(500); }
       else if (c === 'down') {
-        if (nx.lightbarModeIdx < 4) {
-          nx.lightbarModeIdx += 4;
+        if (nx.lightbarModeIdx + 2 < LIGHTBAR_MAIN_MODES.length) {
+          nx.lightbarModeIdx += 2;
           blip(500);
         } else if (!isPassthru) {
-          nx.lightbarZone = hasColorOrMacro ? 'color' : 'brightness';
+          nx.lightbarZone = 'brightness';
           blip(520);
         }
-      }
-      return true;
-    }
-    if (nx.lightbarZone === 'color') {
-      const len = lightbarNeedsMacro(curMode) ? LIGHTBAR_MACRO_PRESETS.length : LIGHTBAR_SWATCHES.length;
-      if (c === 'left') {
-        if (lightbarNeedsMacro(curMode)) {
-          if (nx.lightbarMacroIdx > 0) applyLightbarMacro(nx.lightbarMacroIdx - 1);
-        } else if (nx.lightbarColorIdx > 0) {
-          applyLightbarColor(nx.lightbarColorIdx - 1);
-        }
-      } else if (c === 'right') {
-        if (lightbarNeedsMacro(curMode)) {
-          if (nx.lightbarMacroIdx < len - 1) applyLightbarMacro(nx.lightbarMacroIdx + 1);
-        } else if (nx.lightbarColorIdx < len - 1) {
-          applyLightbarColor(nx.lightbarColorIdx + 1);
-        }
-      } else if (c === 'a') {
-        if (lightbarNeedsMacro(curMode)) applyLightbarMacro(nx.lightbarMacroIdx);
-        else applyLightbarColor(nx.lightbarColorIdx);
-      } else if (c === 'up') {
-        nx.lightbarZone = 'modes';
-        blip(500);
-      } else if (c === 'down') {
-        nx.lightbarZone = 'brightness';
-        blip(500);
       }
       return true;
     }
     if (nx.lightbarZone === 'brightness') {
       if (c === 'left') stepLightbarBrightness(-10);
       else if (c === 'right') stepLightbarBrightness(10);
-      else if (c === 'up') { nx.lightbarZone = hasColorOrMacro ? 'color' : 'modes'; blip(500); }
+      else if (c === 'up') { nx.lightbarZone = 'modes'; blip(500); }
       else if (c === 'down' && hasSpeed) { nx.lightbarZone = 'speed'; blip(500); }
+      else if (c === 'down' && hasSpread) { nx.lightbarZone = 'spread'; blip(500); }
       return true;
     }
     if (nx.lightbarZone === 'speed') {
       if (c === 'left') stepLightbarSpeed(-1);
       else if (c === 'right') stepLightbarSpeed(1);
       else if (c === 'up') { nx.lightbarZone = 'brightness'; blip(500); }
+      else if (c === 'down' && hasSpread) { nx.lightbarZone = 'spread'; blip(500); }
+      return true;
+    }
+    if (nx.lightbarZone === 'spread') {
+      const spreads: NexusHarmonySpread[] = ['subtle', 'balanced', 'wide'];
+      const si = Math.max(0, spreads.indexOf((nx.lightbar?.harmonySpread ?? 'balanced') as NexusHarmonySpread));
+      if (c === 'left' && si > 0) setLightbarHarmonySpread(spreads[si - 1]);
+      else if (c === 'right' && si < spreads.length - 1) setLightbarHarmonySpread(spreads[si + 1]);
+      else if (c === 'up') { nx.lightbarZone = hasSpeed ? 'speed' : 'brightness'; blip(500); }
       return true;
     }
     return true;
@@ -3147,6 +3260,7 @@ export function nexusWizardCmd(c: string): boolean {
     return true;
   }
   if (nx.globalOskOpen) {
+    if (globalOskHandler) return globalOskHandler(c);
     if (c === 'b') { closeGlobalOsk(); return true; }
     return true;
   }

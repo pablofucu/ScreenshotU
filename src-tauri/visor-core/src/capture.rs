@@ -855,6 +855,7 @@ mod tests {
     #[test]
     fn magpie_detection() {
         assert!(is_magpie_scaling_window("Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22", "Magpie.exe"));
+        assert!(is_magpie_scaling_window("Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22", "VisorMagpie.exe"));
         assert!(is_magpie_scaling_window("Magpie_ScalingWindow", "Magpie.exe"));
         assert!(!is_magpie_scaling_window("Magpie_967EB565-6F73-4E94-AE53-00CC42592A22", "Magpie.exe"), "ventana principal");
         assert!(!is_magpie_scaling_window("UnityWndClass", "Game.exe"));

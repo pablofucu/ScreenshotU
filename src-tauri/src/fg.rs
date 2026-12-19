@@ -500,7 +500,8 @@ pub async fn fg_game_overview(app: AppHandle, state: State<'_, AppState>, id: St
 }
 
 #[tauri::command]
-pub fn fg_set_pref(state: State<'_, AppState>, id: String, pref: FrameGenPref) -> Result<(), String> {
+pub fn fg_set_pref(app: AppHandle, state: State<'_, AppState>, id: String, pref: FrameGenPref) -> Result<(), String> {
+    let fg_on = pref.enabled();
     let mut p = state.prefs.lock().unwrap();
     let store_pref = if pref.is_default() { None } else { Some(pref) };
     userdata::set_framegen(&mut p, &id, store_pref.clone());
@@ -511,7 +512,15 @@ pub fn fg_set_pref(state: State<'_, AppState>, id: String, pref: FrameGenPref) -
             dbd::pref_save(c, &id, p.get(&id))?;
             dbd::framegen_save(c, &id, store_pref.as_ref(), now)
         })
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    if fg_on {
+        let active = state.active.lock().unwrap().as_ref().map(|a| a.id == id).unwrap_or(false);
+        if active {
+            std::thread::spawn(crate::magpie::stop_if_running);
+        }
+    }
+    let _ = app;
+    Ok(())
 }
 
 #[tauri::command]

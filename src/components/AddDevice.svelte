@@ -115,7 +115,7 @@
   .req span:first-child { flex: 1; min-width: 0; }
   .req b { display: block; font-size: var(--t-l); color: var(--ink); }
   .req small { font-size: var(--t-s); color: var(--ink-2); }
-  .num { font: 800 44px/1 var(--mono, ui-monospace, Consolas, monospace); letter-spacing: .12em; color: var(--ink); }
+  .num { font: 800 44px/1 ui-monospace, Consolas, monospace; letter-spacing: .12em; color: var(--ink); }
   .cap { margin: 0; font-size: var(--t-s); line-height: 1.5; color: var(--ink-2); }
   .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--ink-2); font-size: var(--t-l); font-weight: 700; }
   .empty p { margin: 0; text-align: center; }
@@ -129,14 +129,14 @@
   .qrcard.dim { opacity: .25; }
   .qrcard :global(svg) { width: 100%; height: 100%; display: block; }
   .ticket { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border-radius: var(--r-m); background: var(--glass-in); }
-  .code { font: 800 40px/1 var(--mono, ui-monospace, Consolas, monospace); letter-spacing: .1em; color: var(--ink); }
+  .code { font: 800 40px/1 ui-monospace, Consolas, monospace; letter-spacing: .1em; color: var(--ink); }
   .ticket small { font-size: var(--t-s); color: var(--ink-2); }
   .cd { position: relative; display: flex; align-items: center; gap: 10px; padding-bottom: 12px; font-size: var(--t-l); font-weight: 700; color: var(--ink); }
   .cd .ic { width: 24px; height: 24px; }
-  .cd.bad { color: var(--danger, #E8384F); }
+  .cd.bad { color: var(--bad); }
   .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; border-radius: 3px; background: var(--glass-in); overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--grad); transition: width .5s linear; }
   .ads { display: flex; flex-direction: column; gap: 8px; }
   .ads .card { justify-content: space-between; padding: 10px 18px; }
-  .mono { font-family: var(--mono, ui-monospace, Consolas, monospace); color: var(--ink); font-weight: 700; }
+  .mono { font-family: ui-monospace, Consolas, monospace; color: var(--ink); font-weight: 700; }
 </style>

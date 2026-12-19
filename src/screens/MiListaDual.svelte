@@ -205,9 +205,10 @@
   .it {
     display: flex;
     flex: none;
+    width: calc((100% - 32px) / 5);
     gap: 9px;
     height: calc(var(--rh, 100px) - 8px);
-    padding: 4px 12px 4px 4px;
+    padding: 4px 10px 4px 4px;
     box-sizing: border-box;
     border-radius: var(--r-s);
     align-items: center;
@@ -270,7 +271,7 @@
   .bd svg { width: 12px; height: 12px; }
   .bd.pin { background: var(--g2); }
   .tx {
-    width: 104px;
+    flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;

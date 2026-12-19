@@ -618,4 +618,5 @@
   .nxs-btn.xs { padding: 5px 10px; font-size: 11px; }
   .nxs-btn.on, .nxs-btn.acc { background: var(--f1); color: var(--on); box-shadow: none; }
   .nxs-btn.danger { color: var(--bad-f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent); }
+  :global(#stage[data-theme="dark"]) .nxs-btn.danger { color: color-mix(in srgb, var(--bad) 80%, white); }
 </style>

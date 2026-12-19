@@ -18,11 +18,17 @@
     if (!vp || !pane) return;
     H = vp.clientHeight; full = pane.scrollHeight;
   }
+  function topInPane(el: HTMLElement, root: HTMLElement): number {
+    let y = 0;
+    let cur: HTMLElement | null = el;
+    while (cur && cur !== root) { y += cur.offsetTop; cur = cur.offsetParent as HTMLElement | null; }
+    return y;
+  }
   $effect(() => {
     void app.goff; void full; void H;
     if (!pane) return;
     const edge = app.goff + H - 40;
-    below = [...pane.querySelectorAll<HTMLElement>('.st')].filter((c) => c.offsetTop > edge).length;
+    below = [...pane.querySelectorAll<HTMLElement>('.st')].filter((c) => topInPane(c, pane!) > edge).length;
   });
   onMount(() => {
     measure();

@@ -34,6 +34,7 @@
     (im.decode ? im.decode() : Promise.resolve()).then(() => false, () => true).then((bad) => {
       if (dead) return;
       failed = bad;
+      if (bad) { clearTimeout(prevT); prev = null; shown = ''; return; }
       const curShown = untrack(() => shown);
       if (curShown && curShown !== url && d !== 0) {
         clearTimeout(prevT);

@@ -240,6 +240,11 @@ fn resolve_fallback_tablet(app: &AppHandle) -> bool {
     !has_active_pc(&paired)
 }
 
+pub fn is_tablet_streaming() -> bool {
+    let s = session();
+    s.phase == Phase::Playing && s.device_kind == "tablet"
+}
+
 fn apply_reconciled_kind(app: &AppHandle, expected_epoch: u64, kind: &str) {
     {
         let mut s = session();
@@ -253,6 +258,11 @@ fn apply_reconciled_kind(app: &AppHandle, expected_epoch: u64, kind: &str) {
     } else {
         restore_cursor(&cursor_dir(app));
     }
+    let app_handle = app.clone();
+    let is_tablet = kind == "tablet";
+    std::thread::spawn(move || {
+        crate::magpie::on_stream_reconnected(app_handle, is_tablet);
+    });
 }
 
 fn spawn_cursor_reconcile(app: AppHandle, expected_epoch: u64) {
@@ -569,6 +579,10 @@ pub fn session_start(app: &AppHandle, w: u32, h: u32, fps: u32) -> Result<Value,
                 } else {
                     restore_cursor(&cursor_dir(app));
                 }
+                let app_handle = app.clone();
+                std::thread::spawn(move || {
+                    crate::magpie::on_stream_reconnected(app_handle, should_hide);
+                });
             }
         }
         Phase::Idle => {

@@ -67,14 +67,25 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 
 const filterArg = () => (ph.filter === 'starred' ? { starred: true } : ph.filter === 'due' ? { due: true } : {});
 
+let phSeq = 0;
+
 export async function reloadPhrases() {
+  const seq = ++phSeq;
+  const gameId = ph.gameId;
+  const filter = filterArg();
   try {
-    ph.items = await call<Phrase[]>('phrases_list', { gameId: ph.gameId, filter: filterArg() });
-    ph.due = await call<number>('phrases_due_count', { gameId: ph.gameId });
+    const [items, due] = await Promise.all([
+      call<Phrase[]>('phrases_list', { gameId, filter }),
+      call<number>('phrases_due_count', { gameId }),
+    ]);
+    if (seq !== phSeq) return;
+    ph.items = items;
+    ph.due = due;
   } catch (e) {
+    if (seq !== phSeq) return;
     toastErr('No se pudieron cargar las frases', e, 3200);
   }
-  ph.row = Math.max(0, Math.min(ph.row, ph.items.length - 1));
+  if (seq === phSeq) ph.row = Math.max(0, Math.min(ph.row, ph.items.length - 1));
 }
 
 /** Abre las frases de un juego (`gameId` = null: de todos). Con `review`, empieza directamente el repaso. */

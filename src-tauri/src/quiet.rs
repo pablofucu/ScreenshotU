@@ -217,13 +217,21 @@ fn set_children_low(low: bool) {
     let mut sys = System::new();
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
 
-    // Recoge todo el arbol de hijos propios (msedgewebview2 y sus subprocesos GPU/renderer).
+    // Recoge todo el arbol de hijos propios (msedgewebview2 y sus subprocesos GPU/renderer),
+    // excluyendo al sidecar VisorMagpie.exe para no estrangular sus shaders GPU con EcoQoS.
+    let exclude_pid = crate::magpie::sidecar_pid();
     let mut tree = vec![own];
     loop {
         let before = tree.len();
         for (pid, p) in sys.processes() {
             let id = pid.as_u32();
-            if !tree.contains(&id) && p.parent().map(|pp| tree.contains(&pp.as_u32())).unwrap_or(false) {
+            if tree.contains(&id)
+                || exclude_pid == Some(id)
+                || p.name().to_string_lossy().eq_ignore_ascii_case("VisorMagpie.exe")
+            {
+                continue;
+            }
+            if p.parent().map(|pp| tree.contains(&pp.as_u32())).unwrap_or(false) {
                 tree.push(id);
             }
         }

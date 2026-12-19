@@ -7,8 +7,8 @@
 
   let { track, today }: { track: GoalTrack; today: number } = $props();
 
-  // Solo cuentan las fichas gastadas en [hoy-6, hoy-1] (la de hoy-7 ya volvió hoy).
-  const used = $derived(track.free.filter((f) => f.day >= today - 6));
+  // Solo cuentan las fichas gastadas en [hoy-6, hoy-1] (sin días libres extra ocultos).
+  const used = $derived(track.free.filter((f) => !f.bonus && f.day >= today - 6 && f.day <= today - 1));
   const slots = $derived([used[0] ?? null, used[1] ?? null]);
 </script>
 

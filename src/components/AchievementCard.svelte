@@ -483,7 +483,7 @@
   }
   .fc.just-plat .sheen-layer {
     opacity: 1;
-    animation: sweepOnce 880ms var(--e-out, var(--e-soft)) both, platSheen 5.6s cubic-bezier(0.4, 0, 0.2, 1) 1.1s infinite;
+    animation: sweepOnce 880ms var(--e-soft) both, platSheen 5.6s cubic-bezier(0.4, 0, 0.2, 1) 1.1s infinite;
   }
   .ach-card.f .fc:not(.is-plat) .sheen-layer {
     opacity: 0.72;

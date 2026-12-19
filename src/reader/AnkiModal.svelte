@@ -102,14 +102,14 @@
               </div>
             {/if}
           </div>
-          {#if shotSel !== null}<div class="shot" style="margin-top:10px"><img src={shotUrl(shotSel)} alt="" onerror={() => (shotOk[shotSel!] = false)} /><span class="badge">Captura</span></div>{/if}
+          {#if shotSel !== null && shotOk[shotSel] !== false}{@const sid = shotSel}<div class="shot" style="margin-top:10px"><img src={shotUrl(sid)} alt="" onerror={() => (shotOk[sid] = false)} /><span class="badge">Captura</span></div>{/if}
         </div>
       </div>
 
       <div>
         <div class="lbl">Captura del juego</div>
         <div class="shot">
-          {#if shotSel !== null && shotOk[shotSel] !== false}<img src={shotUrl(shotSel)} alt="Captura del juego" />{:else}<span class="noshot">Sin captura</span>{/if}
+          {#if shotSel !== null && shotOk[shotSel] !== false}{@const sid = shotSel}<img src={shotUrl(sid)} alt="Captura del juego" onerror={() => (shotOk[sid] = false)} />{:else}<span class="noshot">Sin captura</span>{/if}
         </div>
         {#if thumbs.length}
           <div class="thumbs">

@@ -24,7 +24,7 @@ namespace VisorNexusEngine.Ipc
         private readonly object _lifecycleLock = new();
         private readonly Stopwatch _uptime = Stopwatch.StartNew();
         private readonly Action<string, object> _emitEvent;
-        private readonly HashSet<string> _subscriptions = new(StringComparer.OrdinalIgnoreCase) { "status", "controllers", "setup", "native" };
+        private readonly HashSet<string> _subscriptions = new(StringComparer.OrdinalIgnoreCase) { "status", "controllers", "setup", "native", "visor-toggle-window", "mute-poweroff" };
         private readonly object _subLock = new();
         private readonly object _nativeLock = new();
 
@@ -45,6 +45,10 @@ namespace VisorNexusEngine.Ipc
         private readonly bool[] _slotSeen = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
         private readonly bool[] _slotWasCharging = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
         private readonly bool[] _slotLowBatAlerted = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
+        private readonly bool[] _slotFullBatAlerted = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
+        private Timer _muteTimer;
+        private readonly long[] _muteDownMs = new long[Global.MAX_DS4_CONTROLLER_COUNT];
+        private readonly bool[] _muteLongFired = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
         private NativeRestoreCheckpoint _nativeSession;
         private IDisposable _activeTriggerPreview;
         private IDisposable _activeHapticsPreview;
@@ -176,7 +180,7 @@ namespace VisorNexusEngine.Ipc
                 _service = new ControlService(new ArgumentParser());
                 App.rootHub = _service;
                 DS4Windows.Program.rootHub = _service;
-                _lightbar = new LightbarEffectsEngine(() => _service);
+                _lightbar = new LightbarEffectsEngine(() => _service, GetActiveProfileIndex);
 
                 _service.Debug += (_, args) =>
                 {
@@ -314,6 +318,9 @@ namespace VisorNexusEngine.Ipc
                         Interlocked.Exchange(ref _pollBusy, 0);
                     }
                 }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+
+                // 40 ms DualSense Mute button monitor (short press: toggle Visor window; long press >= 1.5s: power off BT controller).
+                _muteTimer = new Timer(_ => PollMuteButtonForVisor(), null, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(40));
 
                 _initialized = true;
             }
@@ -1000,8 +1007,76 @@ namespace VisorNexusEngine.Ipc
         public LightbarConfigDto SetLightbarConfig(LightbarConfigDto cfg)
             => _lightbar?.SetConfig(cfg) ?? new LightbarConfigDto();
 
-        public bool FlashLightbar(string kind, byte? r, byte? g, byte? b, int durationMs, int pulses, int slot = -1)
-            => _lightbar?.TriggerFlash(kind, r, g, b, durationMs, pulses, slot) ?? false;
+        public bool FlashLightbar(string kind, byte? r, byte? g, byte? b, int durationMs, int pulses, int slot = -1, bool bypassFilter = true)
+            => _lightbar?.TriggerFlash(kind, r, g, b, durationMs, pulses, slot, bypassFilter) ?? false;
+
+        private int GetActiveProfileIndex(int slot)
+        {
+            var pool = (_quickSwitch.Whitelist != null && _quickSwitch.Whitelist.Length > 0)
+                ? _quickSwitch.Whitelist.ToList()
+                : ListProfiles().Select(p => p.Name).ToList();
+            if (pool.Count == 0) return 0;
+            string current = slot >= 0 && slot < Global.ProfilePath.Length ? (Global.ProfilePath[slot] ?? "Default") : "Default";
+            int idx = pool.FindIndex(p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
+            return idx < 0 ? 0 : idx;
+        }
+
+        private void PollMuteButtonForVisor()
+        {
+            if (_disposed || _service == null || !_service.running || _lightbar == null) return;
+            if (!string.Equals(_lightbar.GetMuteLedMode(), "visor", StringComparison.OrdinalIgnoreCase)) return;
+
+            var ctrls = _service.DS4Controllers;
+            if (ctrls == null) return;
+            long now = _uptime.ElapsedMilliseconds;
+
+            for (int slot = 0; slot < ctrls.Length && slot < _muteDownMs.Length; slot++)
+            {
+                if (ctrls[slot] is not DualSenseDevice ds || ds.IsRemoving || ds.IsRemoved)
+                {
+                    _muteDownMs[slot] = 0;
+                    _muteLongFired[slot] = false;
+                    continue;
+                }
+
+                bool pressed = false;
+                try { pressed = ds.getCurrentStateRef().Mute; } catch { }
+
+                if (pressed)
+                {
+                    if (_muteDownMs[slot] == 0)
+                    {
+                        _muteDownMs[slot] = now;
+                        _muteLongFired[slot] = false;
+                    }
+                    else if (!_muteLongFired[slot] && now - _muteDownMs[slot] >= 1500)
+                    {
+                        _muteLongFired[slot] = true;
+                        try
+                        {
+                            Rumble(slot, 120, 80, 120);
+                            if (ds.getConnectionType() == ConnectionType.BT)
+                            {
+                                ds.DisconnectBT(true);
+                            }
+                            EmitIfSubscribed("mute-poweroff", new { slot, connection = ds.getConnectionType().ToString() });
+                        }
+                        catch { }
+                    }
+                }
+                else if (_muteDownMs[slot] > 0)
+                {
+                    long heldMs = now - _muteDownMs[slot];
+                    bool firedLong = _muteLongFired[slot];
+                    _muteDownMs[slot] = 0;
+                    _muteLongFired[slot] = false;
+                    if (!firedLong && heldMs >= 30)
+                    {
+                        EmitIfSubscribed("visor-toggle-window", new { slot });
+                    }
+                }
+            }
+        }
 
         private void CheckBatteryAndChargingFlashes()
         {
@@ -1017,6 +1092,7 @@ namespace VisorNexusEngine.Ipc
                     _slotSeen[slot] = false;
                     _slotWasCharging[slot] = false;
                     _slotLowBatAlerted[slot] = false;
+                    _slotFullBatAlerted[slot] = false;
                     continue;
                 }
 
@@ -1028,6 +1104,9 @@ namespace VisorNexusEngine.Ipc
                     _slotSeen[slot] = true;
                     _slotWasCharging[slot] = charging;
                     _slotLowBatAlerted[slot] = !charging && bat > 0 && bat <= 15;
+                    _slotFullBatAlerted[slot] = charging && bat >= 100;
+                    _lightbar.RefreshNow(false);
+                    _lightbar.TriggerFlash("connected", null, null, null, 650, 1, slot, bypassFilter: false);
                     continue;
                 }
 
@@ -1035,16 +1114,27 @@ namespace VisorNexusEngine.Ipc
                 {
                     _slotWasCharging[slot] = true;
                     _slotLowBatAlerted[slot] = false;
-                    _lightbar.TriggerFlash("charging", null, null, null, 900, 1, slot);
+                    _slotFullBatAlerted[slot] = bat >= 100;
+                    _lightbar.TriggerFlash("charging", null, null, null, 900, 1, slot, bypassFilter: false);
                     continue;
                 }
 
                 _slotWasCharging[slot] = charging;
 
+                if (charging && bat >= 100 && !_slotFullBatAlerted[slot])
+                {
+                    _slotFullBatAlerted[slot] = true;
+                    _lightbar.TriggerFlash("battery_full", null, null, null, 1000, 1, slot, bypassFilter: false);
+                }
+                else if (!charging || bat < 95)
+                {
+                    _slotFullBatAlerted[slot] = false;
+                }
+
                 if (!charging && bat > 0 && bat <= 15 && !_slotLowBatAlerted[slot])
                 {
                     _slotLowBatAlerted[slot] = true;
-                    _lightbar.TriggerFlash("battery_low", null, null, null, 1200, 2, slot);
+                    _lightbar.TriggerFlash("battery_low", null, null, null, 1200, 2, slot, bypassFilter: false);
                 }
                 else if (charging || bat > 20)
                 {
@@ -2586,6 +2676,8 @@ namespace VisorNexusEngine.Ipc
                 _disposed = true;
                 _pollTimer?.Dispose();
                 _pollTimer = null;
+                _muteTimer?.Dispose();
+                _muteTimer = null;
                 StopHealthTimerInternal();
                 try { _activeTriggerPreview?.Dispose(); } catch { }
                 _activeTriggerPreview = null;
