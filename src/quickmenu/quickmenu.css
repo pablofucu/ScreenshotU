@@ -1277,6 +1277,35 @@ svg.ch {
   border-right: 3px solid #fff;
 }
 
+.qjp {
+  --r: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  font-size: var(--t-s);
+  font-weight: 800;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.qjp svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.qjp.on {
+  background: color-mix(in srgb, var(--acc, #6cc6ff) 44%, rgba(20, 28, 44, .75));
+  border-color: color-mix(in srgb, var(--acc, #6cc6ff) 75%, #fff);
+}
+
 .sp {
   flex: 1;
 }

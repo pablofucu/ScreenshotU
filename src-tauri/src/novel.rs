@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::process::Child;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use visor_core::games::Game;
@@ -76,8 +76,12 @@ struct Session {
     tx: Sender<Msg>,
 }
 
+type CharSig = Vec<(String, Option<String>, Vec<String>)>;
+
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
-static TOKENIZER: OnceLock<Option<Tokenizer>> = OnceLock::new();
+static BASE_TOKENIZER: RwLock<Option<Arc<Tokenizer>>> = RwLock::new(None);
+/// Tokenizador de la partida con diccionario de usuario de personajes (se reconstruye en <1 ms al cambiar personajes).
+static GAME_TOKENIZER: Mutex<Option<(CharSig, Arc<Tokenizer>)>> = Mutex::new(None);
 /// Diccionarios Yomitan de `<biblioteca>/Diccionarios` (acepciones de la pagina de lectura). Se recargan bajo demanda.
 static DICT: RwLock<Option<Arc<Dict>>> = RwLock::new(None);
 static DICT_LOADING: AtomicBool = AtomicBool::new(false);
@@ -86,17 +90,48 @@ static KNOWN: Mutex<Option<Known>> = Mutex::new(None);
 /// Navegador de la pagina de lectura: se reutiliza entre partidas mientras siga abierto.
 static BROWSER: Mutex<Option<Child>> = Mutex::new(None);
 
-/// El tokenizador carga el diccionario (caro): una vez, la primera vez que hace falta.
-fn tokenizer() -> Option<&'static Tokenizer> {
-    TOKENIZER
-        .get_or_init(|| match Tokenizer::new() {
-            Ok(t) => Some(t),
-            Err(e) => {
-                eprintln!("No se pudo cargar el diccionario del tokenizador: {e}");
-                None
-            }
-        })
-        .as_ref()
+fn char_sig(chars: &[visor_core::jp::Character]) -> CharSig {
+    chars.iter().map(|c| (c.name.clone(), c.reading.clone(), c.aliases.clone())).collect()
+}
+
+/// Carga el tokenizador base (UniDic externo en `<Diccionarios>/unidic` si existe, o IPADIC embebido).
+fn ensure_base_tokenizer(app: &AppHandle, force: bool) -> Option<Arc<Tokenizer>> {
+    if !force {
+        if let Some(t) = BASE_TOKENIZER.read().unwrap().clone() {
+            return Some(t);
+        }
+    }
+    let dir = dicts_dir(app);
+    match Tokenizer::load_from_dir(&dir) {
+        Ok(t) => {
+            let arc = Arc::new(t);
+            *BASE_TOKENIZER.write().unwrap() = Some(arc.clone());
+            *GAME_TOKENIZER.lock().unwrap() = None;
+            Some(arc)
+        }
+        Err(e) => {
+            eprintln!("No se pudo cargar el diccionario del tokenizador: {e}");
+            None
+        }
+    }
+}
+
+/// Tokenizador activo para la partida: con diccionario de usuario de los personajes actuales.
+fn tokenizer_for(app: &AppHandle, chars: &[visor_core::jp::Character]) -> Option<Arc<Tokenizer>> {
+    let base = ensure_base_tokenizer(app, false)?;
+    if chars.is_empty() {
+        return Some(base);
+    }
+    let sig = char_sig(chars);
+    let mut g = GAME_TOKENIZER.lock().unwrap();
+    if let Some((prev_sig, tok)) = g.as_ref() {
+        if *prev_sig == sig {
+            return Some(tok.clone());
+        }
+    }
+    let custom = Arc::new(base.with_characters(chars));
+    *g = Some((sig, custom.clone()));
+    Some(custom)
 }
 
 fn dicts_dir(app: &AppHandle) -> std::path::PathBuf {
@@ -174,9 +209,12 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
         std::thread::spawn(move || line_worker(app2, rx));
     }
     // Diccionario en segundo plano, para que la primera linea no espere.
-    std::thread::spawn(|| {
-        tokenizer();
-    });
+    {
+        let app_tok = app.clone();
+        std::thread::spawn(move || {
+            ensure_base_tokenizer(&app_tok, false);
+        });
+    }
     load_dicts(&app, false);
 
     if let Err(e) = crate::reader::server::start(&app) {
@@ -213,6 +251,23 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
 
     // Dar tiempo a que el juego abra su ventana para saber en que monitor esta.
     std::thread::sleep(Duration::from_secs(3));
+    if !session_is(&game.id) {
+        return;
+    }
+    let use_overlay = crate::reader::overlay::should_use_overlay(&app.state::<AppState>());
+    if use_overlay {
+        if !prefs.out.reader {
+            crate::reader::server::set_extra("needHook", serde_json::json!(true));
+        }
+        let mut list = pids.lock().unwrap().clone();
+        if !list.contains(&pid) {
+            list.push(pid);
+        }
+        if let Err(e) = crate::reader::overlay::show(&app, list) {
+            let _ = app.emit("th-log", format!("Overlay de lectura: {e}"));
+        }
+        return;
+    }
     let r = crate::reader::monitor::reading_monitor(Some(pid));
     // La configuracion del texthook va dentro de la pagina de lectura; la ventana aparte solo sale si no se usa la pagina.
     if prefs.out.reader {
@@ -242,6 +297,7 @@ pub fn on_exit(app: &AppHandle, game_id: &str) {
     readstats::finish(app);
     // Una grabacion a medias no pasa a la partida siguiente.
     crate::audio::cancel(app);
+    crate::reader::overlay::hide(app);
     crate::texthook::detach_all(app);
     crate::reader::server::bye();
     crate::shots::clear();
@@ -318,37 +374,82 @@ pub fn on_text(app: &AppHandle, key: &str, text: &str) {
         let Some(s) = s.as_ref() else { return };
         (s.prefs.filters.clone(), s.tx.clone())
     };
-    let clean = filters::apply(&filters, text);
+    let is_name = crate::texthook::name_thread_key().as_deref() == Some(key);
+    let is_main = !is_name && crate::texthook::selected_key().as_deref() == Some(key);
+    // Para el hilo principal conservamos `\n` si `split_name` esta activo y preservamos el furigana nativo
+    // (`{漢字/かんじ}`, `<ruby>`, `｜漢字《かんじ》`) hasta `emit_line`. El evento `th-text` recibe texto limpio.
+    let keep_nl = is_main && filters.split_name && filters.join_lines;
+    let kept = if is_main {
+        filters::apply_preserving_ruby(&filters, text, keep_nl)
+    } else {
+        filters::apply(&filters, text)
+    };
+    let clean = {
+        let joined = if keep_nl { filters::join_lines(&kept) } else { kept.clone() };
+        filters::extract_ruby(&joined).0
+    };
     if clean.trim().is_empty() {
+        // Si el hilo de nombre manda una cadena vacia (p. ej. al pasar a narracion), borra el hablante pendiente.
+        if is_name {
+            let _ = tx.send(Msg::Name(String::new()));
+        }
         return;
     }
     let _ = app.emit("th-text", TextEvent { key, text: &clean });
-    if crate::texthook::name_thread_key().as_deref() == Some(key) {
+    if is_name {
         let _ = tx.send(Msg::Name(clean));
-    } else if crate::texthook::selected_key().as_deref() == Some(key) {
-        let _ = tx.send(Msg::Main(clean));
+    } else if is_main {
+        let _ = tx.send(Msg::Main(kept));
     }
 }
 
-/// Construye las lineas del hilo elegido: deduplica, pone nombre, tokeniza y las reparte.
+/// Construye las lineas del hilo elegido: deduplica, sincroniza el hilo de nombre sin carreras,
+/// separa el nombre, tokeniza y las reparte.
 fn line_worker(app: AppHandle, rx: mpsc::Receiver<Msg>) {
     let mut dedupe = LineDeduper::new();
-    let mut joiner = NameJoiner::new(5);
+    let mut joiner = NameJoiner::new(8);
+    let mut pending_name: Option<String> = None;
+    let mut pending_started: Option<Instant> = None;
     let mut next_id: u64 = 1;
     // La linea pendiente se da por completa cuando lleva este tiempo sin cambiar.
     const SETTLE: Duration = Duration::from_millis(250);
+    // Margen en el que un nombre que llega justo detras del hilo principal sigue perteneciendo a esa linea.
+    const LATE_NAME: Duration = Duration::from_millis(160);
     loop {
         let wait = dedupe.pending_age().map(|a| SETTLE.saturating_sub(a)).unwrap_or(SETTLE);
-        let mut ready: Vec<String> = Vec::new();
+        let mut ready: Vec<(Option<String>, String)> = Vec::new();
         match rx.recv_timeout(wait) {
-            Ok(Msg::Name(n)) => joiner.set_name(&n),
+            Ok(Msg::Name(n)) => {
+                let late = dedupe.has_pending()
+                    && pending_name.is_none()
+                    && pending_started.map(|t| t.elapsed() <= LATE_NAME).unwrap_or(false);
+                if late {
+                    let cleaned = names::clean_name_thread_text(&n);
+                    if !cleaned.is_empty() && cleaned.chars().count() <= 24 {
+                        pending_name = Some(cleaned);
+                    }
+                } else {
+                    joiner.set_name(&n);
+                }
+            }
             Ok(Msg::Main(t)) => {
                 let dedupe_on = SESSION.lock().unwrap().as_ref().map(|s| s.prefs.filters.dedupe_lines).unwrap_or(true);
                 if dedupe_on {
-                    ready.extend(dedupe.push(&t));
+                    let had_pending = dedupe.has_pending();
+                    if let Some(done) = dedupe.push(&t) {
+                        ready.push((pending_name.take(), done));
+                        pending_name = joiner.take();
+                        pending_started = Some(Instant::now());
+                    } else if !had_pending && dedupe.has_pending() {
+                        pending_name = joiner.take();
+                        pending_started = Some(Instant::now());
+                    }
                 } else {
-                    ready.extend(dedupe.flush());
-                    ready.push(t);
+                    if let Some(done) = dedupe.flush() {
+                        ready.push((pending_name.take(), done));
+                    }
+                    pending_started = None;
+                    ready.push((joiner.take(), t));
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -356,38 +457,60 @@ fn line_worker(app: AppHandle, rx: mpsc::Receiver<Msg>) {
         }
         // Aunque el juego siga repitiendo la misma linea, se emite en cuanto deja de cambiar.
         if dedupe.pending_age().map(|a| a >= SETTLE).unwrap_or(false) {
-            ready.extend(dedupe.flush());
+            if let Some(done) = dedupe.flush() {
+                ready.push((pending_name.take(), done));
+                pending_started = None;
+            }
         }
-        for text in ready {
-            emit_line(&app, &mut joiner, next_id, &text);
+        for (thread_who, text) in ready {
+            emit_line(&app, thread_who, next_id, &text);
             next_id += 1;
         }
     }
 }
 
-fn emit_line(app: &AppHandle, joiner: &mut NameJoiner, id: u64, text: &str) {
+fn emit_line(app: &AppHandle, thread_who: Option<String>, id: u64, text: &str) {
     let (game_id, mut prefs) = {
         let s = SESSION.lock().unwrap();
         let Some(s) = s.as_ref() else { return };
         (s.game_id.clone(), s.prefs.clone())
     };
-    let (who, body) = match joiner.take() {
-        Some(n) => (Some(n), text.to_string()),
-        None if prefs.filters.split_name => names::split_name(text),
+    let tok = tokenizer_for(app, &prefs.characters);
+    let (who, raw_body) = match thread_who {
+        Some(n) => {
+            if names::is_ignored(&prefs, &n) {
+                (None, text.to_string())
+            } else {
+                let canon = names::canonical_name(&prefs, &n).to_string();
+                (Some(canon), text.to_string())
+            }
+        }
+        None if prefs.filters.split_name => names::split_name_with(text, Some(&prefs), tok.as_deref()),
         None => (None, text.to_string()),
     };
+    let joined_body = if prefs.filters.join_lines {
+        filters::join_lines(&raw_body)
+    } else {
+        raw_body
+    };
+    let (body, ruby_spans) = filters::extract_ruby(&joined_body);
+    if body.trim().is_empty() {
+        return;
+    }
     if let Some(n) = &who {
         if names::ensure_character(&mut prefs, n) {
             let _ = update_prefs(app, &game_id, prefs.clone());
         }
     }
     let color = who.as_deref().and_then(|n| names::color_of(&prefs, n));
-    let line = match tokenizer() {
+    let dict_ref = dict();
+    let tok = tokenizer_for(app, &prefs.characters);
+    let line = match tok {
         Some(t) => {
-            let mut l = tokenize::build_line(t, id, now_ms(), who, color, &body);
-            if let Some(d) = dict() {
+            let (mut l, morphemes) = tokenize::build_line_with(&t, id, now_ms(), who, color, &body, &ruby_spans, dict_ref.as_deref());
+            if let Some(d) = dict_ref {
                 l.words = d.words(&l.toks);
-                l.grammar = d.grammar(&l.toks);
+                l.grammar = d.grammar_from_morphemes(&morphemes);
             }
             l
         }
@@ -524,7 +647,13 @@ pub fn init(app: &AppHandle) {
             let _ = std::fs::create_dir_all(&dir);
             let _ = std::process::Command::new("explorer").arg(&dir).spawn();
         }
-        Some("reloadDicts") => load_dicts(&app3, true),
+        Some("reloadDicts") => {
+            load_dicts(&app3, true);
+            let app_tok = app3.clone();
+            std::thread::spawn(move || {
+                ensure_base_tokenizer(&app_tok, true);
+            });
+        }
         Some("translate") => {
             if let Some(id) = v.get("lineId").and_then(|x| x.as_u64()) {
                 crate::ai::translate(&app3, id);
@@ -567,6 +696,15 @@ pub fn init(app: &AppHandle) {
                 toggle_known(&app3, b);
             }
         }
+        Some("switchMode") => {
+            if let Some(m) = v.get("mode").and_then(|m| m.as_str()) {
+                let app_sw = app3.clone();
+                let mode = m.to_string();
+                std::thread::spawn(move || {
+                    let _ = crate::reader::overlay::reader_overlay_switch_mode(app_sw, mode);
+                });
+            }
+        }
         _ => {}
     });
 }
@@ -588,14 +726,43 @@ pub fn novel_save_prefs(app: AppHandle, game_id: String, prefs: NovelPrefs) -> R
     update_prefs(&app, &game_id, prefs)
 }
 
-#[tauri::command]
-pub fn novel_open_reader(app: AppHandle) -> Result<(), String> {
-    crate::reader::server::start(&app)?;
-    load_dicts(&app, false);
+/// Guarda la geometria y apariencia del overlay (`OverlayRect`) para la novela activa en curso.
+pub fn save_active_overlay_rect(app: &AppHandle, rect: visor_core::jp::OverlayRect) -> Result<visor_core::jp::OverlayRect, String> {
+    let norm = rect.normalized();
+    let Some((game_id, mut prefs)) = SESSION.lock().unwrap().as_ref().map(|s| (s.game_id.clone(), s.prefs.clone())) else {
+        return Ok(norm);
+    };
+    prefs.overlay = norm.clone();
+    update_prefs(app, &game_id, prefs)?;
+    Ok(norm)
+}
+
+/// Abre el lector en el navegador externo (modo doble pantalla).
+pub fn open_reader_browser(app: &AppHandle) -> Result<(), String> {
+    crate::reader::server::start(app)?;
+    load_dicts(app, false);
     let pid = crate::texthook::status().proc.map(|p| p.pid);
     let r = crate::reader::monitor::reading_monitor(pid);
-    open_browser(&app, (r.x, r.y, r.w, r.h));
+    open_browser(app, (r.x, r.y, r.w, r.h));
     Ok(())
+}
+
+#[tauri::command]
+pub fn novel_open_reader(app: AppHandle) -> Result<(), String> {
+    if crate::reader::overlay::should_use_overlay(&app.state::<AppState>()) {
+        crate::reader::server::start(&app)?;
+        load_dicts(&app, false);
+        let pids = app
+            .state::<AppState>()
+            .active
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|a| a.pids.lock().unwrap().clone())
+            .unwrap_or_default();
+        return crate::reader::overlay::show(&app, pids);
+    }
+    open_reader_browser(&app)
 }
 
 #[tauri::command]

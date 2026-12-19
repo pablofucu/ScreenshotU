@@ -179,7 +179,7 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
     }
     // Una combinacion que contiene a otra las dispararia a la vez; lo mismo con el raton.
     // Guardamos y actualizamos bajo el mismo lock para evitar carreras con `set_device_name` u otro `save_config`.
-    let (keep_in_tray, start_with_windows) = {
+    let (keep_in_tray, start_with_windows, theme) = {
         let mut c = state.config.lock().unwrap_or_else(|e| e.into_inner());
         let menu = combo_mask(&config.overlay_combo);
         if combos_overlap(menu, combo_mask(&config.capture_combo)) || combos_overlap(menu, combo_mask(&config.audio_combo)) {
@@ -212,9 +212,11 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
         pad::set_bridge_enabled(config.nexus_pad_bridge);
         let keep_in_tray = config.keep_in_tray || config.start_with_windows;
         let start_with_windows = config.start_with_windows;
+        let theme = config.theme.clone();
         *c = config;
-        (keep_in_tray, start_with_windows)
+        (keep_in_tray, start_with_windows, theme)
     };
+    reader::overlay::set_theme(&app, &theme);
     remote::apply(&app);
     tray::sync(&app, keep_in_tray);
     autostart::sync(start_with_windows);
@@ -474,10 +476,93 @@ fn open_folder(state: State<'_, AppState>, path: String) -> Result<(), String> {
     launcher::open_folder(&p)
 }
 
+#[cfg(windows)]
+fn steam_root_path() -> Option<PathBuf> {
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+    let mut buf = [0u16; 1024];
+    let mut len = (buf.len() * 2) as u32;
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Valve\\Steam"),
+            w!("SteamPath"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr() as *mut _),
+            Some(&mut len),
+        )
+    };
+    if r.is_err() {
+        return None;
+    }
+    let n = (len as usize / 2).saturating_sub(1);
+    let p = PathBuf::from(String::from_utf16_lossy(&buf[..n.min(buf.len())]));
+    p.is_dir().then_some(p)
+}
+
+#[cfg(not(windows))]
+fn steam_root_path() -> Option<PathBuf> {
+    None
+}
+
+fn steam_manifest_meta(app_id: &str, steam_root: &Path) -> Option<(String, String)> {
+    let fname = format!("appmanifest_{app_id}.acf");
+    for lib in visor_core::achievements::detect::steam_library_dirs(steam_root) {
+        let steamapps = lib.join("steamapps");
+        let manifest = steamapps.join(&fname);
+        if let Ok(txt) = std::fs::read_to_string(&manifest) {
+            if let Some((_, name, installdir)) = visor_core::achievements::detect::parse_appmanifest_meta(&txt) {
+                let dir = steamapps.join("common").join(&installdir);
+                let dir_str = dir.is_dir().then(|| dir.to_string_lossy().into_owned()).unwrap_or_default();
+                return Some((name, dir_str));
+            }
+        }
+    }
+    None
+}
+
+fn resolve_steam_entry(raw: &str) -> Result<(String, Option<String>, Option<String>), String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Indica el AppID, la URI steam://rungameid/ o el ejecutable del juego de Steam".into());
+    }
+    let steam_root = steam_root_path();
+    let p = Path::new(trimmed);
+    let app_id = if let Some(id) = games::parse_steam_app_id(trimmed) {
+        id
+    } else if p.is_file() {
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        if ext == "url" {
+            let content = std::fs::read_to_string(p).map_err(|e| format!("No se pudo leer el acceso directo .url: {e}"))?;
+            games::parse_steam_app_id(&content).ok_or("El archivo .url no es un acceso directo de Steam")?
+        } else {
+            let dir = p.parent().unwrap_or(p);
+            visor_core::achievements::detect::find_app_id_with_steam(dir, Some(p), steam_root.as_deref())
+                .ok_or("No se encontró el AppID de Steam para ese ejecutable")?
+        }
+    } else {
+        return Err("No se reconoció un AppID de Steam válido ni un archivo existente".into());
+    };
+    let manifest = steam_root.as_deref().and_then(|r| steam_manifest_meta(&app_id, r));
+    let name = manifest.as_ref().map(|(n, _)| n.clone()).filter(|n| !n.is_empty());
+    let install_dir = manifest
+        .map(|(_, d)| d)
+        .filter(|d| !d.is_empty())
+        .or_else(|| {
+            if p.is_file() && !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("url")) {
+                p.parent().map(|d| d.to_string_lossy().into_owned())
+            } else {
+                None
+            }
+        });
+    Ok((app_id, name, install_dir))
+}
+
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NewGame {
-    /// "exe" | "emulator" | "captures"
+    /// "exe" | "emulator" | "captures" | "steam"
     kind: String,
     #[serde(default)]
     name: String,
@@ -504,23 +589,23 @@ struct AddReport {
     notes: Vec<String>,
 }
 
-/// Anade una entrada a la tabla de juegos (juego .exe, emulador + ROM o solo capturas) y copia los grafismos elegidos a la carpeta del juego. Nunca mueve ni modifica los originales.
+/// Anade una entrada a la tabla de juegos (juego .exe, emulador + ROM, juego de Steam o solo capturas) y copia los grafismos elegidos a la carpeta del juego. Nunca mueve ni modifica los originales.
 #[tauri::command]
 fn add_game(state: State<'_, AppState>, game: NewGame) -> Result<AddReport, String> {
     let cfg = state.config.lock().unwrap().clone();
-    let name = game.name.trim().to_string();
+    let mut name = game.name.trim().to_string();
     let mut notes = Vec::new();
     let mut entry = ManualGame { name: name.clone(), kind: game.kind.clone(), platform: game.platform.clone(), ..Default::default() };
     match game.kind.as_str() {
-        "exe" | "emulator" | "captures" => {}
+        "exe" | "emulator" | "captures" | "steam" => {}
         _ => return Err("Tipo de juego desconocido".into()),
-    }
-    if name.is_empty() {
-        return Err("Falta el nombre".into());
     }
     let plat = cfg.platforms.iter().find(|p| p.id == game.platform).ok_or("Plataforma desconocida")?.clone();
     match game.kind.as_str() {
         "exe" | "emulator" => {
+            if name.is_empty() {
+                return Err("Falta el nombre".into());
+            }
             if !Path::new(&game.exe).is_file() {
                 return Err("El ejecutable no existe".into());
             }
@@ -532,7 +617,27 @@ fn add_game(state: State<'_, AppState>, game: NewGame) -> Result<AddReport, Stri
             entry.args = game.args.clone();
             entry.rom = game.rom.clone();
         }
-        _ => entry.id = games::new_manual_id(),
+        "steam" => {
+            let (app_id, manifest_name, install_dir) = resolve_steam_entry(&game.exe)?;
+            if name.is_empty() {
+                if let Some(mn) = manifest_name {
+                    name = mn;
+                } else {
+                    return Err("Falta el nombre".into());
+                }
+            }
+            entry.id = games::new_manual_id();
+            entry.name = name.clone();
+            entry.exe = app_id;
+            entry.args = game.args.clone();
+            entry.workdir = install_dir.unwrap_or_else(|| game.rom.trim().to_string());
+        }
+        _ => {
+            if name.is_empty() {
+                return Err("Falta el nombre".into());
+            }
+            entry.id = games::new_manual_id();
+        }
     }
     let arts = [(ArtKind::Hero, &game.hero, "hero"), (ArtKind::Logo, &game.logo, "logo"), (ArtKind::Cover, &game.cover, "portada")];
     let want_dir = game.kind == "captures" || arts.iter().any(|(_, p, _)| !p.is_empty());
@@ -881,16 +986,22 @@ fn set_game_paths(state: State<'_, AppState>, id: String, exe: Option<String>, w
     }
     let list = state.db.with(dbd::manual_load).map_err(|e| e.to_string())?;
     let g = list.iter().find(|g| g.id == id).ok_or("Solo se pueden cambiar los juegos .exe anadidos a mano")?;
-    if g.kind != "exe" {
-        return Err("Solo se pueden cambiar los juegos .exe".into());
+    if g.kind != "exe" && g.kind != "steam" {
+        return Err("Solo se pueden cambiar los juegos .exe o de Steam".into());
     }
-    state.db.with(|c| dbd::manual_set_paths(c, &id, exe.as_deref(), workdir.as_deref())).map_err(|e| e.to_string())?;
     let mut updated = g.clone();
     if let Some(e) = exe {
+        updated.kind = "exe".into();
         updated.exe = e;
+        updated.rom.clear();
+        state
+            .db
+            .with(|c| dbd::manual_set_launch(c, &id, &updated.kind, &updated.exe, &updated.workdir, &updated.rom))
+            .map_err(|e| e.to_string())?;
     }
     if let Some(w) = workdir {
-        updated.workdir = w;
+        updated.workdir = w.clone();
+        state.db.with(|c| dbd::manual_set_paths(c, &id, None, Some(&w))).map_err(|e| e.to_string())?;
     }
     let fresh = games::manual_to_game(&updated).ok_or("Juego no válido")?;
     if let Some(cached) = state.games.lock().unwrap().iter_mut().find(|x| x.id == id) {
@@ -898,6 +1009,81 @@ fn set_game_paths(state: State<'_, AppState>, id: String, exe: Option<String>, w
         cached.install_dir = fresh.install_dir;
     }
     Ok(())
+}
+
+/// Configura el lanzamiento de un juego YA presente en la biblioteca seleccionando su `.exe`:
+/// - `via_steam = false`: lanza directamente ese `.exe` (también sirve para juegos «solo capturas» o carpetas sin lanzador).
+/// - `via_steam = true`: detecta automáticamente el AppID de Steam desde el `.exe` elegido (sin escribir IDs) y lanza con `steam://rungameid/`.
+#[tauri::command]
+fn set_game_launch(
+    state: State<'_, AppState>,
+    id: Option<String>,
+    name: String,
+    platform: String,
+    folder: String,
+    exe: String,
+    via_steam: bool,
+) -> Result<String, String> {
+    let exe_trimmed = exe.trim().to_string();
+    if !Path::new(&exe_trimmed).is_file() {
+        return Err("El ejecutable elegido no existe".into());
+    }
+    let (new_kind, new_exe, new_workdir, new_rom, msg) = if via_steam {
+        let (app_id, _, install_dir) = resolve_steam_entry(&exe_trimmed)?;
+        let dir = install_dir
+            .or_else(|| Path::new(&exe_trimmed).parent().map(|p| p.to_string_lossy().into_owned()))
+            .unwrap_or_default();
+        let label = format!("Lanzamiento por Steam activado (AppID {app_id})");
+        ("steam".to_string(), app_id, dir, exe_trimmed.clone(), label)
+    } else {
+        ("exe".to_string(), exe_trimmed.clone(), String::new(), String::new(), "Ejecutable actualizado".to_string())
+    };
+
+    let list = state.db.with(dbd::manual_load).map_err(|e| e.to_string())?;
+    let existing = id.as_deref().and_then(|gid| list.iter().find(|g| g.id == gid).cloned());
+    let updated = if let Some(mut g) = existing {
+        if g.kind == "emulator" {
+            return Err("No se puede sustituir un juego de emulador".into());
+        }
+        let wd = if new_kind == "steam" { new_workdir } else { g.workdir.clone() };
+        state
+            .db
+            .with(|c| dbd::manual_set_launch(c, &g.id, &new_kind, &new_exe, &wd, &new_rom))
+            .map_err(|e| e.to_string())?;
+        g.kind = new_kind;
+        g.exe = new_exe;
+        g.workdir = wd;
+        g.rom = new_rom;
+        g
+    } else {
+        let clean_name = name.trim().to_string();
+        if clean_name.is_empty() {
+            return Err("Falta el nombre del juego".into());
+        }
+        let entry = ManualGame {
+            id: games::new_manual_id(),
+            name: clean_name,
+            kind: new_kind,
+            exe: new_exe,
+            args: String::new(),
+            rom: new_rom,
+            platform,
+            folder: (!folder.trim().is_empty()).then(|| folder.trim().to_string()),
+            workdir: new_workdir,
+        };
+        state.db.with(|c| dbd::manual_add(c, &entry)).map_err(|e| e.to_string())?;
+        entry
+    };
+
+    let fresh = games::manual_to_game(&updated).ok_or("Juego no válido")?;
+    let mut cached_list = state.games.lock().unwrap();
+    if let Some(cached) = cached_list.iter_mut().find(|x| x.id == fresh.id) {
+        cached.launch = fresh.launch;
+        cached.install_dir = fresh.install_dir;
+    } else {
+        cached_list.push(fresh);
+    }
+    Ok(msg)
 }
 
 /// Pasa un juego anadido a mano a otra categoria: mueve su carpeta de capturas (si existe) y cambia su
@@ -1446,6 +1632,7 @@ pub fn run() {
                 tray::ensure(app.handle());
             }
             novel::init(app.handle());
+            saves::spawn_auto_manifest_refresh(app.handle());
             nexus::recover_on_startup(app.handle());
             pad::spawn(app.handle().clone());
             mouse::spawn(app.handle().clone());
@@ -1466,11 +1653,21 @@ pub fn run() {
                         display::save_window_monitor(&st.config_dir, &m.device);
                     }
                 }
+                // Minimizar o restaurar desde la barra de tareas, Win+D o botones del sistema:
+                // sincroniza el LED de Mute y el modo raton del mando al instante.
+                tauri::WindowEvent::Resized(_) => {
+                    let open = !tray::is_hidden() && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
+                    nexus::sync_visor_window_state(w.app_handle(), open);
+                }
                 // Cerrar "main" (Alt+F4, barra de tareas...) no sale de la app por si sola: hay otras
                 // ventanas (overlay, menu rapido...) que la mantendrian viva sin icono visible. Se decide
                 // aqui si se va a la bandeja o se sale del todo.
                 // Volver al visor durante la partida despierta su interfaz al momento.
-                tauri::WindowEvent::Focused(true) => quiet::main_focused(w.app_handle()),
+                tauri::WindowEvent::Focused(true) => {
+                    quiet::main_focused(w.app_handle());
+                    let open = !tray::is_hidden() && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
+                    nexus::sync_visor_window_state(w.app_handle(), open);
+                }
                 tauri::WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     tray::close_main(w.app_handle());
@@ -1538,6 +1735,10 @@ pub fn run() {
             saves::saves_set_enabled,
             saves::saves_add,
             saves::saves_remove,
+            saves::saves_accept_suggestion,
+            saves::saves_dismiss_suggestion,
+            saves::saves_scan_last_session,
+            saves::saves_scan_library,
             saves::saves_backup,
             saves::saves_restore,
             saves::saves_restore_file,
@@ -1593,6 +1794,7 @@ pub fn run() {
             client::client_push_save,
             client::client_local_saves_info,
             client::client_local_saves_add,
+            client::client_local_saves_remove,
             client::client_thumb_local,
             client::client_thumb_mirror,
             magpie_status,
@@ -1629,6 +1831,7 @@ pub fn run() {
             remove_game,
             move_game_platform,
             set_game_paths,
+            set_game_launch,
             capture_now,
             sgdb::sgdb_auto,
             sgdb::sgdb_search,
@@ -1694,6 +1897,13 @@ pub fn run() {
             novel::novel_open_reader,
             novel::novel_reader_url,
             novel::novel_yomitan_css,
+            reader::overlay::reader_overlay_get_state,
+            reader::overlay::reader_overlay_set_interactive,
+            reader::overlay::reader_overlay_save_rect,
+            reader::overlay::reader_overlay_open,
+            reader::overlay::reader_overlay_close,
+            reader::overlay::reader_overlay_switch_mode,
+            reader::overlay::reader_overlay_open_hook,
             novel::readstats::readstats_get,
             novel::readstats::readstats_live,
             achievements::get_game_achievements,
@@ -1790,6 +2000,7 @@ pub fn run() {
         .expect("error al ejecutar la aplicacion")
         .run(|app, ev| {
             if let tauri::RunEvent::Exit = ev {
+                reader::overlay::destroy(app);
                 magpie::shutdown();
                 nexus::shutdown();
                 quickmenu::resume_on_exit(app);

@@ -204,6 +204,17 @@ impl Provider for AppProvider {
         crate::saves::host_receive_zip(&self.app, &caller.name, id, bytes, restore, force).map_err(|e| anyhow::anyhow!(e))
     }
 
+    fn save_upload_file(&self, caller: &Caller, id: &str, file: &std::path::Path, restore: bool, force: bool) -> anyhow::Result<serde_json::Value> {
+        if caller.device_id.is_empty() || caller.kind != "pc" {
+            anyhow::bail!("Solo un PC emparejado puede subir partidas");
+        }
+        crate::saves::host_receive_zip_file(&self.app, &caller.name, id, file, restore, force).map_err(|e| anyhow::anyhow!(e))
+    }
+
+    fn saves_manifest_dir(&self) -> Option<PathBuf> {
+        Some(self.app.state::<AppState>().cache_dir.clone())
+    }
+
     fn shot_upload(&self, caller: &Caller, id: &str, name: &str, sha256: &str, bytes: &[u8]) -> anyhow::Result<serde_json::Value> {
         crate::installs::shot_upload(&self.app, caller, id, name, sha256, bytes).map_err(|e| anyhow::anyhow!(e))
     }

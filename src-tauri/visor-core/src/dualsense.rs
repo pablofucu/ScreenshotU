@@ -17,14 +17,25 @@ pub enum CategoryPadKind {
     PcGames,
     /// Switch / Emuladores: Mando + Giroscopio DSU/Cemuhook + Audio Haptics moderado.
     SwitchEmulators,
-    /// Novelas visuales y Novelas japonesas: Modo Ratón / Lectura, sin Audio Haptics ni gatillos.
+    /// Novelas visuales (no japonesas): Modo Ratón / Lectura (`Visor-Lectura`), sin Audio Haptics ni gatillos.
     VisualNovels,
+    /// Novelas japonesas (`jvn`): Modo Ratón / Lectura JP (`Visor-Lectura-JP`) con atajos de estudio en cruceta/R1/L3/R3.
+    JapaneseNovels,
 }
 
 impl CategoryPadKind {
     /// Clasifica una categoría existente sin tocar su nombre ni estructura.
     pub fn from_platform(id: &str, name: &str, kind: &str) -> Self {
         let joined = format!("{} {} {}", id, name, kind).to_ascii_lowercase();
+        if id.eq_ignore_ascii_case("jvn")
+            || id.eq_ignore_ascii_case("jp")
+            || kind.eq_ignore_ascii_case("jvn")
+            || kind.eq_ignore_ascii_case("jp")
+            || joined.contains("japones")
+            || joined.contains("japonés")
+        {
+            return CategoryPadKind::JapaneseNovels;
+        }
         if joined.contains("novela")
             || joined.contains("visual")
             || joined.contains("lectura")
@@ -310,16 +321,24 @@ fn resolve_base_pad_plan(
                     reading_mouse_mode: false,
                     reason: "Fijado manualmente en PlayStation / DSX".into(),
                 },
-                PadMode::Reading => EffectivePadPlan {
-                    mode: PadMode::Reading,
-                    profile_name: "Visor-Lectura".into(),
-                    audio_haptics_enabled: false,
-                    audio_haptics_mix_pct: 0,
-                    triggers_enabled: false,
-                    gyro_dsu_enabled: false,
-                    reading_mouse_mode: true,
-                    reason: "Fijado manualmente en Modo Ratón / Lectura".into(),
-                },
+                PadMode::Reading => {
+                    let is_jp = category_kind == CategoryPadKind::JapaneseNovels;
+                    EffectivePadPlan {
+                        mode: PadMode::Reading,
+                        profile_name: if is_jp { "Visor-Lectura-JP" } else { "Visor-Lectura" }.into(),
+                        audio_haptics_enabled: false,
+                        audio_haptics_mix_pct: 0,
+                        triggers_enabled: false,
+                        gyro_dsu_enabled: false,
+                        reading_mouse_mode: true,
+                        reason: if is_jp {
+                            "Fijado manualmente en Modo Ratón / Lectura JP"
+                        } else {
+                            "Fijado manualmente en Modo Ratón / Lectura"
+                        }
+                        .into(),
+                    }
+                }
                 PadMode::Immersive | PadMode::Auto => EffectivePadPlan {
                     mode: PadMode::Immersive,
                     profile_name: "Default".into(),
@@ -336,6 +355,16 @@ fn resolve_base_pad_plan(
 
     // Por categoría (sin tocar ni mezclar categorías).
     match category_kind {
+        CategoryPadKind::JapaneseNovels => EffectivePadPlan {
+            mode: PadMode::Reading,
+            profile_name: "Visor-Lectura-JP".into(),
+            audio_haptics_enabled: false,
+            audio_haptics_mix_pct: 0,
+            triggers_enabled: false,
+            gyro_dsu_enabled: false,
+            reading_mouse_mode: true,
+            reason: "Novelas japonesas: Modo Ratón/Lectura JP (Visor-Lectura-JP con atajos de estudio)".into(),
+        },
         CategoryPadKind::VisualNovels => EffectivePadPlan {
             mode: PadMode::Reading,
             profile_name: "Visor-Lectura".into(),
@@ -444,7 +473,11 @@ mod tests {
         );
         assert_eq!(
             CategoryPadKind::from_platform("jp", "Novelas japonesas", "jp"),
-            CategoryPadKind::VisualNovels
+            CategoryPadKind::JapaneseNovels
+        );
+        assert_eq!(
+            CategoryPadKind::from_platform("jvn", "Novelas japonesas", "jvn"),
+            CategoryPadKind::JapaneseNovels
         );
     }
 
@@ -512,5 +545,19 @@ mod tests {
         assert_eq!(pc_reading.profile_name, "Visor-Lectura");
         assert!(!pc_reading.audio_haptics_enabled);
         assert!(!pc_reading.triggers_enabled);
+    }
+
+    #[test]
+    fn japanese_novels_select_visor_lectura_jp_without_touching_visual_novels() {
+        let jp = resolve_effective_pad_plan(CategoryPadKind::JapaneseNovels, None, None, "immersive");
+        assert_eq!(jp.mode, PadMode::Reading);
+        assert!(jp.reading_mouse_mode);
+        assert_eq!(jp.profile_name, "Visor-Lectura-JP");
+        assert!(!jp.audio_haptics_enabled);
+        assert!(!jp.triggers_enabled);
+
+        let vn = resolve_effective_pad_plan(CategoryPadKind::VisualNovels, None, None, "immersive");
+        assert_eq!(vn.mode, PadMode::Reading);
+        assert_eq!(vn.profile_name, "Visor-Lectura");
     }
 }

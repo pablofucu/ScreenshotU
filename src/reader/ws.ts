@@ -7,7 +7,7 @@ export interface Link {
   close(): void;
 }
 
-export function connect(onMsg: (m: ReaderMsg) => void, onState: (online: boolean) => void): Link {
+export function connect(onMsg: (m: ReaderMsg) => void, onState: (online: boolean) => void, explicitUrl?: string): Link {
   let ws: WebSocket | null = null;
   let timer: number | undefined;
   let wait = 800;
@@ -16,8 +16,9 @@ export function connect(onMsg: (m: ReaderMsg) => void, onState: (online: boolean
   const open = () => {
     if (closed) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const target = explicitUrl || `${proto}://${location.host}/ws`;
     try {
-      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws = new WebSocket(target);
     } catch {
       retry();
       return;

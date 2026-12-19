@@ -10,9 +10,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use visor_core::achievements::{
     self as core, calculate_summary, classify_game, decode_text_bytes, ensure_cached_icons,
     fetch_steam_app_name, fetch_steam_game_achievements, find_app_id_with_steam,
-    find_gse_injection_target, find_runtime_sources, find_schema_file, find_steam_schema_bin,
-    find_tenoke_ini, normalize_variant, parse_ini_runtime, parse_runtime_json, parse_schema_json,
-    parse_steam_schema_bin, parse_steam_user_stats_bin, parse_tenoke_schema, scan_local_steam_index,
+    find_gse_injection_targets, find_runtime_sources, find_schema_file, find_steam_schema_bin,
+    find_tenoke_ini, has_steam_integration, normalize_variant, parse_ini_runtime,
+    parse_runtime_json, parse_schema_json, parse_steam_schema_bin, parse_steam_user_stats_bin,
+    parse_tenoke_schema, scan_local_steam_index, search_steam_app_id, steam_title_match_key,
     write_gse_schema_if_missing, Achievement, AchievementSummary, GameDetection, RuntimeKind,
     SteamBitDef,
 };
@@ -131,6 +132,18 @@ fn resolve_game_info(
         return (Some(id), game_dir);
     }
 
+    // Si el enlace ya fue reparado manualmente o por store_repair, prevalece sobre un steam_appid.txt corrupto en disco.
+    let cached_link = state
+        .db
+        .with(|c| core::game_steam_app_get_with_source(c, game_id))
+        .ok()
+        .flatten();
+    if let Some((ref cached_id, ref src)) = cached_link {
+        if src == "store_repair" || src == "manual" {
+            return (Some(cached_id.clone()), game_dir);
+        }
+    }
+
     let env = crate::saves::sys_env();
     if let Some(ref dir) = game_dir {
         if let Some(id) = find_app_id_with_steam(dir, exe_path.as_deref(), env.steam.as_deref()) {
@@ -141,7 +154,7 @@ fn resolve_game_info(
         }
     }
 
-    if let Ok(Some(cached_id)) = state.db.with(|c| core::game_steam_app_get(c, game_id)) {
+    if let Some((cached_id, _)) = cached_link {
         return (Some(cached_id), game_dir);
     }
 
@@ -247,7 +260,9 @@ fn sync_one_game(
                 let base = schema_path.parent();
                 if let Ok(schema_list) = parse_schema_json(app_id, &content, base) {
                     if !schema_list.is_empty() {
-                        has_local_json_schema = true;
+                        if !has_only_raw_names(&schema_list) {
+                            has_local_json_schema = true;
+                        }
                         if allow_network {
                             fetch_missing_icons(app_id, base, &schema_list);
                         }
@@ -321,25 +336,29 @@ fn sync_one_game(
         }
     }
 
-    // 5. Inyeccion automatica de `achievements.json` en juegos GSE que vienen sin esquema (caso Pukey Goddess)
+    // 5. Inyeccion automatica de `achievements.json` en todas las carpetas Goldberg/GSE elegibles
+    //    (incluye Goldberg clasico 1,1-2,0 MB, gbe_fork >= 3,5 MB y achievements.json vacios de 0 bytes).
     if let Some(dir) = game_dir {
-        if let Some(settings_dir) = find_gse_injection_target(dir) {
+        let targets = find_gse_injection_targets(dir);
+        if !targets.is_empty() {
             let schema_for_gse = state
                 .db
                 .with(|c| core::achievements_load(c, app_id))
                 .unwrap_or_default();
             if !schema_for_gse.is_empty() {
-                match write_gse_schema_if_missing(&settings_dir, app_id, &schema_for_gse) {
-                    Ok(true) => eprintln!(
-                        "[logros] inyectado achievements.json ({} logros) en {}",
-                        schema_for_gse.len(),
-                        settings_dir.display()
-                    ),
-                    Ok(false) => {}
-                    Err(e) => eprintln!(
-                        "[logros] no se pudo inyectar achievements.json en {}: {e}",
-                        settings_dir.display()
-                    ),
+                for settings_dir in targets {
+                    match write_gse_schema_if_missing(&settings_dir, app_id, &schema_for_gse) {
+                        Ok(true) => eprintln!(
+                            "[logros] inyectado achievements.json ({} logros) en {}",
+                            schema_for_gse.len(),
+                            settings_dir.display()
+                        ),
+                        Ok(false) => {}
+                        Err(e) => eprintln!(
+                            "[logros] no se pudo inyectar achievements.json en {}: {e}",
+                            settings_dir.display()
+                        ),
+                    }
                 }
             }
         }
@@ -695,12 +714,16 @@ pub fn spawn_library_sync(app: &AppHandle) {
         let idx = scan_local_steam_index(&env);
         let mut cached_names = state.db.with(core::steam_app_name_all).unwrap_or_default();
 
-        // Construir mapa nombre normalizado -> AppID desde fuentes locales (manifests y UserGameStatsSchema_*.bin)
+        // Construir mapa nombre normalizado -> AppID desde fuentes locales (manifests, cache y Steam Store)
         let mut name_to_app: HashMap<String, String> = HashMap::new();
         let mut add_name = |name: &str, app_id: &str| {
-            let k = norm_key(name);
-            if !k.is_empty() {
-                name_to_app.entry(k).or_insert_with(|| app_id.to_string());
+            let k1 = norm_key(name);
+            if !k1.is_empty() {
+                name_to_app.entry(k1).or_insert_with(|| app_id.to_string());
+            }
+            let k2 = steam_title_match_key(name);
+            if k2.len() >= 3 {
+                name_to_app.entry(k2).or_insert_with(|| app_id.to_string());
             }
         };
 
@@ -719,6 +742,33 @@ pub fn spawn_library_sync(app: &AppHandle) {
             }
         }
 
+        // Para carpetas de emuladores (CODEX/RUNE/GSE/SkidRow) sin nombre en cache, preferir Steam Store
+        // (evita codenames internos de Valve como "Popcorn", "Tres", "S&amp;G", "Jaws" en UserGameStatsSchema_*.bin).
+        for aid in &idx.emu_save_apps {
+            if cached_names.contains_key(aid) {
+                continue;
+            }
+            if crate::quiet::in_game() {
+                return;
+            }
+            let mut resolved_name = String::new();
+            if let Ok(Some(store_name)) = fetch_steam_app_name(aid) {
+                resolved_name = store_name;
+                std::thread::sleep(Duration::from_millis(120));
+            } else if let Some(schema_path) = find_steam_schema_bin(aid, &env) {
+                if let Ok(bytes) = std::fs::read(&schema_path) {
+                    if let Ok((Some(gname), _)) = parse_steam_schema_bin(aid, &bytes) {
+                        resolved_name = gname;
+                    }
+                }
+            }
+            if !resolved_name.is_empty() {
+                add_name(&resolved_name, aid);
+            }
+            let _ = state.db.with(|c| core::steam_app_name_set(c, aid, &resolved_name, now_secs()));
+            cached_names.insert(aid.clone(), resolved_name);
+        }
+
         for aid in &idx.steam_stat_apps {
             if cached_names.contains_key(aid) {
                 continue;
@@ -734,44 +784,43 @@ pub fn spawn_library_sync(app: &AppHandle) {
             }
         }
 
-        // Para carpetas de emuladores (CODEX/RUNE/GSE/SkidRow) sin nombre local, consultar Steam Store una vez.
-        for aid in &idx.emu_save_apps {
-            if cached_names.contains_key(aid) {
-                continue;
-            }
-            if crate::quiet::in_game() {
-                return;
-            }
-            if let Some(schema_path) = find_steam_schema_bin(aid, &env) {
-                if let Ok(bytes) = std::fs::read(&schema_path) {
-                    if let Ok((Some(gname), _)) = parse_steam_schema_bin(aid, &bytes) {
-                        add_name(&gname, aid);
-                        let _ = state.db.with(|c| core::steam_app_name_set(c, aid, &gname, now_secs()));
-                        cached_names.insert(aid.clone(), gname);
-                        continue;
-                    }
-                }
-            }
-            if let Ok(name_opt) = fetch_steam_app_name(aid) {
-                let stored = name_opt.unwrap_or_default();
-                if !stored.is_empty() {
-                    add_name(&stored, aid);
-                }
-                let _ = state.db.with(|c| core::steam_app_name_set(c, aid, &stored, now_secs()));
-                cached_names.insert(aid.clone(), stored);
-                std::thread::sleep(Duration::from_millis(120));
-            }
-        }
-
         // Recoger SOLO titulos que estan en la biblioteca actual
         let games_map: HashMap<String, (Option<PathBuf>, Option<PathBuf>)> = {
             let games = state.games.lock().unwrap_or_else(|e| e.into_inner());
             games.iter().map(|g| (g.id.clone(), game_dir_of(g))).collect()
         };
         let lib_titles = state.lib_titles.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let existing_links = state.db.with(core::game_steam_app_all).unwrap_or_default();
+        let existing_links = state.db.with(core::game_steam_app_all_with_source).unwrap_or_default();
 
-        let mut targets: Vec<(String, String, Option<PathBuf>)> = Vec::new();
+        let match_by_title = |name: &str, folder: &str| -> Option<String> {
+            let candidates = [name, folder];
+            for cand in candidates {
+                for key in [norm_key(cand), steam_title_match_key(cand)] {
+                    if key.len() >= 3 {
+                        if let Some(aid) = name_to_app.get(&key) {
+                            return Some(aid.clone());
+                        }
+                    }
+                }
+                for sep in ['/', '&'] {
+                    if cand.contains(sep) {
+                        for part in cand.split(sep) {
+                            for pk in [norm_key(part), steam_title_match_key(part)] {
+                                if pk.len() >= 3 {
+                                    if let Some(aid) = name_to_app.get(&pk) {
+                                        return Some(aid.clone());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            None
+        };
+
+        // (game_key, app_id, title_name, game_dir, link_source)
+        let mut targets: Vec<(String, String, String, Option<PathBuf>, String)> = Vec::new();
         let mut seen_keys = HashSet::new();
 
         for t in &lib_titles {
@@ -788,43 +837,46 @@ pub fn spawn_library_sync(app: &AppHandle) {
                 .cloned()
                 .unwrap_or((None, None));
 
-            let mut resolved_app = t
-                .key
-                .strip_prefix("steam:")
-                .map(str::to_string)
-                .or_else(|| {
-                    game_dir
-                        .as_deref()
-                        .and_then(|d| find_app_id_with_steam(d, exe_path.as_deref(), env.steam.as_deref()))
-                })
-                .or_else(|| existing_links.get(&t.key).cloned());
+            let existing = existing_links.get(&t.key);
+            let mut resolved: Option<(String, String)> = if let Some(aid) = t.key.strip_prefix("steam:") {
+                Some((aid.to_string(), "steam".to_string()))
+            } else if let Some((aid, src)) = existing.filter(|(_, s)| s == "store_repair" || s == "manual") {
+                Some((aid.clone(), src.clone()))
+            } else if let Some(aid) = game_dir
+                .as_deref()
+                .and_then(|d| find_app_id_with_steam(d, exe_path.as_deref(), env.steam.as_deref()))
+            {
+                Some((aid, "disk".to_string()))
+            } else if let Some((aid, src)) = existing {
+                Some((aid.clone(), src.clone()))
+            } else {
+                None
+            };
 
-            if resolved_app.is_none() {
-                let candidates = [t.name.as_str(), t.folder.as_str()];
-                'outer: for cand in candidates {
-                    if let Some(aid) = name_to_app.get(&norm_key(cand)) {
-                        resolved_app = Some(aid.clone());
-                        break;
-                    }
-                    if cand.contains('/') {
-                        for part in cand.split('/') {
-                            let pk = norm_key(part);
-                            if pk.len() >= 3 {
-                                if let Some(aid) = name_to_app.get(&pk) {
-                                    resolved_app = Some(aid.clone());
-                                    break 'outer;
-                                }
-                            }
-                        }
-                    }
+            if resolved.is_none() {
+                if let Some(aid) = match_by_title(&t.name, &t.folder) {
+                    resolved = Some((aid, "auto".to_string()));
                 }
             }
 
-            if let Some(aid) = resolved_app {
-                if existing_links.get(&t.key) != Some(&aid) {
-                    let _ = state.db.with(|c| core::game_steam_app_set(c, &t.key, &aid, "auto", now_secs()));
+            // Si el juego tiene DLL de Steam/emulador en disco pero ningun steam_appid.txt/.ini,
+            // resolver su AppID oficial en Steam Store una sola vez.
+            if resolved.is_none()
+                && game_dir.as_deref().is_some_and(has_steam_integration)
+                && !crate::quiet::in_game()
+            {
+                if let Ok(Some((aid, official_name))) = search_steam_app_id(&t.name) {
+                    let _ = state.db.with(|c| core::steam_app_name_set(c, &aid, &official_name, now_secs()));
+                    resolved = Some((aid, "store_search".to_string()));
                 }
-                targets.push((t.key.clone(), aid, game_dir));
+                std::thread::sleep(Duration::from_millis(120));
+            }
+
+            if let Some((aid, src)) = resolved {
+                if existing.map(|(a, _)| a.as_str()) != Some(aid.as_str()) {
+                    let _ = state.db.with(|c| core::game_steam_app_set(c, &t.key, &aid, &src, now_secs()));
+                }
+                targets.push((t.key.clone(), aid, t.name.clone(), game_dir, src));
             }
         }
 
@@ -833,30 +885,79 @@ pub fn spawn_library_sync(app: &AppHandle) {
             if !seen_keys.insert(gid.clone()) {
                 continue;
             }
-            let aid_opt = gid
-                .strip_prefix("steam:")
-                .map(str::to_string)
-                .or_else(|| {
-                    game_dir
-                        .as_deref()
-                        .and_then(|d| find_app_id_with_steam(d, exe_path.as_deref(), env.steam.as_deref()))
-                })
-                .or_else(|| existing_links.get(gid).cloned());
-            if let Some(aid) = aid_opt {
-                if existing_links.get(gid) != Some(&aid) {
-                    let _ = state.db.with(|c| core::game_steam_app_set(c, gid, &aid, "auto", now_secs()));
+            let existing = existing_links.get(gid);
+            let resolved = if let Some(aid) = gid.strip_prefix("steam:") {
+                Some((aid.to_string(), "steam".to_string()))
+            } else if let Some((aid, src)) = existing.filter(|(_, s)| s == "store_repair" || s == "manual") {
+                Some((aid.clone(), src.clone()))
+            } else if let Some(aid) = game_dir
+                .as_deref()
+                .and_then(|d| find_app_id_with_steam(d, exe_path.as_deref(), env.steam.as_deref()))
+            {
+                Some((aid, "disk".to_string()))
+            } else {
+                existing.cloned()
+            };
+            if let Some((aid, src)) = resolved {
+                if existing.map(|(a, _)| a.as_str()) != Some(aid.as_str()) {
+                    let _ = state.db.with(|c| core::game_steam_app_set(c, gid, &aid, &src, now_secs()));
                 }
-                targets.push((gid.clone(), aid, game_dir.clone()));
+                targets.push((gid.clone(), aid, String::new(), game_dir.clone(), src));
             }
         }
 
         invalidate_app_to_game_cache();
         let mut synced_any = false;
-        for (key, aid, dir) in targets {
+        for (key, aid, title_name, dir, src) in targets {
             if crate::quiet::in_game() {
                 return;
             }
-            let list = sync_one_game(&state, &env, &key, &aid, dir.as_deref(), true);
+            let mut list = sync_one_game(&state, &env, &key, &aid, dir.as_deref(), true);
+
+            // Auto-reparacion: si un `steam_appid.txt` en disco (p. ej. 436675 o 87510) devolvio 0 logros
+            // y el juego no es una demo, verificar si el AppID es invalido en Steam Store y buscar el real.
+            if list.is_empty()
+                && src == "disk"
+                && !title_name.is_empty()
+                && !title_name.to_ascii_lowercase().contains("demo")
+            {
+                let store_name = fetch_steam_app_name(&aid).ok().flatten();
+                let title_clean = steam_title_match_key(&title_name);
+                let id_looks_invalid = match store_name {
+                    None => true,
+                    Some(ref sn) => {
+                        let sn_clean = steam_title_match_key(sn);
+                        !sn_clean.is_empty()
+                            && !title_clean.is_empty()
+                            && sn_clean != title_clean
+                            && !sn_clean.contains(&title_clean)
+                            && !title_clean.contains(&sn_clean)
+                    }
+                };
+                if id_looks_invalid {
+                    if let Ok(Some((real_aid, official_name))) = search_steam_app_id(&title_name) {
+                        if real_aid != aid {
+                            let _ = state
+                                .db
+                                .with(|c| core::steam_app_name_set(c, &real_aid, &official_name, now_secs()));
+                            let repaired = sync_one_game(&state, &env, &key, &real_aid, dir.as_deref(), true);
+                            if !repaired.is_empty() {
+                                eprintln!(
+                                    "[logros] reparado AppID de '{title_name}': {aid} -> {real_aid} ({} logros)",
+                                    repaired.len()
+                                );
+                                let _ = state.db.with(|c| {
+                                    core::game_steam_app_set(c, &key, &real_aid, "store_repair", now_secs())
+                                });
+                                invalidate_app_to_game_cache();
+                                list = repaired;
+                            }
+                        }
+                    }
+                    std::thread::sleep(Duration::from_millis(120));
+                }
+            }
+
             if !list.is_empty() {
                 synced_any = true;
             }

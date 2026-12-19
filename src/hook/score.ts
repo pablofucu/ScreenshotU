@@ -1,13 +1,26 @@
 import type { ThreadInfo } from '../lib/novel-types';
 
-export type Reco = { score: number; level: 'good' | 'maybe' | 'bad' | 'none'; label: string; why: string };
+export type Reco = { score: number; level: 'good' | 'maybe' | 'name' | 'bad' | 'none'; label: string; why: string };
 
 const KANA = /[぀-ヿㇰ-ㇿ]/;
 const KANJI = /[㐀-䶿一-鿿]/;
+const SENT_PUNCT = /[。、「」『』！]/;
+
+/** Comprueba si un texto corto sin puntuacion de frase parece un nombre de personaje de un hilo de nombre. */
+function looksLikeName(raw: string): boolean {
+  const s = raw.trim().replace(/^[【「『［\[＜≪]+|[】」』］\]＞≫]+$/g, '').trim();
+  if (!s || SENT_PUNCT.test(s)) return false;
+  const chars = [...s.replace(/\s+/g, '')];
+  if (chars.length < 1 || chars.length > 10) return false;
+  if (chars.every(c => c === '？' || c === '?')) return true;
+  const jp = chars.filter(c => KANA.test(c) || KANJI.test(c) || c === '・' || c === 'ー').length;
+  return jp / chars.length >= 0.7;
+}
 
 /** Puntúa un hilo según su último texto: japonés «normal», sin duplicados tipo 明明日日 ni líneas de 1-2 caracteres. */
 export function recommend(t: ThreadInfo): Reco {
-  const s = (t.last ?? '').replace(/\s+/g, '');
+  const raw = t.last ?? '';
+  const s = raw.replace(/\s+/g, '');
   if (!s) return { score: 0, level: 'none', label: 'Sin texto', why: 'Todavía no ha enviado texto.' };
   const chars = [...s];
   const n = chars.length;
@@ -28,6 +41,9 @@ export function recommend(t: ThreadInfo): Reco {
   }
   if (jp / n < 0.4) notes.push('poco japonés');
   score = Math.max(0, Math.min(100, Math.round(score)));
+  if (looksLikeName(raw) && n <= 8 && score < 75 && !notes.includes('caracteres duplicados')) {
+    return { score, level: 'name', label: 'Posible nombre', why: 'Texto corto sin puntuación de frase; puede ser el hilo de nombre.' };
+  }
   if (score >= 70) return { score, level: 'good', label: 'Recomendado', why: 'Texto japonés limpio.' };
   if (score >= 40) return { score, level: 'maybe', label: 'Posible', why: notes.join(', ') || 'Puede servir.' };
   return { score, level: 'bad', label: 'Poco útil', why: notes.join(', ') || 'No parece diálogo.' };

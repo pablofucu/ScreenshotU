@@ -40,6 +40,9 @@ pub struct SidecarStartOptions {
     pub windowed_mode: bool,
     pub adjust_cursor_speed: bool,
     pub disable_direct_flip: bool,
+    /// HWND de ventana overlay exenta de cortar el escalado al recibir foco (p. ej. overlay de lectura JP).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exempt_hwnd: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -57,7 +60,26 @@ pub enum SidecarCommand {
     Toggle {
         windowed: bool,
     },
+    /// Actualiza en vivo el HWND de overlay exento (0 = ninguno).
+    SetExemptHwnd {
+        hwnd: u64,
+    },
     Shutdown,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SidecarRect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl SidecarRect {
+    pub const fn to_screen_rect(&self) -> crate::jp::ScreenRect {
+        crate::jp::ScreenRect::new(self.left, self.top, self.right, self.bottom)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -72,6 +94,12 @@ pub enum SidecarEvent {
     State {
         gen: u64,
         state: String,
+    },
+    /// Rectangulo fisico efectivo del area escalada (`dest`, sin barras negras en 4:3) y del monitor/renderer.
+    Rect {
+        gen: u64,
+        dest: SidecarRect,
+        monitor: SidecarRect,
     },
     Error {
         gen: u64,
@@ -118,6 +146,15 @@ impl Plan {
     /// Convierte el plan a opciones listas para enviar por IPC al sidecar `VisorMagpie.exe`.
     /// Devuelve `None` si el juego ya corre a resolucion nativa (`scale == 0`).
     pub fn to_sidecar_options(&self) -> Option<SidecarStartOptions> {
+        self.to_sidecar_options_with_overlay(false, None)
+    }
+
+    /// Variante que configura compatibilidad con overlay nativo (`disable_direct_flip: true` y HWND exento).
+    pub fn to_sidecar_options_with_overlay(
+        &self,
+        reader_overlay: bool,
+        exempt_hwnd: Option<u64>,
+    ) -> Option<SidecarStartOptions> {
         if self.scale == 0 {
             return None;
         }
@@ -130,7 +167,8 @@ impl Plan {
             capture_method: "graphicsCapture".into(),
             windowed_mode: false,
             adjust_cursor_speed: true,
-            disable_direct_flip: false,
+            disable_direct_flip: reader_overlay,
+            exempt_hwnd: exempt_hwnd.filter(|&h| h != 0),
         })
     }
 }
@@ -605,6 +643,30 @@ mod tests {
                 gen: 7,
                 code: "LowIntegrityLevel".into(),
                 message: "elevated".into()
+            }
+        );
+
+        let ov_opts = plan
+            .to_sidecar_options_with_overlay(true, Some(0xABCD))
+            .expect("plan con overlay");
+        assert!(ov_opts.disable_direct_flip);
+        assert_eq!(ov_opts.exempt_hwnd, Some(0xABCD));
+
+        let ex_cmd = SidecarCommand::SetExemptHwnd { hwnd: 0xABCD };
+        let ex_raw = serde_json::to_string(&ex_cmd).unwrap();
+        assert!(ex_raw.contains("\"cmd\":\"setExemptHwnd\""));
+        assert_eq!(serde_json::from_str::<SidecarCommand>(&ex_raw).unwrap(), ex_cmd);
+
+        let rect_ev: SidecarEvent = serde_json::from_str(
+            r#"{"event":"rect","gen":7,"dest":{"left":240,"top":0,"right":1680,"bottom":1080},"monitor":{"left":0,"top":0,"right":1920,"bottom":1080}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            rect_ev,
+            SidecarEvent::Rect {
+                gen: 7,
+                dest: SidecarRect { left: 240, top: 0, right: 1680, bottom: 1080 },
+                monitor: SidecarRect { left: 0, top: 0, right: 1920, bottom: 1080 },
             }
         );
     }

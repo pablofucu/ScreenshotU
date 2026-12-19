@@ -93,8 +93,15 @@ namespace VisorNexusEngine.Ipc
         {
             lock (_lock)
             {
-                if (_config.VisorWindowOpen == open) return;
                 _config.VisorWindowOpen = open;
+                ApplyDualSenseExtrasAllSlotsLocked();
+            }
+        }
+
+        public void SyncDualSenseExtras()
+        {
+            lock (_lock)
+            {
                 ApplyDualSenseExtrasAllSlotsLocked();
             }
         }

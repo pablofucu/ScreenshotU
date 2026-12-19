@@ -12,8 +12,9 @@ pub mod steam_api;
 
 pub use detect::{
     classify_game, find_app_id, find_app_id_with_steam, find_gse_injection_target,
-    find_runtime_files, find_runtime_sources, find_schema_file, find_steam_schema_bin,
-    find_tenoke_ini, parse_appmanifest_meta, scan_local_steam_index, steam_library_dirs,
+    find_gse_injection_targets, find_runtime_files, find_runtime_sources, find_schema_file,
+    find_steam_schema_bin, find_tenoke_ini, has_steam_integration, has_valid_achievements_json,
+    is_goldberg_dll, parse_appmanifest_meta, scan_local_steam_index, steam_library_dirs,
     LocalSteamIndex, RuntimeKind, RuntimeSource,
 };
 pub use parsers::{
@@ -21,7 +22,8 @@ pub use parsers::{
     parse_steam_schema_bin, parse_steam_user_stats_bin, parse_tenoke_schema, SteamBitDef,
 };
 pub use steam_api::{
-    ensure_cached_icons, fetch_steam_app_name, fetch_steam_game_achievements,
+    clean_title_for_steam_match, ensure_cached_icons, fetch_steam_app_name,
+    fetch_steam_game_achievements, search_steam_app_id, steam_title_match_key,
     write_gse_schema_if_missing,
 };
 
@@ -108,6 +110,33 @@ CREATE TABLE steam_app_names (
     name       TEXT NOT NULL,
     fetched_at INTEGER NOT NULL
 );
+"#;
+
+/// Migracion 25: limpia logros fantasma `.name`/`.desc` de `tenoke.ini`, reinicia consultas vacias de esquema
+/// para reintentar con fallback a ingles/busqueda y limpia nombres en clave no enlazados en `steam_app_names`.
+pub const CLEANUP_MIGRATION_SQL: &str = r#"
+DELETE FROM achievements
+WHERE source = 'tenoke'
+  AND (
+      lower(api_name) LIKE '%.name'
+   OR lower(api_name) LIKE '%.desc'
+   OR lower(api_name) LIKE '%.display_name'
+   OR lower(api_name) LIKE '%.description'
+  );
+
+DELETE FROM achievement_unlocks
+WHERE source = 'tenoke'
+  AND (
+      lower(api_name) LIKE '%.name'
+   OR lower(api_name) LIKE '%.desc'
+   OR lower(api_name) LIKE '%.display_name'
+   OR lower(api_name) LIKE '%.description'
+  );
+
+DELETE FROM ach_schema_fetch WHERE count = 0;
+
+DELETE FROM steam_app_names
+WHERE app_id NOT IN (SELECT DISTINCT app_id FROM game_steam_app);
 "#;
 
 pub const VALID_VARIANTS: &[u8] = &[1, 2, 3, 4, 7, 8];
@@ -281,7 +310,11 @@ pub fn achievements_save(
                 hidden = excluded.hidden,
                 icon = COALESCE(NULLIF(excluded.icon, ''), achievements.icon),
                 icon_gray = COALESCE(NULLIF(excluded.icon_gray, ''), achievements.icon_gray),
-                source = excluded.source",
+                source = CASE
+                    WHEN trim(excluded.display_name) != '' AND excluded.display_name != excluded.api_name THEN excluded.source
+                    WHEN trim(achievements.display_name) = '' OR achievements.display_name = achievements.api_name THEN excluded.source
+                    ELSE achievements.source
+                END",
         )?;
 
         for a in list {
@@ -754,6 +787,30 @@ pub fn game_steam_app_get(c: &Connection, game_id: &str) -> Result<Option<String
         )
         .optional()?;
     Ok(row)
+}
+
+pub fn game_steam_app_get_with_source(c: &Connection, game_id: &str) -> Result<Option<(String, String)>> {
+    let row = c
+        .query_row(
+            "SELECT app_id, source FROM game_steam_app WHERE game_id = ?1",
+            [game_id],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+        )
+        .optional()?;
+    Ok(row)
+}
+
+pub fn game_steam_app_all_with_source(c: &Connection) -> Result<HashMap<String, (String, String)>> {
+    let Ok(mut st) = c.prepare("SELECT game_id, app_id, source FROM game_steam_app") else {
+        return Ok(HashMap::new());
+    };
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let (g, a, s) = r?;
+        out.insert(g, (a, s));
+    }
+    Ok(out)
 }
 
 pub fn game_steam_app_set(
@@ -1401,5 +1458,123 @@ Count=1
         // Enlace game <-> app_id
         game_steam_app_set(&conn, "manual:pukey", "4150720", "auto", 100).unwrap();
         assert_eq!(game_steam_app_get(&conn, "manual:pukey").unwrap().as_deref(), Some("4150720"));
+    }
+
+    #[test]
+    fn parses_tenoke_without_phantom_name_desc_and_localizes() {
+        let ini = r#"
+[TENOKE]
+id = 2864560 # Rune Factory: Guardians of Azuma
+
+[ACHIEVEMENTS.ACH_000]
+icon = "aa.jpg"
+icon_gray = "bb.jpg"
+hidden = "1"
+
+[ACHIEVEMENTS.ACH_000.name]
+english = "Earth Dancer"
+spanish = "Danzaterra"
+
+[ACHIEVEMENTS.ACH_000.desc]
+english = "Earn all Seals."
+spanish = "Consigue todos los sellos."
+
+[ACHIEVEMENTS.ACH_001]
+icon = "cc.jpg"
+hidden = "0"
+
+[ACHIEVEMENTS.ACH_001.name]
+english = "Clash of Dragons"
+"#;
+        let list = parse_tenoke_schema("2864560", ini, None);
+        assert_eq!(list.len(), 2, "no debe crear entradas .name/.desc");
+        assert_eq!(list[0].api_name, "ACH_000");
+        assert_eq!(list[0].display_name, "Danzaterra");
+        assert_eq!(list[0].description, "Consigue todos los sellos.");
+        assert!(list[0].hidden);
+        assert_eq!(list[1].api_name, "ACH_001");
+        assert_eq!(list[1].display_name, "Clash of Dragons");
+    }
+
+    #[test]
+    fn parses_multilingual_schema_json() {
+        let json = r#"[
+            {
+                "name": "ACH_01",
+                "hidden": 1,
+                "displayName": {
+                    "token": "NEW_ACH_1_0",
+                    "english": "Wandering in the Dark",
+                    "spanish": "Errante en la oscuridad"
+                },
+                "description": {
+                    "english": "Begin a journey.",
+                    "spanish": "Comienza un viaje."
+                },
+                "icon": "achievement_images/a.jpg",
+                "icongray": "achievement_images/b.jpg"
+            },
+            {
+                "name": "ACH_02",
+                "displayName": { "english": "Only English" },
+                "description": { "english": "Desc EN" }
+            }
+        ]"#;
+        let list = parse_schema_json("2552440", json, None).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].display_name, "Errante en la oscuridad");
+        assert_eq!(list[0].description, "Comienza un viaje.");
+        assert_eq!(list[1].display_name, "Only English");
+        assert_eq!(list[1].description, "Desc EN");
+    }
+
+    #[test]
+    fn detects_classic_goldberg_empty_json_and_onlinefix() {
+        let tmp = tempfile::tempdir().unwrap();
+        // OnlineFix.ini con RealAppId y FakeAppId
+        let of_dir = tmp.path().join("aoe2");
+        std::fs::create_dir_all(&of_dir).unwrap();
+        std::fs::write(
+            of_dir.join("OnlineFix.ini"),
+            "[Main]\nRealAppId=221380\nFakeAppId=480\n",
+        )
+        .unwrap();
+        assert_eq!(find_app_id(&of_dir, None).as_deref(), Some("221380"));
+
+        // Goldberg clásico (~1.5 MB) con steam_settings/achievements.json de 0 bytes
+        let gb_dir = tmp.path().join("aokana2");
+        let ss_dir = gb_dir.join("steam_settings");
+        std::fs::create_dir_all(&ss_dir).unwrap();
+        let mut fake_dll = vec![0u8; 1_500_000];
+        let sig = b"steam_settings/achievements.json";
+        fake_dll[1000..1000 + sig.len()].copy_from_slice(sig);
+        std::fs::write(gb_dir.join("steam_api.dll"), &fake_dll).unwrap();
+        std::fs::write(ss_dir.join("achievements.json"), b"").unwrap();
+        std::fs::write(ss_dir.join("steam_appid.txt"), b"2206340").unwrap();
+
+        assert!(is_goldberg_dll(&gb_dir.join("steam_api.dll")));
+        assert!(!has_valid_achievements_json(&ss_dir));
+        let targets = find_gse_injection_targets(&gb_dir);
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0], ss_dir);
+        assert_eq!(classify_game(&gb_dir, None).dll_state, "emulator");
+    }
+
+    #[test]
+    fn storesearch_matches_clean_titles_and_skips_demos() {
+        let body = r#"{
+            "items": [
+                {"id": 9999, "name": "Trails in the Sky 1st Chapter Demo"},
+                {"id": 3375780, "name": "Trails in the Sky 1st Chapter"},
+                {"id": 8888, "name": "Trails in the Sky 1st Chapter Soundtrack"}
+            ]
+        }"#;
+        let raw = crate::games::norm_key("Trails in the Sky 1st Chapter (Remake)");
+        let clean = steam_title_match_key("Trails in the Sky 1st Chapter (Remake)");
+        let hit = steam_api::parse_storesearch_best_match(body, &raw, &clean, false).unwrap();
+        assert_eq!(
+            hit,
+            Some(("3375780".to_string(), "Trails in the Sky 1st Chapter".to_string()))
+        );
     }
 }

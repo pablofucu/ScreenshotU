@@ -12,7 +12,7 @@
   import { sg, sgdbKeyLabel } from '../lib/sgdb.svelte';
   import { nt, nintendoInit, nintendoStateLabel, minLabel } from '../lib/nintendo.svelte';
   import { al, albumAccountRow, albumAutoRow, albumInit, albumKeyRow, albumNowRow } from '../lib/album.svelte';
-  import { ludusaviLabel } from '../lib/saves.svelte';
+  import { libraryScanLabel, ludusaviLabel } from '../lib/saves.svelte';
   import { lb } from '../lib/library.svelte';
   import { isReadingId, readingRow } from '../lib/reading.svelte';
   import { updateRow } from '../lib/updater.svelte';
@@ -22,14 +22,7 @@
   import { gameModeInit, gameModeRow, isGameModeId } from '../lib/gamemode.svelte';
   import { fgGlobal, fgGlobalInit, fgSettingRow, isFgSettingId } from '../lib/framegen.svelte';
   import { closeDiagnosticsPanel, closeGlobalOsk, closeLightbarPanel, closeNetworkPanel, closeNexusPanel, closeNexusWizard, closeNintendoPanel, closeProfileEditor, closeSensationsLab, isNexusSettingId, nexusInit, nexusSettingRow, nx } from '../lib/nexus.svelte';
-  import NexusDriverWizard from '../components/NexusDriverWizard.svelte';
-  import NexusControllerPanel from '../components/NexusControllerPanel.svelte';
-  import NexusLightbarPanel from '../components/NexusLightbarPanel.svelte';
-  import NexusSensationsLab from '../components/NexusSensationsLab.svelte';
-  import NexusProfileEditor from '../components/NexusProfileEditor.svelte';
-  import NexusNintendoPanel from '../components/NexusNintendoPanel.svelte';
-  import NexusNetworkPanel from '../components/NexusNetworkPanel.svelte';
-  import NexusDiagnosticsPanel from '../components/NexusDiagnosticsPanel.svelte';
+  import NexusHub from '../components/NexusHub.svelte';
   import GlobalOsk from '../components/GlobalOsk.svelte';
   import Learn from '../components/Learn.svelte';
   import Hints from '../components/Hints.svelte';
@@ -113,6 +106,7 @@
     inputmouse: () => ({ l: 'Contar ratón en las estadísticas', v: yn(app.config.inputMouse), d: 'Durante las partidas lanzadas desde el visor cuenta clics, muescas de rueda y distancia del cursor, solo con el juego delante. Se ve en Estadísticas de juego › Periféricos. Se aplica a la siguiente partida.' }),
     inputkeys: () => ({ l: 'Contar teclado en las estadísticas', v: yn(app.config.inputKeys), d: 'Cuenta cuántas teclas se pulsan, nunca cuáles, y solo con el juego delante. Algunos antivirus pueden avisar porque lee el teclado en segundo plano; por eso está desactivado de serie. Se aplica a la siguiente partida.' }),
     ludusavi: () => ({ l: 'Base de partidas de Ludusavi', v: ludusaviLabel(), d: 'Base libre de PCGamingWiki y Ludusavi con dónde guarda sus partidas cada juego. Pulsa A para descargarla o actualizarla (unos 18 MB). Para novelas visuales y juegos que no aparecen se usan además reglas por motor (Ren’Py, RPG Maker, KiriKiri, Unity, Unreal…).' }),
+    savesscan: () => ({ l: 'Analizar toda la biblioteca', v: libraryScanLabel(), d: 'Aplica las nuevas reglas de detección a todos los juegos de PC ya en la biblioteca, hace copia inicial a los que aún no tenían y busca carpetas modificadas en sus últimas partidas registradas para proponer sugerencias en 1 clic.' }),
     liststalled: () => ({ l: 'Avisar de juegos parados', v: yn(app.config.listStalled), d: 'Al arrancar, revisa los juegos en «Jugando» que llevan tiempo sin jugarse y te pregunta qué hacer con ellos (una sola tarjeta para todos). «Jugar» cuenta como la última partida registrada o, si el juego no tiene partidas, su captura más reciente.' }),
     liststalleddays: () => ({ l: 'Días sin jugar', v: `${app.config.listStalledDays} días`, d: 'Un juego en «Jugando» se considera parado cuando pasan estos días sin jugarlo (de 7 a 180). Pulsa ‹ › para cambiarlo de uno en uno, o A para sumar una semana.' }),
     liststalledact: () => ({ l: 'Qué hacer con ellos', v: app.config.listStalledAction === 'pending' ? 'Pasar a Pendiente' : app.config.listStalledAction === 'dropped' ? 'Pasar a Abandonado' : 'Preguntar', d: 'Preguntar enseña una tarjeta al arrancar con Pendiente, Abandonado o Dejarlo para cada juego; «Dejarlo» no se vuelve a preguntar hasta que lo juegues otra vez. Las otras opciones los cambian solas y avisan con un mensaje.' }),
@@ -498,7 +492,7 @@
       </div>
     </div>
   </div>
-  {#if nx.wizardOpen}<NexusDriverWizard />{:else if nx.panelOpen}<NexusControllerPanel />{:else if nx.lightbarOpen}<NexusLightbarPanel />{:else if nx.sensationsOpen}<NexusSensationsLab />{:else if nx.editorOpen}<NexusProfileEditor />{:else if nx.nintendoOpen}<NexusNintendoPanel />{:else if nx.networkOpen}<NexusNetworkPanel />{:else if nx.diagnosticsOpen}<NexusDiagnosticsPanel />{:else if nx.globalOskOpen}<GlobalOsk />{:else if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', aLabel, 'a'], ['B', setNav.subStack.length ? 'Volver' : setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
+  {#if nx.wizardOpen || nx.panelOpen || nx.lightbarOpen || nx.sensationsOpen || nx.editorOpen || nx.nintendoOpen || nx.networkOpen || nx.diagnosticsOpen}<NexusHub />{:else if nx.globalOskOpen}<GlobalOsk />{:else if connView.wizard}<AddDevice />{:else}<Hints list={[['LB/RB', 'Sección', 'rb'], ['A', aLabel, 'a'], ['B', setNav.subStack.length ? 'Volver' : setNav.zone === 'body' ? 'Menú' : 'Cerrar', 'b']]} />{/if}
   {#if app.learn}<Learn />{/if}
 </div>
 

@@ -87,16 +87,51 @@ pub fn start(app: &AppHandle, game: Game) -> Result<(), String> {
     start_at(app, game, None, String::new())
 }
 
+fn spawn_steam(app_id: &str, args: &str) -> Result<(), String> {
+    let url = games::steam_launch_url(app_id, args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("No se pudo lanzar Steam ({url}): {e}"))
+    }
+    #[cfg(not(windows))]
+    {
+        Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("No se pudo lanzar Steam ({url}): {e}"))
+    }
+}
+
 /// `screen`: monitor donde abrirlo; sin el, el del visor. `device`: quien juega (`''` = este equipo).
 pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::display::Monitor>, device: String) -> Result<(), String> {
     let st = app.state::<AppState>();
     if let Some(a) = st.active.lock().unwrap().as_ref() {
         return Err(format!("Ya hay un juego en marcha: {}", a.name));
     }
-    let (exe, args) = game.launch.command().ok_or("Este juego no tiene ejecutable")?;
-    if !std::path::Path::new(&exe).is_file() {
-        return Err(format!("No existe el ejecutable: {exe}"));
-    }
+    let steam_launch = match &game.launch {
+        games::Launch::Steam { app_id, args, .. } => {
+            let parsed = games::parse_steam_app_id(app_id).ok_or_else(|| format!("AppID de Steam no valido: {app_id}"))?;
+            Some((parsed, args.clone()))
+        }
+        _ => None,
+    };
+    let exe_cmd = if steam_launch.is_none() {
+        let (exe, args) = game.launch.command().ok_or("Este juego no tiene ejecutable")?;
+        if !std::path::Path::new(&exe).is_file() {
+            return Err(format!("No existe el ejecutable: {exe}"));
+        }
+        Some((exe, args))
+    } else {
+        None
+    };
     // Diagnostico del tactil (solo si existe `stream_touch_diag`); se para en `game-exited`.
     crate::stream_touch::start();
     // El juego se abre en el monitor del visor: si no es el principal, pasa a serlo mientras dure la partida
@@ -114,15 +149,23 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
         }
     }
     allow_foreground();
-    let fg_launch = crate::fg::before_game_launch(
-        app,
-        &game,
-        std::path::Path::new(&exe),
-        target.as_ref().map(|t| t.device.as_str()),
-    );
+    let fg_launch = exe_cmd.as_ref().and_then(|(exe, _)| {
+        crate::fg::before_game_launch(
+            app,
+            &game,
+            std::path::Path::new(exe),
+            target.as_ref().map(|t| t.device.as_str()),
+        )
+    });
     crate::nexus::before_game_launch(app, &game);
-    let child: Option<Child> = match spawn_exe(&exe, &args, game.launch.workdir()) {
-        Ok(c) => Some(c),
+    let spawn_res: Result<Option<Child>, String> = if let Some((app_id, args)) = steam_launch {
+        spawn_steam(&app_id, &args).map(|()| None)
+    } else {
+        let (exe, args) = exe_cmd.as_ref().unwrap();
+        spawn_exe(exe, args, game.launch.workdir()).map(Some)
+    };
+    let child: Option<Child> = match spawn_res {
+        Ok(c) => c,
         Err(e) => {
             crate::nexus::on_game_exit(app);
             if let Some(fg) = fg_launch {
@@ -159,8 +202,9 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
     crate::hud::reset_for_new_game();
     {
         let presentmon_exe = st.config.lock().unwrap().presentmon_exe.clone();
-        let game_exe_name = std::path::Path::new(&exe)
-            .file_name()
+        let game_exe_name = exe_cmd
+            .as_ref()
+            .and_then(|(exe, _)| std::path::Path::new(exe).file_name())
             .and_then(|n| n.to_str())
             .unwrap_or("")
             .to_string();
@@ -500,7 +544,8 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
         crate::novel::on_exit(&app, &game.id);
     }
     if seconds > 0 {
-        crate::saves::after_session(&app, &game);
+        let end_ms = first_seen_ms + seconds as i64 * 1000;
+        crate::saves::after_session(&app, &game, first_seen_ms, end_ms);
     }
     crate::achievements::sync_after_session(&app, &game);
     let _ = app.emit("game-exited", GameEvent { id: game.id, name: game.name, seconds });

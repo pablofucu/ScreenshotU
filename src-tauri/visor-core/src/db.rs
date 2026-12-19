@@ -296,6 +296,10 @@ pub const MIGRATIONS: &[&str] = &[
     crate::achievements::LINK_AND_CACHE_SCHEMA,
     // 24: Preferencias de mando DualSense / Motor Nexus por juego (MDM-3).
     crate::userdata::PAD_SCHEMA,
+    // 25: Limpieza de logros fantasma TENOKE (.name/.desc), reintento de esquemas vacios y refresco de nombres no enlazados.
+    crate::achievements::CLEANUP_MIGRATION_SQL,
+    // 26: Sugerencias de partidas guardadas detectadas por actividad de sesion y rutas ignoradas globalmente (DAD-5).
+    crate::saves::activity::SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -1050,5 +1054,95 @@ mod tests {
         db.with(|c| pad_pref_save(c, "steam:2651280", None, 1235)).unwrap();
         let loaded2 = db.with(prefs_load).unwrap();
         assert_eq!(loaded2.get("steam:2651280").and_then(|x| x.pad.clone()), None);
+    }
+
+    #[test]
+    fn migration_25_cleans_tenoke_phantoms_and_empty_schema_fetches() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..24]).unwrap();
+            c.execute(
+                "INSERT INTO achievements(app_id, api_name, display_name, description, hidden, source) VALUES ('2864560','ACH_000','Danzaterra','Desc',0,'tenoke')",
+                [],
+            ).unwrap();
+            c.execute(
+                "INSERT INTO achievements(app_id, api_name, display_name, description, hidden, source) VALUES ('2864560','ACH_000.name','ACH_000.name','',0,'tenoke')",
+                [],
+            ).unwrap();
+            c.execute(
+                "INSERT INTO achievements(app_id, api_name, display_name, description, hidden, source) VALUES ('2864560','ACH_000.desc','ACH_000.desc','',0,'tenoke')",
+                [],
+            ).unwrap();
+            c.execute(
+                "INSERT INTO achievements(app_id, api_name, display_name, description, hidden, source) VALUES ('620','ACH.BLUE_GEL','Gel','Desc',0,'steam')",
+                [],
+            ).unwrap();
+            c.execute(
+                "INSERT INTO ach_schema_fetch(app_id, fetched_at, count) VALUES ('721010', 1000, 0), ('2864560', 1000, 81)",
+                [],
+            ).unwrap();
+            c.execute(
+                "INSERT INTO steam_app_names(app_id, name, fetched_at) VALUES ('1817070', 'Popcorn', 1000), ('4150720', 'Drunken Goddess Reflux', 1000)",
+                [],
+            ).unwrap();
+            c.execute(
+                "INSERT INTO game_steam_app(game_id, app_id, source, updated_at) VALUES ('manual:p', '4150720', 'disk', 1000)",
+                [],
+            ).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let rf_cnt: i64 = c.query_row("SELECT COUNT(*) FROM achievements WHERE app_id='2864560'", [], |r| r.get(0)).unwrap();
+            assert_eq!(rf_cnt, 1, "debe eliminar .name y .desc y conservar ACH_000");
+            let p2_cnt: i64 = c.query_row("SELECT COUNT(*) FROM achievements WHERE app_id='620'", [], |r| r.get(0)).unwrap();
+            assert_eq!(p2_cnt, 1, "no debe tocar logros legitimos con punto de Portal 2");
+            let sf0: i64 = c.query_row("SELECT COUNT(*) FROM ach_schema_fetch WHERE app_id='721010'", [], |r| r.get(0)).unwrap();
+            assert_eq!(sf0, 0, "debe resetear ach_schema_fetch con count=0");
+            let sf81: i64 = c.query_row("SELECT COUNT(*) FROM ach_schema_fetch WHERE app_id='2864560'", [], |r| r.get(0)).unwrap();
+            assert_eq!(sf81, 1);
+            assert_eq!(crate::achievements::steam_app_name_get(c, "1817070").unwrap(), None);
+            assert_eq!(
+                crate::achievements::steam_app_name_get(c, "4150720").unwrap().as_deref(),
+                Some("Drunken Goddess Reflux")
+            );
+        });
+    }
+
+    #[test]
+    fn migration_26_creates_save_suggestions_and_ignore_tables() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..25]).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let item = crate::saves::activity::SaveSuggestion {
+                path: "C:/Users/yo/AppData/LocalLow/LEVEL5/Layton/Save".into(),
+                place: "LocalLow › LEVEL5 › Layton › Save".into(),
+                score: 95,
+                reason: "Modificado en partida".into(),
+                files: 3,
+                size: 4096,
+                modified_ms: 1000,
+                detected_ms: 2000,
+            };
+            assert_eq!(crate::saves::activity::suggestions_save(c, "manual:layton", &[item.clone()]).unwrap(), 1);
+            assert_eq!(crate::saves::activity::suggestions_load(c, "manual:layton").unwrap().len(), 1);
+            crate::saves::activity::suggestion_dismiss(c, "manual:layton", &item.path, true, 3000).unwrap();
+            assert!(crate::saves::activity::suggestions_load(c, "manual:layton").unwrap().is_empty());
+            assert_eq!(crate::saves::activity::ignored_for_game(c, "manual:otro").unwrap().len(), 1);
+        });
     }
 }

@@ -136,7 +136,7 @@ async function saveFormRun() {
   if (!f.name.trim()) { toast('Escribe un nombre'); return; }
   if ((f.hero || f.logo || f.cover || f.kind === 'captures') && !app.config.root) { toast('Elige primero la carpeta de la biblioteca', 3200); return; }
   const kind: NewGame['kind'] = f.kind === 'emu' ? 'emulator' : f.kind;
-  if (isClient() && kind !== 'captures') { await saveLocal(kind, f.name.trim()); return; }
+  if (isClient() && (kind === 'exe' || kind === 'emulator')) { await saveLocal(kind, f.name.trim()); return; }
   try {
     const rep = await backend.addGame({
       kind, name: f.name.trim(), exe: f.exe, args: f.args, rom: f.rom, platform: f.platform,
@@ -150,13 +150,30 @@ async function saveFormRun() {
   }
 }
 
+let localMatchKey = '';
+let localMatchAt = 0;
+
 /** PC cliente: el juego se instala aquí y se casa con un título del host de esa misma categoría (o el host lo crea). */
 async function saveLocal(kind: 'exe' | 'emulator', name: string) {
   const f = app.form;
   try {
     const cands = await matchTitle(f.platform, name, kind === 'emulator' ? f.rom : f.exe);
-    // Steam, exe o carpeta coinciden (≥ 92) o el nombre es igual (90): es ese título; si no, uno nuevo.
-    const hit = cands.find((c) => c.score >= 85) ?? null;
+    // Steam o ejecutable exacto (≥ 95) se vinculan solos; coincidencia parcial de carpeta/nombre (85-94) pide confirmar.
+    const exact = cands.find((c) => c.score >= 95) ?? null;
+    const maybe = exact ? null : (cands.find((c) => c.score >= 85) ?? null);
+    let hit = exact;
+    if (maybe) {
+      const key = `${f.platform}|${name}|${maybe.id}`;
+      if (localMatchKey !== key || performance.now() - localMatchAt > 6000) {
+        localMatchKey = key;
+        localMatchAt = performance.now();
+        toast(`Coincide con «${maybe.name}» en el PC principal. Pulsa Guardar otra vez para vincularlo`, 5200);
+        blip(520);
+        return;
+      }
+      hit = maybe;
+      localMatchKey = '';
+    }
     await addLocal({ gameId: hit?.id ?? null, platform: f.platform, name: hit?.name ?? name, kind, exe: f.exe, args: f.args, rom: f.rom });
     app.overlay = ''; app.overlayStack = [];
     toast(hit ? `«${hit.name}» instalado en este equipo` : `«${name}» añadido al PC principal e instalado aquí`, 2600);

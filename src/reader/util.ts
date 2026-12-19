@@ -19,11 +19,16 @@ export function oneLine(w: WordInfo): string {
   return d ? d.senses.map((s) => s.glosses[0]).filter(Boolean).slice(0, 4).join(' · ') : '';
 }
 
+let serverBase = '';
+export function setServerBase(url: string) {
+  serverBase = url.replace(/\/+$/, '');
+}
+
 /** URL de la captura de una linea (la app la sirve desde memoria o disco). */
-export const shotUrl = (lineId: number) => (demo ? demoShot(lineId) : `/shot/${lineId}`);
+export const shotUrl = (lineId: number) => (demo ? demoShot(lineId) : `${serverBase}/shot/${lineId}`);
 
 /** URL del audio de una linea: `rec` = grabado del juego, `synth` = voz sintetica. */
-export const audioUrl = (lineId: number, kind: 'rec' | 'synth', v = 0) => (demo ? '' : `/audio/${lineId}/${kind}?v=${v}`);
+export const audioUrl = (lineId: number, kind: 'rec' | 'synth', v = 0) => (demo ? '' : `${serverBase}/audio/${lineId}/${kind}?v=${v}`);
 
 /** Duracion corta: «45 s», «12 min», «3 h 05 min». */
 export function fmtDur(ms: number): string {

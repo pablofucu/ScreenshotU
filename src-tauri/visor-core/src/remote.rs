@@ -63,6 +63,8 @@ const EVENTS_MAX_WAIT: u64 = 25;
 const MAX_BODY: u64 = 1024 * 1024;
 /// Cuerpo maximo de `POST /call` de un PC emparejado (sube la media de las frases: capturas y audio).
 const MAX_UPLOAD: u64 = 48 * 1024 * 1024;
+/// Tamano maximo de una subida en streaming de partidas guardadas (`POST /api/v1/saves/upload`).
+const MAX_SAVE_UPLOAD: u64 = 512 * 1024 * 1024;
 /// Tamano minimo en bytes de la respuesta de `POST /call` para comprimirla con gzip.
 const CALL_GZIP_MIN: usize = 4096;
 /// Vigencia en memoria de un token validado antes de volver a consultar SQLite (revocar lo invalida al instante).
@@ -271,6 +273,15 @@ pub trait Provider: Send + Sync + 'static {
     /// Recibe un `.zip` de partidas desde un PC cliente (`POST /saves/upload?id=&restore=&force=`).
     fn save_upload(&self, _caller: &Caller, _id: &str, _bytes: &[u8], _restore: bool, _force: bool) -> Result<serde_json::Value> {
         anyhow::bail!("Este equipo no recibe partidas")
+    }
+    /// Recibe un `.zip` de partidas ya volcado en streaming a disco (`file`).
+    fn save_upload_file(&self, caller: &Caller, id: &str, file: &Path, restore: bool, force: bool) -> Result<serde_json::Value> {
+        let bytes = fs::read(file)?;
+        self.save_upload(caller, id, &bytes, restore, force)
+    }
+    /// Carpeta de cache que contiene `ludusavi-index.json` / `ludusavi-meta.json` para servirlo a los PCs cliente.
+    fn saves_manifest_dir(&self) -> Option<PathBuf> {
+        None
     }
     /// Recibe una captura hecha en local en un PC cliente (`POST /shots/upload?id=&name=&sha256=`).
     fn shot_upload(&self, _caller: &Caller, _id: &str, _name: &str, _sha256: &str, _bytes: &[u8]) -> Result<serde_json::Value> {
@@ -1271,6 +1282,7 @@ fn route_at_with_caller(inner: &Inner, req: &Req, now: Instant, pre_caller: Opti
         "/api/v1/install/list" => "install_list",
         "/api/v1/install/file" => "install_file",
         "/api/v1/saves/latest" => "saves_latest",
+        "/api/v1/saves/manifest" => "saves_manifest",
         _ => return Reply::error(404, "No existe"),
     };
     if client_api(req).is_some_and(|a| a < API_MIN) {
@@ -1359,6 +1371,38 @@ fn route_at_with_caller(inner: &Inner, req: &Req, now: Instant, pre_caller: Opti
         let since = req.query.get("since").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
         let seq = inner.changes_seq.load(Ordering::SeqCst);
         return Reply::json(200, &serde_json::json!({ "seq": seq, "changed": seq > since })).with("Cache-Control", "no-store");
+    }
+    if ep == "saves_manifest" {
+        if caller.device_id.is_empty() || caller.kind != "pc" {
+            return Reply::error(403, "Solo un PC emparejado puede descargar el índice de partidas");
+        }
+        let Some(cache_dir) = inner.provider.saves_manifest_dir() else {
+            return Reply::error(404, "Este equipo no tiene índice de Ludusavi");
+        };
+        let idx = cache_dir.join(crate::saves::manifest::INDEX_FILE);
+        if !idx.is_file() {
+            return Reply::error(404, "Aún no se ha descargado la base de Ludusavi en el PC principal");
+        }
+        let meta = crate::saves::manifest::load_meta(&cache_dir);
+        let etag = meta.as_ref().and_then(|m| m.etag.clone()).unwrap_or_default();
+        if !etag.is_empty() && etag_matches(req.header("if-none-match"), &etag) {
+            return Reply::empty(304).with("ETag", etag).with("Cache-Control", "no-cache");
+        }
+        let mut r = Reply {
+            status: 200,
+            headers: vec![
+                ("Content-Type", "application/json; charset=utf-8".into()),
+                ("Cache-Control", "no-cache".into()),
+            ],
+            body: Body::File(idx),
+        };
+        if !etag.is_empty() {
+            r = r.with("ETag", etag);
+        }
+        if let Some(m) = meta {
+            r = r.with("X-Visor-Manifest-Games", m.games.to_string());
+        }
+        return r;
     }
     if ep == "saves_latest" {
         let Some(id) = req.query.get("id").filter(|i| !i.is_empty()) else {
@@ -1845,7 +1889,7 @@ fn is_long_request(url: &str) -> bool {
     let path = url.split_once('?').map(|(p, _)| p).unwrap_or(url).trim_end_matches('/');
     matches!(
         path,
-        "/api/v1/events" | "/api/v1/pair/wait" | "/api/v1/install/file" | "/api/v1/saves/latest" | "/api/v1/saves/upload" | "/api/v1/shots/upload"
+        "/api/v1/events" | "/api/v1/pair/wait" | "/api/v1/install/file" | "/api/v1/saves/latest" | "/api/v1/saves/upload" | "/api/v1/saves/manifest" | "/api/v1/shots/upload"
     )
 }
 
@@ -1854,7 +1898,67 @@ fn handle(inner: &Inner, mut rq: tiny_http::Request) {
     let ip = rq.remote_addr().map(|a| a.ip()).unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
     let mut req = Req::parse(rq.method().as_str(), rq.url(), headers, ip);
     let mut pre_caller: Option<Caller> = None;
-    let reply = if req.method == "POST" {
+    let reply = if req.method == "POST" && req.path.trim_end_matches('/') == "/api/v1/saves/upload" {
+        if client_api(&req).is_some_and(|a| a < API_MIN) {
+            Reply::error(426, UPDATE_MSG)
+        } else if inner.throttle.blocked(req.ip, Instant::now()) {
+            Reply::error(429, "Demasiados intentos fallidos. Espera un minuto.")
+        } else if let Some(caller) = inner.caller(&req) {
+            if caller.device_id.is_empty() || caller.kind != "pc" {
+                Reply::error(403, "Solo un PC emparejado puede subir partidas")
+            } else if let Some(id) = req.query.get("id").filter(|i| !i.is_empty()).cloned() {
+                static UP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                let seq = UP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let tmp = std::env::temp_dir().join(format!("visor-save-upload-{}-{seq}.zip", std::process::id()));
+                let mut too_big = false;
+                let mut written = 0u64;
+                let stream_res: Result<(), std::io::Error> = (|| {
+                    let mut out = fs::File::create(&tmp)?;
+                    let mut buf = vec![0u8; 256 * 1024];
+                    let rd = rq.as_reader();
+                    loop {
+                        let n = rd.read(&mut buf)?;
+                        if n == 0 {
+                            break;
+                        }
+                        written += n as u64;
+                        if written > MAX_SAVE_UPLOAD {
+                            too_big = true;
+                            break;
+                        }
+                        use std::io::Write;
+                        out.write_all(&buf[..n])?;
+                    }
+                    out.flush()?;
+                    Ok(())
+                })();
+                let rep = if too_big {
+                    Reply::error(413, "La copia de partidas supera el tamaño máximo permitido (512 MB)")
+                } else if let Err(e) = stream_res {
+                    Reply::error(400, &format!("No se pudo leer la copia subida: {e}"))
+                } else if written == 0 {
+                    Reply::error(400, "La copia de partidas está vacía")
+                } else {
+                    let restore = req.query.get("restore").map(|v| v != "0" && v != "false").unwrap_or(true);
+                    let force = req.query.get("force").is_some_and(|v| v == "1" || v == "true");
+                    match inner.provider.save_upload_file(&caller, &id, &tmp, restore, force) {
+                        Ok(v) => {
+                            inner.bump_changes();
+                            Reply::json(200, &v).with("Cache-Control", "no-store")
+                        }
+                        Err(e) => Reply::error(409, &format!("{e:#}")),
+                    }
+                };
+                let _ = fs::remove_file(&tmp);
+                rep
+            } else {
+                Reply::error(400, "Falta el id del juego")
+            }
+        } else {
+            inner.throttle.fail(req.ip, Instant::now());
+            Reply::error(401, "Este dispositivo no está emparejado con este PC.")
+        }
+    } else if req.method == "POST" {
         // Cuerpo JSON o binario (subida de media, partidas .zip o capturas desde PC cliente).
         let max = if matches!(req.path.trim_end_matches('/'), "/api/v1/call" | "/api/v1/saves/upload" | "/api/v1/shots/upload") {
             pre_caller = inner.caller(&req);
@@ -2502,7 +2606,7 @@ mod tests {
         }
         fn install_source(&self, caller: &Caller, id: &str) -> Result<crate::gamecopy::InstallSource> {
             anyhow::ensure!(caller.kind == "pc" && id == "g1", "no");
-            Ok(crate::gamecopy::InstallSource { dir: self.dir.join("Juego"), exe: "game.exe".into(), args: String::new(), name: "Juego".into(), platform: "pc".into() })
+            Ok(crate::gamecopy::InstallSource { dir: self.dir.join("Juego"), exe: "game.exe".into(), args: String::new(), workdir: String::new(), name: "Juego".into(), platform: "pc".into() })
         }
     }
 
@@ -2539,7 +2643,9 @@ mod tests {
         assert_eq!((list.folder.as_str(), list.exe.as_str(), list.files.len(), list.total), ("Juego", "game.exe", 3, big.len() as u64 + 6));
         let dest = d.path().join("copia");
         fs::create_dir_all(dest.join("data")).unwrap();
+        let big_meta = list.files.iter().find(|f| f.f == "data/big.pak").unwrap();
         fs::write(dest.join("data/big.pak.visor-part"), &big[..123_456]).unwrap();
+        fs::write(dest.join("data/big.pak.visor-part.meta"), format!("{} {}", big_meta.mtime, big_meta.size)).unwrap();
         let mut last = crate::gamecopy::Progress::default();
         crate::gamecopy::download(&addr, "tokpc", "1.0", &list, &dest, &AtomicBool::new(false), |p| last = p).unwrap();
         assert_eq!(fs::read(dest.join("data/big.pak")).unwrap(), big);

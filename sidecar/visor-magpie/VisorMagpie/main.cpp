@@ -115,6 +115,30 @@ const char* ErrorCodeName(Magpie::ScalingError err) noexcept {
 	return "ScalingFailedGeneral";
 }
 
+void EmitRect(const RECT& dest, const RECT& monitor) noexcept {
+	rapidjson::StringBuffer sb;
+	rapidjson::Writer<rapidjson::StringBuffer> w(sb);
+	w.StartObject();
+	w.Key("event"); w.String("rect");
+	w.Key("gen"); w.Uint64(g_currentGen.load(std::memory_order_relaxed));
+	w.Key("dest");
+	w.StartObject();
+	w.Key("left"); w.Int(dest.left);
+	w.Key("top"); w.Int(dest.top);
+	w.Key("right"); w.Int(dest.right);
+	w.Key("bottom"); w.Int(dest.bottom);
+	w.EndObject();
+	w.Key("monitor");
+	w.StartObject();
+	w.Key("left"); w.Int(monitor.left);
+	w.Key("top"); w.Int(monitor.top);
+	w.Key("right"); w.Int(monitor.right);
+	w.Key("bottom"); w.Int(monitor.bottom);
+	w.EndObject();
+	w.EndObject();
+	SendRawJsonLine(sb.GetString());
+}
+
 void EmitError(uint64_t gen, const char* code, std::string_view message) noexcept {
 	rapidjson::StringBuffer sb;
 	rapidjson::Writer<rapidjson::StringBuffer> w(sb);
@@ -243,6 +267,10 @@ void OnScalingError(HWND, Magpie::ScalingError err) noexcept {
 }
 
 void OnScalingSave(const Magpie::ScalingOptions&, HWND) noexcept {}
+
+void OnDestRectChanged(const RECT& destRect, const RECT& rendererRect) noexcept {
+	EmitRect(destRect, rendererRect);
+}
 
 Magpie::CaptureMethod ParseCaptureMethod(const char* s) noexcept {
 	std::string_view v(s);
@@ -375,6 +403,10 @@ bool ParseScalingOptions(const rapidjson::Value& obj, Magpie::ScalingOptions& ou
 		out.initialWindowedScaleFactor = obj["initialWindowedScaleFactor"].GetFloat();
 	}
 
+	if (obj.HasMember("exemptHwnd") && obj["exemptHwnd"].IsUint64()) {
+		out.exemptOverlayHwnd = reinterpret_cast<HWND>(static_cast<uintptr_t>(obj["exemptHwnd"].GetUint64()));
+	}
+
 	out.fullscreenInitialToolbarState = Magpie::ToolbarState::Off;
 	out.windowedInitialToolbarState = Magpie::ToolbarState::Off;
 	out.overlayOptions.scaleShortcut = "-";
@@ -383,6 +415,7 @@ bool ParseScalingOptions(const rapidjson::Value& obj, Magpie::ScalingOptions& ou
 	out.showToast = &OnScalingToast;
 	out.showError = &OnScalingError;
 	out.save = &OnScalingSave;
+	out.onDestRectChanged = &OnDestRectChanged;
 	return true;
 }
 
@@ -408,6 +441,13 @@ bool ParseJsonLine(std::string_view line, IpcCommand& out) noexcept {
 	}
 	if (out.cmd == "toggle" && doc.HasMember("windowed") && doc["windowed"].IsBool()) {
 		out.windowed = doc["windowed"].GetBool();
+	}
+	if (out.cmd == "setExemptHwnd") {
+		if (!doc.HasMember("hwnd") || !doc["hwnd"].IsUint64()) {
+			return false;
+		}
+		out.hwnd = reinterpret_cast<HWND>(static_cast<uintptr_t>(doc["hwnd"].GetUint64()));
+		return true;
 	}
 	return out.cmd == "stop" || out.cmd == "toggle" || out.cmd == "shutdown";
 }
@@ -639,6 +679,8 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 					runtime.Stop();
 				} else if (cmd.cmd == "toggle") {
 					runtime.ToggleScaling(cmd.windowed);
+				} else if (cmd.cmd == "setExemptHwnd") {
+					runtime.SetExemptOverlayHwnd(cmd.hwnd);
 				} else if (cmd.cmd == "shutdown") {
 					runtime.Stop();
 					PostQuitMessage(0);

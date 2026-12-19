@@ -11,12 +11,14 @@ import { goalAt, goalCfgKey, goalHistOf, groupOf, localDay, type GoalHist, type 
 
 export type MapSlot = keyof AnkiMap;
 export type ReadingId =
+  | 'readermode'
   | 'dskey' | 'dsmodel'
   | 'ankiurl' | 'ankitest' | 'ankiauto' | 'ankiexe' | 'ankideck' | 'ankicreate' | 'ankimodel' | 'ankistyle'
   | 'rechotkey' | 'phrasesreview' | 'goalvn' | 'goaljvn' | 'goalpc' | 'goalswitch'
   | 'map_word' | 'map_reading' | 'map_meaning' | 'map_sentence' | 'map_translation' | 'map_shot' | 'map_audio';
 
 export const READING_ROWS: ReadingId[] = [
+  'readermode',
   'goalvn', 'goaljvn', 'goalpc', 'goalswitch',
   'dskey', 'dsmodel',
   'ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle',
@@ -24,7 +26,13 @@ export const READING_ROWS: ReadingId[] = [
   'rechotkey', 'phrasesreview',
 ];
 export const isReadingId = (id: string): id is ReadingId => (READING_ROWS as string[]).includes(id);
-export const READING_CYCLE = new Set<ReadingId>(['dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+export const READING_CYCLE = new Set<ReadingId>(['readermode', 'dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+
+const READER_MODES: Array<{ id: 'auto' | 'overlay' | 'browser'; label: string }> = [
+  { id: 'auto', label: 'Automático (1 pantalla: overlay · 2: doble pantalla)' },
+  { id: 'overlay', label: 'Una pantalla (overlay sobre el juego)' },
+  { id: 'browser', label: 'Doble pantalla (navegador en otro monitor)' },
+];
 
 /** Metas diarias que se pueden elegir con ‹ › (minutos). */
 const GOALS = [10, 15, 20, 30, 45, 60, 90, 120, 180];
@@ -79,6 +87,14 @@ const secret = (k: string | undefined) => {
 
 export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
   switch (id) {
+    case 'readermode': {
+      const m = READER_MODES.find((x) => x.id === app.config.readerMode) ?? READER_MODES[0];
+      return {
+        l: 'Modo del lector japonés',
+        v: m.label,
+        d: 'Dónde se abre la lectura al lanzar una novela japonesa. Automático usa el overlay nativo sobre el juego en 1 monitor y el navegador en 2 o más monitores. «Siempre overlay» funciona también en la tele con varios monitores. ‹ › o A para cambiar.',
+      };
+    }
     case 'goalvn':
       return { l: 'Meta diaria · novelas visuales', v: goalValue('vn'), d: 'Minutos al día de novelas visuales para el anillo amarillo de Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. ‹ › la cambia.' };
     case 'goaljvn':
@@ -178,6 +194,15 @@ function cycle(list: string[], cur: string, dir: number, withNone = false): stri
 }
 
 export function readingAct(id: ReadingId, dir: number) {
+  if (id === 'readermode') {
+    const step = dir < 0 ? -1 : 1;
+    const ids = READER_MODES.map((m) => m.id);
+    const cur = app.config.readerMode || 'auto';
+    const next = cycle(ids, cur, step) as 'auto' | 'overlay' | 'browser';
+    void patchConfig({ readerMode: next });
+    blip(880);
+    return;
+  }
   const gk = GOAL_ROWS[id];
   if (gk) {
     const k = goalCfgKey(gk);

@@ -143,6 +143,9 @@
   });
   const longName = $derived((T?.name.length ?? 0) > 22);
   const isJvn = $derived(!!T?.gameId && (P?.id === 'jvn' || P?.id === 'vn' || P?.icon === 'vn'));
+  const isJpNovel = $derived(P?.id === 'jvn' && !T?.members && !IS_TABLET && !isClient());
+  const readerMode = $derived(app.config.readerMode || 'auto');
+  const readerLabel = $derived(readerMode === 'overlay' ? 'Una pantalla' : readerMode === 'browser' ? 'Doble pantalla' : 'Lector · Auto');
   // Misma clave que usan el modal de logros y Y (gameId ?? dir); el efecto depende solo de ese texto, no del objeto del juego.
   const achKey = $derived(T ? (T.gameId ?? T.dir) : '');
   $effect(() => {
@@ -222,6 +225,24 @@
       </div>
     {/if}
 
+    {#if isJpNovel}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div
+        class="relpill rdpill pill fx"
+        class:on={readerMode === 'overlay'}
+        class:f={app.focus === 'dreader'}
+        data-k="dreader"
+        data-act="dreader"
+        role="button"
+        tabindex="-1"
+        title="Cambiar entre lector en una pantalla (overlay sobre el juego), doble pantalla o automático"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M7 20h10M12 16v4M6 12h12" /></svg>
+        <b>{readerLabel}</b>
+        <small>{readerMode === 'overlay' ? 'Overlay' : readerMode === 'browser' ? 'Navegador' : 'Pulsa A'}</small>
+      </div>
+    {/if}
+
     {#if isClient() && !IS_TABLET && T.id && !T.members}
       {#if !here && (copyable || copyingThis)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -286,7 +307,7 @@
       </div>
     </div>
   {:else}
-    <div class="nolaunch pill"><b>Sin lanzador</b><small>Usa «Añadir juego» en Inicio</small></div>
+    <div class="nolaunch pill"><b>Sin lanzador</b><small>Start → Datos → Lanzamiento</small></div>
   {/if}
 
   <div class="dpanel dhours pill" class:fx={hasPlays} class:f={app.focus === 'dhrs'} data-k="dhrs" data-act="evo">
@@ -336,7 +357,7 @@
   {/if}
 
   <Hints list={[
-    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsyncpull' ? 'Traer partida' : app.focus === 'dsyncpush' ? 'Subir partida' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
+    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dreader' ? 'Cambiar modo lector' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsyncpull' ? 'Traer partida' : app.focus === 'dsyncpush' ? 'Subir partida' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
     ...(T.launchable && !playing && app.focus !== 'play' ? [['X', 'Jugar', 'x'] as [string, string, string]] : []),
     ['Start', 'Ajustes', 'menu'],
     ['B', 'Volver', 'b'],
@@ -356,6 +377,7 @@
   .cpcopy .cpfill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--acc) 45%,transparent);pointer-events:none;z-index:0}
   .cpcopy > :not(.cpfill){position:relative;z-index:1}
   .cpsync.warn{background:linear-gradient(180deg,color-mix(in srgb,var(--warn) 72%,#3c2a12),color-mix(in srgb,var(--warn) 50%,#241809))}
+  .rdpill.on{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 62%,#263248),color-mix(in srgb,var(--acc) 40%,#172030));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px -6px color-mix(in srgb,var(--acc) 55%,transparent)}
 
 
 </style>

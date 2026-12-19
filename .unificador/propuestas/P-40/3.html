@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuesta 3 · Hoja anclada + Panel satélite unificado</title>
+<style>
+:root{
+  --round:"Segoe UI Variable","Segoe UI","SF Pro Rounded",system-ui,-apple-system,sans-serif;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --panel:rgba(255,255,255,.84);--glass-in:rgba(255,255,255,.62);--glass-chip:rgba(255,255,255,.85);
+  --hl:rgba(255,255,255,.95);--hl-ring:rgba(255,255,255,.6);--hl-bot:rgba(255,255,255,.9);--tint-base:#fff;
+  --ok:#3BB54A;--ok-f:#27833a;--bad:#E8384F;--bad-f:#d92c44;--warn:#F2B807;
+  --f1:#2f57d8;--f2:#5c3ec8;--gf:linear-gradient(125deg,#3f63e0,#7a45d4);--v1:#3F63E0;--v2:#9A4BD8;--on:#fff;
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.10),0 14px 24px -14px rgba(40,50,70,.35);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+  --bg-page:radial-gradient(circle at 18% 22%,#d8e4ff 0%,transparent 48%),radial-gradient(circle at 82% 78%,#f0d9ff 0%,transparent 52%),#e7ecf5;
+}
+[data-theme="dark"]{
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --panel:rgba(28,32,42,.88);--glass-in:rgba(255,255,255,.07);--glass-chip:rgba(42,47,60,.86);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --f1:#5e82ff;--f2:#9b6bff;--gf:linear-gradient(125deg,#4b6ef0,#8752e0);--v1:#6a8dff;--v2:#b07aff;
+  --ring:0 0 0 3px var(--v1),0 0 24px 3px color-mix(in srgb,var(--v2) 55%,transparent);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.35),0 14px 24px -14px rgba(0,0,0,.65);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+  --bg-page:radial-gradient(circle at 18% 22%,#1f294d 0%,transparent 50%),radial-gradient(circle at 82% 78%,#321b47 0%,transparent 52%),#12151d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100vh;font-family:var(--round);color:var(--ink);background:var(--bg-page);transition:background var(--d-3) var(--e-soft),color var(--d-2) var(--e-soft)}
+
+.demo-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:var(--panel);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;flex-wrap:wrap}
+.demo-title{display:flex;align-items:center;gap:10px;font:800 14px/1.2 var(--round)}
+.demo-badge{padding:3px 10px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:800 11px/1.2 var(--round);text-transform:uppercase}
+.btn-pill{appearance:none;border:0;height:32px;padding:0 12px;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font:700 12px/1 var(--round);cursor:pointer}
+
+.stage{max-width:1280px;margin:0 auto;padding:22px 24px;display:grid;grid-template-columns:1fr minmax(0,580px);gap:18px;align-items:stretch}
+.glass-panel{border-radius:var(--r-l);background:var(--panel);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 var(--line),var(--sh-3);display:flex;flex-direction:column;gap:12px;padding:20px;height:630px;max-height:calc(100vh - 115px);overflow:hidden}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+
+/* Columna izquierda: Ficha del juego O Panel satélite cuando abres un submenú */
+.left-slot{position:relative;display:flex;flex-direction:column}
+.backdrop-detail{flex:1;border-radius:var(--r-l);padding:28px;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;background:linear-gradient(150deg,color-mix(in srgb,var(--v1) 24%,var(--panel)),color-mix(in srgb,var(--v2) 18%,var(--panel)));box-shadow:var(--sh-1);opacity:.72}
+.backdrop-detail h1{margin:0;font:800 32px/1.15 var(--round)}
+.backdrop-detail p{margin:0;font:500 15px/1.4 var(--round);color:var(--ink-2);max-width:420px}
+.sat-in{animation:satSlide var(--d-3) var(--e-soft)}
+@keyframes satSlide{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+
+/* Cabecera */
+.head{display:flex;align-items:center;gap:12px;flex:none}
+.cov{width:42px;height:60px;border-radius:var(--r-s);background:linear-gradient(145deg,#3F63E0,#9A4BD8);color:#fff;display:grid;place-items:center;font:800 13px/1 var(--round);flex:none}
+.title-blk{flex:1;min-width:0}
+.kicker{font:800 var(--t-xs)/1.2 var(--round);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:block}
+.title-blk h2{margin:2px 0;font:800 var(--t-xl)/1.2 var(--round)}
+.meta{margin:0;font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+.stpill{height:28px;padding:0 12px;border-radius:var(--r-pill);background:linear-gradient(180deg,color-mix(in srgb,#E8384F 72%,var(--tint-base)),#E8384F);color:#fff;font:700 var(--t-s)/28px var(--round)}
+
+/* 4 Categorías limpias en la hoja derecha anclada */
+.tabs{position:relative;padding:4px;border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.tlist{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr)}
+.tslide{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:var(--r-s);background:var(--gf);box-shadow:inset 0 1px 0 var(--hl-ring),var(--sh-1);transition:transform var(--d-2) var(--e-bounce)}
+.tab{appearance:none;border:0;background:transparent;height:40px;border-radius:var(--r-s);display:flex;align-items:center;justify-content:center;gap:6px;font:700 var(--t-s)/1 var(--round);color:var(--ink-2);cursor:pointer;position:relative;z-index:1}
+.tab.on{color:#fff}
+.tab svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.sheet-dim{opacity:.62;transition:opacity var(--d-2) var(--e-soft)}
+
+.rows-wrap{flex:1;min-height:0;overflow-y:auto;padding:4px;margin:-4px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.sec-lbl{font:800 var(--t-xs)/1 var(--round);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:10px 6px 6px}
+.sec-lbl:first-child{padding-top:2px}
+.sec-lbl.danger{color:var(--bad)}
+
+.row{appearance:none;border:0;width:100%;min-height:54px;margin-bottom:6px;padding:8px 14px;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;color:var(--ink);border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line);transition:transform var(--d-2) var(--e-bounce),background var(--d-1) var(--e-soft)}
+.row.f{background:var(--gf);color:#fff;box-shadow:inset 0 1.5px 0 var(--hl-ring),var(--ring);transform:scale(1.01)}
+.row.active-parent{box-shadow:inset 0 0 0 2px var(--v1),var(--sh-1)}
+.row.danger.f{background:linear-gradient(115deg,var(--bad-f),var(--bad));box-shadow:inset 0 1.5px 0 var(--hl-ring),0 0 0 3px var(--bad)}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lbl{font:700 var(--t-m)/1.2 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.f .sub{color:#fff;opacity:.9}
+.val{display:flex;align-items:center;gap:6px;flex:none;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.row.f .val{color:#fff}
+.arr{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;background:var(--line);font:800 16px/1 var(--round)}
+.row.f .arr{background:rgba(255,255,255,.24)}
+.chev svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Cabecera satélite unificada */
+.sat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);flex:none}
+.sat-head h3{margin:0;font:800 var(--t-xl)/1.2 var(--round)}
+.sat-close{appearance:none;border:0;height:32px;padding:0 12px;border-radius:var(--r-pill);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);font:700 var(--t-s)/1 var(--round);color:var(--ink);cursor:pointer}
+.sat-summary{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+.sat-chip{padding:5px 10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--v1) 12%,var(--glass-in));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--v1) 28%,transparent);font:700 var(--t-xs)/1 var(--round);color:var(--ink)}
+
+.ctx{padding:10px 14px;flex:none}
+.ctx b{display:block;font:800 var(--t-s)/1.2 var(--round);margin-bottom:2px}
+.ctx p{margin:0;font:500 var(--t-s)/1.35 var(--round);color:var(--ink-2)}
+
+.hints{max-width:1280px;margin:0 auto;padding:0 24px 16px;display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.hint{display:inline-flex;align-items:center;gap:6px}
+.k{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:var(--r-pill);background:var(--ink);color:var(--tint-base);font:800 11px/1 var(--round)}
+.k.a{background:var(--ok-f);color:#fff}
+.k.b{background:var(--bad-f);color:#fff}
+
+@media (max-width:980px){
+  .stage{grid-template-columns:1fr;padding:12px}
+  .backdrop-detail{display:none}
+  .glass-panel{height:auto;max-height:none}
+}
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <div class="demo-title">
+    <span class="demo-badge">Propuesta 3</span>
+    <span>Hoja anclada a la derecha + Panel satélite unificado a la izquierda</span>
+  </div>
+  <button class="btn-pill" id="themeBtn" type="button">Cambiar a Noche ahumada</button>
+</div>
+
+<div class="stage">
+  <div class="left-slot" id="leftSlot"></div>
+
+  <section class="glass-panel" id="rightSheet">
+    <div class="head">
+      <div class="cov">EN</div>
+      <div class="title-blk">
+        <span class="kicker">Ajustes del juego</span>
+        <h2>Estrella del Norte</h2>
+        <p class="meta">Juegos · 42 h 17 min</p>
+      </div>
+      <span class="stpill">En marcha</span>
+    </div>
+
+    <div class="tabs" id="tabsBox"></div>
+    <div class="rows-wrap" id="mainRows"></div>
+
+    <div class="ctx glass-in">
+      <b id="ctxTitle"></b>
+      <p id="ctxBody"></p>
+    </div>
+  </section>
+</div>
+
+<div class="hints" id="hints"></div>
+
+<script>
+const IC = {
+  card:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h5M7 13h10"/></svg>',
+  img:'<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+  pad:'<svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg>',
+  data:'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+  chevR:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+};
+
+const TABS = [
+  { k:'fic', name:'Ficha', ico:IC.card },
+  { k:'gfx', name:'Gráficos', ico:IC.img },
+  { k:'pad', name:'Mando', ico:IC.pad },
+  { k:'arc', name:'Archivo', ico:IC.data },
+];
+
+const state = {
+  tab: 'gfx',
+  row: 0,
+  sat: 'fg', // null | 'fg' | 'pad_adv' | 'cat'
+  satRow: 0,
+  v: {
+    fgEngine: 1, fgMode: 0, fgCap: 1, flow: 1, captureApi: 0, online: 0,
+    magpie: 0, padMode: 0, haptics: 1, gain: 2, triggers: 1, gyro: 0,
+  }
+};
+
+const OPT = {
+  fgEngine:['Apagado','Automático (LSFG 3.1)','OptiScaler (DX12)','Lossless Scaling'],
+  fgMode:['LSFG 2×','LSFG 3×','Adaptativo 120 FPS'],
+  fgCap:['Sin límite','60 FPS','72 FPS'],
+  flow:['50 % (4K)','Automático (75 %)','100 %'],
+  captureApi:['WGC (Win11)','DXGI'],
+  online:['No','Sí (bloquea inyección)'],
+  magpie:['Apagado','Automático','2×','4×'],
+  padMode:['Automático (Inmersivo)','Nativo PS5','Inmersivo (Xbox + Nexus)','PlayStation / DSX','Ratón / Lectura'],
+  haptics:['Apagado','Automático (Sí)','Siempre activo'],
+  gain:['50 %','75 %','Automático (100 %)','125 %'],
+  triggers:['Apagados','Activos'],
+  gyro:['Apagado','Activo (DSU 26760)'],
+};
+
+function mainItems(){
+  if (state.tab === 'fic') return [
+    { sec:'Organización' },
+    { id:'st', l:'Estado en Mi lista', s:'Dentro de Juegos', v:'En marcha', help:'Cambia el estado en Mi lista.' },
+    { id:'col', l:'Colecciones…', s:'Agrupa juegos relacionados', v:'En 2', help:'Añade o quita de colecciones.' },
+    { id:'rel', l:'Fecha de lanzamiento…', s:'Año y mes', v:'Feb 2022', help:'Orden cronológico y resumen anual.' },
+    { sec:'Grafismos' },
+    { id:'sgdb', l:'Imágenes del juego…', s:'Portada, fondo, logo e icono', help:'SteamGridDB o archivos locales.' },
+    { id:'acc', l:'Color del juego…', s:'Tiñe la ficha y estadísticas', v:'Automático', help:'Color manual o automático desde portada.' },
+  ];
+  if (state.tab === 'gfx') return [
+    { sec:'Fluidez y escalado' },
+    { id:'fg', l:'Frame Generation', s:'Pulsa A para configurar en el panel satélite', v:OPT.fgEngine[state.v.fgEngine], sat:'fg', help:'La hoja derecha no se mueve: el submenú se abre limpiamente a la izquierda.' },
+    { id:'mag', l:'Escalado con Magpie', s: state.v.fgEngine ? 'Excluyente con Frame Gen' : 'Escala ventanas pequeñas', v: state.v.fgEngine ? 'Bloqueado' : OPT.magpie[state.v.magpie], help:'Visible junto a Frame Generation para evitar conflictos.' },
+    { sec:'Lanzamiento local' },
+    { id:'exe', l:'Ejecutable…', s:'EstrellaDelNorte.exe', help:'Cambia el archivo lanzado al pulsar Jugar.' },
+    { id:'dir', l:'Carpeta de trabajo…', s:'D:\\Juegos\\Estrella del Norte', help:'Directorio base al iniciar.' },
+  ];
+  if (state.tab === 'pad') return [
+    { sec:'DualSense y Nexus' },
+    { id:'pm', l:'Modo de mando', s:'Pulsa A para abrir háptica, gatillos y giroscopio', v:OPT.padMode[state.v.padMode], sat:'pad_adv', help:'Abre el panel satélite con todas las opciones de mando y sensores.' },
+    { id:'th', l:'Probar vibración háptica (3 s)', s:'Pulso directo al DualSense conectado', v:'Probar', help:'Comprueba USB/Bluetooth sin abrir el juego.' },
+    { sec:'Multiequipo' },
+    { id:'str', l:'Jugar en streaming', s:'Lanza en el PC principal vía Apollo / Moonlight', v:'Lanzar', help:'Streaming en red local.' },
+  ];
+  return [
+    { sec:'Partidas y capturas' },
+    { id:'sav', l:'Partidas guardadas…', s:'Copias de Ludusavi', v:'4 copias', help:'Consulta, restaura o crea respaldos.' },
+    { id:'fld', l:'Abrir carpeta de capturas', s:'Muestra la carpeta en el explorador', help:'Acceso directo al disco.' },
+    { id:'add', l:'Añadir capturas…', s:'Importa imágenes sueltas', help:'Copia imágenes externas.' },
+    { sec:'Gestión de biblioteca', danger:true },
+    { id:'cat', l:'Mover a otra categoría…', s:'Actual: Juegos', sat:'cat', help:'Usa exactamente el mismo panel satélite que Frame Gen y Mando.' },
+    { id:'hid', l:'Ocultar de la biblioteca', s:'Sin borrar archivos', help:'Reversible desde Ajustes generales.' },
+    { id:'rem', l:'Quitar de la biblioteca', s:'Pide confirmación · conserva capturas', danger:true, help:'Retira la ficha de la biblioteca.' },
+  ];
+}
+
+function satData(){
+  if (state.sat === 'fg') return {
+    kicker:'Submenú · Gráficos', title:'Frame Generation',
+    chips:[OPT.fgEngine[state.v.fgEngine], OPT.fgMode[state.v.fgMode], '144 Hz VRR'],
+    rows:[
+      { l:'Motor', s:'OptiScaler (DX12) o Lossless Scaling', key:'fgEngine', kind:'cycle', help:'Elige motor automático o manual.' },
+      { l:'Modo de generación', s:'Multiplicador o objetivo adaptativo', key:'fgMode', kind:'cycle', help:'2× recomendado para menor artefacto.' },
+      { l:'Límite de FPS base', s:'Evita saturar la GPU al 100 %', key:'fgCap', kind:'cycle', help:'Mantiene un ritmo estable.' },
+      { l:'Escala de flujo (LSFG 3.1)', s:'Resolución del cálculo de movimiento', key:'flow', kind:'cycle', help:'50 % en 4K, 75 % en 1440p.' },
+      { l:'API de captura', s:'WGC o DXGI', key:'captureApi', kind:'cycle', help:'WGC recomendado en Windows 11.' },
+      { l:'Juego online / Anti-Cheat', s:'Bloquea inyección de DLLs', key:'online', kind:'cycle', help:'Mantiene seguro el juego online.' },
+    ]
+  };
+  if (state.sat === 'pad_adv') return {
+    kicker:'Submenú · Mando', title:'DualSense y háptica',
+    chips:['USB conectado', 'HidHide activo', OPT.haptics[state.v.haptics]],
+    rows:[
+      { l:'Modo de mando', s:'Ruta de emulación y combos', key:'padMode', kind:'cycle', help:'Automático detecta soporte nativo PS5.' },
+      { l:'Vibración háptica', s:'Audio Haptics por USB y Bluetooth', key:'haptics', kind:'cycle', help:'Reengancha si cambia la salida de audio.' },
+      { l:'Intensidad háptica', s:'Ganancia de la vibración', key:'gain', kind:'cycle', help:'De 50 % a 125 %.' },
+      { l:'Gatillos adaptativos (L2 / R2)', s:'Resistencia dinámica Trigger Lab', key:'triggers', kind:'cycle', help:'Activa o desactiva resistencia física.' },
+      { l:'Giroscopio DSU', s:'Servidor UDP 26760', key:'gyro', kind:'cycle', help:'Para emuladores compatibles.' },
+    ]
+  };
+  if (state.sat === 'cat') return {
+    kicker:'Submenú · Archivo', title:'Mover a otra categoría',
+    chips:['Actual: Juegos', 'Conserva partidas y capturas'],
+    rows:[
+      { l:'Mover a Novelas visuales', s:'Mueve ficha y carpeta de capturas', v:'Elegir', help:'Las categorías de la biblioteca no se mezclan.' },
+      { l:'Mover a Switch', s:'Mueve ficha y carpeta de capturas', v:'Elegir', help:'Conserva estadísticas y estado.' },
+      { l:'Mover a Novelas japonesas', s:'Mueve ficha y carpeta de capturas', v:'Elegir', help:'Conserva estadísticas y estado.' },
+    ]
+  };
+  return null;
+}
+
+function render(){
+  const idx = TABS.findIndex(t => t.k === state.tab);
+  document.getElementById('tabsBox').innerHTML = `<span class="tslide" style="transform:translateX(${idx*100}%)"></span><div class="tlist">${
+    TABS.map(t => `<button class="tab ${t.k===state.tab?'on':''}" data-tab="${t.k}">${t.ico}<span>${t.name}</span></button>`).join('')
+  }</div>`;
+
+  const mItems = mainItems();
+  const mActs = mItems.filter(x => !x.sec);
+  if (state.row >= mActs.length) state.row = Math.max(0, mActs.length - 1);
+  let mi = 0;
+  document.getElementById('mainRows').innerHTML = mItems.map(it => {
+    if (it.sec) return `<div class="sec-lbl ${it.danger?'danger':''}">${it.sec}</div>`;
+    const i = mi++;
+    const f = !state.sat && i === state.row;
+    const activeParent = state.sat && it.sat === state.sat;
+    return `<button class="row ${f?'f':''} ${activeParent?'active-parent':''} ${it.danger?'danger':''}" data-mi="${i}">
+      <span class="txt"><span class="lbl">${it.l}</span><span class="sub">${it.s}</span></span>
+      <span class="val">${it.v?`<span>${it.v}</span>`:''}<span class="chev">${IC.chevR}</span></span>
+    </button>`;
+  }).join('');
+
+  document.getElementById('rightSheet').classList.toggle('sheet-dim', !!state.sat);
+
+  const leftSlot = document.getElementById('leftSlot');
+  const sData = satData();
+  if (!sData) {
+    leftSlot.innerHTML = `<div class="backdrop-detail">
+      <h1>Estrella del Norte</h1>
+      <p>Pulsa en <b>Frame Generation</b>, <b>Modo de mando</b> o <b>Mover a otra categoría</b> para ver cómo el panel satélite aparece aquí sin mover la hoja derecha.</p>
+    </div>`;
+    const cur = mActs[state.row];
+    document.getElementById('ctxTitle').textContent = cur ? cur.l.replace('…','') : '';
+    document.getElementById('ctxBody').textContent = cur?.help || '';
+  } else {
+    if (state.satRow >= sData.rows.length) state.satRow = 0;
+    const sCur = sData.rows[state.satRow];
+    leftSlot.innerHTML = `<section class="glass-panel sat-in">
+      <div class="sat-head">
+        <div><span class="kicker">${sData.kicker}</span><h3>${sData.title}</h3></div>
+        <button class="sat-close" id="closeSat">Volver (B)</button>
+      </div>
+      <div class="sat-summary">${sData.chips.map(c => `<span class="sat-chip">${c}</span>`).join('')}</div>
+      <div class="rows-wrap">${sData.rows.map((r, i) => {
+        const val = r.kind === 'cycle' ? OPT[r.key][state.v[r.key]] : r.v;
+        const right = r.kind === 'cycle'
+          ? `<span class="val"><span class="arr" data-si="${i}" data-step="-1">‹</span><span>${val}</span><span class="arr" data-si="${i}" data-step="1">›</span></span>`
+          : `<span class="val"><span>${val}</span><span class="chev">${IC.chevR}</span></span>`;
+        return `<button class="row ${i===state.satRow?'f':''}" data-si="${i}"><span class="txt"><span class="lbl">${r.l}</span><span class="sub">${r.s}</span></span>${right}</button>`;
+      }).join('')}</div>
+      <div class="ctx glass-in"><b>${sCur.l}</b><p>${sCur.help}</p></div>
+    </section>`;
+    document.getElementById('ctxTitle').textContent = 'Hoja principal anclada';
+    document.getElementById('ctxBody').textContent = 'Pulsa B o "Volver" para cerrar el panel satélite y volver a la ficha del juego.';
+  }
+
+  document.getElementById('hints').innerHTML = [
+    ...(state.sat ? [['← →','Cambiar valor',''],['B','Cerrar submenú','b']] : [['LB / RB','Categoría',''],['A','Abrir','a'],['B','Cerrar','b']])
+  ].map(([k,t,c]) => `<span class="hint"><i class="k ${c}">${k}</i>${t}</span>`).join('');
+
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.row = 0; state.sat = null; render(); });
+  document.querySelectorAll('[data-mi]').forEach(b => {
+    const i = Number(b.dataset.mi);
+    b.onmouseenter = () => { if (!state.sat && state.row !== i) { state.row = i; render(); } };
+    b.onclick = () => { state.row = i; if (mActs[i].sat) { state.sat = mActs[i].sat; state.satRow = 0; } else { state.sat = null; } render(); };
+  });
+  const closeSat = document.getElementById('closeSat');
+  if (closeSat) closeSat.onclick = () => { state.sat = null; render(); };
+  document.querySelectorAll('[data-si]').forEach(el => {
+    if (el.classList.contains('arr')) {
+      el.onclick = (e) => {
+        e.stopPropagation();
+        const i = Number(el.dataset.si);
+        state.satRow = i;
+        const r = sData.rows[i];
+        if (r?.kind === 'cycle') { const arr = OPT[r.key]; state.v[r.key] = (state.v[r.key] + Number(el.dataset.step) + arr.length) % arr.length; render(); }
+      };
+    } else {
+      const i = Number(el.dataset.si);
+      el.onmouseenter = () => { if (state.satRow !== i) { state.satRow = i; render(); } };
+      el.onclick = () => {
+        state.satRow = i;
+        const r = sData.rows[i];
+        if (r?.kind === 'cycle') { const arr = OPT[r.key]; state.v[r.key] = (state.v[r.key] + 1) % arr.length; render(); }
+      };
+    }
+  });
+}
+
+document.getElementById('themeBtn').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? '' : 'dark');
+  document.getElementById('themeBtn').textContent = dark ? 'Cambiar a Noche ahumada' : 'Cambiar a tema Claro';
+};
+
+render();
+</script>
+</body>
+</html>

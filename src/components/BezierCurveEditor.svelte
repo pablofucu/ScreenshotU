@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Editor nativo de Curvas Bézier en Svelte SVG (usable con mando y ratón) — MDM-11.
+  // Editor SVG de curvas Bézier arrastrable con el ratón (Mesa unificada P-39 #1).
   let {
     mode = 0,
     customCurve = '0.25, 0.10, 0.25, 1.00',
@@ -17,8 +17,8 @@
     { id: 1, name: 'Precisión', pts: [0.35, 0.05, 0.65, 0.95] as const },
     { id: 2, name: 'Cuadrática', pts: [0.5, 0.0, 0.75, 0.5] as const },
     { id: 3, name: 'Cúbica', pts: [0.65, 0.0, 0.85, 0.35] as const },
-    { id: 4, name: 'Ease-Out', pts: [0.15, 0.55, 0.35, 1.0] as const },
-    { id: 5, name: 'Bézier SVG', pts: null },
+    { id: 4, name: 'Suave', pts: [0.15, 0.55, 0.35, 1.0] as const },
+    { id: 5, name: 'Libre', pts: null },
   ];
 
   function parsePts(raw: string): [number, number, number, number] {
@@ -48,9 +48,8 @@
     return parsePts(customCurve);
   });
 
-  // Coordinate helpers for 200x200 plot inside 220x220 viewBox (10px padding)
-  const PAD = 12;
-  const SIZE = 196;
+  const PAD = 14;
+  const SIZE = 192;
   const toX = (u: number) => PAD + u * SIZE;
   const toY = (v: number) => PAD + (1 - v) * SIZE;
 
@@ -75,27 +74,24 @@
     }
     emitPts(next);
   }
-
-  function nudge(dx: number, dy: number) {
+  function patchPt(idx: 0 | 1 | 2 | 3, val: number) {
     const next: [number, number, number, number] = [...pts];
-    const i = activeHandle === 1 ? 0 : 2;
-    next[i] = Math.max(0, Math.min(1, Number((next[i] + dx).toFixed(2))));
-    next[i + 1] = Math.max(0, Math.min(1, Number((next[i + 1] + dy).toFixed(2))));
+    next[idx] = Math.max(0, Math.min(1, Number(val.toFixed(2))));
     emitPts(next);
   }
 </script>
 
-<div class="bz-box">
-  <div class="bz-head">
+<div class="nxm-card bz-card">
+  <div class="nxm-row">
     <strong>{label}</strong>
-    <span class="bz-code">{formatPts(pts)}</span>
+    <span class="nxm-tag acc">Ratón o mando</span>
   </div>
 
-  <div class="bz-modes">
+  <div class="nxm-chips">
     {#each CURVE_MODES as m (m.id)}
       <button
         type="button"
-        class="bz-pill"
+        class="chip"
         class:on={mode === m.id}
         onclick={() => onChange(m.id, m.pts ? formatPts([...m.pts] as [number, number, number, number]) : formatPts(pts))}
       >
@@ -116,29 +112,23 @@
       onpointercancel={() => (dragging = 0)}
       onpointerleave={() => (dragging = 0)}
     >
-      <!-- Grid -->
-      <rect x={PAD} y={PAD} width={SIZE} height={SIZE} rx="8" class="bz-bg" />
+      <rect x={PAD} y={PAD} width={SIZE} height={SIZE} rx="12" class="bz-bg" />
       {#each [0.25, 0.5, 0.75] as g}
         <line x1={toX(g)} y1={PAD} x2={toX(g)} y2={PAD + SIZE} class="bz-grid" />
         <line x1={PAD} y1={toY(g)} x2={PAD + SIZE} y2={toY(g)} class="bz-grid" />
       {/each}
-      <!-- Linear reference -->
       <line x1={toX(0)} y1={toY(0)} x2={toX(1)} y2={toY(1)} class="bz-diag" />
-      <!-- Control arms -->
       <line x1={toX(0)} y1={toY(0)} x2={toX(pts[0])} y2={toY(pts[1])} class="bz-arm" />
       <line x1={toX(1)} y1={toY(1)} x2={toX(pts[2])} y2={toY(pts[3])} class="bz-arm" />
-      <!-- Cubic Bezier curve -->
       <path
         d={`M ${toX(0)} ${toY(0)} C ${toX(pts[0])} ${toY(pts[1])}, ${toX(pts[2])} ${toY(pts[3])}, ${toX(1)} ${toY(1)}`}
         class="bz-curve"
       />
-      <!-- P1 handle -->
       <circle
         cx={toX(pts[0])}
         cy={toY(pts[1])}
-        r={activeHandle === 1 ? 8 : 6}
-        class="bz-pt"
-        class:sel={activeHandle === 1}
+        r={activeHandle === 1 ? 9 : 7}
+        class="bz-pt p1"
         role="button"
         tabindex="0"
         aria-label="Punto de control P1"
@@ -146,13 +136,11 @@
         onclick={() => (activeHandle = 1)}
         onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') activeHandle = 1; }}
       />
-      <!-- P2 handle -->
       <circle
         cx={toX(pts[2])}
         cy={toY(pts[3])}
-        r={activeHandle === 2 ? 8 : 6}
-        class="bz-pt"
-        class:sel={activeHandle === 2}
+        r={activeHandle === 2 ? 9 : 7}
+        class="bz-pt p2"
         role="button"
         tabindex="0"
         aria-label="Punto de control P2"
@@ -162,59 +150,48 @@
       />
     </svg>
 
-    <div class="bz-ctl">
-      <div class="bz-row">
-        <button type="button" class="bz-pill" class:on={activeHandle === 1} onclick={() => (activeHandle = 1)}>
-          P1 ({pts[0].toFixed(2)}, {pts[1].toFixed(2)})
-        </button>
-        <button type="button" class="bz-pill" class:on={activeHandle === 2} onclick={() => (activeHandle = 2)}>
-          P2 ({pts[2].toFixed(2)}, {pts[3].toFixed(2)})
-        </button>
-      </div>
-      <div class="bz-pad" aria-label="Ajuste fino con mando">
-        <button type="button" class="bz-step" onclick={() => nudge(0, 0.05)}>+Y</button>
-        <div class="bz-pad-mid">
-          <button type="button" class="bz-step" onclick={() => nudge(-0.05, 0)}>-X</button>
-          <button type="button" class="bz-step" onclick={() => nudge(0.05, 0)}>+X</button>
+    <div class="nxm-stack">
+      <div class="nxm-subbox">
+        <span class="nxm-sec-lbl">Punto 1 ({pts[0].toFixed(2)} · {pts[1].toFixed(2)})</span>
+        <div class="nxm-g2-tight">
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>P1 X</span><b>{pts[0].toFixed(2)}</b></span>
+            <input type="range" class="nxm-slider" min="0" max="1" step="0.05" value={pts[0]} oninput={(e) => patchPt(0, Number((e.target as HTMLInputElement).value))} />
+          </label>
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>P1 Y</span><b>{pts[1].toFixed(2)}</b></span>
+            <input type="range" class="nxm-slider" min="0" max="1" step="0.05" value={pts[1]} oninput={(e) => patchPt(1, Number((e.target as HTMLInputElement).value))} />
+          </label>
         </div>
-        <button type="button" class="bz-step" onclick={() => nudge(0, -0.05)}>-Y</button>
       </div>
-      <small class="bz-tip">Arrastra P1/P2 con ratón o ajústalos con los botones desde el mando.</small>
+      <div class="nxm-subbox">
+        <span class="nxm-sec-lbl">Punto 2 ({pts[2].toFixed(2)} · {pts[3].toFixed(2)})</span>
+        <div class="nxm-g2-tight">
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>P2 X</span><b>{pts[2].toFixed(2)}</b></span>
+            <input type="range" class="nxm-slider" min="0" max="1" step="0.05" value={pts[2]} oninput={(e) => patchPt(2, Number((e.target as HTMLInputElement).value))} />
+          </label>
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>P2 Y</span><b>{pts[3].toFixed(2)}</b></span>
+            <input type="range" class="nxm-slider" min="0" max="1" step="0.05" value={pts[3]} oninput={(e) => patchPt(3, Number((e.target as HTMLInputElement).value))} />
+          </label>
+        </div>
+      </div>
+      <p class="nxm-muted">Arrastra P1/P2 con el ratón o ajusta los deslizadores con el mando.</p>
     </div>
   </div>
 </div>
 
 <style>
-  .bz-box {
-    padding: 12px 14px; border-radius: var(--r-l);
-    background: var(--glass-in); border: 1px solid var(--line);
-    display: flex; flex-direction: column; gap: 10px;
-  }
-  .bz-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-s); }
-  .bz-code { font-family: monospace; font-size: 12px; color: var(--ink-2); }
-  .bz-modes { display: flex; flex-wrap: wrap; gap: 6px; }
-  .bz-pill {
-    padding: 5px 10px; border-radius: var(--r-pill); border: 1px solid var(--line);
-    background: var(--face); color: var(--ink-2); font: 700 12px/1 var(--round); cursor: pointer;
-  }
-  .bz-pill.on { background: var(--acc); border-color: var(--acc); color: var(--on); }
-  .bz-body { display: grid; grid-template-columns: 200px 1fr; gap: 14px; align-items: center; }
-  .bz-svg { width: 200px; height: 200px; touch-action: none; user-select: none; }
-  .bz-bg { fill: color-mix(in srgb, var(--face) 70%, transparent); stroke: var(--line); stroke-width: 1; }
-  .bz-grid { stroke: var(--line); stroke-width: 0.7; stroke-dasharray: 3 3; opacity: 0.65; }
-  .bz-diag { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.45; }
-  .bz-arm { stroke: color-mix(in srgb, var(--acc) 55%, var(--ink-2)); stroke-width: 1.5; }
-  .bz-curve { fill: none; stroke: var(--acc); stroke-width: 3; stroke-linecap: round; }
-  .bz-pt { fill: var(--face); stroke: var(--acc); stroke-width: 2.5; cursor: grab; }
-  .bz-pt.sel { fill: var(--acc); stroke: var(--on); }
-  .bz-ctl { display: flex; flex-direction: column; gap: 8px; }
-  .bz-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .bz-pad { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 112px; }
-  .bz-pad-mid { display: flex; gap: 22px; }
-  .bz-step {
-    min-width: 40px; padding: 5px 8px; border-radius: var(--r-m);
-    border: 1px solid var(--line); background: var(--face); color: var(--ink);
-    font: 700 12px/1 var(--round); cursor: pointer;
-  }
-  .bz-tip { color: var(--ink-2); font-size: 11px; line-height: 1.3; }
+  .bz-card { gap: var(--s-3); }
+  .bz-body { display: grid; grid-template-columns: 204px 1fr; gap: var(--s-4); align-items: center; }
+  .bz-svg { width: 204px; height: 204px; touch-action: none; user-select: none; cursor: crosshair; }
+  .bz-bg { fill: var(--face); stroke: var(--line); stroke-width: 1; }
+  .bz-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+  .bz-diag { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; }
+  .bz-arm { stroke: var(--v1); stroke-width: 1.5; opacity: .75; }
+  .bz-curve { fill: none; stroke: var(--v1); stroke-width: 3.5; stroke-linecap: round; }
+  .bz-pt { stroke: var(--on); stroke-width: 2.5; cursor: grab; }
+  .bz-pt.p1 { fill: var(--f1); }
+  .bz-pt.p2 { fill: var(--f2); }
 </style>

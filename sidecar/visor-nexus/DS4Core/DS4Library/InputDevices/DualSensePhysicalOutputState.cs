@@ -70,6 +70,12 @@ namespace DS4Windows.InputDevices
         internal bool UseProfileLightbar => ProfileControlsLightbar || NativeGameLightbarOwnershipReleased;
         internal object LightbarPreviewOwner { get; init; }
         internal DS4Color? PreviewLightbar { get; init; }
+        // Host-owned Mute LED override (VisorNexusEngine lightbar/window indicator):
+        // survives ControlService profile reloads and per-report mute button updates.
+        internal bool HostMuteLedOverride { get; init; }
+        internal bool HostMuteLedOn { get; init; }
+        internal bool EffectiveMuteLedOverride => HostMuteLedOverride || MuteLedOverride;
+        internal bool EffectiveMuteLedOn => HostMuteLedOverride ? HostMuteLedOn : MuteLedOn;
 
         internal DualSensePhysicalOutputSnapshot ForLocalTriggerReport() => this with
         {
@@ -562,6 +568,18 @@ namespace DS4Windows.InputDevices
                 {
                     MuteLedOverride = enabled,
                     MuteLedOn = ledOn,
+                });
+            }
+        }
+
+        internal bool SetHostMuteLedOverride(bool enabled, bool ledOn)
+        {
+            lock (syncRoot)
+            {
+                return PublishLocked(latest with
+                {
+                    HostMuteLedOverride = enabled,
+                    HostMuteLedOn = enabled && ledOn,
                 });
             }
         }

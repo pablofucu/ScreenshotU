@@ -7,21 +7,227 @@
 use super::Filters;
 use regex::Regex;
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+fn cached_regex(pattern: &str) -> Option<Regex> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<Regex>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut g = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(re) = g.get(pattern) {
+        return re.clone();
+    }
+    if g.len() > 256 {
+        g.clear();
+    }
+    let compiled = Regex::new(pattern).ok();
+    g.insert(pattern.to_string(), compiled.clone());
+    compiled
+}
 
 /// Textos mas largos no pasan por los filtros de repeticion mas caros (cuadraticos o peores).
 const HEAVY_MAX: usize = 2000;
+
+/// Anotacion de furigana enviada por el propio motor del juego: rango de bytes `[start..end]`
+/// dentro del texto limpio y la lectura en hiragana.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RubySpan {
+    pub start: usize,
+    pub end: usize,
+    pub reading: String,
+}
+
+fn is_ruby_kana(c: char) -> bool {
+    matches!(c, '\u{3041}'..='\u{3096}' | '\u{30A1}'..='\u{30FA}' | 'ー' | '・')
+}
+
+fn is_ruby_kanji(c: char) -> bool {
+    matches!(c, '\u{4E00}'..='\u{9FFF}' | '\u{3400}'..='\u{4DBF}' | '\u{F900}'..='\u{FAFF}' | '々' | '〆' | 'ヶ' | 'ヵ')
+}
+
+fn ruby_kata_to_hira(s: &str) -> String {
+    s.chars()
+        .map(|c| if matches!(c, '\u{30A1}'..='\u{30F6}') { char::from_u32(c as u32 - 0x60).unwrap_or(c) } else { c })
+        .collect()
+}
+
+fn valid_ruby_reading(s: &str) -> bool {
+    let t = s.trim();
+    !t.is_empty() && t.chars().all(is_ruby_kana)
+}
+
+/// Extrae anotaciones de furigana nativas del motor del juego y devuelve `(texto_limpio, spans)` con los
+/// rangos de bytes exactos sobre `texto_limpio`. Formatos soportados:
+/// - `<ruby>漢字<rt>かんじ</rt></ruby>` (con `<rp>` opcional)
+/// - `｜漢字《かんじ》` / `|漢字《かんじ》` (Aozora / KAG / LightVN)
+/// - `{漢字/かんじ}` / `{漢字:かんじ}` (Artemis / Majiro / Siglus / Ren'Py; solo si la lectura es kana puro)
+/// - `[漢字/かんじ]` (solo si la base contiene kanji y la lectura es kana puro)
+pub fn extract_ruby(text: &str) -> (String, Vec<RubySpan>) {
+    let mut out = String::with_capacity(text.len());
+    let mut spans = Vec::new();
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let rest = &text[i..];
+        // 1) <ruby>BASE...<rt>RUBY</rt>...</ruby>
+        if rest.starts_with("<ruby>") || rest.starts_with("<RUBY>") {
+            if let Some(close) = rest.find("</ruby>").or_else(|| rest.find("</RUBY>")) {
+                let inner = &rest[6..close];
+                if let Some((base, rd)) = parse_html_ruby(inner) {
+                    if !base.is_empty() && valid_ruby_reading(&rd) {
+                        let start = out.len();
+                        out.push_str(&base);
+                        let end = out.len();
+                        spans.push(RubySpan { start, end, reading: ruby_kata_to_hira(rd.trim()) });
+                        i += close + 7;
+                        continue;
+                    }
+                }
+            }
+        }
+        // 2) ｜BASE《RUBY》 o |BASE《RUBY》
+        if rest.starts_with('｜') || rest.starts_with('|') {
+            let bar_len = if rest.starts_with('｜') { '｜'.len_utf8() } else { 1 };
+            let after_bar = &rest[bar_len..];
+            if let Some(o) = after_bar.find('《') {
+                let base = &after_bar[..o];
+                let after_o = &after_bar[o + '《'.len_utf8()..];
+                if let Some(c) = after_o.find('》') {
+                    let rd = &after_o[..c];
+                    if !base.is_empty() && !base.contains('\n') && base.chars().count() <= 24 && valid_ruby_reading(rd) {
+                        let start = out.len();
+                        out.push_str(base);
+                        let end = out.len();
+                        spans.push(RubySpan { start, end, reading: ruby_kata_to_hira(rd.trim()) });
+                        i += bar_len + o + '《'.len_utf8() + c + '》'.len_utf8();
+                        continue;
+                    }
+                }
+            }
+        }
+        // 3) {BASE/RUBY} o {BASE:RUBY}
+        if rest.starts_with('{') {
+            if let Some(c) = rest.find('}') {
+                let inner = &rest[1..c];
+                if !inner.contains('{') && !inner.contains('\n') {
+                    if let Some(sep) = inner.find('/').or_else(|| inner.find(':')) {
+                        let base = inner[..sep].trim();
+                        let rd = inner[sep + 1..].trim();
+                        if !base.is_empty()
+                            && base.chars().any(|ch| is_ruby_kanji(ch) || ch.is_alphanumeric())
+                            && valid_ruby_reading(rd)
+                        {
+                            let start = out.len();
+                            out.push_str(base);
+                            let end = out.len();
+                            spans.push(RubySpan { start, end, reading: ruby_kata_to_hira(rd) });
+                            i += c + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        // 4) [BASE/RUBY] (exige kanji en base para no tocar etiquetas de motor)
+        if rest.starts_with('[') {
+            if let Some(c) = rest.find(']') {
+                let inner = &rest[1..c];
+                if !inner.contains('[') && !inner.contains('\n') {
+                    if let Some(sep) = inner.find('/') {
+                        let base = inner[..sep].trim();
+                        let rd = inner[sep + 1..].trim();
+                        if !base.is_empty() && base.chars().any(is_ruby_kanji) && valid_ruby_reading(rd) {
+                            let start = out.len();
+                            out.push_str(base);
+                            let end = out.len();
+                            spans.push(RubySpan { start, end, reading: ruby_kata_to_hira(rd) });
+                            i += c + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    (out, spans)
+}
+
+fn parse_html_ruby(inner: &str) -> Option<(String, String)> {
+    static RP: OnceLock<Regex> = OnceLock::new();
+    let no_rp = RP.get_or_init(|| Regex::new(r"(?i)<rp>.*?</rp>").unwrap()).replace_all(inner, "");
+    let lower = no_rp.to_ascii_lowercase();
+    let rt_start = lower.find("<rt>")?;
+    let rt_end = lower[rt_start + 4..].find("</rt>")? + rt_start + 4;
+    let base = no_rp[..rt_start].trim().to_string();
+    let rd = no_rp[rt_start + 4..rt_end].trim().to_string();
+    Some((base, rd))
+}
+
+/// Quita etiquetas `<...>` salvo las de `<ruby>/<rt>/<rp>` para no perder el furigana nativo antes de extraerlo.
+fn remove_non_ruby_tags(text: &str) -> String {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"<[^<>]*>").unwrap())
+        .replace_all(text, |c: &regex::Captures| {
+            let m = &c[0];
+            let lower = m.to_ascii_lowercase();
+            if matches!(lower.as_str(), "<ruby>" | "</ruby>" | "<rt>" | "</rt>" | "<rp>" | "</rp>") {
+                m.to_string()
+            } else {
+                String::new()
+            }
+        })
+        .into_owned()
+}
+
+/// Quita llaves `{...}` salvo los pares de furigana `{漢字/かんじ}` / `{漢字:かんじ}` (los extrae `extract_ruby`).
+fn remove_non_ruby_braces(text: &str) -> String {
+    static PAIR: OnceLock<Regex> = OnceLock::new();
+    let pair = PAIR.get_or_init(|| Regex::new(r"\{(\w+)[^}]*\}(.*?)\{/(\w+)\}").unwrap());
+    let out = pair.replace_all(text, |c: &regex::Captures| if c[1] == c[3] { c[2].to_string() } else { c[0].to_string() });
+    static REST: OnceLock<Regex> = OnceLock::new();
+    REST.get_or_init(|| Regex::new(r"\{([^}]*)\}").unwrap())
+        .replace_all(&out, |c: &regex::Captures| {
+            let inner = &c[1];
+            if let Some(sep) = inner.find('/').or_else(|| inner.find(':')) {
+                let base = inner[..sep].trim();
+                let rd = inner[sep + 1..].trim();
+                if !base.is_empty() && base.chars().any(|ch| is_ruby_kanji(ch) || ch.is_alphanumeric()) && valid_ruby_reading(rd) {
+                    return c[0].to_string();
+                }
+            }
+            String::new()
+        })
+        .into_owned()
+}
 
 /// Aplica los filtros de `f` a un texto bruto, en este orden: control, `join_lines`, caracteres repetidos,
 /// frase repetida, segmentos repetidos, texto incremental, llaves, etiquetas y regex activas.
 /// (`dedupe_lines` y `split_name` no son filtros de una sola linea: ver `LineDeduper` y `names::split_name`.)
 pub fn apply(f: &Filters, text: &str) -> String {
+    apply_inner(f, text, f.join_lines, false)
+}
+
+/// Como `apply`, pero conserva los saltos de linea (`\n`) para poder separar nombres en linea propia
+/// (`美雪\n「…」`) antes de llamar a `join_lines` sobre el dialogo.
+pub fn apply_keep_newlines(f: &Filters, text: &str) -> String {
+    apply_inner(f, text, false, false)
+}
+
+/// Como `apply`, pero conserva tanto el furigana nativo del juego (`{漢字/かんじ}`, `<ruby>`, `｜漢字《かんじ》`)
+/// como opcionalmente los saltos de linea, para extraer los `RubySpan` sobre la linea final en `emit_line`.
+pub fn apply_preserving_ruby(f: &Filters, text: &str, keep_newlines: bool) -> String {
+    apply_inner(f, text, !keep_newlines && f.join_lines, true)
+}
+
+fn apply_inner(f: &Filters, text: &str, do_join: bool, preserve_ruby: bool) -> String {
     let mut out = text.to_string();
     if f.remove_control {
         out = remove_control(&out);
     }
-    if f.join_lines {
+    if do_join {
         out = join_lines(&out);
     }
     if f.dedupe_chars {
@@ -37,14 +243,14 @@ pub fn apply(f: &Filters, text: &str) -> String {
         out = dedupe_incremental(&out);
     }
     if f.remove_braces {
-        out = remove_braces(&out);
+        out = if preserve_ruby { remove_non_ruby_braces(&out) } else { remove_braces(&out) };
     }
     if f.remove_tags {
-        out = remove_tags(&out);
+        out = if preserve_ruby { remove_non_ruby_tags(&out) } else { remove_tags(&out) };
     }
     for rule in f.regex.iter().filter(|r| r.on) {
         // regex invalida = se ignora
-        if let Ok(re) = Regex::new(&rule.pattern) {
+        if let Some(re) = cached_regex(&rule.pattern) {
             out = re.replace_all(&out, rule.replace.as_str()).into_owned();
         }
     }
@@ -102,13 +308,22 @@ fn runs(text: &str) -> Vec<(char, usize)> {
 /// corta la ultima repeticion a medias (`ABCDABCDAB` -> `ABCD`). La unidad que se repite debe tener al menos 3
 /// caracteres para no tocar palabras como `どうどう` o `ねえねえ`.
 pub fn dedupe_phrase(text: &str) -> String {
-    const MIN_UNIT: usize = 3;
+    dedupe_phrase_min(text, 3)
+}
+
+/// Igual que `dedupe_phrase`, pero admite unidades de 2 caracteres para limpiar hilos de nombre donde
+/// un nombre corto de 2 kanji se repite (`美雪美雪` -> `美雪`) sin tocar nombres de 1 kana repetido (`ナナ`, `もも`).
+pub fn dedupe_name_phrase(text: &str) -> String {
+    dedupe_phrase_min(text, 2)
+}
+
+fn dedupe_phrase_min(text: &str, min_unit: usize) -> String {
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     if lines.len() >= 2 {
         // Lineas que son todas la misma frase (o el principio de ella): se queda la mas larga.
         let longest = *lines.iter().max_by_key(|l| l.chars().count()).unwrap();
         if lines.iter().all(|l| longest.starts_with(l)) {
-            return dedupe_phrase(longest);
+            return dedupe_phrase_min(longest, min_unit);
         }
     }
     let t = text.trim();
@@ -118,7 +333,7 @@ pub fn dedupe_phrase(text: &str) -> String {
         return text.to_string();
     }
     // Periodo mas corto con al menos dos repeticiones completas; lo que sobra al final es una repeticion cortada.
-    for unit in MIN_UNIT..=len / 2 {
+    for unit in min_unit..=len / 2 {
         if (unit..len).all(|i| chars[i] == chars[i - unit]) {
             return chars[..unit].iter().collect();
         }
@@ -405,5 +620,27 @@ mod tests {
         assert_eq!(d.push("今日は晴れ。"), None);
         assert_eq!(d.push("晴れ。"), None);
         assert_eq!(d.flush(), Some("今日は晴れ。".into()));
+    }
+
+    #[test]
+    fn extrae_furigana_nativo() {
+        let (clean, spans) = extract_ruby("これは{世界/ここ}と｜彼女《かのじょ》と<ruby>光<rt>ライト</rt></ruby>と[滅/ほろ]ぼす");
+        assert_eq!(clean, "これは世界と彼女と光と滅ぼす");
+        assert_eq!(spans.len(), 4);
+        assert_eq!((&clean[spans[0].start..spans[0].end], spans[0].reading.as_str()), ("世界", "ここ"));
+        assert_eq!((&clean[spans[1].start..spans[1].end], spans[1].reading.as_str()), ("彼女", "かのじょ"));
+        assert_eq!((&clean[spans[2].start..spans[2].end], spans[2].reading.as_str()), ("光", "らいと"));
+        assert_eq!((&clean[spans[3].start..spans[3].end], spans[3].reading.as_str()), ("滅", "ほろ"));
+
+        // Preservar ruby al limpiar otras etiquetas/llaves
+        let mut f = Filters::default();
+        f.remove_tags = true;
+        f.remove_braces = true;
+        let kept = apply_preserving_ruby(&f, "<color=red>{世界/ここ}</color>{w}<ruby>光<rt>ライト</rt></ruby>", false);
+        let (c2, s2) = extract_ruby(&kept);
+        assert_eq!(c2, "世界光");
+        assert_eq!(s2.len(), 2);
+        assert_eq!(s2[0].reading, "ここ");
+        assert_eq!(s2[1].reading, "らいと");
     }
 }

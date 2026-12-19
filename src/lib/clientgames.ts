@@ -69,8 +69,8 @@ export async function addLocal(game: LocalAdd): Promise<string> {
   return id;
 }
 
-export async function removeLocal(id: string): Promise<void> {
-  await invoke('client_remove_game', { id });
+export async function removeLocal(id: string, force = false): Promise<void> {
+  await invoke('client_remove_game', { id, force });
   local.delete(id);
   notifyLocal();
 }
@@ -89,6 +89,7 @@ export interface SaveSyncResult {
   registry: number;
   newestHostMs: number;
   newestLocalMs: number;
+  gameRunning?: boolean;
   hostName: string;
   message: string;
 }
@@ -107,3 +108,4 @@ export const pullSave = (id: string, force = false) => invoke<SaveSyncResult>('c
 export const pushSave = (id: string, force = false) => invoke<SaveSyncResult>('client_push_save', { id, force });
 export const localSavesInfo = (id: string) => invoke<LocalSavesSummary>('client_local_saves_info', { id });
 export const addLocalSavePath = (id: string, path: string) => invoke<void>('client_local_saves_add', { id, path });
+export const removeLocalSavePath = (id: string, path: string) => invoke<boolean>('client_local_saves_remove', { id, path });

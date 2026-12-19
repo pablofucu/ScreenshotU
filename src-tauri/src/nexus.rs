@@ -791,20 +791,10 @@ fn spawn_sidecar(
                             }
                             if evt.event == "visor-toggle-window" {
                                 if let Some(ref handle) = app {
-                                    if let Some(win) = handle.get_webview_window("main") {
-                                        let visible = win.is_visible().unwrap_or(false);
-                                        let minimized = win.is_minimized().unwrap_or(false);
-                                        let now_open = if visible && !minimized {
-                                            let _ = win.minimize();
-                                            false
-                                        } else {
-                                            let _ = win.unminimize();
-                                            let _ = win.show();
-                                            let _ = win.set_focus();
-                                            true
-                                        };
-                                        let _ = handle.emit("nexus-visor-window-open", now_open);
-                                    }
+                                    let h = handle.clone();
+                                    let _ = handle.run_on_main_thread(move || {
+                                        crate::tray::toggle_main_for_mute(&h);
+                                    });
                                 }
                             }
                             if let Some(ref handle) = app {
@@ -989,6 +979,12 @@ fn ensure_running(
             guard.last_error = None;
             if guard.recovery_state == "stopped" || guard.recovery_state == "failed" {
                 guard.recovery_state = "ok".into();
+            }
+            if let Some(a) = app {
+                let open = current_main_open(a);
+                VISOR_WINDOW_OPEN.store(open, Ordering::SeqCst);
+                let _ = a.emit("nexus-visor-window-open", open);
+                spawn_visor_window_state_rpc(Arc::clone(&rpc), open);
             }
             Ok((rpc, bp, dd))
         }
@@ -2544,6 +2540,48 @@ pub fn quickmenu_pad_summary() -> QuickMenuPadSummary {
         recovery_state,
         engine_version: "1.0.2".into(),
         controllers,
+    }
+}
+
+static VISOR_WINDOW_OPEN: AtomicBool = AtomicBool::new(true);
+
+pub fn current_main_open(app: &AppHandle) -> bool {
+    if crate::tray::is_hidden() {
+        return false;
+    }
+    app.get_webview_window("main")
+        .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+        .unwrap_or(false)
+}
+
+fn spawn_visor_window_state_rpc(rpc: Arc<Mutex<RpcChannel>>, open: bool) {
+    std::thread::Builder::new()
+        .name("nexus-visor-win".into())
+        .spawn(move || {
+            if let Ok(mut ch) = rpc.lock() {
+                let _ = ch.call("visor.windowState", Some(json!({ "open": open })));
+            }
+        })
+        .ok();
+}
+
+/// Sincroniza con `VisorNexusEngine` si la ventana principal de Visor está abierta o minimizada:
+/// actualiza el LED de Mute y activa/restaura el modo ratón (`Visor-Lectura`) cuando está minimizada sin juego.
+pub fn sync_visor_window_state(app: &AppHandle, open: bool) {
+    let prev = VISOR_WINDOW_OPEN.swap(open, Ordering::SeqCst);
+    if prev == open {
+        return;
+    }
+    let _ = app.emit("nexus-visor-window-open", open);
+    let rpc = {
+        let Ok(mut guard) = manager().lock() else { return };
+        if !guard.is_alive() {
+            return;
+        }
+        guard.running.as_ref().map(|sc| Arc::clone(&sc.rpc))
+    };
+    if let Some(rpc) = rpc {
+        spawn_visor_window_state_rpc(rpc, open);
     }
 }
 

@@ -1,16 +1,17 @@
 <script lang="ts">
-  // Editor completo de perfiles Nexus:
-  // MDM-10 (Grupo 8): Mapa visual SVG, remapeo, Shift Modifiers, Macros y Acciones Especiales.
-  // MDM-11 (Grupo 9): Sticks, Curvas Bézier SVG, Flick Stick, Gatillos, Touchpad, Giroscopio y Vibración.
+  // Editor de perfiles, mapa visual, Shift, macros, sticks/curvas, gatillos, touchpad y giroscopio (Mesa unificada P-39 #1).
   import { onDestroy, onMount } from 'svelte';
+  import { ic, SET_ICON } from '../lib/icons';
   import {
     clearControlMapping,
-    closeProfileEditor,
+    cycleQuickSwitchProfile,
     deleteSpecialAction,
+    nexusNextProfile,
     nx,
     refreshProfileEditor,
     saveControlMapping,
     saveProfileTuning,
+    saveQuickSwitch,
     saveSpecialAction,
   } from '../lib/nexus.svelte';
   import {
@@ -24,6 +25,10 @@
   } from '../lib/nexus';
   import BezierCurveEditor from './BezierCurveEditor.svelte';
 
+  let { embedded: _embedded = false }: { embedded?: boolean } = $props();
+
+  const I = (k: string) => ic(SET_ICON[k] ?? SET_ICON.sliders);
+
   type PadModel = 'dualsense' | 'edge' | 'ds4' | 'switch_pro' | 'joycon';
 
   const MODELS: Array<{ id: PadModel; label: string }> = [
@@ -34,17 +39,32 @@
     { id: 'joycon', label: 'Joy-Con' },
   ];
 
-  const TABS: Array<{ id: typeof nx.editorTab; label: string }> = [
-    { id: 'map', label: 'Mapa y Remapeo' },
-    { id: 'shift', label: 'Shift' },
-    { id: 'macros', label: 'Macros' },
-    { id: 'special', label: 'Acciones' },
-    { id: 'sticks', label: 'Sticks y Bézier' },
-    { id: 'triggers', label: 'Gatillos' },
-    { id: 'touchpad', label: 'Touchpad' },
-    { id: 'gyro', label: 'Giroscopio' },
-    { id: 'advanced', label: 'Vibración' },
+  // Agrupación clara de las 9 pestañas antiguas en 5 categorías fáciles de recorrer con ratón.
+  type SubGroup = 'map' | 'curves' | 'shift' | 'macros' | 'sensors';
+  const SUB_TABS: Array<{ id: SubGroup; label: string }> = [
+    { id: 'map', label: 'Mapa y botones' },
+    { id: 'curves', label: 'Sticks y curvas' },
+    { id: 'shift', label: 'Capas Shift' },
+    { id: 'macros', label: 'Macros y acciones' },
+    { id: 'sensors', label: 'Sensores y vibración' },
   ];
+
+  const activeGroup = $derived.by((): SubGroup => {
+    const t = nx.editorTab;
+    if (t === 'sticks' || t === 'triggers') return 'curves';
+    if (t === 'shift') return 'shift';
+    if (t === 'macros' || t === 'special') return 'macros';
+    if (t === 'touchpad' || t === 'gyro' || t === 'advanced') return 'sensors';
+    return 'map';
+  });
+
+  function setGroup(g: SubGroup) {
+    if (g === 'map') nx.editorTab = 'map';
+    else if (g === 'curves') nx.editorTab = 'sticks';
+    else if (g === 'shift') nx.editorTab = 'shift';
+    else if (g === 'macros') nx.editorTab = 'macros';
+    else nx.editorTab = 'touchpad';
+  }
 
   interface PadHotspot {
     id: string;
@@ -59,28 +79,28 @@
     { id: 'L1', label: 'L1', x: 95, y: 54 },
     { id: 'R2', label: 'R2', x: 325, y: 26 },
     { id: 'R1', label: 'R1', x: 325, y: 54 },
-    { id: 'Share', label: 'Create', x: 140, y: 80 },
-    { id: 'Options', label: 'Options', x: 280, y: 80 },
-    { id: 'TouchLeft', label: 'Touch Izq', x: 184, y: 86, models: ['dualsense', 'edge', 'ds4'] },
-    { id: 'TouchRight', label: 'Touch Der', x: 236, y: 86, models: ['dualsense', 'edge', 'ds4'] },
-    { id: 'DpadUp', label: 'Arriba', x: 98, y: 108 },
-    { id: 'DpadLeft', label: 'Izq', x: 74, y: 132 },
-    { id: 'DpadRight', label: 'Der', x: 122, y: 132 },
-    { id: 'DpadDown', label: 'Abajo', x: 98, y: 156 },
-    { id: 'Triangle', label: 'Triáng.', x: 322, y: 106 },
-    { id: 'Square', label: 'Cuadr.', x: 296, y: 132 },
-    { id: 'Circle', label: 'Círc.', x: 348, y: 132 },
+    { id: 'Share', label: 'Cre.', x: 140, y: 80 },
+    { id: 'Options', label: 'Opt.', x: 280, y: 80 },
+    { id: 'TouchLeft', label: 'T.Izq', x: 184, y: 86, models: ['dualsense', 'edge', 'ds4'] },
+    { id: 'TouchRight', label: 'T.Der', x: 236, y: 86, models: ['dualsense', 'edge', 'ds4'] },
+    { id: 'DpadUp', label: 'Arr', x: 98, y: 108 },
+    { id: 'DpadLeft', label: 'Izq', x: 70, y: 132 },
+    { id: 'DpadRight', label: 'Der', x: 126, y: 132 },
+    { id: 'DpadDown', label: 'Abj', x: 98, y: 156 },
+    { id: 'Triangle', label: 'Tri', x: 322, y: 106 },
+    { id: 'Square', label: 'Cua', x: 292, y: 132 },
+    { id: 'Circle', label: 'Cír', x: 352, y: 132 },
     { id: 'Cross', label: 'Cruz', x: 322, y: 158 },
     { id: 'L3', label: 'L3', x: 154, y: 176 },
     { id: 'R3', label: 'R3', x: 266, y: 176 },
-    { id: 'PS', label: 'PS', x: 210, y: 154 },
-    { id: 'Mute', label: 'Mute', x: 210, y: 184, models: ['dualsense', 'edge'] },
-    { id: 'FnL', label: 'FnL', x: 154, y: 214, models: ['edge'] },
-    { id: 'FnR', label: 'FnR', x: 266, y: 214, models: ['edge'] },
-    { id: 'BLP', label: 'Palanca I', x: 104, y: 214, models: ['edge'] },
-    { id: 'BRP', label: 'Palanca D', x: 316, y: 214, models: ['edge'] },
-    { id: 'Capture', label: 'Captura', x: 176, y: 124, models: ['switch_pro', 'joycon'] },
-    { id: 'Switch2C', label: 'Botón C', x: 244, y: 124, models: ['switch_pro', 'joycon'] },
+    { id: 'PS', label: 'PS', x: 210, y: 152 },
+    { id: 'Mute', label: 'Mute', x: 210, y: 186, models: ['dualsense', 'edge'] },
+    { id: 'FnL', label: 'FnL', x: 154, y: 212, models: ['edge'] },
+    { id: 'FnR', label: 'FnR', x: 266, y: 212, models: ['edge'] },
+    { id: 'BLP', label: 'Pal.I', x: 104, y: 212, models: ['edge'] },
+    { id: 'BRP', label: 'Pal.D', x: 316, y: 212, models: ['edge'] },
+    { id: 'Capture', label: 'Cap.', x: 176, y: 124, models: ['switch_pro', 'joycon'] },
+    { id: 'Switch2C', label: 'C', x: 244, y: 124, models: ['switch_pro', 'joycon'] },
   ];
 
   const X360_OUTPUTS = [
@@ -100,47 +120,44 @@
     { label: 'F12 (Captura)', vk: 123 }, { label: 'ImprPant', vk: 44 },
   ];
 
-  // Shift triggers matching DS4Windows ShiftTrigger indices (1-based)
   const SHIFT_TRIGGERS: Array<{ id: number; label: string }> = [
     { id: 0, label: 'Ninguno' },
-    { id: 1, label: 'Cross / A' }, { id: 2, label: 'Circle / B' }, { id: 3, label: 'Square / X' }, { id: 4, label: 'Triangle / Y' },
-    { id: 5, label: 'Options' }, { id: 6, label: 'Share / Create' },
-    { id: 7, label: 'D-Pad Arriba' }, { id: 8, label: 'D-Pad Abajo' }, { id: 9, label: 'D-Pad Izq' }, { id: 10, label: 'D-Pad Der' },
+    { id: 1, label: 'Cruz / A' }, { id: 2, label: 'Círculo / B' }, { id: 3, label: 'Cuadrado / X' }, { id: 4, label: 'Triángulo / Y' },
+    { id: 5, label: 'Options' }, { id: 6, label: 'Create / Share' },
+    { id: 7, label: 'D-Pad Arriba' }, { id: 8, label: 'D-Pad Abajo' }, { id: 9, label: 'D-Pad Izquierda' }, { id: 10, label: 'D-Pad Derecha' },
     { id: 11, label: 'PS / Home' }, { id: 12, label: 'L1' }, { id: 13, label: 'R1' }, { id: 14, label: 'L2' }, { id: 15, label: 'R2' },
     { id: 16, label: 'L3' }, { id: 17, label: 'R3' },
-    { id: 18, label: 'Touch Izq' }, { id: 19, label: 'Touch Sup' }, { id: 20, label: 'Touch Multi' }, { id: 21, label: 'Touch Der' },
+    { id: 18, label: 'Touch Izquierdo' }, { id: 21, label: 'Touch Derecho' },
     { id: 22, label: 'Mute (DualSense)' }, { id: 23, label: 'FnL (Edge)' }, { id: 24, label: 'FnR (Edge)' },
     { id: 25, label: 'Palanca Izq (BLP)' }, { id: 26, label: 'Palanca Der (BRP)' },
-    { id: 27, label: 'Switch 2 C' }, { id: 28, label: 'Switch 2 IR Izq' }, { id: 29, label: 'Switch 2 IR Der' },
   ];
 
   const SPECIAL_TYPES: Array<{ id: NexusSpecialAction['type']; label: string; hint: string }> = [
-    { id: 'Macro', label: 'Macro', hint: 'Códigos separados por / (ej: 162/67/162)' },
-    { id: 'Program', label: 'Lanzar programa', hint: 'Ruta completa al ejecutable (.exe)' },
-    { id: 'Profile', label: 'Cargar perfil', hint: 'Nombre exacto del perfil (con descarga opcional)' },
+    { id: 'Macro', label: 'Macro', hint: 'Códigos separados por /' },
+    { id: 'Program', label: 'Lanzar programa', hint: 'Ruta al ejecutable (.exe)' },
+    { id: 'Profile', label: 'Cargar perfil', hint: 'Nombre del perfil' },
     { id: 'Key', label: 'Pulsar tecla', hint: 'Código VK (ej: 123 para F12)' },
-    { id: 'MultiAction', label: 'Multi-Acción (toque/mantener/doble)', hint: 'toque,mantener,doble' },
-    { id: 'BatteryCheck', label: 'Comprobar batería (LED)', hint: 'Muestra la batería en la barra de luz' },
+    { id: 'MultiAction', label: 'Multi-Acción', hint: 'toque, mantener, doble' },
+    { id: 'BatteryCheck', label: 'Comprobar batería (LED)', hint: 'Muestra la carga en la barra' },
     { id: 'DisconnectBT', label: 'Desconectar Bluetooth', hint: 'Apaga el mando inalámbrico' },
-    { id: 'SASteeringWheelEmulationCalibrate', label: 'Calibrar volante', hint: 'Centra el eje de volante Sixaxis' },
     { id: 'GyroCalibrate', label: 'Calibrar giroscopio', hint: 'Recalibra deriva en reposo' },
   ];
 
   const MACRO_PRESETS: Array<{ name: string; codes: number[]; repeat: boolean }> = [
     { name: 'Alt + Tab', codes: [164, 9, 9, 164], repeat: false },
-    { name: 'Doble clic izquierdo', codes: [256, 340, 256, 360, 256, 340, 256], repeat: false },
-    { name: 'Turbo Cruz / A (mantener)', codes: [261, 350, 261, 350], repeat: true },
-    { name: 'Captura F12 + pausa', codes: [123, 380, 123], repeat: false },
+    { name: 'Doble clic', codes: [256, 340, 256, 360, 256, 340, 256], repeat: false },
+    { name: 'Turbo Cruz / A', codes: [261, 350, 261, 350], repeat: true },
+    { name: 'Captura F12', codes: [123, 380, 123], repeat: false },
   ];
 
   let padModel = $state<PadModel>('dualsense');
   let selectedCtrl = $state('Cross');
   let filterText = $state('');
   let livePolling = $state(false);
+  let autoPickPressed = $state(true);
   let pressedSet = $state<Set<string>>(new Set());
   let pollTimer: ReturnType<typeof setInterval> | undefined;
 
-  // Remap form state (synced with selected control)
   let remapType = $state<'Default' | 'Button' | 'Key' | 'Macro'>('Default');
   let remapBtn = $state('A');
   let remapKey = $state(32);
@@ -153,13 +170,11 @@
   let remapLedB = $state(0);
   let remapMouseSens = $state(0);
 
-  // Shift layer form state
   let shiftTrigger = $state(0);
   let shiftType = $state<'Default' | 'Button' | 'Key' | 'Macro'>('Default');
   let shiftBtn = $state('Unbound');
   let shiftKey = $state(123);
 
-  // Macro builder state
   let macroSteps = $state<Array<{ kind: 'key' | 'delay' | 'mouse' | 'rumble'; code: number; label: string }>>([]);
   let macroMode = $state<'once' | 'hold' | 'repeat'>('once');
   let macroTargetShift = $state(false);
@@ -167,7 +182,6 @@
   let macroRecording = $state(false);
   let lastRecordTs = 0;
 
-  // Special action editor state
   let saName = $state('');
   let saControls = $state('PS/TouchLeft');
   let saType = $state<NexusSpecialAction['type']>('Macro');
@@ -176,12 +190,21 @@
   let saExtras = $state('');
   let saEnabled = $state(true);
 
-  // Sticks & Triggers sub-selector
   let stickSide = $state<'ls' | 'rs'>('ls');
   let triggerSide = $state<'l2' | 'r2'>('l2');
 
   const ed = $derived(nx.editorState);
   const tun = $derived(nx.tuning);
+  const profileNames = $derived.by(() => {
+    const base = new Set<string>(['Default', 'Visor-Lectura', 'Visor-Switch-Gyro']);
+    for (const p of nx.profiles) {
+      if (p.name) base.add(p.name);
+    }
+    if (nx.editorProfile) base.add(nx.editorProfile);
+    if (nx.quickSwitch.muteProfileA) base.add(nx.quickSwitch.muteProfileA);
+    if (nx.quickSwitch.muteProfileB) base.add(nx.quickSwitch.muteProfileB);
+    return Array.from(base);
+  });
 
   const visibleHotspots = $derived(
     HOTSPOTS.filter((h) => !h.models || h.models.includes(padModel)),
@@ -294,7 +317,6 @@
     macroSteps = [...macroSteps, { kind: 'key', code: vk, label: `Tecla ${label}` }];
   }
   function addMacroDelay(ms: number) {
-    // DS4Windows encodes macro waits >= 300 as (300 + ms)
     const clamped = Math.max(10, Math.min(2000, ms));
     macroSteps = [...macroSteps, { kind: 'delay', code: 300 + clamped, label: `Espera ${clamped} ms` }];
   }
@@ -308,7 +330,7 @@
   function saveMacroToControl() {
     const cur = currentMappingFor(selectedCtrl);
     const codes = macroSteps.map((s) => s.code);
-    let kt = 8; // DS4KeyType.Macro
+    let kt = 8;
     if (macroMode === 'hold') kt |= 16;
     if (macroMode === 'repeat') kt |= 32;
     if (macroTargetShift) {
@@ -388,9 +410,13 @@
       pollTimer = setInterval(async () => {
         try {
           const r = await nexusProfileEditorLiveInput(0);
-          pressedSet = new Set(r.pressed ?? []);
+          const list = r.pressed ?? [];
+          pressedSet = new Set(list);
+          if (autoPickPressed && list.length > 0 && HOTSPOTS.some((h) => h.id === list[0]) && selectedCtrl !== list[0]) {
+            selectControl(list[0]);
+          }
         } catch {
-          /* ignore transient poll error */
+          /* ignore */
         }
       }, 90);
     } else {
@@ -398,636 +424,564 @@
     }
   }
 
-  onMount(() => {
-    window.addEventListener('keydown', handleRecordKey);
-  });
-
+  onMount(() => window.addEventListener('keydown', handleRecordKey));
   onDestroy(() => {
     window.removeEventListener('keydown', handleRecordKey);
     if (pollTimer) clearInterval(pollTimer);
   });
 </script>
 
-<div class="nxe-back" role="dialog" aria-modal="true" aria-label="Editor completo de perfiles Nexus">
-  <div class="nxe-card glass">
-    <header class="nxe-head">
-      <div>
-        <h2>Editor de perfiles Nexus</h2>
-        <p>
-          Perfil: <b>{nx.editorProfile}</b>
-          {#if ed?.outputType} · Salida: <b>{ed.outputType}</b>{/if}
-          {#if ed?.conflicts?.length} · <span class="nxe-warn-txt">{ed.conflicts.length} conflicto(s)</span>{/if}
-        </p>
-      </div>
-      <div class="nxe-head-actions">
-        <select
-          class="nxe-select"
-          aria-label="Perfil activo"
-          value={nx.editorProfile}
-          onchange={(e) => void refreshProfileEditor((e.target as HTMLSelectElement).value)}
-        >
-          {#if nx.profiles.length}
-            {#each nx.profiles as p (p.name)}
-              <option value={p.name}>{p.name}</option>
-            {/each}
-          {:else}
-            <option value={nx.editorProfile}>{nx.editorProfile}</option>
-          {/if}
-        </select>
-        <button type="button" class="nxe-btn sm" class:on={livePolling} onclick={toggleLivePolling}>
-          {livePolling ? 'Entrada en vivo: ON' : 'Entrada en vivo'}
-        </button>
-        <button type="button" class="nxe-btn" onclick={closeProfileEditor}>Cerrar (B)</button>
-      </div>
-    </header>
-
-    <div class="nxe-tabs" role="tablist">
-      {#each TABS as t (t.id)}
-        <button
-          type="button"
-          role="tab"
-          class="nxe-tab"
-          class:on={nx.editorTab === t.id}
-          aria-selected={nx.editorTab === t.id}
-          onclick={() => (nx.editorTab = t.id)}
-        >
-          {t.label}
-        </button>
-      {/each}
+<div class="nxm-view">
+  <header class="nxm-head">
+    <div>
+      <h2>Perfiles y mapa</h2>
+      <p>Elige un botón con el mando o ratón, ajusta curvas Bézier, touchpad, botón Mute y giroscopio.</p>
     </div>
+    <div class="nxm-chips">
+      <select
+        class="nxm-select nxe-psel"
+        aria-label="Perfil activo"
+        value={nx.editorProfile}
+        onchange={(e) => void refreshProfileEditor((e.target as HTMLSelectElement).value)}
+      >
+        {#each profileNames as name (name)}
+          <option value={name}>{name}</option>
+        {/each}
+      </select>
+      <button type="button" class="nxm-btn" onclick={() => void refreshProfileEditor(nexusNextProfile(nx.editorProfile))}>
+        Siguiente perfil
+      </button>
+      <button type="button" class="nxm-btn" class:on={livePolling} onclick={toggleLivePolling}>
+        {livePolling ? 'Detectar: Activo' : 'Detectar botón'}
+      </button>
+    </div>
+  </header>
 
-    <div class="nxe-body">
-      <!-- ═══ TAB 1: MAPA VISUAL Y REMAPEO (G8.1, G8.2) ═══ -->
-      {#if nx.editorTab === 'map'}
-        {#if ed?.conflicts?.length}
-          <div class="nxe-warn">
-            Conflictos de salida detectados: {ed.conflicts.join(' · ')}
+  <div class="nxm-chips" role="tablist">
+    {#each SUB_TABS as t (t.id)}
+      <button type="button" role="tab" class="chip" class:on={activeGroup === t.id} aria-selected={activeGroup === t.id} onclick={() => setGroup(t.id)}>
+        {t.label}
+      </button>
+    {/each}
+  </div>
+
+  {#if ed?.conflicts?.length}
+    <div class="nxm-notice warn">
+      Conflictos de salida detectados: {ed.conflicts.join(' · ')}
+    </div>
+  {/if}
+
+  {#if activeGroup === 'map'}
+    <div class="nxm-g2">
+      <div class="nxm-card">
+        <div class="nxm-row">
+          <h3>Mapa del mando</h3>
+          <select class="nxm-select nxe-msel" bind:value={padModel} aria-label="Modelo del mando">
+            {#each MODELS as m (m.id)}
+              <option value={m.id}>{m.label}</option>
+            {/each}
+          </select>
+        </div>
+
+        <svg class="nxe-svg" viewBox="0 0 420 236" role="img" aria-label="Mapa visual del mando">
+          <path
+            d="M 85 52 C 55 52, 36 86, 36 135 C 36 188, 60 222, 92 222 C 115 222, 130 198, 152 186 L 268 186 C 290 198, 305 222, 328 222 C 360 222, 384 188, 384 135 C 384 86, 365 52, 335 52 Z"
+            class="nxe-shell"
+          />
+          {#if padModel === 'dualsense' || padModel === 'edge' || padModel === 'ds4'}
+            <rect x="158" y="62" width="104" height="52" rx="10" class="nxe-touch" />
+          {/if}
+          {#each visibleHotspots as h (h.id)}
+            {@const isSel = selectedCtrl === h.id}
+            {@const isPressed = pressedSet.has(h.id)}
+            {@const mapped = currentMappingFor(h.id).actionType !== 'Default'}
+            <g
+              class="nxe-spot"
+              class:sel={isSel}
+              class:pressed={isPressed}
+              class:mapped
+              role="button"
+              tabindex="0"
+              aria-label={h.label}
+              onclick={() => selectControl(h.id)}
+              onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') selectControl(h.id); }}
+            >
+              <circle cx={h.x} cy={h.y} r={isSel ? 16 : 13} />
+              <text x={h.x} y={h.y + 3.5} text-anchor="middle">{h.label}</text>
+            </g>
+          {/each}
+        </svg>
+
+        <input class="nxm-input" type="search" placeholder="Filtrar controles (Cruz, L2, Touch...)" bind:value={filterText} />
+        <div class="nxe-list">
+          {#each filteredMappings.slice(0, 18) as m (m.control)}
+            <button
+              type="button"
+              class="nxm-btn sm nxe-item"
+              class:on={selectedCtrl === m.control}
+              onclick={() => selectControl(m.control)}
+            >
+              <span>{m.control}</span>
+              <span class="nxm-muted">{m.actionType === 'Default' ? 'Defecto' : m.actionType === 'Button' ? m.actionBtn : m.actionType}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="nxm-card">
+        <div class="nxm-row">
+          <h3>Botón: {selectedCtrl}</h3>
+          <button type="button" class="nxm-btn sm" onclick={() => void clearControlMapping(selectedCtrl, false)}>
+            Restaurar
+          </button>
+        </div>
+
+        <div class="nxm-chips">
+          {#each [['Default', 'Por defecto'], ['Button', 'Mando / Ratón'], ['Key', 'Teclado']] as [id, lbl]}
+            <button type="button" class="chip" class:on={remapType === id} onclick={() => (remapType = id as typeof remapType)}>
+              {lbl}
+            </button>
+          {/each}
+          <button
+            type="button"
+            class="chip"
+            class:on={remapType === 'Button' && remapBtn === 'Unbound'}
+            onclick={() => { remapType = 'Button'; remapBtn = 'Unbound'; }}
+          >
+            Sin asignar
+          </button>
+        </div>
+
+        {#if remapType === 'Button'}
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>Salida virtual</span></span>
+            <select class="nxm-select" bind:value={remapBtn}>
+              {#each X360_OUTPUTS as o (o)}
+                <option value={o}>{o}</option>
+              {/each}
+            </select>
+          </label>
+        {:else if remapType === 'Key'}
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>Tecla de destino</span></span>
+            <select class="nxm-select" bind:value={remapKey}>
+              {#each COMMON_KEYS as k (k.vk)}
+                <option value={k.vk}>{k.label}</option>
+              {/each}
+            </select>
+          </label>
+          <div class="nxm-set-row">
+            <div class="nxm-set-txt"><b>Mantener pulsada (Toggle)</b></div>
+            <button type="button" class="nxm-sw" class:on={remapToggle} aria-label="Alternar modo Toggle" onclick={() => (remapToggle = !remapToggle)}><i></i></button>
+          </div>
+          <div class="nxm-set-row">
+            <div class="nxm-set-txt"><b>Usar Scan Code</b><small>Útil en juegos clásicos</small></div>
+            <button type="button" class="nxm-sw" class:on={remapScanCode} aria-label="Alternar Scan Code" onclick={() => (remapScanCode = !remapScanCode)}><i></i></button>
           </div>
         {/if}
 
-        <div class="nxe-grid-map">
-          <div class="nxe-panel">
-            <div class="nxe-bar">
-              <strong>Mapa interactivo</strong>
-              <div class="nxe-bar-a">
-                {#each MODELS as m (m.id)}
-                  <button type="button" class="nxe-btn xs" class:on={padModel === m.id} onclick={() => (padModel = m.id)}>
-                    {m.label}
-                  </button>
-                {/each}
-              </div>
+        <details class="nxm-adv">
+          <summary>
+            <span>Extras al pulsar</span>
+            <span class="nxm-sum-sub">Vibración, LED y ratón</span>
+            <span class="nxm-chev">{@html I('chevR')}</span>
+          </summary>
+          <div class="nxm-adv-body">
+            <div class="nxm-g2-tight">
+              <label class="nxm-field"><span class="nxm-field-lbl"><span>Rumble grave</span><b>{remapRumbleHeavy}</b></span><input type="range" class="nxm-slider" min="0" max="255" bind:value={remapRumbleHeavy} /></label>
+              <label class="nxm-field"><span class="nxm-field-lbl"><span>Rumble agudo</span><b>{remapRumbleLight}</b></span><input type="range" class="nxm-slider" min="0" max="255" bind:value={remapRumbleLight} /></label>
             </div>
-
-            <svg class="nxe-pad-svg" viewBox="0 0 420 240" role="img" aria-label="Mapa visual del mando">
-              <!-- Stylized controller silhouette -->
-              <path
-                d="M 85 52 C 55 52, 36 86, 36 135 C 36 188, 60 222, 92 222 C 115 222, 130 198, 152 186 L 268 186 C 290 198, 305 222, 328 222 C 360 222, 384 188, 384 135 C 384 86, 365 52, 335 52 Z"
-                class="nxe-pad-shell"
-              />
-              {#if padModel === 'dualsense' || padModel === 'edge' || padModel === 'ds4'}
-                <rect x="158" y="62" width="104" height="52" rx="10" class="nxe-pad-touch" />
-              {/if}
-              {#each visibleHotspots as h (h.id)}
-                {@const isSel = selectedCtrl === h.id}
-                {@const isPressed = pressedSet.has(h.id)}
-                {@const mapped = currentMappingFor(h.id).actionType !== 'Default'}
-                <g
-                  class="nxe-spot"
-                  class:sel={isSel}
-                  class:pressed={isPressed}
-                  class:mapped
-                  role="button"
-                  tabindex="0"
-                  aria-label={h.label}
-                  onclick={() => selectControl(h.id)}
-                  onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') selectControl(h.id); }}
-                >
-                  <circle cx={h.x} cy={h.y} r={isSel ? 15 : 12} />
-                  <text x={h.x} y={h.y + 3.5} text-anchor="middle">{h.label.slice(0, 4)}</text>
-                </g>
-              {/each}
-            </svg>
-
-            <div class="nxe-filter-row">
-              <input class="nxe-input" type="search" placeholder="Filtrar controles (ej: Cross, L2, Touch…)" bind:value={filterText} />
-            </div>
-            <div class="nxe-ctrl-list">
-              {#each filteredMappings.slice(0, 24) as m (m.control)}
-                <button
-                  type="button"
-                  class="nxe-ctrl-chip"
-                  class:on={selectedCtrl === m.control}
-                  class:live={pressedSet.has(m.control)}
-                  onclick={() => selectControl(m.control)}
-                >
-                  <span>{m.control}</span>
-                  <small>{m.actionType === 'Default' ? 'Por defecto' : m.actionType === 'Button' ? m.actionBtn : m.actionType}</small>
-                </button>
-              {/each}
-            </div>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Sensibilidad ratón</span><b>{remapMouseSens}</b></span><input type="range" class="nxm-slider" min="0" max="255" bind:value={remapMouseSens} /></label>
           </div>
+        </details>
 
-          <div class="nxe-panel">
-            <div class="nxe-bar">
-              <strong>Control: {selectedCtrl}</strong>
-              <button type="button" class="nxe-btn sm" onclick={() => void clearControlMapping(selectedCtrl, false)}>
-                Por defecto
-              </button>
-            </div>
+        <button type="button" class="b-main nxe-save" onclick={applyBaseMapping}>Guardar remapeo</button>
+      </div>
+    </div>
 
-            <div class="nxe-bar-a">
-              {#each [['Default', 'Por defecto'], ['Button', 'Mando / Ratón'], ['Key', 'Teclado']] as [id, lbl]}
-                <button type="button" class="nxe-btn sm" class:on={remapType === id} onclick={() => (remapType = id as typeof remapType)}>
-                  {lbl}
-                </button>
-              {/each}
-              <button
-                type="button"
-                class="nxe-btn sm"
-                class:on={remapType === 'Button' && remapBtn === 'Unbound'}
-                onclick={() => { remapType = 'Button'; remapBtn = 'Unbound'; }}
-              >
-                Sin asignar
-              </button>
-            </div>
+  {:else if activeGroup === 'curves' && !tun}
+    <div class="nxm-card">
+      <h3>Curvas y zonas muertas</h3>
+      <p class="nxm-muted">Cargando ajustes finos del perfil «{nx.editorProfile}»...</p>
+      <button type="button" class="nxm-btn sm nxe-save" onclick={() => void refreshProfileEditor(nx.editorProfile)}>Reintentar</button>
+    </div>
+  {:else if activeGroup === 'curves' && tun}
+    <div class="nxm-row">
+      <div class="nxm-chips">
+        <button type="button" class="chip" class:on={nx.editorTab !== 'triggers'} onclick={() => (nx.editorTab = 'sticks')}>Sticks</button>
+        <button type="button" class="chip" class:on={nx.editorTab === 'triggers'} onclick={() => (nx.editorTab = 'triggers')}>Gatillos L2 / R2</button>
+      </div>
+      {#if nx.editorTab !== 'triggers'}
+        <div class="nxm-chips">
+          <button type="button" class="chip" class:on={stickSide === 'ls'} onclick={() => (stickSide = 'ls')}>Stick izquierdo</button>
+          <button type="button" class="chip" class:on={stickSide === 'rs'} onclick={() => (stickSide = 'rs')}>Stick derecho</button>
+        </div>
+      {:else}
+        <div class="nxm-chips">
+          <button type="button" class="chip" class:on={triggerSide === 'l2'} onclick={() => (triggerSide = 'l2')}>Gatillo L2</button>
+          <button type="button" class="chip" class:on={triggerSide === 'r2'} onclick={() => (triggerSide = 'r2')}>Gatillo R2</button>
+        </div>
+      {/if}
+    </div>
 
-            {#if remapType === 'Button'}
-              <label class="nxe-field">
-                <span>Salida virtual (mando o ratón/rueda)</span>
-                <select class="nxe-select" bind:value={remapBtn}>
-                  {#each X360_OUTPUTS as o (o)}
-                    <option value={o}>{o}</option>
-                  {/each}
-                </select>
-              </label>
-            {:else if remapType === 'Key'}
-              <label class="nxe-field">
-                <span>Tecla de destino (código VK)</span>
-                <select class="nxe-select" bind:value={remapKey}>
-                  {#each COMMON_KEYS as k (k.vk)}
-                    <option value={k.vk}>{k.label} (VK {k.vk})</option>
-                  {/each}
-                </select>
-              </label>
-              <div class="nxe-bar-a">
-                <label class="nxe-check"><input type="checkbox" bind:checked={remapScanCode} /> Scan Code (juegos DirectInput)</label>
-                <label class="nxe-check"><input type="checkbox" bind:checked={remapToggle} /> Modo Toggle (mantener pulsada)</label>
-              </div>
-            {/if}
-
-            <div class="nxe-subbox">
-              <strong>Extras al pulsar (rumble, LED y sensibilidad)</strong>
-              <div class="nxe-2col">
-                <label class="nxe-slider"><span>Rumble grave: <b>{remapRumbleHeavy}</b></span><input type="range" min="0" max="255" bind:value={remapRumbleHeavy} /></label>
-                <label class="nxe-slider"><span>Rumble agudo: <b>{remapRumbleLight}</b></span><input type="range" min="0" max="255" bind:value={remapRumbleLight} /></label>
-                <label class="nxe-slider"><span>LED R/G/B: <b>{remapLedR},{remapLedG},{remapLedB}</b></span>
-                  <div class="nxe-rgb">
-                    <input type="number" min="0" max="255" bind:value={remapLedR} />
-                    <input type="number" min="0" max="255" bind:value={remapLedG} />
-                    <input type="number" min="0" max="255" bind:value={remapLedB} />
-                  </div>
-                </label>
-                <label class="nxe-slider"><span>Sensibilidad ratón: <b>{remapMouseSens}</b></span><input type="range" min="0" max="255" bind:value={remapMouseSens} /></label>
-              </div>
-            </div>
-
-            <button type="button" class="nxe-btn acc" onclick={applyBaseMapping}>Guardar remapeo de {selectedCtrl}</button>
+    {#if nx.editorTab !== 'triggers'}
+      {@const st = tun[stickSide]}
+      <div class="nxm-g2">
+        <div class="nxm-card">
+          <div class="nxm-g2-tight">
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Zona muerta</span><b>{st.deadZone}</b></span><input type="range" class="nxm-slider" min="0" max="127" value={st.deadZone} oninput={(e) => patchStick({ deadZone: Number((e.target as HTMLInputElement).value) })} /></label>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Anti-zona muerta</span><b>{st.antiDeadZone}%</b></span><input type="range" class="nxm-slider" min="0" max="100" value={st.antiDeadZone} oninput={(e) => patchStick({ antiDeadZone: Number((e.target as HTMLInputElement).value) })} /></label>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Zona máxima</span><b>{st.maxZone}%</b></span><input type="range" class="nxm-slider" min="10" max="100" value={st.maxZone} oninput={(e) => patchStick({ maxZone: Number((e.target as HTMLInputElement).value) })} /></label>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Escala vertical</span><b>{st.verticalScale}%</b></span><input type="range" class="nxm-slider" min="10" max="200" value={st.verticalScale} oninput={(e) => patchStick({ verticalScale: Number((e.target as HTMLInputElement).value) })} /></label>
+          </div>
+          <div class="nxm-chips">
+            <button type="button" class="chip" class:on={st.deadZoneType === 'Radial'} onclick={() => patchStick({ deadZoneType: 'Radial' })}>Radial</button>
+            <button type="button" class="chip" class:on={st.deadZoneType === 'Axial'} onclick={() => patchStick({ deadZoneType: 'Axial' })}>Axial</button>
+            <button type="button" class="chip" class:on={st.outputMode === 'FlickStick'} onclick={() => patchStick({ outputMode: st.outputMode === 'FlickStick' ? 'Controls' : 'FlickStick' })}>Flick Stick</button>
+          </div>
+          <div class="nxm-set-row">
+            <div class="nxm-set-txt"><b>Anti-snapback</b><small>Evita rebotes al soltar el stick</small></div>
+            <button type="button" class="nxm-sw" class:on={st.antiSnapback} aria-label="Alternar anti-snapback" onclick={() => patchStick({ antiSnapback: !st.antiSnapback })}><i></i></button>
+          </div>
+          <div class="nxm-set-row">
+            <div class="nxm-set-txt"><b>Stick cuadrado</b><small>Alcanza las diagonales al 100%</small></div>
+            <button type="button" class="nxm-sw" class:on={st.squareStick} aria-label="Alternar stick cuadrado" onclick={() => patchStick({ squareStick: !st.squareStick })}><i></i></button>
           </div>
         </div>
-
-      <!-- ═══ TAB 2: CAPAS SHIFT (G8.3) ═══ -->
-      {:else if nx.editorTab === 'shift'}
-        <div class="nxe-panel">
-          <div class="nxe-bar">
-            <strong>Shift Modifier para {selectedCtrl}</strong>
-            <button type="button" class="nxe-btn sm" onclick={() => void clearControlMapping(selectedCtrl, true)}>Limpiar capa Shift</button>
+        <BezierCurveEditor
+          label={`Curva Bézier (${stickSide.toUpperCase()})`}
+          mode={st.outCurveMode}
+          customCurve={st.customCurve}
+          onChange={(m, c) => patchStick({ outCurveMode: m, customCurve: c })}
+        />
+      </div>
+    {:else}
+      {@const tr = tun[triggerSide]}
+      <div class="nxm-g2">
+        <div class="nxm-card">
+          <div class="nxm-g2-tight">
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Zona muerta</span><b>{tr.deadZone}</b></span><input type="range" class="nxm-slider" min="0" max="255" value={tr.deadZone} oninput={(e) => patchTrigger({ deadZone: Number((e.target as HTMLInputElement).value) })} /></label>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Anti-zona muerta</span><b>{tr.antiDeadZone}%</b></span><input type="range" class="nxm-slider" min="0" max="100" value={tr.antiDeadZone} oninput={(e) => patchTrigger({ antiDeadZone: Number((e.target as HTMLInputElement).value) })} /></label>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Zona máxima</span><b>{tr.maxZone}%</b></span><input type="range" class="nxm-slider" min="10" max="100" value={tr.maxZone} oninput={(e) => patchTrigger({ maxZone: Number((e.target as HTMLInputElement).value) })} /></label>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Sensibilidad</span><b>{tr.sensitivity.toFixed(1)}×</b></span><input type="range" class="nxm-slider" min="0.1" max="5" step="0.1" value={tr.sensitivity} oninput={(e) => patchTrigger({ sensitivity: Number((e.target as HTMLInputElement).value) })} /></label>
           </div>
-          <p class="nxe-muted">
-            Mantén pulsado un disparador (incluye Fn/palancas DualSense Edge, Mute y sensores IR Switch 2) para que <b>{selectedCtrl}</b> ejecute una segunda acción.
-          </p>
-          <div class="nxe-2col">
-            <label class="nxe-field">
-              <span>Disparador Shift</span>
-              <select class="nxe-select" bind:value={shiftTrigger}>
-                {#each SHIFT_TRIGGERS as st (st.id)}
-                  <option value={st.id}>{st.label}</option>
-                {/each}
-              </select>
-            </label>
-            <label class="nxe-field">
-              <span>Tipo de acción en Shift</span>
-              <select class="nxe-select" bind:value={shiftType}>
-                <option value="Default">Sin asignar (Por defecto)</option>
-                <option value="Button">Mando / Ratón</option>
-                <option value="Key">Teclado</option>
-                <option value="Macro">Macro</option>
-              </select>
-            </label>
-          </div>
-          {#if shiftType === 'Button'}
-            <label class="nxe-field">
-              <span>Salida en Shift</span>
-              <select class="nxe-select" bind:value={shiftBtn}>
-                {#each X360_OUTPUTS as o (o)}<option value={o}>{o}</option>{/each}
-              </select>
-            </label>
-          {:else if shiftType === 'Key'}
-            <label class="nxe-field">
-              <span>Tecla en Shift</span>
-              <select class="nxe-select" bind:value={shiftKey}>
-                {#each COMMON_KEYS as k (k.vk)}<option value={k.vk}>{k.label} (VK {k.vk})</option>{/each}
-              </select>
-            </label>
-          {/if}
-          <button type="button" class="nxe-btn acc" onclick={applyShiftMapping}>Guardar Shift para {selectedCtrl}</button>
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>Modo en dos etapas</span></span>
+            <select class="nxm-select" value={tr.twoStageMode} onchange={(e) => patchTrigger({ twoStageMode: (e.target as HTMLSelectElement).value })}>
+              <option value="Disabled">Desactivado</option>
+              <option value="Normal">Normal</option>
+              <option value="HairTrigger">Disparo rápido</option>
+              <option value="HipFire">Hip-fire</option>
+            </select>
+          </label>
         </div>
+        <BezierCurveEditor
+          label={`Curva Bézier (${triggerSide.toUpperCase()})`}
+          mode={tr.outCurveMode}
+          customCurve={tr.customCurve}
+          onChange={(m, c) => patchTrigger({ outCurveMode: m, customCurve: c })}
+        />
+      </div>
+    {/if}
 
-      <!-- ═══ TAB 3: MACROS (G8.4) ═══ -->
-      {:else if nx.editorTab === 'macros'}
-        <div class="nxe-panel">
-          <div class="nxe-bar">
-            <strong>Grabador y Editor de Macros → {selectedCtrl}</strong>
-            <div class="nxe-bar-a">
-              <button
-                type="button"
-                class="nxe-btn sm"
-                class:acc={macroRecording}
-                onclick={() => { macroRecording = !macroRecording; lastRecordTs = 0; }}
-              >
-                {macroRecording ? 'Detener grabación (pulsa teclas)' : 'Grabar teclado en vivo'}
-              </button>
-              <button type="button" class="nxe-btn sm" onclick={() => (macroSteps = [])}>Vaciar</button>
-            </div>
-          </div>
-
-          <div class="nxe-bar">
-            <span>Presets rápidos:</span>
-            <div class="nxe-bar-a">
-              {#each MACRO_PRESETS as mp (mp.name)}
-                <button
-                  type="button"
-                  class="nxe-btn xs"
-                  onclick={() => {
-                    macroSteps = mp.codes.map((c) => ({ kind: c >= 300 ? 'delay' : 'key', code: c, label: c >= 300 ? `Espera ${c - 300} ms` : `Código ${c}` }));
-                    macroMode = mp.repeat ? 'repeat' : 'once';
-                  }}
-                >
-                  {mp.name}
-                </button>
-              {/each}
-            </div>
-          </div>
-
-          <div class="nxe-bar-a">
-            {#each COMMON_KEYS.slice(0, 8) as k (k.vk)}
-              <button type="button" class="nxe-btn xs" onclick={() => addMacroKey(k.label, k.vk)}>+ {k.label}</button>
+  {:else if activeGroup === 'shift'}
+    <div class="nxm-card">
+      <div class="nxm-row">
+        <h3>Capa secundaria (Shift) para {selectedCtrl}</h3>
+        <button type="button" class="nxm-btn sm" onclick={() => void clearControlMapping(selectedCtrl, true)}>Limpiar Shift</button>
+      </div>
+      <p class="nxm-muted">Mientras mantienes pulsado el disparador, <b>{selectedCtrl}</b> ejecuta esta segunda acción.</p>
+      <div class="nxm-g2">
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Disparador Shift</span></span>
+          <select class="nxm-select" bind:value={shiftTrigger}>
+            {#each SHIFT_TRIGGERS as st (st.id)}
+              <option value={st.id}>{st.label}</option>
             {/each}
-            <button type="button" class="nxe-btn xs" onclick={() => addMacroMouse('Ratón 4', 259)}>+ Ratón 4</button>
-            <button type="button" class="nxe-btn xs" onclick={() => addMacroMouse('Ratón 5', 260)}>+ Ratón 5</button>
-            <button type="button" class="nxe-btn xs" onclick={addMacroRumble}>+ Rumble</button>
-            <input class="nxe-input sm" type="number" min="10" max="2000" step="10" bind:value={macroDelayMs} />
-            <button type="button" class="nxe-btn xs" onclick={() => addMacroDelay(macroDelayMs)}>+ Espera (ms)</button>
-          </div>
+          </select>
+        </label>
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Tipo de acción</span></span>
+          <select class="nxm-select" bind:value={shiftType}>
+            <option value="Default">Por defecto</option>
+            <option value="Button">Mando / Ratón</option>
+            <option value="Key">Teclado</option>
+            <option value="Macro">Macro</option>
+          </select>
+        </label>
+      </div>
+      {#if shiftType === 'Button'}
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Salida en Shift</span></span>
+          <select class="nxm-select" bind:value={shiftBtn}>
+            {#each X360_OUTPUTS as o (o)}<option value={o}>{o}</option>{/each}
+          </select>
+        </label>
+      {:else if shiftType === 'Key'}
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Tecla en Shift</span></span>
+          <select class="nxm-select" bind:value={shiftKey}>
+            {#each COMMON_KEYS as k (k.vk)}<option value={k.vk}>{k.label}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <button type="button" class="b-main nxe-save" onclick={applyShiftMapping}>Guardar Shift</button>
+    </div>
 
-          <div class="nxe-macro-seq">
-            {#if macroSteps.length === 0}
-              <span class="nxe-muted">Añade pasos o pulsa «Grabar teclado en vivo».</span>
-            {:else}
-              {#each macroSteps as st, idx (idx)}
-                <button type="button" class="nxe-step-chip" onclick={() => (macroSteps = macroSteps.filter((_, i) => i !== idx))}>
-                  {idx + 1}. {st.label} ×
-                </button>
-              {/each}
-            {/if}
-          </div>
-
-          <div class="nxe-bar">
-            <div class="nxe-bar-a">
-              <button type="button" class="nxe-btn sm" class:on={macroMode === 'once'} onclick={() => (macroMode = 'once')}>Una vez</button>
-              <button type="button" class="nxe-btn sm" class:on={macroMode === 'hold'} onclick={() => (macroMode = 'hold')}>Mantener</button>
-              <button type="button" class="nxe-btn sm" class:on={macroMode === 'repeat'} onclick={() => (macroMode = 'repeat')}>Repetir al mantener</button>
-              <label class="nxe-check"><input type="checkbox" bind:checked={macroTargetShift} /> Guardar en capa Shift</label>
-            </div>
-            <button type="button" class="nxe-btn acc" onclick={saveMacroToControl}>Asignar macro a {selectedCtrl}</button>
-          </div>
+  {:else if activeGroup === 'macros'}
+    <div class="nxm-card">
+      <div class="nxm-row">
+        <h3>Macros para {selectedCtrl}</h3>
+        <div class="nxm-chips">
+          <button type="button" class="nxm-btn sm" class:on={macroRecording} onclick={() => { macroRecording = !macroRecording; lastRecordTs = 0; }}>
+            {macroRecording ? 'Detener grabación' : 'Grabar teclado'}
+          </button>
+          <button type="button" class="nxm-btn sm" onclick={() => (macroSteps = [])}>Vaciar</button>
         </div>
+      </div>
+      <div class="nxm-chips">
+        {#each MACRO_PRESETS as mp (mp.name)}
+          <button
+            type="button"
+            class="chip"
+            onclick={() => {
+              macroSteps = mp.codes.map((c) => ({ kind: c >= 300 ? 'delay' : 'key', code: c, label: c >= 300 ? `Espera ${c - 300} ms` : `Código ${c}` }));
+              macroMode = mp.repeat ? 'repeat' : 'once';
+            }}
+          >
+            {mp.name}
+          </button>
+        {/each}
+      </div>
+      <div class="nxm-chips">
+        {#each COMMON_KEYS.slice(0, 7) as k (k.vk)}
+          <button type="button" class="nxm-btn sm" onclick={() => addMacroKey(k.label, k.vk)}>+ {k.label}</button>
+        {/each}
+        <button type="button" class="nxm-btn sm" onclick={() => addMacroMouse('Ratón 4', 259)}>+ Ratón 4</button>
+        <button type="button" class="nxm-btn sm" onclick={addMacroRumble}>+ Rumble</button>
+        <button type="button" class="nxm-btn sm" onclick={() => addMacroDelay(macroDelayMs)}>+ Espera {macroDelayMs} ms</button>
+      </div>
+      <div class="nxm-subbox nxe-seq">
+        {#if macroSteps.length === 0}
+          <span class="nxm-muted">Añade pasos o pulsa Grabar teclado.</span>
+        {:else}
+          <div class="nxm-chips">
+            {#each macroSteps as st, idx (idx)}
+              <button type="button" class="chip on" onclick={() => (macroSteps = macroSteps.filter((_, i) => i !== idx))}>
+                {idx + 1}. {st.label} ×
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+      <div class="nxm-row">
+        <div class="nxm-chips">
+          <button type="button" class="chip" class:on={macroMode === 'once'} onclick={() => (macroMode = 'once')}>Una vez</button>
+          <button type="button" class="chip" class:on={macroMode === 'hold'} onclick={() => (macroMode = 'hold')}>Mantener</button>
+          <button type="button" class="chip" class:on={macroMode === 'repeat'} onclick={() => (macroMode = 'repeat')}>Repetir</button>
+          <button type="button" class="nxm-btn sm" class:on={macroTargetShift} onclick={() => (macroTargetShift = !macroTargetShift)}>
+            En capa Shift: {macroTargetShift ? 'Sí' : 'No'}
+          </button>
+        </div>
+        <button type="button" class="b-main nxe-save" onclick={saveMacroToControl}>Asignar macro</button>
+      </div>
+    </div>
 
-      <!-- ═══ TAB 4: ACCIONES ESPECIALES (G8.5) ═══ -->
-      {:else if nx.editorTab === 'special'}
-        <div class="nxe-grid-map">
-          <div class="nxe-panel">
-            <strong>Acciones guardadas ({ed?.specialActions.length ?? 0})</strong>
-            <div class="nxe-sa-list">
-              {#each ed?.specialActions ?? [] as a (a.name)}
-                <div class="nxe-sa-row">
-                  <div>
-                    <b>{a.name}</b> <small>({a.type})</small>
-                    <div class="nxe-muted">{a.controls} {a.enabledInProfile ? '· Activa en perfil' : ''}</div>
+    <details class="nxm-adv">
+      <summary>
+        <span>Acciones especiales ({ed?.specialActions.length ?? 0})</span>
+        <span class="nxm-sum-sub">Combos para lanzar apps, perfiles o calibrar</span>
+        <span class="nxm-chev">{@html I('chevR')}</span>
+      </summary>
+      <div class="nxm-adv-body">
+        <div class="nxm-g2">
+          <div class="nxm-stack">
+            {#if !(ed?.specialActions?.length)}
+              <p class="nxm-muted">No hay acciones especiales guardadas en este perfil.</p>
+            {:else}
+              {#each ed.specialActions as a (a.name)}
+                <div class="nxm-subbox">
+                  <div class="nxm-row">
+                    <b>{a.name}</b>
+                    <span class="nxm-tag">{a.type}</span>
                   </div>
-                  <div class="nxe-bar-a">
-                    <button type="button" class="nxe-btn xs" onclick={() => editSpecialAction(a)}>Editar</button>
-                    <button type="button" class="nxe-btn xs" onclick={() => void deleteSpecialAction(a.name)}>Borrar</button>
+                  <p class="nxm-muted">{a.controls}</p>
+                  <div class="nxm-chips">
+                    <button type="button" class="nxm-btn sm" onclick={() => editSpecialAction(a)}>Editar</button>
+                    <button type="button" class="nxm-btn sm danger" onclick={() => void deleteSpecialAction(a.name)}>Borrar</button>
                   </div>
                 </div>
               {/each}
-            </div>
+            {/if}
           </div>
-
-          <div class="nxe-panel">
-            <strong>Crear / editar Acción Especial</strong>
-            <label class="nxe-field"><span>Nombre</span><input class="nxe-input" bind:value={saName} placeholder="Ej: Cambiar a Lectura" /></label>
-            <label class="nxe-field"><span>Combo disparador (separado por /)</span><input class="nxe-input" bind:value={saControls} placeholder="PS/TouchLeft" /></label>
-            <label class="nxe-field">
-              <span>Tipo de acción</span>
-              <select class="nxe-select" bind:value={saType}>
+          <div class="nxm-stack">
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Nombre</span></span><input class="nxm-input" bind:value={saName} placeholder="Ej: Modo lectura" /></label>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Combo disparador</span></span><input class="nxm-input" bind:value={saControls} placeholder="PS/TouchLeft" /></label>
+            <label class="nxm-field">
+              <span class="nxm-field-lbl"><span>Tipo</span></span>
+              <select class="nxm-select" bind:value={saType}>
                 {#each SPECIAL_TYPES as st (st.id)}
                   <option value={st.id}>{st.label}</option>
                 {/each}
               </select>
             </label>
-            <label class="nxe-field">
-              <span>Detalles ({SPECIAL_TYPES.find((x) => x.id === saType)?.hint})</span>
-              <input class="nxe-input" bind:value={saDetails} />
-            </label>
-            <div class="nxe-2col">
-              <label class="nxe-field"><span>Retardo (s)</span><input class="nxe-input" type="number" step="0.1" min="0" bind:value={saDelay} /></label>
-              <label class="nxe-field"><span>Extras (descarga / argumentos)</span><input class="nxe-input" bind:value={saExtras} /></label>
-            </div>
-            <label class="nxe-check"><input type="checkbox" bind:checked={saEnabled} /> Activar en el perfil «{nx.editorProfile}»</label>
-            <button type="button" class="nxe-btn acc" onclick={submitSpecialAction}>Guardar acción especial</button>
+            <label class="nxm-field"><span class="nxm-field-lbl"><span>Detalles</span></span><input class="nxm-input" bind:value={saDetails} /></label>
+            <button type="button" class="nxm-btn acc nxe-save" onclick={submitSpecialAction}>Guardar acción</button>
           </div>
         </div>
+      </div>
+    </details>
 
-      <!-- ═══ TAB 5: STICKS Y CURVAS BÉZIER SVG (G9.1, G9.2) ═══ -->
-      {:else if nx.editorTab === 'sticks' && tun}
-        {@const st = tun[stickSide]}
-        <div class="nxe-bar">
-          <div class="nxe-bar-a">
-            <button type="button" class="nxe-btn sm" class:on={stickSide === 'ls'} onclick={() => (stickSide = 'ls')}>Stick Izquierdo (LS)</button>
-            <button type="button" class="nxe-btn sm" class:on={stickSide === 'rs'} onclick={() => (stickSide = 'rs')}>Stick Derecho (RS)</button>
-          </div>
-          <div class="nxe-bar-a">
-            <button type="button" class="nxe-btn sm" class:on={st.outputMode === 'Controls'} onclick={() => patchStick({ outputMode: 'Controls' })}>Modo Controles</button>
-            <button type="button" class="nxe-btn sm" class:on={st.outputMode === 'FlickStick'} onclick={() => patchStick({ outputMode: 'FlickStick' })}>Flick Stick</button>
-          </div>
-        </div>
-
-        <div class="nxe-grid-map">
-          <div class="nxe-panel">
-            <div class="nxe-2col">
-              <label class="nxe-slider"><span>Deadzone ({st.deadZoneType}): <b>{st.deadZone}</b></span><input type="range" min="0" max="127" value={st.deadZone} oninput={(e) => patchStick({ deadZone: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Anti-Deadzone: <b>{st.antiDeadZone}%</b></span><input type="range" min="0" max="100" value={st.antiDeadZone} oninput={(e) => patchStick({ antiDeadZone: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Max Zone: <b>{st.maxZone}%</b></span><input type="range" min="10" max="100" value={st.maxZone} oninput={(e) => patchStick({ maxZone: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Max Output: <b>{st.maxOutput}%</b></span><input type="range" min="10" max="100" value={st.maxOutput} oninput={(e) => patchStick({ maxOutput: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Escala vertical: <b>{st.verticalScale}%</b></span><input type="range" min="10" max="200" value={st.verticalScale} oninput={(e) => patchStick({ verticalScale: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Rotación: <b>{st.rotation}°</b></span><input type="range" min="-180" max="180" step="1" value={st.rotation} oninput={(e) => patchStick({ rotation: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Fuzz: <b>{st.fuzz}</b></span><input type="range" min="0" max="100" value={st.fuzz} oninput={(e) => patchStick({ fuzz: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Outer Bind: <b>{st.outerBindDeadZone}%</b></span><input type="range" min="5" max="100" value={st.outerBindDeadZone} oninput={(e) => patchStick({ outerBindDeadZone: Number((e.target as HTMLInputElement).value) })} /></label>
-            </div>
-
-            <div class="nxe-bar-a">
-              <button type="button" class="nxe-btn xs" class:on={st.deadZoneType === 'Radial'} onclick={() => patchStick({ deadZoneType: 'Radial' })}>Radial</button>
-              <button type="button" class="nxe-btn xs" class:on={st.deadZoneType === 'Axial'} onclick={() => patchStick({ deadZoneType: 'Axial' })}>Axial</button>
-              <label class="nxe-check"><input type="checkbox" checked={st.maxOutputForce} onchange={(e) => patchStick({ maxOutputForce: (e.target as HTMLInputElement).checked })} /> Force Max Output</label>
-              <label class="nxe-check"><input type="checkbox" checked={st.squareStick} onchange={(e) => patchStick({ squareStick: (e.target as HTMLInputElement).checked })} /> Square Stick</label>
-              <label class="nxe-check"><input type="checkbox" checked={st.antiSnapback} onchange={(e) => patchStick({ antiSnapback: (e.target as HTMLInputElement).checked })} /> Anti-Snapback</label>
-              <label class="nxe-check"><input type="checkbox" checked={st.deltaAccelEnabled} onchange={(e) => patchStick({ deltaAccelEnabled: (e.target as HTMLInputElement).checked })} /> Delta Accel</label>
-            </div>
-
-            {#if st.outputMode === 'FlickStick'}
-              <div class="nxe-subbox">
-                <strong>Calibración Flick Stick</strong>
-                <div class="nxe-2col">
-                  <label class="nxe-slider"><span>Real World Calib: <b>{st.flickRealWorldCalibration}</b></span><input type="range" min="0.5" max="20" step="0.1" value={st.flickRealWorldCalibration} oninput={(e) => patchStick({ flickRealWorldCalibration: Number((e.target as HTMLInputElement).value) })} /></label>
-                  <label class="nxe-slider"><span>Umbral Flick: <b>{st.flickThreshold}</b></span><input type="range" min="0.1" max="1" step="0.05" value={st.flickThreshold} oninput={(e) => patchStick({ flickThreshold: Number((e.target as HTMLInputElement).value) })} /></label>
-                  <label class="nxe-slider"><span>Tiempo Flick: <b>{st.flickTime} s</b></span><input type="range" min="0.02" max="0.5" step="0.02" value={st.flickTime} oninput={(e) => patchStick({ flickTime: Number((e.target as HTMLInputElement).value) })} /></label>
-                </div>
-              </div>
-            {/if}
-          </div>
-
-          <BezierCurveEditor
-            label={`Curva Bézier (${stickSide.toUpperCase()})`}
-            mode={st.outCurveMode}
-            customCurve={st.customCurve}
-            onChange={(m, c) => patchStick({ outCurveMode: m, customCurve: c })}
-          />
-        </div>
-
-      <!-- ═══ TAB 6: GATILLOS L2 / R2 (G9.3) ═══ -->
-      {:else if nx.editorTab === 'triggers' && tun}
-        {@const tr = tun[triggerSide]}
-        <div class="nxe-bar-a">
-          <button type="button" class="nxe-btn sm" class:on={triggerSide === 'l2'} onclick={() => (triggerSide = 'l2')}>Gatillo Izquierdo (L2)</button>
-          <button type="button" class="nxe-btn sm" class:on={triggerSide === 'r2'} onclick={() => (triggerSide = 'r2')}>Gatillo Derecho (R2)</button>
-        </div>
-        <div class="nxe-grid-map">
-          <div class="nxe-panel">
-            <div class="nxe-2col">
-              <label class="nxe-slider"><span>Deadzone: <b>{tr.deadZone}</b></span><input type="range" min="0" max="255" value={tr.deadZone} oninput={(e) => patchTrigger({ deadZone: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Anti-Deadzone: <b>{tr.antiDeadZone}%</b></span><input type="range" min="0" max="100" value={tr.antiDeadZone} oninput={(e) => patchTrigger({ antiDeadZone: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Max Zone: <b>{tr.maxZone}%</b></span><input type="range" min="10" max="100" value={tr.maxZone} oninput={(e) => patchTrigger({ maxZone: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Sensibilidad: <b>{tr.sensitivity.toFixed(1)}×</b></span><input type="range" min="0.1" max="5" step="0.1" value={tr.sensitivity} oninput={(e) => patchTrigger({ sensitivity: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-slider"><span>Hip Fire: <b>{tr.hipFireMs} ms</b></span><input type="range" min="10" max="500" step="10" value={tr.hipFireMs} oninput={(e) => patchTrigger({ hipFireMs: Number((e.target as HTMLInputElement).value) })} /></label>
-              <label class="nxe-field">
-                <span>Modo Two-Stage (dos etapas)</span>
-                <select class="nxe-select" value={tr.twoStageMode} onchange={(e) => patchTrigger({ twoStageMode: (e.target as HTMLSelectElement).value })}>
-                  {#each ['Disabled', 'Normal', 'ExclusiveButtons', 'HairTrigger', 'HipFire', 'HipFireExclusiveButtons'] as m (m)}
-                    <option value={m}>{m}</option>
-                  {/each}
-                </select>
-              </label>
-            </div>
-          </div>
-          <BezierCurveEditor
-            label={`Curva Bézier (${triggerSide.toUpperCase()})`}
-            mode={tr.outCurveMode}
-            customCurve={tr.customCurve}
-            onChange={(m, c) => patchTrigger({ outCurveMode: m, customCurve: c })}
-          />
-        </div>
-
-      <!-- ═══ TAB 7: TOUCHPAD 5 MODOS (G9.3) ═══ -->
-      {:else if nx.editorTab === 'touchpad' && tun}
-        {@const tp = tun.touchpad}
-        <div class="nxe-panel">
-          <div class="nxe-bar">
-            <strong>Modo de salida del panel táctil</strong>
-            <div class="nxe-bar-a">
-              {#each [['Mouse', 'Ratón'], ['Controls', 'Controles (4 zonas)'], ['MouseJoystick', 'Mouse Joystick'], ['AbsoluteMouse', 'Ratón Absoluto'], ['Passthru', 'Passthru']] as [id, lbl]}
-                <button type="button" class="nxe-btn sm" class:on={tp.outMode === id} onclick={() => patchTuning((t) => { t.touchpad.outMode = id; return t; })}>{lbl}</button>
-              {/each}
-            </div>
-          </div>
-          <div class="nxe-2col">
-            <label class="nxe-slider"><span>Sensibilidad cursor: <b>{tp.sensitivity}</b></span><input type="range" min="0" max="255" value={tp.sensitivity} oninput={(e) => patchTuning((t) => { t.touchpad.sensitivity = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Sensibilidad scroll: <b>{tp.scrollSensitivity}</b></span><input type="range" min="0" max="100" value={tp.scrollSensitivity} oninput={(e) => patchTuning((t) => { t.touchpad.scrollSensitivity = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Toque (Tap): <b>{tp.tapSensitivity}</b></span><input type="range" min="0" max="255" value={tp.tapSensitivity} oninput={(e) => patchTuning((t) => { t.touchpad.tapSensitivity = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Fricción Trackball: <b>{tp.trackballFriction}</b></span><input type="range" min="0" max="100" value={tp.trackballFriction} oninput={(e) => patchTuning((t) => { t.touchpad.trackballFriction = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Zona máx. Abs X: <b>{tp.absMaxZoneX}%</b></span><input type="range" min="10" max="100" value={tp.absMaxZoneX} oninput={(e) => patchTuning((t) => { t.touchpad.absMaxZoneX = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Zona máx. Abs Y: <b>{tp.absMaxZoneY}%</b></span><input type="range" min="10" max="100" value={tp.absMaxZoneY} oninput={(e) => patchTuning((t) => { t.touchpad.absMaxZoneY = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-          </div>
-          <div class="nxe-bar-a">
-            <label class="nxe-check"><input type="checkbox" checked={tp.doubleTap} onchange={(e) => patchTuning((t) => { t.touchpad.doubleTap = (e.target as HTMLInputElement).checked; return t; })} /> Doble toque</label>
-            <label class="nxe-check"><input type="checkbox" checked={tp.trackballEnabled} onchange={(e) => patchTuning((t) => { t.touchpad.trackballEnabled = (e.target as HTMLInputElement).checked; return t; })} /> Trackball con inercia</label>
-            <label class="nxe-check"><input type="checkbox" checked={tp.jitterCompensation} onchange={(e) => patchTuning((t) => { t.touchpad.jitterCompensation = (e.target as HTMLInputElement).checked; return t; })} /> Compensación de temblor</label>
-            <label class="nxe-check"><input type="checkbox" checked={tp.absSnapCenter} onchange={(e) => patchTuning((t) => { t.touchpad.absSnapCenter = (e.target as HTMLInputElement).checked; return t; })} /> Volver al centro (Abs)</label>
-          </div>
-        </div>
-
-      <!-- ═══ TAB 8: GIROSCOPIO / SIXAXIS 6 MODOS (G9.4) ═══ -->
-      {:else if nx.editorTab === 'gyro' && tun}
-        {@const gy = tun.gyro}
-        <div class="nxe-panel">
-          <div class="nxe-bar">
-            <strong>Modo de giroscopio / Sixaxis</strong>
-            <div class="nxe-bar-a">
-              {#each [['None', 'Apagado'], ['Controls', 'Controles / Volante'], ['Mouse', 'Ratón'], ['MouseJoystick', 'Mouse Joystick'], ['DirectionalSwipe', 'Swipe direccional'], ['Passthru', 'Passthru']] as [id, lbl]}
-                <button type="button" class="nxe-btn sm" class:on={gy.outMode === id} onclick={() => patchTuning((t) => { t.gyro.outMode = id; return t; })}>{lbl}</button>
-              {/each}
-            </div>
-          </div>
-          <div class="nxe-2col">
-            <label class="nxe-slider"><span>Sensibilidad: <b>{gy.sensitivity}</b></span><input type="range" min="1" max="500" value={gy.sensitivity} oninput={(e) => patchTuning((t) => { t.gyro.sensitivity = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Escala vertical: <b>{gy.verticalScale}%</b></span><input type="range" min="10" max="300" value={gy.verticalScale} oninput={(e) => patchTuning((t) => { t.gyro.verticalScale = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Deadzone: <b>{gy.deadZone}</b></span><input type="range" min="0" max="100" value={gy.deadZone} oninput={(e) => patchTuning((t) => { t.gyro.deadZone = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>OneEuro MinCutoff: <b>{gy.oneEuroMinCutoff.toFixed(2)}</b></span><input type="range" min="0.05" max="10" step="0.05" value={gy.oneEuroMinCutoff} oninput={(e) => patchTuning((t) => { t.gyro.oneEuroMinCutoff = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>OneEuro Beta: <b>{gy.oneEuroBeta.toFixed(2)}</b></span><input type="range" min="0" max="5" step="0.05" value={gy.oneEuroBeta} oninput={(e) => patchTuning((t) => { t.gyro.oneEuroBeta = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Rango Volante 360°: <b>{gy.steeringWheelRange}°</b></span><input type="range" min="90" max="1080" step="30" value={gy.steeringWheelRange} oninput={(e) => patchTuning((t) => { t.gyro.steeringWheelRange = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-          </div>
-          <div class="nxe-bar-a">
-            <label class="nxe-check"><input type="checkbox" checked={gy.smoothingEnabled} onchange={(e) => patchTuning((t) => { t.gyro.smoothingEnabled = (e.target as HTMLInputElement).checked; return t; })} /> Suavizado OneEuroFilter</label>
-            <label class="nxe-check"><input type="checkbox" checked={gy.triggerTurns} onchange={(e) => patchTuning((t) => { t.gyro.triggerTurns = (e.target as HTMLInputElement).checked; return t; })} /> Activación por disparador (si no, pausa)</label>
-          </div>
-        </div>
-
-      <!-- ═══ TAB 9: VIBRACIÓN Y AVANZADO (G9.5) ═══ -->
-      {:else if nx.editorTab === 'advanced' && tun}
-        {@const adv = tun.advanced}
-        <div class="nxe-panel">
-          <div class="nxe-2col">
-            <label class="nxe-slider"><span>Potencia de vibración (Boost): <b>{adv.rumbleBoost}%</b></span><input type="range" min="0" max="255" value={adv.rumbleBoost} oninput={(e) => patchTuning((t) => { t.advanced.rumbleBoost = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Autostop vibración: <b>{adv.rumbleAutostopTime} ms</b></span><input type="range" min="0" max="10000" step="250" value={adv.rumbleAutostopTime} oninput={(e) => patchTuning((t) => { t.advanced.rumbleAutostopTime = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Tasa BT Poll Rate: <b>{adv.btPollRate === 0 ? 'Máx (1 ms)' : `${adv.btPollRate} ms`}</b></span><input type="range" min="0" max="10" value={adv.btPollRate} oninput={(e) => patchTuning((t) => { t.advanced.btPollRate = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Inactividad BT (apagar): <b>{adv.idleDisconnectTimeout} min</b></span><input type="range" min="0" max="60" value={adv.idleDisconnectTimeout} oninput={(e) => patchTuning((t) => { t.advanced.idleDisconnectTimeout = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-slider"><span>Debouncing de botones: <b>{adv.debouncingMs} ms</b></span><input type="range" min="0" max="50" value={adv.debouncingMs} oninput={(e) => patchTuning((t) => { t.advanced.debouncingMs = Number((e.target as HTMLInputElement).value); return t; })} /></label>
-            <label class="nxe-field">
-              <span>Modo háptico DualSense</span>
-              <select class="nxe-select" value={adv.dualSenseRumbleMode} onchange={(e) => patchTuning((t) => { t.advanced.dualSenseRumbleMode = (e.target as HTMLSelectElement).value; return t; })}>
-                <option value="Accurate">Accurate (háptica precisa)</option>
-                <option value="Legacy">Legacy (clásico)</option>
-                <option value="Disabled">Desactivado</option>
-                <option value="Passthru">Passthru (nativo)</option>
-              </select>
-            </label>
-          </div>
-          <label class="nxe-check">
-            <input type="checkbox" checked={adv.dinputOnly} onchange={(e) => patchTuning((t) => { t.advanced.dinputOnly = (e.target as HTMLInputElement).checked; return t; })} />
-            Solo DirectInput (DinputOnly — sin mando virtual XInput)
-          </label>
-        </div>
-      {/if}
+  {:else if activeGroup === 'sensors' && !tun}
+    <div class="nxm-card">
+      <h3>Sensores, touchpad, botón Mute y vibración</h3>
+      <p class="nxm-muted">Cargando ajustes de sensores del perfil «{nx.editorProfile}»...</p>
+      <button type="button" class="nxm-btn sm nxe-save" onclick={() => void refreshProfileEditor(nx.editorProfile)}>Reintentar</button>
     </div>
-  </div>
+  {:else if activeGroup === 'sensors' && tun}
+    {@const tp = tun.touchpad}
+    {@const gy = tun.gyro}
+    {@const adv = tun.advanced}
+    <div class="nxm-card">
+      <div class="nxm-row">
+        <div>
+          <h3>Cambio rápido de perfil (Touchpad y botón Mute)</h3>
+          <p class="nxm-muted">Alterna entre juego y lectura desde el sofá sin abrir menús.</p>
+        </div>
+        <button type="button" class="nxm-btn sm acc" onclick={() => void cycleQuickSwitchProfile(0, 1)}>
+          Probar cambio ahora
+        </button>
+      </div>
+      <div class="nxm-g2">
+        <div class="nxm-set-row">
+          <div class="nxm-set-txt">
+            <b>Deslizar en el touchpad</b>
+            <small>2 dedos izquierda o derecha cambia al siguiente perfil</small>
+          </div>
+          <button type="button" class="nxm-sw" class:on={nx.quickSwitch.swipeProfiles} aria-label="Alternar cambio rápido por touchpad" onclick={() => void saveQuickSwitch({ swipeProfiles: !nx.quickSwitch.swipeProfiles })}><i></i></button>
+        </div>
+        <div class="nxm-set-row">
+          <div class="nxm-set-txt">
+            <b>Botón Mute del DualSense</b>
+            <small>Pulsación rápida alterna entre Perfil A y Perfil B</small>
+          </div>
+          <button type="button" class="nxm-sw" class:on={nx.quickSwitch.muteToggleEnabled} aria-label="Alternar cambio rápido con botón Mute" onclick={() => void saveQuickSwitch({ muteToggleEnabled: !nx.quickSwitch.muteToggleEnabled })}><i></i></button>
+        </div>
+      </div>
+      <div class="nxm-g2">
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Perfil A (botón Mute)</span></span>
+          <select class="nxm-select" value={nx.quickSwitch.muteProfileA || 'Default'} onchange={(e) => void saveQuickSwitch({ muteProfileA: (e.target as HTMLSelectElement).value })}>
+            {#each profileNames as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Perfil B (botón Mute)</span></span>
+          <select class="nxm-select" value={nx.quickSwitch.muteProfileB || 'Visor-Lectura'} onchange={(e) => void saveQuickSwitch({ muteProfileB: (e.target as HTMLSelectElement).value })}>
+            {#each profileNames as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="nxm-g2">
+      <div class="nxm-card">
+        <h3>Panel táctil</h3>
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Modo de salida</span></span>
+          <select class="nxm-select" value={tp.outMode} onchange={(e) => patchTuning((t) => { t.touchpad.outMode = (e.target as HTMLSelectElement).value; return t; })}>
+            <option value="Mouse">Ratón</option>
+            <option value="Controls">Controles (4 zonas)</option>
+            <option value="MouseJoystick">Mouse Joystick</option>
+            <option value="AbsoluteMouse">Ratón absoluto</option>
+            <option value="Passthru">Nativo (Passthru)</option>
+          </select>
+        </label>
+        <label class="nxm-field"><span class="nxm-field-lbl"><span>Sensibilidad cursor</span><b>{tp.sensitivity}</b></span><input type="range" class="nxm-slider" min="0" max="255" value={tp.sensitivity} oninput={(e) => patchTuning((t) => { t.touchpad.sensitivity = Number((e.target as HTMLInputElement).value); return t; })} /></label>
+        <label class="nxm-field"><span class="nxm-field-lbl"><span>Sensibilidad de toque</span><b>{tp.tapSensitivity}</b></span><input type="range" class="nxm-slider" min="0" max="100" value={tp.tapSensitivity} oninput={(e) => patchTuning((t) => { t.touchpad.tapSensitivity = Number((e.target as HTMLInputElement).value); return t; })} /></label>
+        <div class="nxm-set-row">
+          <div class="nxm-set-txt"><b>Trackball con inercia</b></div>
+          <button type="button" class="nxm-sw" class:on={tp.trackballEnabled} aria-label="Trackball" onclick={() => patchTuning((t) => { t.touchpad.trackballEnabled = !t.touchpad.trackballEnabled; return t; })}><i></i></button>
+        </div>
+        <div class="nxm-set-row">
+          <div class="nxm-set-txt"><b>Doble toque</b></div>
+          <button type="button" class="nxm-sw" class:on={tp.doubleTap} aria-label="Doble toque" onclick={() => patchTuning((t) => { t.touchpad.doubleTap = !t.touchpad.doubleTap; return t; })}><i></i></button>
+        </div>
+      </div>
+
+      <div class="nxm-card">
+        <h3>Giroscopio y movimiento</h3>
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Modo de giroscopio</span></span>
+          <select class="nxm-select" value={gy.outMode} onchange={(e) => patchTuning((t) => { t.gyro.outMode = (e.target as HTMLSelectElement).value; return t; })}>
+            <option value="None">Apagado</option>
+            <option value="Mouse">Ratón</option>
+            <option value="Controls">Controles / Volante</option>
+            <option value="MouseJoystick">Mouse Joystick</option>
+            <option value="Passthru">Nativo (Passthru)</option>
+          </select>
+        </label>
+        <label class="nxm-field"><span class="nxm-field-lbl"><span>Sensibilidad</span><b>{gy.sensitivity}</b></span><input type="range" class="nxm-slider" min="1" max="500" value={gy.sensitivity} oninput={(e) => patchTuning((t) => { t.gyro.sensitivity = Number((e.target as HTMLInputElement).value); return t; })} /></label>
+        <label class="nxm-field"><span class="nxm-field-lbl"><span>Zona muerta del giroscopio</span><b>{gy.deadZone}</b></span><input type="range" class="nxm-slider" min="0" max="100" value={gy.deadZone} oninput={(e) => patchTuning((t) => { t.gyro.deadZone = Number((e.target as HTMLInputElement).value); return t; })} /></label>
+        <div class="nxm-set-row">
+          <div class="nxm-set-txt"><b>Suavizado de pulso</b><small>Reduce el temblor fino al apuntar</small></div>
+          <button type="button" class="nxm-sw" class:on={gy.smoothingEnabled} aria-label="Suavizado de pulso" onclick={() => patchTuning((t) => { t.gyro.smoothingEnabled = !t.gyro.smoothingEnabled; return t; })}><i></i></button>
+        </div>
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Filtro de suavizado</span></span>
+          <select class="nxm-select" value={gy.smoothingMethod || 'OneEuro'} onchange={(e) => patchTuning((t) => { t.gyro.smoothingMethod = (e.target as HTMLSelectElement).value; return t; })}>
+            <option value="OneEuro">OneEuro (recomendado)</option>
+            <option value="WeightedAverage">Media ponderada</option>
+            <option value="None">Sin filtro</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="nxm-card">
+      <h3>Vibración y latencia</h3>
+      <div class="nxm-g2">
+        <label class="nxm-field"><span class="nxm-field-lbl"><span>Potencia de vibración</span><b>{adv.rumbleBoost}%</b></span><input type="range" class="nxm-slider" min="0" max="255" value={adv.rumbleBoost} oninput={(e) => patchTuning((t) => { t.advanced.rumbleBoost = Number((e.target as HTMLInputElement).value); return t; })} /></label>
+        <label class="nxm-field"><span class="nxm-field-lbl"><span>Apagar tras inactividad BT</span><b>{adv.idleDisconnectTimeout} min</b></span><input type="range" class="nxm-slider" min="0" max="60" value={adv.idleDisconnectTimeout} oninput={(e) => patchTuning((t) => { t.advanced.idleDisconnectTimeout = Number((e.target as HTMLInputElement).value); return t; })} /></label>
+      </div>
+      <div class="nxm-g2">
+        <label class="nxm-field">
+          <span class="nxm-field-lbl"><span>Modo háptico DualSense</span></span>
+          <select class="nxm-select" value={adv.dualSenseRumbleMode} onchange={(e) => patchTuning((t) => { t.advanced.dualSenseRumbleMode = (e.target as HTMLSelectElement).value; return t; })}>
+            <option value="Accurate">Preciso (háptica real)</option>
+            <option value="Legacy">Clásico</option>
+            <option value="Disabled">Desactivado</option>
+            <option value="Passthru">Nativo</option>
+          </select>
+        </label>
+        <div class="nxm-set-row">
+          <div class="nxm-set-txt"><b>Solo DirectInput</b><small>Sin crear mando virtual Xbox</small></div>
+          <button type="button" class="nxm-sw" class:on={adv.dinputOnly} aria-label="Solo DirectInput" onclick={() => patchTuning((t) => { t.advanced.dinputOnly = !t.advanced.dinputOnly; return t; })}><i></i></button>
+        </div>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>
-  .nxe-back {
-    position: fixed; inset: 0; z-index: 96;
-    display: grid; place-items: center; padding: 20px;
-    background: var(--scrim); backdrop-filter: blur(10px);
-  }
-  .nxe-card {
-    width: min(1140px, 100%); max-height: 100%;
-    display: flex; flex-direction: column; gap: 12px;
-    padding: 18px 20px; border-radius: var(--r-l);
-    background: var(--face-hi); border: 1px solid var(--line);
-    box-shadow: var(--sh-3); color: var(--ink);
-  }
-  .nxe-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .nxe-head h2 { margin: 0; font: 800 var(--t-xl)/1.15 var(--round); }
-  .nxe-head p { margin: 2px 0 0; font-size: var(--t-s); color: var(--ink-2); }
-  .nxe-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .nxe-warn-txt { color: var(--warn); font-weight: 700; }
-  .nxe-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-  .nxe-tab {
-    padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--line);
-    background: var(--glass-in); color: var(--ink-2); font: 700 12px/1 var(--round); cursor: pointer;
-  }
-  .nxe-tab.on { background: var(--acc); color: var(--on); border-color: var(--acc); }
-  .nxe-body { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
-  .nxe-grid-map { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: start; }
-  .nxe-panel {
-    padding: 14px; border-radius: var(--r-l);
-    background: var(--glass-in); border: 1px solid var(--line);
-    display: flex; flex-direction: column; gap: 10px;
-  }
-  .nxe-subbox {
-    padding: 10px 12px; border-radius: var(--r-m);
-    background: color-mix(in srgb, var(--face) 55%, transparent); border: 1px solid var(--line);
-    display: flex; flex-direction: column; gap: 8px; font-size: 12px;
-  }
-  .nxe-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-  .nxe-bar-a { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .nxe-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .nxe-pad-svg { width: 100%; max-height: 225px; user-select: none; }
-  .nxe-pad-shell { fill: color-mix(in srgb, var(--face) 75%, transparent); stroke: var(--line); stroke-width: 2; }
-  .nxe-pad-touch { fill: color-mix(in srgb, var(--acc) 12%, var(--face)); stroke: var(--line); stroke-width: 1.5; }
+  .nxe-psel { width: 210px; }
+  .nxe-msel { width: 170px; }
+  .nxe-save { align-self: flex-start; height: 40px; font-size: var(--t-m); }
+  .nxe-svg { width: 100%; max-height: 236px; user-select: none; }
+  .nxe-shell { fill: var(--face); stroke: var(--line-2); stroke-width: 2; }
+  .nxe-touch { fill: color-mix(in srgb, var(--v1) 12%, var(--face)); stroke: var(--line-2); stroke-width: 1.5; }
   .nxe-spot { cursor: pointer; }
-  .nxe-spot circle { fill: var(--face); stroke: var(--line); stroke-width: 1.5; }
-  .nxe-spot text { fill: var(--ink); font: 700 8px/1 var(--round); pointer-events: none; }
-  .nxe-spot.mapped circle { stroke: var(--acc); stroke-width: 2; }
-  .nxe-spot.sel circle { fill: var(--acc); stroke: var(--on); stroke-width: 2; }
+  .nxe-spot circle { fill: var(--glass-chip); stroke: var(--line-2); stroke-width: 1.8; transition: all var(--d-1) var(--e-soft); }
+  .nxe-spot text { fill: var(--ink); font: 800 10px/1 var(--round); pointer-events: none; }
+  .nxe-spot.mapped circle { stroke: var(--f1); stroke-width: 2; }
+  .nxe-spot.sel circle { fill: var(--f1); stroke: var(--on); stroke-width: 2.5; }
   .nxe-spot.sel text { fill: var(--on); }
-  .nxe-spot.pressed circle { fill: var(--warn); stroke: var(--on); }
-  .nxe-filter-row { display: flex; gap: 8px; }
-  .nxe-ctrl-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 120px; overflow-y: auto; }
-  .nxe-ctrl-chip {
-    padding: 5px 8px; border-radius: var(--r-m); border: 1px solid var(--line);
-    background: var(--face); color: var(--ink); text-align: left; font-size: 11px;
-    display: flex; justify-content: space-between; gap: 4px; cursor: pointer;
-  }
-  .nxe-ctrl-chip small { color: var(--ink-2); }
-  .nxe-ctrl-chip.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 18%, var(--face)); }
-  .nxe-ctrl-chip.live { border-color: var(--warn); }
-  .nxe-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
-  .nxe-input, .nxe-select {
-    padding: 7px 10px; border-radius: var(--r-m); border: 1px solid var(--line);
-    background: var(--face); color: var(--ink); font: 600 13px/1.2 var(--round);
-  }
-  .nxe-input.sm { width: 84px; padding: 5px 8px; font-size: 12px; }
-  .nxe-slider { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
-  .nxe-slider input[type="range"] { width: 100%; accent-color: var(--acc); }
-  .nxe-rgb { display: flex; gap: 4px; }
-  .nxe-rgb input { width: 52px; padding: 3px 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--face); color: var(--ink); }
-  .nxe-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); cursor: pointer; }
-  .nxe-muted { color: var(--ink-2); font-size: 12px; margin: 0; }
-  .nxe-warn {
-    padding: 9px 12px; border-radius: var(--r-m); font-size: 12px;
-    background: color-mix(in srgb, var(--warn) 16%, var(--glass-in));
-    border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
-  }
-  .nxe-macro-seq {
-    min-height: 54px; padding: 10px; border-radius: var(--r-m);
-    background: var(--face); border: 1px solid var(--line);
-    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-  }
-  .nxe-step-chip {
-    padding: 4px 9px; border-radius: var(--r-pill); border: 1px solid var(--acc);
-    background: color-mix(in srgb, var(--acc) 16%, var(--face)); color: var(--ink);
-    font: 700 11px/1 var(--round); cursor: pointer;
-  }
-  .nxe-sa-list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
-  .nxe-sa-row {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    padding: 8px 10px; border-radius: var(--r-m); background: var(--face); border: 1px solid var(--line);
-    font-size: 12px;
-  }
-  .nxe-btn {
-    padding: 7px 13px; border-radius: var(--r-m); border: 1px solid var(--line);
-    background: var(--face); color: var(--ink); font: 700 var(--t-s)/1 var(--round); cursor: pointer;
-  }
-  .nxe-btn.sm { padding: 6px 10px; font-size: 12px; }
-  .nxe-btn.xs { padding: 4px 8px; font-size: 11px; }
-  .nxe-btn.on, .nxe-btn.acc { background: var(--acc); border-color: var(--acc); color: var(--on); }
+  .nxe-spot.pressed circle { fill: var(--warn); stroke: var(--ink); }
+  .nxe-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); max-height: 112px; overflow-y: auto; }
+  .nxe-item { justify-content: space-between; }
+  .nxe-seq { min-height: 52px; justify-content: center; }
 </style>

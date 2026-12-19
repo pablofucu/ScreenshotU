@@ -24,6 +24,16 @@ export interface SaveLoc {
   size: number;
   modifiedMs: number;
 }
+export interface SaveSuggestion {
+  path: string;
+  place: string;
+  score: number;
+  reason: string;
+  files: number;
+  size: number;
+  modifiedMs: number;
+  detectedMs: number;
+}
 export interface SaveCopy { file: string; createdMs: number; kind: 'auto' | 'manual' | 'antes'; size: number; files: number; note: string; pinned: boolean }
 export interface SavesInfo {
   gameId: string;
@@ -31,6 +41,8 @@ export interface SavesInfo {
   matched: string | null;
   engine: string | null;
   locs: SaveLoc[];
+  suggestions: SaveSuggestion[];
+  hasLastSession: boolean;
   copies: SaveCopy[];
   dir: string;
   manifestGames: number;
@@ -55,7 +67,9 @@ export interface ImportPlan {
 /** Filas del cajón «Dónde guarda». */
 export type SaveRow =
   | { k: 'download' }
+  | { k: 'sug'; i: number }
   | { k: 'loc'; i: number }
+  | { k: 'scan' }
   | { k: 'adddir' }
   | { k: 'addfile' }
   | { k: 'import' }
@@ -101,6 +115,8 @@ const MOCK_INFO = (): SavesInfo => (mockInfo ??= {
     { path: 'D:/Juegos/Ejemplo/game/saves', kind: 'path', origin: 'ludusavi', label: 'Ludusavi · partidas', place: 'Carpeta del juego › game › saves', enabled: true, exists: true, files: 6, size: 240_000, modifiedMs: Date.now() - 864e5 },
     { path: 'HKEY_CURRENT_USER\\Software\\Estudio\\Ejemplo', kind: 'registry', origin: 'ludusavi', label: 'Ludusavi · configuración', place: 'Registro › Estudio › Ejemplo', enabled: false, exists: true, files: 0, size: 0, modifiedMs: 0 },
   ],
+  suggestions: [],
+  hasLastSession: true,
   copies: [
     { file: 'a.zip', createdMs: Date.now() - 2 * 36e5, kind: 'auto', size: 380_000, files: 7, note: '', pinned: false },
     { file: 'a2.zip', createdMs: Date.now() - 5 * 36e5, kind: 'manual', size: 372_000, files: 7, note: 'Antes de elegir el poema', pinned: true },
@@ -137,6 +153,18 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     if (cmd === 'saves_set_note' && c) c.note = String(args?.note ?? '').trim();
     if (cmd === 'saves_set_pinned' && c) c.pinned = !!args?.pinned;
     if (cmd === 'saves_delete_copy') m.copies = m.copies.filter((x) => x.file !== args?.file);
+    if (cmd === 'saves_scan_last_session') return m.suggestions as T;
+    if (cmd === 'saves_scan_library') return { gamesChecked: 12, gamesDetected: 10, newlyBackedUp: 2, gamesWithSuggestions: 1, totalSuggestions: 1 } as T;
+    if (cmd === 'saves_accept_suggestion') {
+      const p = String(args?.path ?? '');
+      m.suggestions = m.suggestions.filter((s) => s.path !== p);
+      return null as T;
+    }
+    if (cmd === 'saves_dismiss_suggestion') {
+      const p = String(args?.path ?? '');
+      m.suggestions = m.suggestions.filter((s) => s.path !== p);
+      return null as T;
+    }
     return null as T;
   }
   const { invoke } = await import('./ipc');
@@ -149,10 +177,13 @@ export function savesRows(): SaveRow[] {
   if (!i) return [];
   const out: SaveRow[] = [];
   if (!i.manifestGames && i.hasExe) out.push({ k: 'download' });
+  (i.suggestions ?? []).forEach((_, n) => out.push({ k: 'sug', i: n }));
   i.locs.forEach((_, n) => out.push({ k: 'loc', i: n }));
   // En la tablet y en un PC cliente no se pueden añadir carpetas ni archivos del PC principal.
-  if (!IS_TABLET && !isClient()) out.push({ k: 'adddir' }, { k: 'addfile' }, { k: 'import' });
-  else if (!IS_TABLET && isClient()) {
+  if (!IS_TABLET && !isClient()) {
+    if (i.hasLastSession) out.push({ k: 'scan' });
+    out.push({ k: 'adddir' }, { k: 'addfile' }, { k: 'import' });
+  } else if (!IS_TABLET && isClient()) {
     const t = app.lib.platforms.flatMap((p) => p.titles).find((x) => x.gameId === i.gameId || x.id === i.gameId);
     if (t && installedHere(t)) out.push({ k: 'localdir' });
   }
@@ -209,6 +240,12 @@ export function rowHelp(r: SaveRow | undefined): string {
   if (!i || !r) return '';
   switch (r.k) {
     case 'download': return 'Base libre con dónde guarda sus partidas cada juego (más de 20.000). Se descarga una vez (18 MB) y se actualiza desde Ajustes › Partidas.';
+    case 'sug': {
+      const s = i.suggestions[r.i];
+      if (!s) return '';
+      return `${s.reason} · ${s.path} · Pulsa A para añadirla y copiarla en 1 clic, X para descartarla o RB para ignorarla siempre.`;
+    }
+    case 'scan': return 'Busca carpetas creadas o modificadas durante la última partida registrada de este juego en AppData, Documentos, Saved Games, Steam y la carpeta del juego.';
     case 'loc': {
       const l = i.locs[r.i];
       const extra = l.kind === 'path' && l.exists ? ` · ${l.files} ${l.files === 1 ? 'archivo' : 'archivos'}${l.modifiedMs ? `, cambió ${fmtAgo(l.modifiedMs).toLowerCase()}` : ''}` : l.exists ? '' : ' · ahora no existe';
@@ -303,7 +340,7 @@ let openSeq = 0;
 
 export async function openSaves(gameId: string, name: string) {
   const seq = ++openSeq;
-  sv.info = { gameId, name, matched: null, engine: null, locs: [], copies: [], dir: '', manifestGames: 1, hasExe: false, keep: 10 };
+  sv.info = { gameId, name, matched: null, engine: null, locs: [], suggestions: [], hasLastSession: false, copies: [], dir: '', manifestGames: 1, hasExe: false, keep: 10 };
   sv.focus = 'list'; sv.sel = 0; sv.row = 0; sv.fileRow = 0; sv.filter = 'all'; sv.menuXY = null; sv.cmp = null;
   sv.busy = ''; sv.loading = true; disarm();
   pushOverlay('saves');
@@ -350,7 +387,30 @@ async function act(r: SaveRow) {
   if (!i || sv.loading) return;
   try {
     if (r.k === 'download') await downloadManifest();
-    else if (r.k === 'loc') {
+    else if (r.k === 'sug') {
+      const s = i.suggestions[r.i];
+      if (!s || sv.busy) return;
+      sv.busy = 'accept';
+      try {
+        const copy = await call<SaveCopy | null>('saves_accept_suggestion', { id: i.gameId, path: s.path });
+        blip(1320);
+        toast(copy ? `Ubicación añadida y primera copia guardada (${copy.files} archivos)` : 'Ubicación añadida', 3200);
+        await refreshAll();
+      } finally {
+        sv.busy = '';
+      }
+    } else if (r.k === 'scan') {
+      if (sv.busy) return;
+      sv.busy = 'scan';
+      try {
+        const found = await call<SaveSuggestion[]>('saves_scan_last_session', { id: i.gameId });
+        await reloadSaves();
+        sv.row = 0;
+        toast(found.length ? `Detectadas ${found.length} ${found.length === 1 ? 'carpeta posible' : 'carpetas posibles'} en la última partida` : 'No se encontraron carpetas nuevas en la última partida', 3600);
+      } finally {
+        sv.busy = '';
+      }
+    } else if (r.k === 'loc') {
       const l = i.locs[r.i];
       await call('saves_set_enabled', { id: i.gameId, path: l.path, kind: l.kind, enabled: !l.enabled });
       l.enabled = !l.enabled; // al momento; la recarga lo confirma
@@ -536,10 +596,15 @@ export function closeMenu() {
   if (sv.confirm === 'del') disarm();
 }
 
-/** X: quita una ubicación añadida a mano. */
+/** X: quita una ubicación añadida a mano, o descarta una sugerencia detectada. */
 async function removeManual(r: SaveRow) {
   const i = sv.info;
-  if (!i || r.k !== 'loc' || i.locs[r.i].origin !== 'manual') return;
+  if (!i) return;
+  if (r.k === 'sug') {
+    await dismissSuggestion(r.i, false);
+    return;
+  }
+  if (r.k !== 'loc' || i.locs[r.i].origin !== 'manual') return;
   const key = `rm:${i.locs[r.i].path}`;
   if (sv.confirm !== key) { arm(key); toast('Pulsa X otra vez para quitar esta ubicación', CONFIRM_MS); return; }
   disarm();
@@ -550,12 +615,28 @@ async function removeManual(r: SaveRow) {
   } catch (e) { toastErr('No se pudo quitar la ubicación', e, 3200); }
 }
 
+/** Descarta una sugerencia (solo para este juego, o globalmente para todos si `global = true`). */
+export async function dismissSuggestion(index: number, global: boolean) {
+  const i = sv.info;
+  const s = i?.suggestions[index];
+  if (!i || !s || sv.busy) return;
+  try {
+    await call('saves_dismiss_suggestion', { id: i.gameId, path: s.path, global });
+    blip(520);
+    toast(global ? 'Carpeta ignorada para todos los juegos' : 'Sugerencia descartada', 2400);
+    await reloadSaves();
+  } catch (e) { toastErr('No se pudo descartar la sugerencia', e, 3200); }
+}
+
 /** Y en el cajón: abre la ubicación enfocada (o la carpeta de copias). */
 async function reveal(r: SaveRow | undefined) {
   const i = sv.info;
   if (!i) return;
   try {
-    if (r?.k === 'loc') {
+    if (r?.k === 'sug') {
+      const s = i.suggestions[r.i];
+      if (s) await backend.reveal(s.path.replace(/\//g, '\\'));
+    } else if (r?.k === 'loc') {
       const l = i.locs[r.i];
       if (l.kind === 'registry') { toast('Es una clave del registro: ábrela con regedit', 2600); return; }
       // Con comodines se abre la parte fija de la ruta.
@@ -611,6 +692,7 @@ export function savesCmd(c: string) {
     else if (c === 'down') { sv.row = Math.min(rows.length - 1, sv.row + 1); disarm(); blip(880); }
     else if (c === 'a' && r) void act(r);
     else if (c === 'x' && r) void removeManual(r);
+    else if (c === 'rb' && r?.k === 'sug') void dismissSuggestion(r.i, true);
     else if (c === 'y' && !IS_TABLET && !isClient()) void reveal(r);
     else if (c === 'b' || c === 'lb' || c === 'left') { closeLocs(); blip(520); }
     return;
@@ -669,11 +751,49 @@ export async function updateManifestFromSettings() {
   sv.busy = '';
 }
 
-/** Avisos de la copia automática al cerrar un juego. */
+export interface LibrarySavesScanReport {
+  gamesChecked: number;
+  gamesDetected: number;
+  newlyBackedUp: number;
+  gamesWithSuggestions: number;
+  totalSuggestions: number;
+}
+export function libraryScanLabel(): string {
+  return sv.busy === 'libscan' ? 'Analizando…' : 'Ahora';
+}
+export async function scanLibrarySavesFromSettings() {
+  if (sv.busy) return;
+  sv.busy = 'libscan';
+  toast('Analizando partidas en toda la biblioteca…', 0);
+  try {
+    const rep = await call<LibrarySavesScanReport>('saves_scan_library', { backupMissing: app.config.savesAuto });
+    const parts = [`${rep.gamesDetected}/${rep.gamesChecked} detectados`];
+    if (rep.newlyBackedUp) parts.push(`${rep.newlyBackedUp} ${rep.newlyBackedUp === 1 ? 'copia nueva' : 'copias nuevas'}`);
+    if (rep.gamesWithSuggestions) parts.push(`${rep.gamesWithSuggestions} con sugerencias`);
+    toast(`Biblioteca analizada: ${parts.join(' · ')}`, 4800);
+  } catch (e) { toastErr('No se pudo analizar la biblioteca', e, 4200); }
+  sv.busy = '';
+}
+
+/** Avisos de la copia automática y sugerencias detectadas al cerrar un juego. */
 export async function listenSaves() {
   if (!IS_TAURI) return;
   const { listen } = await import('./ipc');
   // Llega justo después del aviso de «Has jugado…»: se deja leer ese primero.
   void listen<{ message: string; error: boolean }>('saves-copied', (e) =>
     setTimeout(() => toast(e.payload.message, e.payload.error ? 5200 : 2600), 3400));
+  void listen<{ id: string; name: string; count: number; topPlace: string }>('saves-suggested', (e) => {
+    const { name, count, topPlace } = e.payload;
+    const msg = count === 1
+      ? `Posibles partidas de ${name} en ${topPlace}. Revísalo en Partidas › Dónde guarda.`
+      : `Detectadas ${count} posibles carpetas de partidas de ${name}. Revísalas en Partidas › Dónde guarda.`;
+    setTimeout(() => toast(msg, 5200), 3600);
+  });
+  void listen<LibrarySavesScanReport>('saves-library-scan', (e) => {
+    const r = e.payload;
+    const parts: string[] = [];
+    if (r.newlyBackedUp) parts.push(`${r.newlyBackedUp} ${r.newlyBackedUp === 1 ? 'copia inicial creada' : 'copias iniciales creadas'}`);
+    if (r.gamesWithSuggestions) parts.push(`sugerencias nuevas para ${r.gamesWithSuggestions} ${r.gamesWithSuggestions === 1 ? 'juego' : 'juegos'}`);
+    if (parts.length) toast(`Partidas de la biblioteca: ${parts.join(' · ')}`, 4800);
+  });
 }

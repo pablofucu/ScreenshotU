@@ -118,6 +118,16 @@ pub fn manual_set_paths(c: &Connection, id: &str, exe: Option<&str>, workdir: Op
     Ok(n > 0)
 }
 
+/// Actualiza el lanzador completo de una entrada manual (`kind`, `exe`, `workdir`, `rom`), por ejemplo
+/// al asignar un `.exe` o cambiar a lanzamiento nativo de Steam sobre un juego ya en la biblioteca.
+pub fn manual_set_launch(c: &Connection, id: &str, kind: &str, exe: &str, workdir: &str, rom: &str) -> Result<bool> {
+    let n = c.execute(
+        "UPDATE games SET kind = ?2, exe = ?3, workdir = ?4, rom = ?5 WHERE id = ?1",
+        params![id, kind, exe, workdir, rom],
+    )?;
+    Ok(n > 0)
+}
+
 /// Quita un juego; `false` si no existia.
 pub fn manual_remove(c: &Connection, id: &str) -> Result<bool> {
     Ok(c.execute("DELETE FROM games WHERE id = ?1", [id])? > 0)

@@ -26,6 +26,8 @@
     quickmenuSetAppVolume,
     quickmenuSetAppMute,
     setVolumeThrottled,
+    quickmenuSwitchReaderMode,
+    quickmenuOpenReaderHook,
     type QuickMenuState,
     type PerfState,
   } from './data';
@@ -652,6 +654,54 @@
 
         {#if qmState?.paused}
           <span class="paused"><i></i>Juego en pausa</span>
+        {/if}
+
+        {#if !TABLET && qmState?.game?.platform === 'jvn'}
+          {@const ovOn = !!qmState.readerOverlayOpen || qmState.readerMode === 'overlay'}
+          <button
+            type="button"
+            class="glass qjp"
+            class:on={ovOn}
+            data-f="1"
+            data-id="jp-mode"
+            onclick={async () => {
+              const next = ovOn ? 'browser' : 'overlay';
+              try {
+                await quickmenuSwitchReaderMode(next);
+                if (qmState) {
+                  qmState.readerMode = next;
+                  qmState.readerOverlayOpen = next === 'overlay';
+                }
+                notify(next === 'overlay' ? 'Lector en una pantalla activado' : 'Lector en doble pantalla');
+              } catch (e) {
+                notify(String(e));
+              }
+            }}
+          >
+            <svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M7 20h10M12 16v4M6 12h12" /></svg>
+            <span>{ovOn ? 'Una pantalla: Sí' : 'Una pantalla: No'}</span>
+          </button>
+          <button
+            type="button"
+            class="glass qjp"
+            data-f="1"
+            data-id="jp-hook"
+            onclick={async () => {
+              try {
+                await quickmenuOpenReaderHook();
+                if (qmState) {
+                  qmState.readerMode = 'overlay';
+                  qmState.readerOverlayOpen = true;
+                }
+                await triggerClose();
+              } catch (e) {
+                notify(String(e));
+              }
+            }}
+          >
+            <svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="15.5" r="3"/></svg>
+            <span>Texthook en pantalla</span>
+          </button>
         {/if}
 
         <div class="sp"></div>

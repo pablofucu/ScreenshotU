@@ -2,6 +2,7 @@
 import { app } from './store.svelte';
 import { blip } from './sound';
 import { closeOverlay, fmtBytes, pushOverlay, softRefresh, toast, toastErr } from './controller.svelte';
+import { fmtAgo } from './format';
 import {
   addLocalSavePath, copyCancel, copyDestInfo, copyGame, copyInfo, onLocalGamesChanged, pullSave, pushSave,
   type CopyInfo, type CopyProgressEvent,
@@ -128,12 +129,7 @@ export async function startCopyFromModal() {
     if (!picked) return;
     dest = picked;
   }
-  const need = (copyModal.info?.total ?? 0) + 128 * 1024 * 1024;
-  if (copyModal.freeBytes !== null && copyModal.freeBytes < need) {
-    copyModal.error = `No hay espacio suficiente en ese disco (${fmtBytes(copyModal.freeBytes)} libres, hacen falta ~${fmtBytes(need)}).`;
-    blip(220);
-    return;
-  }
+  // La comprobación exacta descontando archivos ya descargados (reanudación) se hace en Rust.
   copyStarting = true;
   copyModal.error = '';
   copyModal.done = false;
@@ -253,6 +249,13 @@ function clearSyncConfirm() {
   clearTimeout(confirmTimer);
 }
 
+function fmtConflictDates(hostMs: number, localMs: number, hostName: string): string {
+  const parts: string[] = [];
+  if (localMs > 0) parts.push(`este PC: ${fmtAgo(localMs).toLowerCase()}`);
+  if (hostMs > 0) parts.push(`${hostName}: ${fmtAgo(hostMs).toLowerCase()}`);
+  return parts.length ? ` (${parts.join(' · ')})` : '';
+}
+
 /** Trae la última partida del PC principal a este equipo (con confirmación si lo local es más reciente). */
 export async function syncPullSave(id: string, name: string): Promise<boolean> {
   if (saveSync.busy) return false;
@@ -265,12 +268,13 @@ export async function syncPullSave(id: string, name: string): Promise<boolean> {
   try {
     const r = await pullSave(id, force);
     if (r.status === 'local_newer') {
-      armSyncConfirm('pull', id, r.message);
-      toast(`${r.message}. Pulsa «Traer partida» otra vez para sobrescribir (se guarda copia previa).`, 5200);
+      const dates = fmtConflictDates(r.newestHostMs, r.newestLocalMs, host);
+      armSyncConfirm('pull', id, `${r.message}${dates}`);
+      toast(`${r.message}${dates}. Pulsa «Traer partida» otra vez para sobrescribir (se guarda copia previa).`, 6200);
       blip(520);
       return false;
     }
-    toast(`Partida de «${name}» aplicada en este equipo (${r.files} archivos)`, 3400);
+    toast(r.message || `Partida de «${name}» aplicada en este equipo (${r.files} archivos)`, 3400);
     blip(1320);
     return true;
   } catch (e) {
@@ -295,13 +299,14 @@ export async function syncPushSave(id: string, name: string): Promise<boolean> {
   try {
     const r = await pushSave(id, force);
     if (r.status === 'host_newer') {
-      armSyncConfirm('push', id, r.message);
-      toast(`${r.message}. Pulsa «Subir partida» otra vez para aplicarla allí (se guarda copia previa).`, 5400);
+      const dates = fmtConflictDates(r.newestHostMs, r.newestLocalMs, host);
+      armSyncConfirm('push', id, `${r.message}${dates}`);
+      toast(`${r.message}${dates}. Pulsa «Subir partida» otra vez para aplicarla allí (se guarda copia previa).`, 6400);
       blip(520);
       return false;
     }
-    toast(r.message, 3400);
-    blip(1320);
+    toast(r.message, r.gameRunning ? 4800 : 3400);
+    blip(r.gameRunning ? 520 : 1320);
     return true;
   } catch (e) {
     toastErr(`No se pudo subir la partida de «${name}»`, e, 4200);

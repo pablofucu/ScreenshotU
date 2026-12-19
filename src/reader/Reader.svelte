@@ -534,6 +534,7 @@
   <button class="ankist pill" onclick={() => (gOpen = true)} title="Frases guardadas del juego, repaso con SRS">{@html ICON.book}Glosario{#if glossary.dueCount}<b style="color:var(--rd-gram)">· {glossary.dueCount}</b>{/if}</button>
   <button class="ankist pill" onclick={() => (sOpen = true)} title="Estadísticas de lectura: velocidad, días, palabras nuevas">{@html ICON.chart}Estadísticas</button>
   <button class="ankist pill" onclick={() => (hOpen = true)} title="Configuración del texthook: hilo de texto, filtros, personajes, códigos H">{@html ICON.gear}Texthook</button>
+  <button class="ankist pill" onclick={() => { if (!send({ type: 'switchMode', mode: 'overlay' })) toast(NOLINK, true); else toast('Activando lector en una pantalla…'); }} title="Pasar al overlay nativo sobre la propia pantalla del juego (ideal en 1 monitor o en la tele)">Una pantalla</button>
   <div class="tools pill" role="toolbar" aria-label="Opciones de lectura">
     <button class="tl" class:on={reader.furigana === 'all'} onclick={toggleFurigana} aria-pressed={reader.furigana === 'all'}>ふりがな</button>
     <button class="tl" class:on={reader.posColors} onclick={toggleColors} aria-pressed={reader.posColors}>Colores</button>

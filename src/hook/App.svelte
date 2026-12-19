@@ -80,7 +80,14 @@
     try { return await api!.call<T>(cmd, args); } catch (e) { setErr(e); return undefined; }
   }
 
-  // ---- prefs con debounce ----
+  async function openOverlaySingleScreen() {
+    if (IN_TAURI) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('reader_overlay_open_hook');
+      } catch (e) { setErr(e); }
+    }
+  }
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   async function flushSave(): Promise<boolean> {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
@@ -153,8 +160,32 @@
     if (!v.startsWith('#')) v = '#' + v;
     if (/^#[0-9a-fA-F]{6}$/.test(v)) setColor(i, v.toUpperCase());
   }
+  function setReading(i: number, v: string) {
+    if (!prefs) return;
+    const t = v.trim();
+    prefs.characters[i].reading = t || null;
+    queueSave();
+  }
+  function setAliases(i: number, v: string) {
+    if (!prefs) return;
+    prefs.characters[i].aliases = v.split(/[,、]/).map(s => s.trim()).filter(Boolean);
+    queueSave();
+  }
+  function ignoreChar(i: number) {
+    if (!prefs) return;
+    const [removed] = prefs.characters.splice(i, 1);
+    if (!removed) return;
+    prefs.ignoredNames = prefs.ignoredNames ?? [];
+    if (!prefs.ignoredNames.includes(removed.name)) prefs.ignoredNames.push(removed.name);
+    queueSave();
+  }
+  function unignoreName(name: string) {
+    if (!prefs?.ignoredNames) return;
+    prefs.ignoredNames = prefs.ignoredNames.filter(x => x !== name);
+    queueSave();
+  }
   const charColor = (name: string | null, fallback: string | null) =>
-    (name && prefs?.characters.find(c => c.name === name)?.color) || fallback || GRAY;
+    (name && prefs?.characters.find(c => c.name === name || c.aliases?.includes(name))?.color) || fallback || GRAY;
 
   // ---- reglas regex ----
   function addRule() { prefs?.filters.regex.push({ pattern: '', replace: '', on: true }); queueSave(); }
@@ -237,6 +268,7 @@
         <span class="dot off"></span>Esperando al juego…
       {/if}
     </div>
+    {#if !onclose && IN_TAURI}<button class="ub sm acc" onclick={() => void openOverlaySingleScreen()} title="Mostrar Texthook y lector japonés en una sola pantalla sobre el juego">Una pantalla</button>{/if}
     {#if onclose}<button class="ub" onclick={() => { void flushSave(); onclose?.(); }} aria-label="Cerrar" title="Cerrar (Esc)">✕</button>{/if}
   </header>
 
@@ -256,7 +288,7 @@
             <span class="nm"><span>{t.name}</span><span class="mono">{t.code}</span></span>
             <span class="meta">
               {#if t.key === nameThread}<span class="badge a">Nombre</span>{/if}
-              {#if r.level !== 'none'}<span class="badge" class:g={r.level === 'good'} class:a={r.level === 'maybe'} class:r={r.level === 'bad'} title="{r.why} ({r.score}/100)">{r.label}</span>{/if}
+              {#if r.level !== 'none' && !(t.key === nameThread && r.level === 'name')}<span class="badge" class:g={r.level === 'good'} class:a={r.level === 'maybe' || r.level === 'name'} class:r={r.level === 'bad'} title="{r.why} ({r.score}/100)">{r.label}</span>{/if}
               <span class="badge">{t.lines.toLocaleString('es-ES')}</span>
             </span>
             <span class="pv jp">{shown(t) || '—'}</span>
@@ -336,10 +368,25 @@
                     <button class="sw gray" class:on={!c.color} title="Gris (por defecto)" aria-label="Gris (por defecto)" style="--c:{GRAY}" onclick={() => setColor(i, null)}></button>
                     {#each PALETTE as p}<button class="sw" class:on={c.color?.toUpperCase() === p} style="--c:{p}" aria-label={p} onclick={() => setColor(i, p)}></button>{/each}
                     <input class="inp mono" placeholder="#RRGGBB" value={c.color ?? ''} maxlength="7" onchange={e => setHex(i, e.currentTarget.value)} />
+                    <button class="ub xs danger" title="No es un personaje (ignorar en futuras líneas)" onclick={() => ignoreChar(i)}>Ignorar</button>
+                  </div>
+                  <div class="chr-meta">
+                    <input class="inp jp-in" placeholder="Lectura (p. ej. みゆき)" value={c.reading ?? ''} onchange={e => setReading(i, e.currentTarget.value)} />
+                    <input class="inp jp-in alias" placeholder="Alias separados por comas (p. ej. ？？？, 桜井 美雪)" value={(c.aliases ?? []).join(', ')} onchange={e => setAliases(i, e.currentTarget.value)} />
                   </div>
                 </div>
               {/each}
             {:else}<div class="note">Todavía no se ha detectado ningún personaje. Aparecerán al avanzar diálogos con nombre en el hilo elegido.</div>{/if}
+            {#if prefs?.ignoredNames?.length}
+              <div class="ignored">
+                <div class="ptitle" style="margin:12px 0 6px"><span class="badge">Ignorados</span>Falsos positivos descartados</div>
+                <div class="ign-list">
+                  {#each prefs.ignoredNames as name (name)}
+                    <button class="ub xs jp" title="Volver a permitir como nombre" onclick={() => unignoreName(name)}>{name} ✕</button>
+                  {/each}
+                </div>
+              </div>
+            {/if}
           </div>
 
         {:else if tab === 'codes'}

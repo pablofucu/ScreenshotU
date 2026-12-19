@@ -53,6 +53,7 @@ import {
   nexusProfileTuningGet,
   nexusProfileTuningSet,
   nexusProfiles,
+  nexusQuickSwitchCycle,
   nexusQuickSwitchGet,
   nexusQuickSwitchSet,
   nexusRestart,
@@ -695,7 +696,7 @@ async function ensureListeners() {
       nx.controllers = list;
     });
     await onNexusVisorWindowOpen((open) => {
-      void updateNexusLightbar({ visorWindowOpen: open });
+      nx.lightbar = { ...nx.lightbar, visorWindowOpen: open };
     });
     await onNexusNative((s) => {
       nx.native = s;
@@ -780,6 +781,7 @@ export function nexusInit() {
 }
 
 export function openNexusWizard(autoResume = false) {
+  closeNexusModals();
   disarmReboot();
   nx.logOpen = false;
   nx.wizardOpen = true;
@@ -1933,10 +1935,7 @@ export async function fireLightbarFlashPreset(idx: number) {
 }
 
 export function openLightbarPanel(tab: LightbarSectionTab | 'mode' = 'modes') {
-  nx.wizardOpen = false;
-  nx.panelOpen = false;
-  nx.sensationsOpen = false;
-  nx.globalOskOpen = false;
+  closeNexusModals();
   nx.lightbarTab = tab === 'mode' ? 'modes' : tab;
   nx.lightbarZone = 'modes';
   const curMode = (nx.lightbar?.mode ?? 'harmony') as NexusLightbarMode;
@@ -1999,10 +1998,7 @@ function activeSensationsSlot(): number {
 }
 
 export function openSensationsLab(tab?: 'triggers' | 'haptics' | 'tests', level: 'simple' | 'advanced' = 'simple') {
-  nx.wizardOpen = false;
-  nx.panelOpen = false;
-  nx.lightbarOpen = false;
-  nx.globalOskOpen = false;
+  closeNexusModals();
   nx.sensationsLevel = level;
   nx.sensationsTab = tab ?? 'triggers';
   nx.sensationsSimpleZone = 'profiles';
@@ -2218,32 +2214,75 @@ export async function testCombinedSensations() {
 }
 
 let globalOskHandler: ((c: string) => boolean) | null = null;
+let nexusHubHandler: ((c: string) => boolean) | null = null;
+let oskReturnHub = false;
 
 export function setGlobalOskHandler(fn: ((c: string) => boolean) | null) {
   globalOskHandler = fn;
 }
 
+export function setNexusHubHandler(fn: ((c: string) => boolean) | null) {
+  nexusHubHandler = fn;
+}
+
 export function openGlobalOsk() {
-  nx.wizardOpen = false;
-  nx.panelOpen = false;
+  oskReturnHub =
+    nx.panelOpen ||
+    nx.lightbarOpen ||
+    nx.sensationsOpen ||
+    nx.editorOpen ||
+    nx.nintendoOpen ||
+    nx.wizardOpen ||
+    nx.networkOpen ||
+    nx.diagnosticsOpen;
+  closeNexusModals();
   nx.globalOskOpen = true;
   blip(640);
 }
 
 export function closeGlobalOsk() {
   nx.globalOskOpen = false;
+  if (oskReturnHub) {
+    oskReturnHub = false;
+    nx.panelOpen = true;
+  }
   blip(420);
 }
 
-export async function toggleSwipeProfiles() {
-  const next = { ...nx.quickSwitch, swipeProfiles: !nx.quickSwitch.swipeProfiles };
+export async function saveQuickSwitch(patch: Partial<NexusQuickSwitchConfig>) {
+  const next: NexusQuickSwitchConfig = { ...nx.quickSwitch, ...patch };
   nx.quickSwitch = next;
   blip(600);
   if (!isTauriRuntime()) return;
   try {
     nx.quickSwitch = await nexusQuickSwitchSet(next);
   } catch (e) {
-    toastErr('No se pudo guardar el cambio rápido táctil', e);
+    toastErr('No se pudo guardar el cambio rápido de perfiles', e);
+  }
+}
+
+export async function toggleSwipeProfiles() {
+  await saveQuickSwitch({ swipeProfiles: !nx.quickSwitch.swipeProfiles });
+}
+
+export async function cycleQuickSwitchProfile(slot = 0, dir: -1 | 1 = 1) {
+  if (!isTauriRuntime()) {
+    const next = nexusNextProfile(nx.editorProfile);
+    nx.editorProfile = next;
+    toast(`Perfil cambiado a «${next}» (vista previa)`, 2000);
+    blip(640);
+    return;
+  }
+  try {
+    const r = await nexusQuickSwitchCycle(slot, dir);
+    if (r.profile) {
+      nx.editorProfile = r.profile;
+      toast(`Perfil activo: ${r.profile}`, 2200);
+      blip(640);
+      void refreshNexusPanel();
+    }
+  } catch (e) {
+    toastErr('No se pudo alternar el perfil rápido', e);
   }
 }
 
@@ -2373,6 +2412,7 @@ export async function refreshNexusPanel() {
       nexusSlots().catch(() => nx.slots),
       nexusDeviceOptions().catch(() => nx.deviceOpts),
     ]);
+    void refreshQuickSwitch();
     nx.controllers = ctrls;
     nx.profiles = profs;
     nx.slots = slots;
@@ -2393,7 +2433,7 @@ export async function refreshNexusPanel() {
 }
 
 export function openNexusPanel(tab: 'controllers' | 'slots' | 'families' = 'controllers') {
-  nx.wizardOpen = false;
+  closeNexusModals();
   nx.panelTab = tab;
   nx.panelRow = 0;
   nx.panelCol = 0;
@@ -2590,7 +2630,7 @@ function defaultNintendoStatus(profileName = 'Default'): NexusNintendoStatus {
   };
 }
 
-function closeNexusModals() {
+export function closeNexusModals() {
   nx.wizardOpen = false;
   nx.panelOpen = false;
   nx.lightbarOpen = false;
@@ -2636,6 +2676,7 @@ export async function refreshProfileEditor(profile = nx.editorProfile, slot = 0)
     nx.editorState = ed;
     nx.tuning = tun;
     if (profs) nx.profiles = profs;
+    void refreshQuickSwitch();
   } catch (e) {
     toastErr('No se pudo cargar el editor de perfiles', e);
   }
@@ -2902,19 +2943,37 @@ export function closeDiagnosticsPanel() {
 }
 
 export async function refreshDiagnosticsTab(slot = 0) {
-  if (!isTauriRuntime()) return;
+  if (!isTauriRuntime()) {
+    nx.xinput = nx.xinput.length
+      ? nx.xinput
+      : [0, 1, 2, 3].map((index) => ({
+          index,
+          connected: false,
+          packetNumber: 0,
+          buttons: 0,
+          buttonsText: '',
+          leftTrigger: 0,
+          rightTrigger: 0,
+          leftX: 0,
+          leftY: 0,
+          rightX: 0,
+          rightY: 0,
+        }));
+    return;
+  }
   try {
-    if (nx.diagnosticsTab === 'readings') {
-      nx.readings = await nexusDiagReadings(slot);
-    } else if (nx.diagnosticsTab === 'health') {
-      nx.health = await nexusDiagHealthStatus();
-    } else if (nx.diagnosticsTab === 'xinput') {
-      nx.xinput = await nexusDiagXInput();
-    } else if (nx.diagnosticsTab === 'backups') {
-      nx.backups = await nexusDiagBackupsList();
-    } else if (nx.diagnosticsTab === 'logs') {
-      nx.diagLogs = await nexusDiagLogsGet();
-    }
+    const [readings, health, xinput, backups, logs] = await Promise.all([
+      nexusDiagReadings(slot).catch(() => nx.readings),
+      nexusDiagHealthStatus().catch(() => nx.health),
+      nexusDiagXInput().catch(() => nx.xinput),
+      nexusDiagBackupsList().catch(() => nx.backups),
+      nexusDiagLogsGet().catch(() => nx.diagLogs),
+    ]);
+    nx.readings = readings;
+    nx.health = health;
+    nx.xinput = xinput;
+    nx.backups = backups;
+    nx.diagLogs = logs;
   } catch (e) {
     toastErr('No se pudo actualizar el diagnóstico', e);
   }
@@ -3022,6 +3081,23 @@ export async function clearNexusLogs() {
 
 /** Control del mando dentro de «Estación DualSense» o el panel de mandos. Devuelve true si consumió la orden. */
 export function nexusWizardCmd(c: string): boolean {
+  if (nx.globalOskOpen) {
+    if (globalOskHandler) return globalOskHandler(c);
+    if (c === 'b') { closeGlobalOsk(); return true; }
+    return true;
+  }
+  const hubOpen =
+    nx.panelOpen ||
+    nx.lightbarOpen ||
+    nx.sensationsOpen ||
+    nx.editorOpen ||
+    nx.nintendoOpen ||
+    nx.wizardOpen ||
+    nx.networkOpen ||
+    nx.diagnosticsOpen;
+  if (hubOpen && nexusHubHandler) {
+    return nexusHubHandler(c);
+  }
   if (nx.editorOpen) {
     const tabs: Array<typeof nx.editorTab> = [
       'map', 'shift', 'macros', 'special', 'sticks', 'triggers', 'touchpad', 'gyro', 'advanced',

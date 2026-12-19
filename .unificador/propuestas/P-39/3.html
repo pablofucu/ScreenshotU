@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 3 · Tres columnas con inspector vivo</title>
+<style>
+  :root{
+    --round:"M PLUS Rounded 1c","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;
+    --line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+    --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.78);
+    --glass-top:rgba(255,255,255,.76);--glass-mid:rgba(255,255,255,.36);--glass-bot:rgba(225,234,246,.28);
+    --glass-in:rgba(255,255,255,.62);--glass-chip:rgba(255,255,255,.86);
+    --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.65);--tint-base:#fff;
+    --bg-a:#eef4f1;--bg-b:#dce9e5;--blob-1:rgba(46,194,92,.22);--blob-2:rgba(25,184,146,.22);
+
+    --f1:#1f7d40;--f2:#137864;--gf:linear-gradient(135deg,#1f7d40,#137864);
+    --v1:#2ec25c;--v2:#19b892;--gv:linear-gradient(135deg,#2ec25c,#19b892);
+    --g1:#7fe0a0;--g2:#75dec6;--on:#ffffff;
+    --ok:#3BB54A;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;
+    --arco:linear-gradient(90deg,#E8384F,#F27A1A,#F2B807,#3BB54A,#00A0D8,#3F63E0,#9A4BD8);
+
+    --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+    --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;
+    --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;
+    --d-1:120ms;--d-2:200ms;--e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+    --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.48);
+  }
+  [data-theme="dark"]{
+    color-scheme:dark;
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;
+    --line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+    --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.80);
+    --glass-top:rgba(60,66,80,.62);--glass-mid:rgba(36,40,50,.44);--glass-bot:rgba(20,22,28,.40);
+    --glass-in:rgba(255,255,255,.07);--glass-chip:rgba(40,44,56,.88);
+    --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--tint-base:#262a33;
+    --bg-a:#13161d;--bg-b:#182022;--blob-1:rgba(46,194,92,.14);--blob-2:rgba(25,184,146,.16);
+    --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.50),0 36px 64px -22px rgba(0,0,0,.85);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:var(--round);color:var(--ink);background:linear-gradient(155deg,var(--bg-a),var(--bg-b));overflow-x:hidden}
+  body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:var(--s-4)}
+  .bg-blobs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .bg-blobs span{position:absolute;border-radius:50%;filter:blur(70px)}
+  .bg-blobs span:nth-child(1){width:520px;height:520px;left:-120px;top:-140px;background:var(--blob-1)}
+  .bg-blobs span:nth-child(2){width:460px;height:460px;right:-100px;bottom:-120px;background:var(--blob-2)}
+
+  /* Misma geometría de 3 columnas que Settings.svelte (120 | 580 | 490) */
+  .wrap{position:relative;z-index:1;width:min(1232px,100%);height:min(640px,calc(100vh - 32px));display:grid;grid-template-columns:112px 1fr 440px;gap:var(--s-4)}
+  .glass{
+    border-radius:32px;padding:10px;display:flex;flex-direction:column;min-height:0;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-mid) 48%,var(--glass-bot));
+    backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+    box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),var(--sh-3);
+  }
+  .face{flex:1;min-height:0;border-radius:22px;background:var(--face-hi);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;overflow:hidden}
+
+  /* Riel izquierdo idéntico al de Ajustes */
+  .rail-face{padding:var(--s-3) var(--s-2);gap:var(--s-1);overflow-y:auto}
+  .mrow{
+    height:56px;border:0;border-radius:15px;background:transparent;color:var(--ink-2);cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:800 var(--t-xs)/1.1 var(--round);
+  }
+  .mrow .sq{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff;background:var(--c,var(--gv))}
+  .mrow.on{background:color-mix(in srgb,var(--v1) 14%,var(--glass-chip));color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--v1) 35%,transparent)}
+  .mrow svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  /* Columna central: ajustes directos sin modales */
+  .mid-face{padding:var(--s-5) var(--s-5) var(--s-3)}
+  .head{display:flex;align-items:center;gap:var(--s-3);margin-bottom:var(--s-3)}
+  .head h1{margin:0;font:800 var(--t-2xl)/1.15 var(--round)}
+  .head-dot{width:10px;height:10px;border-radius:50%;background:var(--gv);box-shadow:0 0 0 3px color-mix(in srgb,var(--v1) 24%,transparent)}
+  .list{flex:1;min-height:0;overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:4px}
+  .grp{
+    margin-top:var(--s-3);margin-bottom:var(--s-1);display:flex;align-items:center;gap:var(--s-2);
+    font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);
+  }
+  .grp::after{content:"";flex:1;height:1px;background:var(--line)}
+  .srow{
+    width:100%;border:0;border-radius:var(--r-m);padding:12px 14px;background:transparent;color:var(--ink);
+    display:flex;align-items:center;gap:var(--s-3);cursor:pointer;text-align:left;
+    font:700 var(--t-m)/1.2 var(--round);transition:background var(--d-1),box-shadow var(--d-1);
+  }
+  .srow:hover{background:var(--glass-in)}
+  .srow.on{background:var(--panel);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--v1) 45%,transparent),0 8px 18px -10px color-mix(in srgb,var(--v1) 40%,transparent)}
+  .srow .lbl{flex:1;min-width:0}
+  .srow .lbl small{display:block;font:500 var(--t-s)/1.25 var(--round);color:var(--ink-2);margin-top:2px}
+  .srow .val{font:700 var(--t-s)/1 var(--round);color:var(--ink-2);white-space:nowrap}
+  .sw{position:relative;width:44px;height:26px;border:0;border-radius:var(--r-pill);background:var(--line-2);cursor:pointer;flex:none;padding:0;transition:background var(--d-2)}
+  .sw i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:translate var(--d-2) var(--e-bounce)}
+  .sw.on{background:var(--gf)}.sw.on i{translate:18px 0}
+
+  /* Inspector derecho interactivo */
+  .ins-face{padding:var(--s-5);gap:var(--s-4)}
+  .tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.04em;background:color-mix(in srgb,var(--v1) 16%,var(--tint-base));color:var(--f1)}
+  [data-theme="dark"] .tag{color:var(--g1)}
+  .tag.warn{background:color-mix(in srgb,var(--warn) 24%,var(--tint-base));color:#7a5600}
+  [data-theme="dark"] .tag.warn{color:var(--warn)}
+  .ins-box{
+    border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line);
+    padding:var(--s-4);display:flex;flex-direction:column;gap:var(--s-3);
+  }
+  .b-main{
+    display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);height:40px;padding:0 var(--s-5);border:0;border-radius:var(--r-pill);
+    font:800 var(--t-m)/1 var(--round);color:#fff;background:var(--gf);cursor:pointer;
+  }
+  .b-soft{
+    display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 var(--s-4);border:0;border-radius:var(--r-pill);
+    font:700 var(--t-s)/1 var(--round);color:var(--ink);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;
+  }
+  .ctl-select{height:38px;padding:0 var(--s-3);border-radius:var(--r-s);border:0;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink);font:700 var(--t-s)/1 var(--round);width:100%}
+  input[type="range"].slider{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:var(--r-pill);background:var(--line-2);outline:none;cursor:pointer}
+  input[type="range"].slider::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--gv);border:2px solid #fff}
+  .muted{margin:0;font:500 var(--t-s)/1.4 var(--round);color:var(--ink-2)}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:50;padding:10px 18px;border-radius:var(--r-pill);background:var(--gf);color:#fff;font:800 var(--t-s)/1 var(--round);transition:all var(--d-2) var(--e-bounce)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:1024px){
+    .wrap{grid-template-columns:1fr;height:auto}
+    .rail-face{flex-direction:row;overflow-x:auto}
+    .mrow{min-width:78px}
+  }
+</style>
+</head>
+<body data-theme="light">
+<div class="bg-blobs" aria-hidden="true"><span></span><span></span></div>
+
+<div class="wrap">
+  <!-- Riel lateral de Ajustes -->
+  <aside class="glass">
+    <div class="face rail-face">
+      <button type="button" class="mrow"><span class="sq" style="--c:#00A0D8"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>General</button>
+      <button type="button" class="mrow"><span class="sq" style="--c:#F2B807"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/></svg></span>Biblio</button>
+      <button type="button" class="mrow"><span class="sq" style="--c:#F27A1A"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/></svg></span>Capturas</button>
+      <button type="button" class="mrow on"><span class="sq"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 12h4M9 10v4"/></svg></span>Mandos</button>
+      <button type="button" class="mrow"><span class="sq" style="--c:#3F63E0"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg></span>Rend.</button>
+      <button type="button" class="mrow"><span class="sq" style="--c:#9A4BD8"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>Lectura</button>
+      <button type="button" class="mrow"><span class="sq" style="--c:#E8384F"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><circle cx="12" cy="20" r="1"/></svg></span>Red</button>
+    </div>
+  </aside>
+
+  <!-- Columna central -->
+  <main class="glass">
+    <div class="face mid-face">
+      <div class="head">
+        <span class="head-dot"></span>
+        <h1>Mandos</h1>
+        <button type="button" class="b-soft" style="margin-left:auto" id="themeBtn">Oscuro</button>
+      </div>
+      <div class="list" id="rows">
+        <div class="grp">Motor y mandos</div>
+        <button type="button" class="srow on" data-k="engine"><span class="lbl">Motor Nexus<small>DualSense conectado · BT · 82%</small></span><span class="sw on"><i></i></span></button>
+        <button type="button" class="srow" data-k="mode"><span class="lbl">Modo de salida<small>Para juegos sin ajuste propio</small></span><span class="val">Inmersivo</span></button>
+
+        <div class="grp">Luz y sensaciones</div>
+        <button type="button" class="srow" data-k="luz"><span class="lbl">Barra de luz y LEDs<small>Armonía viva · 85%</small></span><span class="val">Armonía</span></button>
+        <button type="button" class="srow" data-k="sens"><span class="lbl">Gatillos y háptica<small>L2/R2 adaptativos y Audio Haptics</small></span><span class="val">Precisión</span></button>
+
+        <div class="grp">Perfiles y Nintendo</div>
+        <button type="button" class="srow" data-k="map"><span class="lbl">Perfiles, mapa y curvas<small>4 perfiles guardados</small></span><span class="val">Inmersivo</span></button>
+        <button type="button" class="srow" data-k="nt"><span class="lbl">Nintendo Switch 1 y 2<small>Pro, Joy-Con BLE y ratón IR</small></span><span class="val">0 mandos</span></button>
+
+        <div class="grp">Compatibilidad y sistema</div>
+        <button type="button" class="srow" data-k="drv"><span class="lbl">Drivers y Steam Input<small>VIIPER y usbip listos</small></span><span class="tag warn">Falta HidHide</span></button>
+        <button type="button" class="srow" data-k="net"><span class="lbl">Red y emuladores<small>DSU/Cemuhook, DSX y Moonlight</small></span><span class="val">DSU activo</span></button>
+        <button type="button" class="srow" data-k="diag"><span class="lbl">Diagnóstico y copias<small>Sticks en vivo, deriva y ZIP</small></span><span class="val">OK</span></button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Inspector interactivo derecho -->
+  <section class="glass">
+    <div class="face ins-face" id="ins"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const tEl = document.getElementById('toast'); let tt;
+  function toast(m){tEl.textContent=m;tEl.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>tEl.classList.remove('show'),2000);}
+  document.getElementById('themeBtn').addEventListener('click',e=>{
+    const d = document.body.getAttribute('data-theme')!=='dark';
+    document.body.setAttribute('data-theme', d?'dark':'light');
+    e.currentTarget.textContent = d ? 'Claro' : 'Oscuro';
+  });
+
+  const INS = {
+    engine:`<span class="tag">En vivo</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">DualSense</h2><p class="muted">Bluetooth · Batería 82% · 1000 Hz · 1,2 ms · Ranura 1 (Xbox 360).</p>
+      <div class="ins-box"><b>Acciones rápidas</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="b-soft" onclick="toast('Mando identificado')">Identificar</button><button type="button" class="b-soft" onclick="toast('Perfil cambiado')">Cambiar perfil</button><button type="button" class="b-soft" onclick="toast('Apagando BT')">Apagar BT</button></div></div>
+      <div class="ins-box"><b>Ranuras virtuales (1/8)</b><p class="muted">Ranura 1 permanente con Xbox 360 P1. El resto se conectan de forma automática.</p></div>`,
+    mode:`<span class="tag">Salida</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Modo por defecto</h2><p class="muted">Se aplica a los juegos nuevos que aún no tienen un modo propio en su ficha.</p>
+      <div class="ins-box"><select class="ctl-select"><option>Inmersivo (DualSense + Xbox)</option><option>PlayStation / Mods DSX</option><option>Solo Xbox 360</option><option>Solo DualShock 4</option></select></div>`,
+    luz:`<span class="tag">Iluminación</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Barra de luz</h2><div style="height:10px;border-radius:999px;background:var(--arco)"></div>
+      <div class="ins-box"><b>Modo</b><select class="ctl-select"><option>Armonía viva</option><option>Color fijo</option><option>Arcoíris</option><option>Respiración</option><option>Reactivo</option><option>Nativo del juego</option></select><b>Brillo</b><input type="range" class="slider" min="10" max="100" value="85"/><button type="button" class="b-main" onclick="toast('Destello de prueba enviado')">Probar destello</button></div>`,
+    sens:`<span class="tag">Háptica</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Gatillos y vibración</h2>
+      <div class="ins-box"><b>Perfil rápido</b><select class="ctl-select"><option>Shooter · Precisión</option><option>Nativo del juego</option><option>Conducción</option><option>Arco y aventura</option><option>Competitivo</option></select><b>Intensidad háptica</b><input type="range" class="slider" min="0" max="100" value="66"/><button type="button" class="b-main" onclick="toast('Prueba combinada enviada')">Probar en mando</button></div>`,
+    map:`<span class="tag">Editor</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Perfiles y mapa</h2><p class="muted">El mapa de botones, capas Shift, macros y curvas Bézier viven en el editor interactivo.</p>
+      <div class="ins-box"><b>Perfil activo</b><select class="ctl-select"><option>Inmersivo DualSense</option><option>Competitivo FPS</option><option>Escritorio y lectura</option></select><button type="button" class="b-main" onclick="toast('Editor completo abierto')">Abrir editor de mapa y curvas</button></div>`,
+    nt:`<span class="tag">Nintendo</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Switch 1 y 2</h2><p class="muted">Conecta Pro 1/2 o un par de Joy-Con por USB o Bluetooth LE.</p>
+      <div class="ins-box"><b>Disposición de botones</b><select class="ctl-select"><option>Nintendo (A derecha, B abajo)</option><option>Xbox (B derecha, A abajo)</option></select><button type="button" class="b-soft" onclick="toast('Buscando dispositivos BLE...')">Buscar Switch 2 por BLE</button></div>`,
+    drv:`<span class="tag warn">Pendiente</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Drivers y Steam</h2><p class="muted">VIIPER y usbip-win2 están listos. Recomendamos HidHide para evitar doble entrada.</p>
+      <div class="ins-box"><button type="button" class="b-main" onclick="toast('Instalador de HidHide lanzado')">Instalar HidHide</button><button type="button" class="b-soft" onclick="toast('Broker reparado')">Reparar broker VIIPER</button></div>`,
+    net:`<span class="tag">Red</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Red y emuladores</h2><p class="muted">DSU activo en puerto 26760. Puente Sunshine/Moonlight encendido.</p>
+      <div class="ins-box"><button type="button" class="b-soft" onclick="toast('Ajustes de red guardados')">Configurar DSU / DSX / Moonlight</button></div>`,
+    diag:`<span class="tag">Salud</span><h2 style="margin:0;font:800 var(--t-2xl)/1.15 var(--round)">Diagnóstico</h2><p class="muted">Deriva L: 0,8% · Deriva R: 0,6% · Tasa real: 1000 Hz.</p>
+      <div class="ins-box"><button type="button" class="b-main" onclick="toast('ZIP redactado exportado')">Exportar ZIP redactado</button><button type="button" class="b-soft" onclick="toast('Copia de seguridad creada')">Crear copia de seguridad</button></div>`
+  };
+  const ins = document.getElementById('ins');
+  function show(k){ins.innerHTML = INS[k];}
+  document.querySelectorAll('.srow').forEach(r=>{
+    r.addEventListener('click',()=>{
+      document.querySelectorAll('.srow').forEach(x=>x.classList.remove('on'));
+      r.classList.add('on');
+      show(r.dataset.k);
+    });
+  });
+  show('engine');
+</script>
+</body>
+</html>

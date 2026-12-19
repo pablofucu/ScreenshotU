@@ -5,6 +5,7 @@
   import { nexusOskInjectKey, nexusOskInjectText } from '../lib/nexus';
   import { closeGlobalOsk, setGlobalOskHandler } from '../lib/nexus.svelte';
   import { blip } from '../lib/sound';
+  import Hints from './Hints.svelte';
 
   let shift = $state(false);
   let symbols = $state(false);
@@ -105,7 +106,15 @@
     else if (key === 'enter') buffer = '';
     await nexusOskInjectKey(key).catch(() => {});
   }
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeGlobalOsk();
+    }
+  }
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 <div class="gosk-back" role="dialog" aria-modal="true" aria-label="Teclado global con mando">
   <div class="gosk-card glass">
@@ -154,6 +163,10 @@
         <button type="button" class="gosk-key sm" class:f={rIdx === rows.length + 1 && cIdx === 5} onmouseenter={() => { rIdx = rows.length + 1; cIdx = 5; }} onclick={() => { rIdx = rows.length + 1; cIdx = 5; void sendSpecial('right'); }}>→</button>
       </div>
     </div>
+
+    <div class="gosk-hints">
+      <Hints list={[['A', 'Escribir', 'a'], ['X', 'Espacio', 'x'], ['Y', 'Borrar', 'y'], ['LB', 'Mayús', 'lb'], ['RB', symbols ? 'ABC' : '#+=', 'rb'], ['B', 'Cerrar', 'b']]} />
+    </div>
   </div>
 </div>
 
@@ -177,7 +190,7 @@
     padding: 6px 12px; border-radius: var(--r-m); border: 1px solid var(--line);
     background: var(--face); color: var(--ink); font: 700 12px/1 var(--round); cursor: pointer;
   }
-  .gosk-btn:hover { border-color: var(--acc); color: var(--acc); }
+  .gosk-btn:hover { border-color: var(--f1); color: var(--f1); }
   .gosk-grid { display: flex; flex-direction: column; gap: 7px; }
   .gosk-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
   .gosk-row.special { grid-template-columns: 1.5fr 3.5fr 1.5fr 1.5fr; }
@@ -189,9 +202,11 @@
     transition: background .12s, border-color .12s, transform .1s;
   }
   .gosk-key.sm { height: 36px; font-size: 13px; }
-  .gosk-key:hover, .gosk-key:focus-visible, .gosk-key.f { border-color: var(--acc); background: var(--face); color: var(--acc); outline: none; }
+  .gosk-key:hover, .gosk-key:focus-visible, .gosk-key.f { border-color: var(--f1); background: var(--face); color: var(--f1); outline: none; }
   .gosk-key.f { box-shadow: var(--ring); transform: scale(1.06); z-index: 1; }
   .gosk-key:active { transform: scale(0.96); }
-  .gosk-key.on, .gosk-key.acc { background: var(--acc); border-color: var(--acc); color: var(--on); }
-  .gosk-key.on.f, .gosk-key.acc.f { background: var(--acc); color: var(--on); }
+  .gosk-key.on, .gosk-key.acc { background: var(--gf); border-color: transparent; color: var(--on); }
+  .gosk-key.on.f, .gosk-key.acc.f { background: var(--gf); color: var(--on); }
+  .gosk-hints { display: flex; justify-content: center; padding-top: 6px; border-top: 1px solid var(--line); }
+  .gosk-hints :global(.hints) { position: static; transform: none; margin: 0; padding: 0; background: transparent; box-shadow: none; }
 </style>

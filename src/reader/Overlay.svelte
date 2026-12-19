@@ -1,0 +1,1331 @@
+<script lang="ts">
+  // Overlay nativo de lectura japonesa (Propuesta A refinada · 100% nativo sin Yomitan ni Edge).
+  // Caja calibrable en % sobre el area real del juego (4:3 o 16:9), popover de diccionario por hover
+  // (con puente de cursor anti-cierre), cajon lateral derecho desplegable y HookPanel integrado.
+  import { onDestroy, onMount, tick } from 'svelte';
+  import type {
+    AnkiState,
+    DictState,
+    Explanation,
+    NovelPrefs,
+    OverlayRect,
+    Phrase,
+    ReadLive,
+    ReadStats,
+    ReaderLine,
+    ReaderMsg,
+    RecState,
+    ShotRef,
+    WordInfo,
+  } from '../lib/novel-types';
+  import type { HookApi } from '../hook/api';
+  import { connect, type Link } from './ws';
+  import { createDemoLink } from './demo';
+  import { lineHtml } from './render';
+  import { ICON, POS_NAME, demo, fmtNum, freqLabel, setServerBase, showReading } from './util';
+  import {
+    DEFAULT_OVERLAY_RECT,
+    applyBoxResize,
+    normalizeOverlayRect,
+    pickFirstNewWord,
+    placePopover,
+    stepWordInLine,
+    type ResizeHandle,
+  } from './overlay-helpers';
+  import WordList from './WordList.svelte';
+  import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
+  import ExplainView from './ExplainView.svelte';
+  import Glossary from './Glossary.svelte';
+  import Stats from './Stats.svelte';
+  import HookPanel from './HookPanel.svelte';
+
+  const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  const MAX_LINES = 250;
+
+  interface LineSt {
+    translation: string | null;
+    tText: string;
+    tLoading: boolean;
+    tError: string;
+    explanation: Explanation | null;
+    eLoading: boolean;
+    eError: string;
+    starred: boolean;
+    inAnki: boolean;
+    hasAudio: boolean;
+    hasSynth: boolean;
+    audioVer: number;
+  }
+  const BLANK: LineSt = {
+    translation: null,
+    tText: '',
+    tLoading: false,
+    tError: '',
+    explanation: null,
+    eLoading: false,
+    eError: '',
+    starred: false,
+    inAnki: false,
+    hasAudio: false,
+    hasSynth: false,
+    audioVer: 0,
+  };
+
+  interface LogicalRect {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }
+
+  let theme = $state<'light' | 'dark'>('dark');
+  let couchMode = $state(false);
+  let gameLogical = $state<LogicalRect>({ x: 0, y: 0, w: typeof window !== 'undefined' ? window.innerWidth : 1280, h: typeof window !== 'undefined' ? window.innerHeight : 720 });
+  let viewW = $state(typeof window !== 'undefined' ? window.innerWidth : 1280);
+  let viewH = $state(typeof window !== 'undefined' ? window.innerHeight : 720);
+
+  // Estado de lectura recibido por WebSocket
+  let lines = $state<ReaderLine[]>([]);
+  let prefs = $state<NovelPrefs | null>(null);
+  let game = $state<string | null>(null);
+  let online = $state(false);
+  let dicts = $state<DictState | null>(null);
+  let reader = $state<{ furigana: 'all' | 'off'; posColors: boolean; fontSize: number }>({
+    furigana: 'all',
+    posColors: true,
+    fontSize: 28,
+  });
+  let ovRect = $state<OverlayRect>({ ...DEFAULT_OVERLAY_RECT });
+  let selId = $state<number | null>(null);
+  let known = $state(new Set<string>());
+  let ankiDone = $state(new Set<string>());
+  let st = $state<Record<number, LineSt>>({});
+  let anki = $state<AnkiState | null>(null);
+  let shots = $state<ShotRef[]>([]);
+  let rec = $state<{ state: RecState; secs: number }>({ state: 'idle', secs: 0 });
+  let live = $state<ReadLive | null>(null);
+  let glossary = $state<{ phrases: Phrase[]; dueCount: number }>({ phrases: [], dueCount: 0 });
+  let readStats = $state<ReadStats | null>(null);
+
+  // Interfaz overlay
+  let calibrating = $state(false);
+  let boxHidden = $state(false);
+  let trShown = $state(false);
+  let lostOpen = $state(false);
+  let drawerOpen = $state(false);
+  let drawerPinned = $state(false);
+  let drawerTab = $state<'study' | 'words' | 'history'>('study');
+  let wordFilter = $state<'all' | 'new'>('all');
+  let openWordKey = $state<string | null>(null);
+  let hoverRow = $state<string | null>(null);
+  let toolsHot = $state(false);
+
+  // Modales (piden foco temporalmente si el usuario escribe texto)
+  let hOpen = $state(false);
+  let gOpen = $state(false);
+  let sOpen = $state(false);
+  let ankiFor = $state<{ lineId: number; word: WordInfo | null } | null>(null);
+  let sending = $state(false);
+  let ankiErr = $state('');
+
+  // Popover de diccionario por hover / mando
+  let activeWord = $state<WordInfo | null>(null);
+  let activeAnchor = $state<{ left: number; top: number; width: number; height: number } | null>(null);
+  let popPinnedByPad = $state(false);
+  let popEl = $state<HTMLElement | undefined>();
+  let popBodyEl = $state<HTMLElement | undefined>();
+  let boxEl = $state<HTMLElement | undefined>();
+  let toolsEl = $state<HTMLElement | undefined>();
+  let hotEdgeEl = $state<HTMLElement | undefined>();
+  let drawerEl = $state<HTMLElement | undefined>();
+  let drawerBodyEl = $state<HTMLElement | undefined>();
+  let calibBannerEl = $state<HTMLElement | undefined>();
+  let lastMousePt: { x: number; y: number } | null = null;
+  let toastMsg = $state<{ msg: string; bad: boolean } | null>(null);
+  let toastTimer: number | undefined;
+  let closePopTimer: number | undefined;
+  let closeDrawerTimer: number | undefined;
+  let saveRectTimer: number | undefined;
+
+  // Arrastre y 8 tiradores de redimensionado
+  let dragState = $state<{
+    handle: ResizeHandle;
+    startX: number;
+    startY: number;
+    startRect: OverlayRect;
+  } | null>(null);
+
+  let link: Link | null = null;
+  let hookSeq = 0;
+  const hookCalls = new Map<number, { ok: (v: unknown) => void; fail: (e: unknown) => void }>();
+  const hookSubs = new Map<string, Set<(p: unknown) => void>>();
+
+  const latest = $derived(lines.length ? lines[lines.length - 1] : null);
+  const current = $derived((selId !== null && lines.find((l) => l.id === selId)) || latest);
+  const cur = $derived<LineSt>((current && st[current.id]) || BLANK);
+
+  const boxStyle = $derived.by(() => {
+    const x = gameLogical.x + (gameLogical.w * ovRect.x) / 100;
+    const y = gameLogical.y + (gameLogical.h * ovRect.y) / 100;
+    const w = (gameLogical.w * ovRect.w) / 100;
+    const h = (gameLogical.h * ovRect.h) / 100;
+    return `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;--box-op:${ovRect.opacity};--box-fs:${ovRect.fontSize}px`;
+  });
+
+  const guideStyle = $derived(
+    `left:${gameLogical.x.toFixed(1)}px;top:${gameLogical.y.toFixed(1)}px;width:${gameLogical.w.toFixed(1)}px;height:${gameLogical.h.toFixed(1)}px`,
+  );
+
+  const popPos = $derived.by(() => {
+    if (!activeWord || !activeAnchor) return null;
+    const pw = couchMode ? 430 : 356;
+    const ph = Math.min(340, popEl?.offsetHeight || 250);
+    return placePopover(activeAnchor, pw, ph, viewW, viewH, 12);
+  });
+
+  const hlTok = $derived.by((): number | [number, number] => {
+    if (hoverRow?.startsWith('g:')) return current?.grammar?.[Number(hoverRow.slice(2))]?.toks ?? -1;
+    if (hoverRow?.startsWith('w:')) return Number(hoverRow.slice(2));
+    return activeWord ? activeWord.tok : -1;
+  });
+
+  const modalOpen = $derived(hOpen || gOpen || sOpen || ankiFor !== null);
+
+  function showToast(msg: string, bad = false) {
+    toastMsg = { msg, bad };
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastMsg = null;
+    }, bad ? 3800 : 2200);
+  }
+
+  function send(msg: Record<string, unknown>): boolean {
+    return link ? link.send(msg) : false;
+  }
+
+  const hookApi: HookApi | null = demo
+    ? null
+    : {
+        call<T>(cmd: string, args?: Record<string, unknown>) {
+          if (!online) return Promise.reject('Sin conexión con la app');
+          const id = ++hookSeq;
+          return new Promise<T>((ok, fail) => {
+            hookCalls.set(id, { ok: ok as (v: unknown) => void, fail });
+            if (!send({ type: 'hook', id, cmd, args: args ?? {} })) {
+              hookCalls.delete(id);
+              fail('Sin conexión con la app');
+              return;
+            }
+            window.setTimeout(() => {
+              if (hookCalls.delete(id)) fail('La app no ha contestado a tiempo');
+            }, 30000);
+          });
+        },
+        on<T>(event: string, cb: (p: T) => void) {
+          const set = hookSubs.get(event) ?? new Set();
+          hookSubs.set(event, set);
+          const f = cb as (p: unknown) => void;
+          set.add(f);
+          return Promise.resolve(() => void set.delete(f));
+        },
+      };
+
+  function persistOverlayRect(next: OverlayRect, immediate = false) {
+    ovRect = normalizeOverlayRect(next);
+    clearTimeout(saveRectTimer);
+    const run = () => {
+      if (isTauri) {
+        void import('@tauri-apps/api/core')
+          .then(({ invoke }) => invoke('reader_overlay_save_rect', { rect: $state.snapshot(ovRect) }))
+          .catch(() => {});
+      }
+    };
+    if (immediate) run();
+    else saveRectTimer = window.setTimeout(run, 180);
+  }
+
+  function pushReaderPrefs() {
+    send({ type: 'prefs', reader: { ...reader } });
+  }
+
+  function patchLineSt(id: number, p: Partial<LineSt>) {
+    st[id] = { ...(st[id] ?? BLANK), ...p };
+  }
+
+  function setPrefs(p: NovelPrefs | null) {
+    prefs = p;
+    if (p?.reader) {
+      reader = {
+        furigana: p.reader.furigana === 'off' ? 'off' : 'all',
+        posColors: !!p.reader.posColors,
+        fontSize: p.reader.fontSize || 28,
+      };
+    }
+    if (p?.overlay && !dragState) {
+      ovRect = normalizeOverlayRect(p.overlay);
+    }
+  }
+
+  function addLine(l: ReaderLine) {
+    const i = lines.findIndex((x) => x.id === l.id);
+    if (i >= 0) {
+      lines[i] = l;
+      return;
+    }
+    lines.push(l);
+    if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
+    // Comportamiento automatico del plan: al llegar una frase nueva se ocultan popover y traduccion.
+    selId = null;
+    closePopoverImmediate();
+    trShown = false;
+    lostOpen = false;
+  }
+
+  function onMsg(m: ReaderMsg) {
+    if (m.type === 'hello') {
+      game = m.game;
+      setPrefs(m.prefs);
+      lines = m.history.slice(-MAX_LINES);
+      dicts = m.dicts ?? dicts;
+      if (m.known) known = new Set(m.known);
+      if (m.anki) anki = m.anki;
+      if (m.shots) shots = m.shots;
+      if (m.readLive !== undefined) live = m.readLive;
+      if (m.needHook) hOpen = true;
+    } else if (m.type === 'line') {
+      addLine(m.line);
+    } else if (m.type === 'prefs') {
+      setPrefs(m.prefs);
+    } else if (m.type === 'dicts') {
+      dicts = m.dicts;
+    } else if (m.type === 'known') {
+      known = new Set(m.list);
+    } else if (m.type === 'anki') {
+      anki = m.state;
+    } else if (m.type === 'shots') {
+      shots = m.shots;
+    } else if (m.type === 'readLive') {
+      live = m.live;
+    } else if (m.type === 'stats') {
+      readStats = m.stats;
+    } else if (m.type === 'glossary') {
+      glossary = { phrases: m.phrases, dueCount: m.dueCount };
+    } else if (m.type === 'rec') {
+      rec = { state: m.state, secs: m.secs };
+    } else if (m.type === 'toast') {
+      showToast(m.msg, !!m.bad);
+    } else if (m.type === 'ai') {
+      const prev = st[m.lineId] ?? BLANK;
+      if (m.kind === 'translate') {
+        if (m.error) patchLineSt(m.lineId, { tLoading: false, tError: m.error });
+        else if (m.done) patchLineSt(m.lineId, { tLoading: false, translation: m.text ?? prev.tText, tText: '' });
+        else patchLineSt(m.lineId, { tLoading: true, tError: '', tText: prev.tText + (m.text ?? '') });
+      } else {
+        if (m.error) patchLineSt(m.lineId, { eLoading: false, eError: m.error });
+        else if (m.done) patchLineSt(m.lineId, { eLoading: false, explanation: m.explanation ?? prev.explanation });
+      }
+    } else if (m.type === 'phrase') {
+      const prev = st[m.lineId] ?? BLANK;
+      patchLineSt(m.lineId, {
+        starred: m.starred,
+        inAnki: m.inAnki,
+        hasAudio: m.hasAudio,
+        hasSynth: m.hasSynth,
+        audioVer: m.hasAudio || m.hasSynth ? prev.audioVer + 1 : prev.audioVer,
+        ...(m.translation !== undefined ? { translation: m.translation } : {}),
+        ...(m.explanation !== undefined ? { explanation: m.explanation } : {}),
+      });
+    } else if (m.type === 'ankiResult') {
+      sending = false;
+      if (m.ok) {
+        if (m.word) ankiDone = new Set([...ankiDone, m.word]);
+        else patchLineSt(m.lineId, { inAnki: true });
+        ankiFor = null;
+        ankiErr = '';
+        showToast(m.word ? `«${m.word}» enviada a Anki` : 'Frase enviada a Anki');
+      } else {
+        ankiErr = m.error ?? 'Error enviando a Anki';
+      }
+    } else if (m.type === 'hookRes') {
+      const c = hookCalls.get(m.id);
+      if (c) {
+        hookCalls.delete(m.id);
+        if (m.ok) c.ok(m.value);
+        else c.fail(m.error ?? 'Error en Texthook');
+      }
+    } else if (m.type === 'hookEvt') {
+      const subs = hookSubs.get(m.event);
+      if (subs) for (const fn of subs) fn(m.payload);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Acciones de estudio                                                */
+  /* ------------------------------------------------------------------ */
+
+  function toggleKnown(base: string) {
+    const next = new Set(known);
+    const mark = !next.has(base);
+    if (mark) next.add(base);
+    else next.delete(base);
+    known = next;
+    send({ type: 'known', base, known: mark });
+  }
+
+  function requestTranslate() {
+    if (!current) return;
+    trShown = !trShown;
+    if (trShown && !cur.translation && !cur.tLoading) {
+      patchLineSt(current.id, { tLoading: true, tError: '', tText: '' });
+      send({ type: 'translate', lineId: current.id });
+    }
+  }
+
+  function requestExplain() {
+    if (!current) return;
+    lostOpen = !lostOpen;
+    if (lostOpen) {
+      drawerOpen = true;
+      drawerTab = 'study';
+      if (!cur.explanation && !cur.eLoading) {
+        patchLineSt(current.id, { eLoading: true, eError: '' });
+        send({ type: 'explain', lineId: current.id });
+      }
+    }
+  }
+
+  function toggleStar() {
+    if (!current) return;
+    send({ type: 'star', lineId: current.id, starred: !cur.starred });
+  }
+
+  function openAnki(word: WordInfo | null) {
+    if (!current) return;
+    ankiErr = '';
+    ankiFor = { lineId: current.id, word };
+  }
+
+  function sendAnki(opts: SendOpts) {
+    if (!ankiFor) return;
+    sending = true;
+    ankiErr = '';
+    send({
+      type: 'ankiSend',
+      lineId: ankiFor.lineId,
+      word: ankiFor.word?.base ?? null,
+      tok: ankiFor.word?.tok ?? null,
+      shotLineId: opts.shotLineId,
+      audio: opts.audio,
+      deck: opts.deck,
+      model: opts.model,
+    });
+  }
+
+  function toggleRecord() {
+    if (!current) return;
+    send({ type: rec.state === 'recording' ? 'recStop' : 'recStart', lineId: current.id });
+  }
+
+  function requestSynth(lineId: number) {
+    send({ type: 'synth', lineId });
+  }
+
+  function switchToBrowser() {
+    if (isTauri) {
+      void import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke('reader_overlay_switch_mode', { mode: 'browser' }))
+        .catch(() => {});
+    } else {
+      showToast('Cambio a doble pantalla disponible en la app de escritorio');
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Motor hover + puente de cursor + regiones clickables en Rust       */
+  /* ------------------------------------------------------------------ */
+
+  function closePopoverImmediate() {
+    clearTimeout(closePopTimer);
+    activeWord = null;
+    activeAnchor = null;
+    popPinnedByPad = false;
+  }
+
+  function scheduleClosePopover(ms = 240) {
+    if (popPinnedByPad) return;
+    clearTimeout(closePopTimer);
+    closePopTimer = window.setTimeout(() => {
+      activeWord = null;
+      activeAnchor = null;
+    }, ms);
+  }
+
+  function wordForTok(tokIdx: number): WordInfo | null {
+    if (!current) return null;
+    return current.words?.find((w) => w.tok === tokIdx) ?? null;
+  }
+
+  function anchorForTok(tokIdx: number): { left: number; top: number; width: number; height: number } | null {
+    const span = boxEl?.querySelector<HTMLElement>(`.w[data-i="${tokIdx}"]`);
+    if (!span) return null;
+    const r = span.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+
+  function openWordAtTok(tokIdx: number, fromPad = false) {
+    const w = wordForTok(tokIdx);
+    if (!w) return;
+    const anchor = anchorForTok(tokIdx);
+    clearTimeout(closePopTimer);
+    activeWord = w;
+    activeAnchor = anchor ?? (boxEl ? boxEl.getBoundingClientRect() : { left: viewW / 2, top: viewH * 0.7, width: 40, height: 28 });
+    popPinnedByPad = fromPad;
+  }
+
+  function rectContains(r: DOMRect | undefined, x: number, y: number, pad = 0): boolean {
+    if (!r) return false;
+    return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+  }
+
+  function handleCursorMove(x: number, y: number, shift: boolean) {
+    if (dragState) return;
+    if (couchMode) {
+      if (!lastMousePt) {
+        lastMousePt = { x, y };
+      } else if (Math.hypot(x - lastMousePt.x, y - lastMousePt.y) >= 8) {
+        couchMode = false;
+        lastMousePt = { x, y };
+      }
+    } else {
+      lastMousePt = { x, y };
+    }
+
+    // 1. Borde caliente derecho -> abrir / mantener cajon
+    const nearRightEdge = x >= viewW - 22;
+    const drRect = drawerEl?.getBoundingClientRect();
+    if (nearRightEdge && !drawerOpen && !calibrating) {
+      clearTimeout(closeDrawerTimer);
+      drawerOpen = true;
+    } else if (drawerOpen && !drawerPinned && !modalOpen) {
+      if (rectContains(drRect, x, y, 16) || nearRightEdge) {
+        clearTimeout(closeDrawerTimer);
+      } else {
+        clearTimeout(closeDrawerTimer);
+        closeDrawerTimer = window.setTimeout(() => {
+          if (!drawerPinned && !modalOpen) drawerOpen = false;
+        }, 260);
+      }
+    }
+
+    // 2. Barra de herramientas de la cabecera de la caja (para poder pulsar Calibrar/Opacidad/Furi)
+    const tRect = toolsEl?.getBoundingClientRect();
+    toolsHot = rectContains(tRect, x, y, 10);
+
+    // Si estamos calibrando o con modal abierto, no abrimos hover de diccionario.
+    if (calibrating || modalOpen || boxHidden) return;
+
+    // 3. Si el cursor esta sobre el popover o en el puente entre palabra y popover, mantener abierto.
+    const pRect = popEl?.getBoundingClientRect();
+    if (activeWord && pRect && rectContains(pRect, x, y, 14)) {
+      clearTimeout(closePopTimer);
+      return;
+    }
+    if (activeWord && activeAnchor && pRect) {
+      const bridgeLeft = Math.min(activeAnchor.left, pRect.left) - 10;
+      const bridgeRight = Math.max(activeAnchor.left + activeAnchor.width, pRect.right) + 10;
+      const bridgeTop = Math.min(activeAnchor.top, pRect.top) - 6;
+      const bridgeBottom = Math.max(activeAnchor.top + activeAnchor.height, pRect.bottom) + 6;
+      if (x >= bridgeLeft && x <= bridgeRight && y >= bridgeTop && y <= bridgeBottom) {
+        clearTimeout(closePopTimer);
+        // Comprobamos si paso a otra palabra distinta dentro del puente
+      }
+    }
+
+    // 4. Detectar palabra bajo el cursor (funciona incluso con WS_EX_TRANSPARENT activo gracias al watcher Rust).
+    const hitEls = document.elementsFromPoint(x, y);
+    const wordEl = hitEls.find((el) => el instanceof HTMLElement && el.classList.contains('w') && el.dataset.i != null) as HTMLElement | undefined;
+
+    if (wordEl && wordEl.dataset.i != null) {
+      if (ovRect.hoverMode === 'shift' && !shift) {
+        if (activeWord && !popPinnedByPad) scheduleClosePopover(180);
+        return;
+      }
+      const tokIdx = Number(wordEl.dataset.i);
+      const w = wordForTok(tokIdx);
+      if (w) {
+        if (activeWord?.tok !== w.tok) {
+          openWordAtTok(tokIdx, false);
+        } else {
+          clearTimeout(closePopTimer);
+        }
+        return;
+      }
+    }
+
+    if (activeWord && !popPinnedByPad) {
+      scheduleClosePopover(240);
+    }
+  }
+
+  // Sincroniza las regiones interactivas con Rust para alternar WS_EX_TRANSPARENT al instante.
+  let syncRaf = 0;
+  function syncInteractiveRegions() {
+    if (!isTauri) return;
+    cancelAnimationFrame(syncRaf);
+    syncRaf = requestAnimationFrame(() => {
+      const rects: LogicalRect[] = [];
+      const addEl = (el: HTMLElement | undefined, pad = 0) => {
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        rects.push({
+          x: Math.max(0, r.left - pad),
+          y: Math.max(0, r.top - pad),
+          w: r.width + pad * 2,
+          h: r.height + pad * 2,
+        });
+      };
+
+      if (calibrating) {
+        addEl(boxEl, 12);
+        addEl(calibBannerEl, 4);
+      } else {
+        // Cabecera de herramientas de la caja: clickable para abrir calibracion, furigana o cajon.
+        addEl(toolsEl, 6);
+        // Pestaña del borde derecho
+        if (!drawerOpen) addEl(hotEdgeEl, 4);
+      }
+      if (drawerOpen) addEl(drawerEl, 4);
+      if (activeWord && popEl) {
+        addEl(popEl, 10);
+      }
+
+      const panelOpen = !!activeWord || drawerOpen || modalOpen;
+      void import('@tauri-apps/api/core')
+        .then(({ invoke }) =>
+          invoke('reader_overlay_set_interactive', {
+            payload: {
+              rects,
+              calibrating,
+              allowFocus: modalOpen,
+              panelOpen,
+            },
+          }),
+        )
+        .catch(() => {});
+    });
+  }
+
+  $effect(() => {
+    void calibrating;
+    void drawerOpen;
+    void drawerPinned;
+    void activeWord;
+    void activeAnchor;
+    void modalOpen;
+    void ovRect;
+    void gameLogical;
+    void boxHidden;
+    void tick().then(() => syncInteractiveRegions());
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Calibracion con 8 tiradores + arrastre libre                       */
+  /* ------------------------------------------------------------------ */
+
+  function startDrag(handle: ResizeHandle, e: PointerEvent) {
+    if (!calibrating) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragState = {
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      startRect: { ...ovRect },
+    };
+  }
+
+  function onWindowPointerMove(e: PointerEvent) {
+    if (dragState) {
+      const gw = Math.max(1, gameLogical.w);
+      const gh = Math.max(1, gameLogical.h);
+      const dxPct = ((e.clientX - dragState.startX) / gw) * 100;
+      const dyPct = ((e.clientY - dragState.startY) / gh) * 100;
+      ovRect = applyBoxResize(dragState.startRect, dragState.handle, dxPct, dyPct);
+      return;
+    }
+    if (!isTauri) {
+      handleCursorMove(e.clientX, e.clientY, e.shiftKey);
+    }
+  }
+
+  function onWindowPointerUp() {
+    if (!dragState) return;
+    dragState = null;
+    persistOverlayRect(ovRect, true);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Acciones de mando (puente Fase 3 listo para conectar)              */
+  /* ------------------------------------------------------------------ */
+
+  function handlePadAction(action: string) {
+    couchMode = true;
+    lastMousePt = null;
+    if (action === 'advanceClose') {
+      if (activeWord && !modalOpen) closePopoverImmediate();
+      return;
+    }
+    if (action === 'scrollUp' || action === 'scrollDown') {
+      const delta = action === 'scrollDown' ? 120 : -120;
+      if (activeWord && popBodyEl) {
+        popBodyEl.scrollBy({ top: delta, behavior: 'smooth' });
+      } else if (drawerOpen && drawerBodyEl) {
+        drawerBodyEl.scrollBy({ top: delta, behavior: 'smooth' });
+      }
+      return;
+    }
+    if (action === 'hoverToggle') {
+      if (drawerOpen && !activeWord) {
+        drawerOpen = false;
+        drawerPinned = false;
+      } else if (activeWord) {
+        closePopoverImmediate();
+      } else {
+        const w = pickFirstNewWord(current, known);
+        if (w) openWordAtTok(w.tok, true);
+      }
+    } else if (action === 'wordPrev' || action === 'wordNext') {
+      if (drawerOpen && !activeWord) {
+        const tabs: Array<typeof drawerTab> = ['study', 'words', 'history'];
+        const i = tabs.indexOf(drawerTab);
+        drawerTab = tabs[(i + (action === 'wordNext' ? 1 : -1) + tabs.length) % tabs.length];
+      } else {
+        const next = stepWordInLine(current, activeWord?.tok ?? null, action === 'wordNext' ? 1 : -1, known);
+        if (next) openWordAtTok(next.tok, true);
+      }
+    } else if (action === 'translate') {
+      if (drawerOpen && !activeWord && drawerBodyEl) {
+        drawerBodyEl.scrollBy({ top: -110, behavior: 'smooth' });
+      } else {
+        requestTranslate();
+      }
+    } else if (action === 'explain') {
+      if (drawerOpen && !activeWord && drawerBodyEl) {
+        drawerBodyEl.scrollBy({ top: 110, behavior: 'smooth' });
+      } else {
+        requestExplain();
+      }
+    } else if (action === 'anki') {
+      if (activeWord) openAnki(activeWord);
+      else if (drawerOpen && current) openAnki(null);
+    } else if (action === 'known') {
+      if (activeWord) {
+        const wasBase = activeWord.base;
+        toggleKnown(wasBase);
+        const next = pickFirstNewWord(current, known);
+        if (next && next.base !== wasBase) openWordAtTok(next.tok, true);
+        else closePopoverImmediate();
+      } else if (drawerOpen) {
+        wordFilter = wordFilter === 'all' ? 'new' : 'all';
+      }
+    } else if (action === 'drawerToggle') {
+      drawerOpen = !drawerOpen;
+      drawerPinned = drawerOpen;
+    } else if (action === 'boxToggle') {
+      boxHidden = !boxHidden;
+      if (boxHidden) closePopoverImmediate();
+    } else if (action === 'close') {
+      if (modalOpen) {
+        hOpen = false;
+        gOpen = false;
+        sOpen = false;
+        ankiFor = null;
+      } else if (activeWord) {
+        closePopoverImmediate();
+      } else if (drawerOpen) {
+        drawerOpen = false;
+        drawerPinned = false;
+      } else if (calibrating) {
+        calibrating = false;
+        persistOverlayRect({ ...ovRect, locked: true }, true);
+      }
+    }
+  }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (modalOpen) return;
+    if (e.key === 'Escape') {
+      handlePadAction('close');
+    } else if (e.key === 't' || e.key === 'T') {
+      requestTranslate();
+    } else if (e.key === 'e' || e.key === 'E') {
+      requestExplain();
+    } else if (e.key === 'h' || e.key === 'H') {
+      hOpen = !hOpen;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Ciclo de vida                                                      */
+  /* ------------------------------------------------------------------ */
+
+  const unsubs: Array<() => void> = [];
+
+  onMount(async () => {
+    const onResize = () => {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      if (!isTauri) {
+        gameLogical = { x: 0, y: 0, w: viewW, h: viewH };
+      }
+      syncInteractiveRegions();
+    };
+    window.addEventListener('resize', onResize);
+    unsubs.push(() => window.removeEventListener('resize', onResize));
+
+    let wsUrl: string | undefined;
+    if (isTauri) {
+      try {
+        const [{ invoke }, { listen }] = await Promise.all([
+          import('@tauri-apps/api/core'),
+          import('@tauri-apps/api/event'),
+        ]);
+        const init = await invoke<{
+          wsUrl: string;
+          httpUrl: string;
+          theme: string;
+          gameLogical: LogicalRect;
+        }>('reader_overlay_get_state');
+        wsUrl = init.wsUrl;
+        setServerBase(init.httpUrl);
+        theme = init.theme === 'light' ? 'light' : 'dark';
+        if (init.gameLogical?.w > 0 && init.gameLogical?.h > 0) {
+          gameLogical = init.gameLogical;
+        }
+        const u1 = await listen<{ x: number; y: number; shift: boolean }>('reader-overlay-cursor', (ev) => {
+          handleCursorMove(ev.payload.x, ev.payload.y, ev.payload.shift);
+        });
+        const u2 = await listen<{ gameLogical: LogicalRect }>('reader-overlay-layout', (ev) => {
+          if (ev.payload.gameLogical?.w > 0 && ev.payload.gameLogical?.h > 0) {
+            gameLogical = ev.payload.gameLogical;
+          }
+          syncInteractiveRegions();
+        });
+        const u3 = await listen<string>('reader-overlay-pad', (ev) => {
+          handlePadAction(ev.payload);
+        });
+        const u4 = await listen<string>('reader-overlay-theme', (ev) => {
+          theme = ev.payload === 'light' ? 'light' : 'dark';
+        });
+        const u5 = await listen<boolean>('reader-overlay-open-hook', () => {
+          hOpen = true;
+          syncInteractiveRegions();
+        });
+        unsubs.push(u1, u2, u3, u4, u5);
+      } catch {
+        /* fallback */
+      }
+    }
+
+    if (demo) {
+      link = createDemoLink(onMsg, (o) => (online = o));
+    } else {
+      link = connect(onMsg, (o) => {
+        online = o;
+        if (!o) {
+          for (const c of hookCalls.values()) c.fail('Sin conexión con la app');
+          hookCalls.clear();
+        }
+      }, wsUrl);
+    }
+    syncInteractiveRegions();
+  });
+
+  onDestroy(() => {
+    cancelAnimationFrame(syncRaf);
+    clearTimeout(toastTimer);
+    clearTimeout(closePopTimer);
+    clearTimeout(closeDrawerTimer);
+    clearTimeout(saveRectTimer);
+    link?.close();
+    for (const u of unsubs) u();
+  });
+</script>
+
+<svelte:window
+  onpointermove={onWindowPointerMove}
+  onpointerup={onWindowPointerUp}
+  onkeydown={onKeydown}
+/>
+
+<div class="ov-stage" class:couch={couchMode} data-theme={theme}>
+  {#if calibrating}
+    <div class="ov-game-guide" style={guideStyle} aria-hidden="true"></div>
+    <div class="ov-calib-banner" bind:this={calibBannerEl}>
+      <span>Calibración: arrastra la caja o los 8 tiradores sobre el diálogo del juego</span>
+      <button
+        type="button"
+        class="ov-btn on"
+        onclick={() => {
+          calibrating = false;
+          persistOverlayRect({ ...ovRect, locked: true }, true);
+        }}
+      >
+        Listo y bloquear
+      </button>
+    </div>
+  {/if}
+
+  <!-- Caja de dialogo superpuesta -->
+  <section
+    bind:this={boxEl}
+    class="ov-box"
+    class:locked={ovRect.locked && !calibrating}
+    class:calibrating
+    class:dragging={!!dragState}
+    class:hidden-box={boxHidden}
+    class:tools-hot={toolsHot}
+    style={boxStyle}
+    aria-label="Caja de lectura japonesa"
+    onpointerdown={(e) => {
+      if (calibrating && !(e.target as HTMLElement).closest('button, input, .rz')) {
+        startDrag('move', e);
+      }
+    }}
+  >
+    {#each ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'] as h (h)}
+      <div class="rz {h}" role="presentation" onpointerdown={(e) => startDrag(h as ResizeHandle, e)}></div>
+    {/each}
+
+    <header class="ov-head">
+      {#if current?.who}
+        <span class="ov-char-ico" style={current.color ? `background:${current.color}` : ''}>
+          {current.who.slice(0, 1)}
+        </span>
+        <span class="ov-who" style={current.color ? `--c:${current.color}` : ''}>{current.who}</span>
+      {:else if game}
+        <span class="ov-who">{game}</span>
+      {/if}
+
+      <div class="ov-tools" bind:this={toolsEl}>
+        <button
+          type="button"
+          class="ov-btn"
+          class:on={calibrating}
+          onclick={() => {
+            calibrating = !calibrating;
+            if (!calibrating) persistOverlayRect({ ...ovRect, locked: true }, true);
+            else persistOverlayRect({ ...ovRect, locked: false }, false);
+          }}
+        >
+          {calibrating ? 'Bloquear' : 'Calibrar'}
+        </button>
+        <button
+          type="button"
+          class="ov-btn"
+          class:on={reader.furigana === 'all'}
+          onclick={() => {
+            reader = { ...reader, furigana: reader.furigana === 'all' ? 'off' : 'all' };
+            pushReaderPrefs();
+          }}
+        >
+          Furi
+        </button>
+        <button type="button" class="ov-btn" class:on={trShown} onclick={requestTranslate}>
+          Traducir
+        </button>
+        <button
+          type="button"
+          class="ov-btn"
+          class:on={hOpen}
+          onclick={() => (hOpen = !hOpen)}
+        >
+          Hook
+        </button>
+        <button
+          type="button"
+          class="ov-btn"
+          class:on={drawerOpen}
+          onclick={() => {
+            drawerOpen = !drawerOpen;
+            drawerPinned = drawerOpen;
+          }}
+        >
+          Panel
+        </button>
+      </div>
+    </header>
+
+    {#if calibrating}
+      <div class="ov-calib-bar">
+        <label>
+          Opacidad {Math.round(ovRect.opacity * 100)}%
+          <input
+            type="range"
+            min="0.15"
+            max="0.98"
+            step="0.02"
+            value={ovRect.opacity}
+            oninput={(e) => persistOverlayRect({ ...ovRect, opacity: Number((e.target as HTMLInputElement).value) })}
+          />
+        </label>
+        <label>
+          Letra {ovRect.fontSize}px
+          <input
+            type="range"
+            min="14"
+            max="64"
+            step="1"
+            value={ovRect.fontSize}
+            oninput={(e) => persistOverlayRect({ ...ovRect, fontSize: Number((e.target as HTMLInputElement).value) })}
+          />
+        </label>
+        <button
+          type="button"
+          class="ov-btn"
+          class:on={ovRect.hoverMode === 'shift'}
+          onclick={() =>
+            persistOverlayRect({ ...ovRect, hoverMode: ovRect.hoverMode === 'direct' ? 'shift' : 'direct' }, true)}
+        >
+          Hover: {ovRect.hoverMode === 'direct' ? 'Directo' : 'Shift'}
+        </button>
+        <span class="ov-coords">
+          X {ovRect.x.toFixed(1)}% · Y {ovRect.y.toFixed(1)}% · {ovRect.w.toFixed(1)}% × {ovRect.h.toFixed(1)}%
+        </span>
+      </div>
+    {/if}
+
+    <div class="ov-text-area">
+      {#if current}
+        <p
+          class="ov-tx"
+          class:pos={reader.posColors}
+          class:nofuri={reader.furigana === 'off'}
+          lang="ja"
+        >
+          {@html lineHtml(current, reader.furigana === 'all', {
+            known,
+            hl: hlTok,
+            grammar: current.grammar,
+          })}
+        </p>
+      {:else}
+        <p class="ov-empty">
+          {online ? 'Esperando diálogo de LunaHook…' : 'Conectando con Visor…'}
+        </p>
+      {/if}
+    </div>
+
+    {#if trShown && current}
+      <div class="ov-trans">
+        {#if cur.tError}
+          {cur.tError}
+        {:else if cur.translation || cur.tText}
+          {cur.translation || cur.tText}
+        {:else}
+          Traduciendo…
+        {/if}
+      </div>
+    {/if}
+
+    {#if couchMode && !calibrating}
+      <div class="ov-couch-hints" aria-hidden="true">
+        {#if activeWord}
+          <span><b>X</b> Anki</span>
+          <span><b>Y</b> Ya la sé</span>
+          <span><b>←→</b> Palabra</span>
+          <span><b>LB/LT</b> Scroll</span>
+          <span><b>B</b> Cerrar</span>
+        {:else if drawerOpen}
+          <span><b>←→</b> Pestaña</span>
+          <span><b>LB/LT</b> Scroll</span>
+          <span><b>Y</b> Filtro</span>
+          <span><b>R3/B</b> Cerrar</span>
+        {:else}
+          <span><b>RB</b> Diccionario</span>
+          <span><b>←→</b> Palabra</span>
+          <span><b>↑</b> Traducir</span>
+          <span><b>↓</b> Explicar</span>
+          <span><b>R3</b> Panel</span>
+          <span><b>L3</b> Ocultar</span>
+        {/if}
+      </div>
+    {/if}
+  </section>
+
+  <!-- Popover nativo de diccionario (hover / mando) -->
+  {#if activeWord && popPos && !calibrating && !modalOpen}
+    {@const w = activeWord}
+    {@const d0 = w.defs[0]}
+    {@const isKnown = known.has(w.base)}
+    {@const isAnki = ankiDone.has(w.base)}
+    <aside
+      bind:this={popEl}
+      class="ov-pop"
+      style="left:{popPos.left}px;top:{popPos.top}px"
+      aria-label="Diccionario"
+    >
+      <div class="ov-pop-head">
+        <span class="ov-pop-term" lang="ja">{d0?.term || w.base}</span>
+        {#if d0?.reading && showReading(d0.term || w.base, d0.reading)}
+          <span class="ov-pop-read" lang="ja">{d0.reading}</span>
+        {/if}
+        {#if POS_NAME[w.pos]}
+          <span class="ov-pop-tag">{POS_NAME[w.pos]}</span>
+        {/if}
+        {#if w.freq}
+          {@const [fl] = freqLabel(w.freq)}
+          <span class="ov-pop-tag">#{fmtNum(w.freq)} · {fl}</span>
+        {/if}
+      </div>
+
+      <div class="ov-pop-body" bind:this={popBodyEl}>
+        {#if w.defs.length === 0}
+          <p class="ov-empty">Sin entrada en los diccionarios cargados.</p>
+        {:else}
+          {#each w.defs.slice(0, 2) as def (def.dict + def.term + def.reading)}
+            <ol class="ov-pop-gloss">
+              {#each def.senses.slice(0, 4) as s}
+                <li>{s.glosses.join('; ')}</li>
+              {/each}
+            </ol>
+          {/each}
+        {/if}
+
+        {#if w.kanji?.length}
+          <div class="ov-krow">
+            {#each w.kanji.slice(0, 4) as k (k.ch)}
+              <span class="ov-kchip"><b lang="ja">{k.ch}</b>{k.meanings.slice(0, 2).join(', ')}</span>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      <div class="ov-pop-acts">
+        <button type="button" class="ov-btn ov-mini-anki" onclick={() => openAnki(w)}>
+          {isAnki ? 'En Anki ✓' : '+ Anki'}
+        </button>
+        <button type="button" class="ov-btn" class:on={isKnown} onclick={() => toggleKnown(w.base)}>
+          {isKnown ? 'Conocida ✓' : 'Ya la sé'}
+        </button>
+        <button type="button" class="ov-btn" onclick={closePopoverImmediate}>Cerrar</button>
+        <span class="ov-pop-hint">
+          {couchMode ? 'X Anki · Y Ya la sé · ←→ Palabra · B Cerrar' : 'Esc cerrar'}
+        </span>
+      </div>
+    </aside>
+  {/if}
+
+  <!-- Borde derecho caliente para desplegar el cajon por hover -->
+  <div class="ov-hot-edge" class:hide={drawerOpen || calibrating} bind:this={hotEdgeEl}>
+    <button
+      type="button"
+      class="ov-edge-tab"
+      aria-label="Abrir panel lateral"
+      onclick={() => {
+        drawerOpen = true;
+        drawerPinned = true;
+      }}
+    >
+      <span class="vert">LECTURA</span>
+    </button>
+  </div>
+
+  <!-- Cajon lateral derecho -->
+  <aside class="ov-drawer" class:open={drawerOpen} bind:this={drawerEl} aria-label="Panel lateral de lectura">
+    <header class="ov-dr-head">
+      <span class="ov-dr-title" title={game ?? 'Lectura japonesa'}>{game ?? 'Lectura japonesa'}</span>
+      <span style="flex:1"></span>
+      <button type="button" class="ov-btn" class:on={drawerPinned} onclick={() => (drawerPinned = !drawerPinned)}>
+        {drawerPinned ? 'Fijado' : 'Fijar'}
+      </button>
+      <button type="button" class="ov-btn" onclick={switchToBrowser} title="Cambiar a navegador en segundo monitor">
+        2 pantallas
+      </button>
+      <button type="button" class="ov-btn" onclick={() => (hOpen = true)}>Texthook</button>
+      <button
+        type="button"
+        class="ov-btn"
+        onclick={() => {
+          drawerOpen = false;
+          drawerPinned = false;
+        }}
+      >
+        ✕
+      </button>
+    </header>
+
+    <div class="ov-dr-tabs">
+      <button type="button" class="ov-btn" class:on={drawerTab === 'study'} onclick={() => (drawerTab = 'study')}>
+        Estudio
+      </button>
+      <button type="button" class="ov-btn" class:on={drawerTab === 'words'} onclick={() => (drawerTab = 'words')}>
+        Palabras ({current?.words?.length ?? 0})
+      </button>
+      <button type="button" class="ov-btn" class:on={drawerTab === 'history'} onclick={() => (drawerTab = 'history')}>
+        Historial ({lines.length})
+      </button>
+      <span style="flex:1"></span>
+      <button type="button" class="ov-btn" onclick={() => (gOpen = true)} aria-label="Glosario">{@html ICON.book}</button>
+      <button type="button" class="ov-btn" onclick={() => (sOpen = true)} aria-label="Estadísticas">{@html ICON.chart}</button>
+    </div>
+
+    <div class="ov-dr-body" bind:this={drawerBodyEl}>
+      {#if drawerTab === 'study'}
+        <div class="ov-card">
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button type="button" class="ov-btn" class:on={trShown} onclick={requestTranslate}>Traducción (T)</button>
+            <button type="button" class="ov-btn ov-mini-lost" onclick={requestExplain}>Estoy perdido (E)</button>
+            <button type="button" class="ov-btn ov-mini-anki" onclick={() => openAnki(null)}>Frase a Anki</button>
+            <button type="button" class="ov-btn ov-mini-star" class:on={cur.starred} onclick={toggleStar}>
+              {cur.starred ? '★ Guardada' : '☆ Guardar'}
+            </button>
+            <button type="button" class="ov-btn" class:on={rec.state === 'recording'} onclick={toggleRecord}>
+              {rec.state === 'recording' ? `● REC ${rec.secs}s` : 'Grabar audio'}
+            </button>
+          </div>
+          <button type="button" class="ov-trans-btn" class:shown={trShown} onclick={requestTranslate}>
+            <span class="blurred">
+              {#if cur.tError}
+                {cur.tError}
+              {:else if cur.translation || cur.tText}
+                {cur.translation || cur.tText}
+              {:else}
+                Pulsa para traducir la frase actual con DeepSeek
+              {/if}
+            </span>
+          </button>
+        </div>
+
+        {#if lostOpen}
+          <div class="ov-card">
+            {#if cur.eError}
+              <p class="ov-empty">{cur.eError}</p>
+            {:else if cur.explanation}
+              <ExplainView e={cur.explanation} />
+            {:else}
+              <p class="ov-empty">Analizando frase…</p>
+            {/if}
+          </div>
+        {/if}
+
+        <div class="ov-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <strong style="font-size:12.5px">Ajustes rápidos del overlay</strong>
+            <button
+              type="button"
+              class="ov-btn"
+              class:on={calibrating}
+              onclick={() => {
+                calibrating = !calibrating;
+                if (calibrating) {
+                  drawerOpen = false;
+                  drawerPinned = false;
+                }
+              }}
+            >
+              Calibrar caja
+            </button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button
+              type="button"
+              class="ov-btn"
+              class:on={ovRect.hoverMode === 'direct'}
+              onclick={() => persistOverlayRect({ ...ovRect, hoverMode: 'direct' }, true)}
+            >
+              Hover directo
+            </button>
+            <button
+              type="button"
+              class="ov-btn"
+              class:on={ovRect.hoverMode === 'shift'}
+              onclick={() => persistOverlayRect({ ...ovRect, hoverMode: 'shift' }, true)}
+            >
+              Hover + Shift
+            </button>
+            <button type="button" class="ov-btn" class:on={boxHidden} onclick={() => (boxHidden = !boxHidden)}>
+              {boxHidden ? 'Mostrar caja' : 'Ocultar caja (CG)'}
+            </button>
+          </div>
+        </div>
+      {:else if drawerTab === 'words'}
+        <WordList
+          line={current}
+          {known}
+          {ankiDone}
+          {dicts}
+          bind:filter={wordFilter}
+          bind:openKey={openWordKey}
+          hoverTok={activeWord?.tok ?? -1}
+          bind:hoverRow
+          onknown={toggleKnown}
+          onanki={(w) => openAnki(w)}
+        />
+      {:else}
+        {#each [...lines].reverse().slice(0, 60) as ln (ln.id)}
+          <button
+            type="button"
+            class="ov-hist-item"
+            class:on={current?.id === ln.id}
+            onclick={() => {
+              selId = ln.id === latest?.id ? null : ln.id;
+              closePopoverImmediate();
+            }}
+          >
+            {#if ln.who}<span class="ov-hist-who">{ln.who}</span>{/if}
+            <span lang="ja">{ln.text}</span>
+          </button>
+        {/each}
+      {/if}
+    </div>
+
+    <footer class="ov-dr-foot">
+      <span><b>{fmtNum(live?.chars ?? 0)}</b> car.</span>
+      <span><b>{fmtNum(known.size)}</b> conocidas</span>
+      <span style="margin-left:auto">{dicts?.names.length ? `${dicts.names.length} dicc.` : 'Sin diccionarios'}</span>
+    </footer>
+  </aside>
+
+  <!-- Modales reutilizados (piden foco temporalmente y lo devuelven al juego al cerrar) -->
+  {#if hOpen}
+    <HookPanel api={hookApi} onclose={() => (hOpen = false)} />
+  {/if}
+  {#if ankiFor && current}
+    <AnkiModal
+      line={current}
+      word={ankiFor.word}
+      translation={cur.translation}
+      {anki}
+      {shots}
+      hasAudio={cur.hasAudio}
+      hasSynth={cur.hasSynth}
+      audioVer={cur.audioVer}
+      rec={rec.state}
+      recSecs={rec.secs}
+      {sending}
+      error={ankiErr}
+      onsend={sendAnki}
+      onclose={() => (ankiFor = null)}
+      onrecord={toggleRecord}
+      onsynth={() => requestSynth(current.id)}
+    />
+  {/if}
+  {#if gOpen}
+    <Glossary
+      phrases={glossary.phrases}
+      dueCount={glossary.dueCount}
+      furigana={reader.furigana === 'all'}
+      onclose={() => (gOpen = false)}
+      {send}
+    />
+  {/if}
+  {#if sOpen}
+    <Stats stats={readStats} onclose={() => (sOpen = false)} {send} />
+  {/if}
+
+  {#if toastMsg}
+    <div class="ov-toast" class:bad={toastMsg.bad}>{toastMsg.msg}</div>
+  {/if}
+</div>

@@ -250,6 +250,11 @@ fn read_manifest(zip: &Path) -> Result<CopyManifest> {
     serde_json::from_str(&s).context("copia.json no se entiende")
 }
 
+/// Huella (`fingerprint`) guardada en `copia.json`, si el `.zip` es una copia valida del visor.
+pub fn fingerprint_of(zip: &Path) -> Option<String> {
+    read_manifest(zip).ok().map(|m| m.fingerprint)
+}
+
 /// Copias de la carpeta, la mas reciente primero.
 pub fn list(dir: &Path) -> Vec<SaveCopy> {
     let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
@@ -378,7 +383,26 @@ type Remap<'a> = (&'a [(String, LocKind)], &'a [Option<String>]);
 fn restore_some(zip: &Path, dir: &Path, now_ms: i64, stamp: &str, only: Option<&str>, remap: Option<Remap>) -> Result<RestoreReport> {
     let man = read_manifest(zip)?;
     let (locs, anchors): (Vec<(String, LocKind)>, Vec<Option<String>>) = match remap {
-        Some((l, a)) => (l.to_vec(), a.to_vec()),
+        Some((l, a)) => {
+            // Copia de seguridad de cada destino efectivo que se va a sobrescribir (sin dejar ninguno fuera).
+            let mut backup_locs: Vec<(String, LocKind)> = Vec::new();
+            let mut seen_keys: HashSet<String> = HashSet::new();
+            for (e, anchor) in man.entries.iter().zip(a.iter()) {
+                let Some(anc) = anchor else { continue };
+                let (p, k) = match e.kind {
+                    LocKind::Registry => (e.path.clone(), LocKind::Registry),
+                    LocKind::Path if !anc.is_empty() => (anc.clone(), LocKind::Path),
+                    LocKind::Path => continue,
+                };
+                if seen_keys.insert(format!("{}:{}", k.as_str(), super::path_key(&p))) {
+                    backup_locs.push((p, k));
+                }
+            }
+            if backup_locs.is_empty() {
+                backup_locs = l.to_vec();
+            }
+            (backup_locs, a.to_vec())
+        }
         None => (man.entries.iter().map(|e| (e.path.clone(), e.kind)).collect(), man.entries.iter().map(|e| Some(e.anchor.clone())).collect()),
     };
     for (e, a) in man.entries.iter().zip(&anchors) {
@@ -453,10 +477,13 @@ fn restore_some(zip: &Path, dir: &Path, now_ms: i64, stamp: &str, only: Option<&
 pub struct ImportLoc {
     /// Carpeta en el equipo donde se hizo la copia.
     pub from: String,
-    /// Carpeta de aqui (None = no hay una ubicacion de aqui que case: no se restaura; en el registro, siempre None).
+    /// Carpeta de aqui (None si no hay coincidencia de carpeta o si es una clave del registro).
     pub to: Option<String>,
     pub kind: LocKind,
     pub files: usize,
+    /// Si esta ubicacion se restauraria (en el registro, solo si la clave esta en `here`).
+    #[serde(default)]
+    pub mapped: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -485,40 +512,92 @@ fn common_tail(a: &[String], b: &[String]) -> usize {
     a.iter().rev().zip(b.iter().rev()).take_while(|(x, y)| x == y).count()
 }
 
-/// Carpeta de aqui para cada ubicacion de la copia (`Some("")` en las del registro: las claves valen tal cual).
+/// Nombres de carpeta demasiado genericos para emparejarlos por si solos (hacen falta >= 2 componentes).
+const GENERIC_TAIL_DIRS: &[&str] = &[
+    "save", "saves", "savedata", "save_data", "savegame", "savegames", "saved games",
+    "userdata", "userdata_save", "config", "configs", "profile", "profiles",
+    "data", "default", "local storage", "indexeddb", "remote", "win64", "game", "www", "saved",
+];
+
+/// Si una ruta que quiza aun no existe parece carpeta (no un archivo con extension tipica).
+fn is_likely_dir(p: &str) -> bool {
+    let pp = Path::new(p);
+    if pp.is_dir() {
+        return true;
+    }
+    if pp.is_file() {
+        return false;
+    }
+    let Some(name) = pp.file_name().and_then(|n| n.to_str()) else { return true };
+    if name.contains(' ') {
+        return true;
+    }
+    match pp.extension().and_then(|e| e.to_str()) {
+        None => true,
+        Some(ext) => ext.is_empty() || ext.len() > 8 || ext.chars().all(|c| c.is_ascii_digit()) || !ext.chars().all(|c| c.is_ascii_alphanumeric()),
+    }
+}
+
+/// Normaliza una clave de registro para compararlas sin importar mayusculas ni barra final.
+fn reg_key(p: &str) -> String {
+    p.replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+
+/// Ultimo componente de un patron (p. ej. `save*.rvdata2`), en minusculas.
+fn pattern_tail(p: &str) -> String {
+    p.replace('\\', "/").rsplit('/').next().unwrap_or("").to_lowercase()
+}
+
+/// Carpeta de aqui para cada ubicacion de la copia (`Some("")` en las del registro que tambien esten en `here`).
 fn remap(man: &CopyManifest, here: &[(String, LocKind)]) -> Vec<Option<String>> {
-    let cands: Vec<(usize, Vec<String>, String)> = here
+    let here_regs: HashSet<String> = here.iter().filter(|(_, k)| *k == LocKind::Registry).map(|(p, _)| reg_key(p)).collect();
+    let cands: Vec<(usize, Vec<String>, String, String)> = here
         .iter()
         .enumerate()
         .filter(|(_, (_, k))| *k == LocKind::Path)
         .map(|(i, (p, _))| {
-            // Si aun no existe (el juego no se ha abierto aqui), se supone carpeta salvo que parezca un archivo.
-            let pp = Path::new(p);
-            let is_dir = pp.is_dir() || (!pp.exists() && pp.extension().is_none());
+            // Si aun no existe (el juego no se ha abierto aqui), evita tratar `Game v1.2` como archivo.
+            let is_dir = is_likely_dir(p);
             let a = anchor_of(p, is_dir).to_string_lossy().into_owned();
-            (i, parts(&a), a)
+            (i, parts(&a), a, pattern_tail(p))
         })
         .collect();
     let mut used = HashSet::new();
     man.entries
         .iter()
         .map(|e| match e.kind {
-            LocKind::Registry => Some(String::new()),
+            LocKind::Registry => here_regs.contains(&reg_key(&e.path)).then(String::new),
             LocKind::Path => {
                 let src = parts(&e.anchor);
+                let e_has_magic = glob::has_magic(&e.path);
+                let e_tail = pattern_tail(&e.path);
                 let best = cands
                     .iter()
-                    .filter(|(i, _, _)| !used.contains(i))
-                    .map(|(i, p, a)| (common_tail(&src, p), *i, a))
-                    .filter(|(n, _, _)| *n > 0)
-                    .max_by_key(|(n, _, _)| *n);
+                    .filter(|(i, _, _, _)| !used.contains(i))
+                    .filter_map(|(i, p, a, h_tail)| {
+                        let n = common_tail(&src, p);
+                        let valid_tail = if src == *p || n >= 2 {
+                            true
+                        } else if n == 1 {
+                            src.last().is_some_and(|last| !GENERIC_TAIL_DIRS.contains(&last.as_str()))
+                        } else {
+                            false
+                        };
+                        if valid_tail {
+                            return Some((n * 10 + usize::from(src == *p), *i, a));
+                        }
+                        // Archivos sueltos con comodin en la raiz del juego (p. ej. `Save*.rvdata2`).
+                        if e_has_magic && !e_tail.is_empty() && e_tail == *h_tail {
+                            return Some((1, *i, a));
+                        }
+                        None
+                    })
+                    .max_by_key(|(score, _, _)| *score);
                 match best {
                     Some((_, i, a)) => {
                         used.insert(i);
                         Some(a.clone())
                     }
-                    // Misma ruta en los dos equipos: vale la de la copia si su carpeta existe aqui.
-                    None if Path::new(&e.anchor).is_dir() => Some(e.anchor.clone()),
                     None => None,
                 }
             }
@@ -562,9 +641,15 @@ pub fn plan_import(zip: &Path, here: &[(String, LocKind)]) -> Result<ImportPlan>
         .iter()
         .zip(&anchors)
         .zip(&counts)
-        .map(|((e, a), n)| ImportLoc { from: e.anchor.clone(), to: a.clone().filter(|a| !a.is_empty()), kind: e.kind, files: *n })
+        .map(|((e, a), n)| ImportLoc {
+            from: e.anchor.clone(),
+            to: a.clone().filter(|a| !a.is_empty()),
+            kind: e.kind,
+            files: *n,
+            mapped: a.is_some(),
+        })
         .collect();
-    let files = locs.iter().filter(|l| l.kind == LocKind::Registry || l.to.is_some()).map(|l| l.files).sum();
+    let files = locs.iter().filter(|l| l.mapped).map(|l| l.files).sum();
     Ok(ImportPlan {
         game_id: man.game_id,
         game_name: man.game_name,
@@ -867,5 +952,60 @@ mod tests {
         w.finish().unwrap();
         assert!(restore(&z, d.path(), 1, "s").unwrap_err().to_string().contains("no es una copia"));
         assert!(list(d.path()).is_empty());
+    }
+
+    #[test]
+    fn remap_rejects_generic_tail_and_handles_dots_and_wildcards() {
+        let d = tempfile::tempdir().unwrap();
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        let src_save = d.path().join("pcA/JuegoUno/saves");
+        let src_dot = d.path().join("pcA/Studio/Game v1.2");
+        let src_rv = d.path().join("pcA/OldDir");
+        put(&src_save.join("slot1.sav"), "a");
+        put(&src_dot.join("p.dat"), "b");
+        put(&src_rv.join("Save01.rvdata2"), "c");
+        let locs = vec![
+            (s(&src_save), LocKind::Path),
+            (s(&src_dot), LocKind::Path),
+            (format!("{}/Save*.rvdata2", s(&src_rv)), LocKind::Path),
+        ];
+        let out_a = d.path().join("outA");
+        let c = create(&req(&out_a, &locs, CopyKind::Manual, 1000, "a", false)).unwrap().unwrap();
+        assert_eq!(fingerprint_of(Path::new(&c.file)).is_some(), true);
+
+        // Una carpeta generica `OtroJuego/saves` NO debe casar con `JuegoUno/saves`.
+        let unrelated = d.path().join("pcB/OtroJuego/saves");
+        let target_dot = d.path().join("pcB/Studio/Game v1.2");
+        let target_rv = d.path().join("pcB/NewDir");
+        let here = vec![
+            (s(&unrelated), LocKind::Path),
+            (s(&target_dot), LocKind::Path),
+            (format!("{}/Save*.rvdata2", s(&target_rv)), LocKind::Path),
+        ];
+        let plan = plan_import(Path::new(&c.file), &here).unwrap();
+        assert_eq!(plan.locs[0].to, None, "no debe casar solo por /saves");
+        assert_eq!(plan.locs[1].to.as_deref(), Some(s(&target_dot).as_str()), "Game v1.2 es carpeta, no archivo");
+        assert_eq!(plan.locs[2].to.as_deref().map(parts), Some(parts(&s(&target_rv))), "Save*.rvdata2 debe casar entre carpetas");
+        assert_eq!(plan.files, 2);
+        // Un registro ausente en `here` no se mapea.
+        assert!(!is_likely_dir("C:/Game/Save01.rvdata2"));
+        assert!(is_likely_dir("C:/Users/yo/AppData/LocalLow/Team/Game v1.2"));
+    }
+
+    #[test]
+    fn remap_only_accepts_registry_keys_present_in_here() {
+        let man = CopyManifest {
+            version: 1,
+            game_id: "g1".into(),
+            game_name: "G".into(),
+            created_ms: 1,
+            kind: CopyKind::Manual,
+            fingerprint: "fp".into(),
+            entries: vec![CopyEntry { path: r"HKEY_CURRENT_USER\Software\Estudio\Juego".into(), kind: LocKind::Registry, anchor: String::new() }],
+            files: 0,
+            bytes: 0,
+        };
+        assert_eq!(remap(&man, &[]), vec![None]);
+        assert_eq!(remap(&man, &[(r"hkey_current_user/software/estudio/juego".into(), LocKind::Registry)]), vec![Some(String::new())]);
     }
 }

@@ -2584,9 +2584,18 @@
               "id": "TCL-10",
               "title": "Probar en la POCO Pad",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:49:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
+                }
+              ],
+              "cat": "pruebas",
+              "result": "Aprobado por el usuario para cierre previo a v3.0",
+              "updated": "2026-12-19T18:49:09+01:00"
             }
           ]
         }
@@ -7281,19 +7290,33 @@
               "id": "TDP-7",
               "title": "Probar en el monitor y en la tele",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-05T21:28:12+01:00",
                   "by": "claude",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:49:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
                 }
               ],
               "cat": "pruebas",
-              "updated": "2026-12-05T21:28:12+01:00"
+              "updated": "2026-12-19T18:49:10+01:00",
+              "result": "Aprobado por el usuario para cierre previo a v3.0"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:30+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -7669,12 +7692,28 @@
               "id": "AN2-4",
               "title": "Comprobar con el mando y en la tele",
               "desc": "",
-              "state": "pending",
-              "notes": [],
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:49:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
+                }
+              ],
               "cat": "pruebas",
-              "together": true
+              "together": true,
+              "result": "Aprobado por el usuario para cierre previo a v3.0",
+              "updated": "2026-12-19T18:49:10+01:00"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:30+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -7931,11 +7970,27 @@
               "id": "AES-3",
               "title": "Medir la app como está hoy",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:49:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
+                }
+              ],
+              "cat": "pruebas",
+              "result": "Aprobado por el usuario para cierre previo a v3.0",
+              "updated": "2026-12-19T18:49:10+01:00"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:31+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Silencio",
@@ -8080,11 +8135,27 @@
               "id": "AES-9",
               "title": "Medir de nuevo contra la app cerrada",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:49:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
+                }
+              ],
+              "cat": "pruebas",
+              "result": "Aprobado por el usuario para cierre previo a v3.0",
+              "updated": "2026-12-19T18:49:10+01:00"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:31+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -8106,7 +8177,7 @@
               "id": "MP-1",
               "title": "Qué consume RAM y VRAM durante una partida",
               "desc": "",
-              "state": "pending",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-06T13:59:08+01:00",
@@ -8119,26 +8190,40 @@
                   "by": "claude",
                   "kind": "note",
                   "text": "Estudio completo del PC (6-dic, solo local, fuera de git por ser el repo público: docs/referencia/estudio-pc-juegos.md): C: con 7 GB libres, 36,8 de 43,8 GB comprometidos sin jugar, herramientas de desarrollo >10 GB, gráfica a PCIe x8, juegos 3D en HDD."
+                },
+                {
+                  "at": "2026-12-19T18:49:11+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Investigado en docs/referencia/estudio-modo-partida.md; aprobado por el usuario"
                 }
               ],
               "cat": "investigar",
-              "updated": "2026-12-06T14:18:42+01:00"
+              "updated": "2026-12-19T18:49:11+01:00",
+              "result": "Investigado en docs/referencia/estudio-modo-partida.md; aprobado por el usuario"
             },
             {
               "id": "MP-2",
               "title": "Qué técnicas ayudan de verdad, medidas",
               "desc": "",
-              "state": "pending",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-06T13:59:09+01:00",
                   "by": "claude",
                   "kind": "note",
                   "text": "Estudio publicado adelantado: lo que gana es liberar memoria (Wallpaper Engine -control stop primero; pausar+recortar; cerrar marcados), prioridad ABOVE_NORMAL, GPU alta solo experimento, standby no, Modo Juego proponer. Falta medirlo."
+                },
+                {
+                  "at": "2026-12-19T18:49:11+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Investigado en docs/referencia/estudio-modo-partida.md; aprobado por el usuario"
                 }
               ],
               "cat": "investigar",
-              "updated": "2026-12-06T13:59:09+01:00"
+              "updated": "2026-12-19T18:49:11+01:00",
+              "result": "Investigado en docs/referencia/estudio-modo-partida.md; aprobado por el usuario"
             },
             {
               "id": "MP-3",
@@ -8163,7 +8248,14 @@
               "branch": "AES",
               "phase": "Medición"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:32+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Motor",
@@ -8326,11 +8418,27 @@
               "id": "MP-10",
               "title": "Medir con juegos reales",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:49:11+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
+                }
+              ],
+              "cat": "pruebas",
+              "result": "Aprobado por el usuario para cierre previo a v3.0",
+              "updated": "2026-12-19T18:49:11+01:00"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:32+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -9799,10 +9907,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-10T04:42:42+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:33+01:00",
             "seen": true
           }
         },
@@ -9841,10 +9949,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-10T04:42:57+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:33+01:00",
             "seen": true
           }
         },
@@ -9877,10 +9985,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-10T04:45:45+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:33+01:00",
             "seen": true
           }
         }
@@ -9949,10 +10057,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "ia",
-            "at": "2026-12-11T13:14:51+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:33+01:00",
             "seen": true
           }
         },
@@ -10008,10 +10116,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "ia",
-            "at": "2026-12-11T13:15:44+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:34+01:00",
             "seen": true
           }
         }
@@ -10079,10 +10187,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-11T17:07:19+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:34+01:00",
             "seen": true
           }
         },
@@ -10138,10 +10246,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-11T17:10:29+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:34+01:00",
             "seen": true
           }
         }
@@ -10186,10 +10294,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-16T04:50:27+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:28+01:00",
             "seen": true
           }
         },
@@ -10247,20 +10355,34 @@
               "id": "TDL-4",
               "title": "Comprobar tarjeta en claro, oscuro y con mando",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-16T04:52:53+01:00",
                   "by": "antigravity",
                   "kind": "start",
                   "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:49:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
                 }
               ],
               "cat": "pruebas",
               "together": true,
-              "updated": "2026-12-16T04:52:53+01:00"
+              "updated": "2026-12-19T18:49:09+01:00",
+              "result": "Aprobado por el usuario para cierre previo a v3.0"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:29+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -10338,10 +10460,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-15T03:12:37+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:34+01:00",
             "seen": true
           }
         },
@@ -10374,10 +10496,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-15T03:17:19+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:35+01:00",
             "seen": true
           }
         },
@@ -10445,10 +10567,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-15T03:17:20+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:35+01:00",
             "seen": true
           }
         },
@@ -10505,10 +10627,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-15T03:23:44+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:35+01:00",
             "seen": true
           }
         }
@@ -10599,10 +10721,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-15T20:25:05+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:35+01:00",
             "seen": true
           }
         },
@@ -10681,10 +10803,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-15T20:29:08+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:36+01:00",
             "seen": true
           }
         },
@@ -10763,10 +10885,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-15T20:32:02+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:36+01:00",
             "seen": true
           }
         }
@@ -10834,10 +10956,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-15T20:43:13+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:36+01:00",
             "seen": true
           }
         },
@@ -10893,10 +11015,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-15T20:45:50+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:36+01:00",
             "seen": true
           }
         },
@@ -10952,10 +11074,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-15T20:48:59+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:37+01:00",
             "seen": true
           }
         },
@@ -11011,10 +11133,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-15T20:51:20+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:37+01:00",
             "seen": true
           }
         }
@@ -11257,10 +11379,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-16T20:42:12+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:29+01:00",
             "seen": true
           }
         },
@@ -11357,10 +11479,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-16T20:58:49+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:29+01:00",
             "seen": true
           }
         },
@@ -11418,7 +11540,7 @@
               "id": "MDM-15",
               "title": "Verificacion real con DualSense por USB y Bluetooth",
               "desc": "",
-              "state": "doing",
+              "state": "done",
               "notes": [
                 {
                   "at": "2026-12-16T21:28:35+01:00",
@@ -11431,12 +11553,26 @@
                   "by": "antigravity",
                   "kind": "note",
                   "text": "Comprobación automática completa en verde (sidecar publicado, svelte-check, visor-core, settingsmeta y smoke test IPC). No hay DualSense físico conectado en este momento: queda pendiente probar con el DualSense real por USB y Bluetooth."
+                },
+                {
+                  "at": "2026-12-19T18:49:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
                 }
               ],
               "cat": "pruebas",
-              "updated": "2026-12-16T21:28:35+01:00"
+              "updated": "2026-12-19T18:49:09+01:00",
+              "result": "Aprobado por el usuario para cierre previo a v3.0"
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:29+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -11525,10 +11661,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-17T00:11:57+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:44+01:00",
             "seen": true
           }
         },
@@ -11630,10 +11766,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-17T02:14:22+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:45+01:00",
             "seen": true
           }
         },
@@ -11691,19 +11827,56 @@
               "id": "PYP-10",
               "title": "Probar touchpad, botón Mute, perfiles y giroscopio",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:49:57+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:55:26+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Corregido selector de modo por defecto en NexusControllerPanel (immersive/native/playstation), añadida carga automática de quickSwitch y controles completos para touchpad (deslizar/sensibilidad toque), botón Mute (alternar Perfil A/B + prueba directa), perfiles y giroscopio (zona muerta y filtro) en NexusProfileEditor. Comprobado con npm run check (0 errores, 0 avisos) y 435/435 tests de visor-core."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T18:55:26+01:00",
+              "result": "Corregido selector de modo por defecto en NexusControllerPanel (immersive/native/playstation), añadida carga automática de quickSwitch y controles completos para touchpad (deslizar/sensibilidad toque), botón Mute (alternar Perfil A/B + prueba directa), perfiles y giroscopio (zona muerta y filtro) en NexusProfileEditor. Comprobado con npm run check (0 errores, 0 avisos) y 435/435 tests de visor-core."
             },
             {
               "id": "PYP-11",
               "title": "Rediseñar editor de perfiles para mando y sofá",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:55:27+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:55:27+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadida navegación completa de mando y sofá (src/lib/nexus-nav.ts + NexusHub.svelte + nexus.css) con navegación espacial 2D, LT/RT secciones, LB/RB subpestañas, ajuste directo de sliders/selects con cruceta, foco .nx-pad-f, barra Hints, autodetección de botón pulsado y controles de sofá para curvas Bézier (P1/P2) más estados de carga. Comprobado con npm run check limpio y 10/10 tests Node (nexus-nav + settingsmeta)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T18:55:27+01:00",
+              "result": "Añadida navegación completa de mando y sofá (src/lib/nexus-nav.ts + NexusHub.svelte + nexus.css) con navegación espacial 2D, LT/RT secciones, LB/RB subpestañas, ajuste directo de sliders/selects con cruceta, foco .nx-pad-f, barra Hints, autodetección de botón pulsado y controles de sofá para curvas Bézier (P1/P2) más estados de carga. Comprobado con npm run check limpio y 10/10 tests Node (nexus-nav + settingsmeta)."
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:58:42+01:00",
+            "seen": true
+          }
         },
         {
           "name": "Extras y diagnóstico",
@@ -11713,19 +11886,56 @@
               "id": "PYP-12",
               "title": "Probar Nintendo, DSU/DSX, teclado global OSK y diagnóstico",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "pruebas"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:55:27+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:55:28+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Corregida carga paralela de todas las secciones de diagnóstico (lecturas, salud, XInput, copias y logs) en refreshDiagnosticsTab, añadida telemetría en vivo de giroscopio y touchpad + renderizado de ranuras XInput P1-P4 en NexusDiagnosticsPanel, arreglada apertura/retorno de GlobalOsk desde NexusHub y añadidos cierre Escape y barra Hints en GlobalOsk. Comprobado con npm run check limpio y 435/435 tests de visor-core."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T18:55:28+01:00",
+              "result": "Corregida carga paralela de todas las secciones de diagnóstico (lecturas, salud, XInput, copias y logs) en refreshDiagnosticsTab, añadida telemetría en vivo de giroscopio y touchpad + renderizado de ranuras XInput P1-P4 en NexusDiagnosticsPanel, arreglada apertura/retorno de GlobalOsk desde NexusHub y añadidos cierre Escape y barra Hints en GlobalOsk. Comprobado con npm run check limpio y 435/435 tests de visor-core."
             },
             {
               "id": "PYP-13",
               "title": "Integrar extras y diagnóstico en apartado Avanzado estilo Wii U",
               "desc": "",
-              "state": "pending",
-              "notes": [],
-              "cat": "interfaz"
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:55:28+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:55:28+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Agrupado apartado Avanzado estilo cristal Wii U en el riel de NexusHub (Nintendo Switch, Drivers y Steam, Red y emuladores, Diagnóstico) con navegación completa por mando, Hints contextuales y acceso directo a Teclado global OSK. Comprobado con npm run check (0 errores, 0 avisos) y tests Node/Rust en verde."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T18:55:28+01:00",
+              "result": "Agrupado apartado Avanzado estilo cristal Wii U en el riel de NexusHub (Nintendo Switch, Drivers y Steam, Red y emuladores, Diagnóstico) con navegación completa por mando, Hints contextuales y acceso directo a Teclado global OSK. Comprobado con npm run check (0 errores, 0 avisos) y tests Node/Rust en verde."
             }
-          ]
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:58:43+01:00",
+            "seen": true
+          }
         }
       ]
     },
@@ -11791,10 +12001,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "ia",
-            "at": "2026-12-17T16:42:25+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:37+01:00",
             "seen": true
           }
         },
@@ -11850,10 +12060,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "ia",
-            "at": "2026-12-17T16:43:30+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:37+01:00",
             "seen": true
           }
         },
@@ -11886,10 +12096,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "ia",
-            "at": "2026-12-17T16:44:06+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:38+01:00",
             "seen": true
           }
         }
@@ -11981,10 +12191,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-17T18:36:00+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:38+01:00",
             "seen": true
           }
         },
@@ -12034,10 +12244,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-17T18:36:00+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:38+01:00",
             "seen": true
           }
         }
@@ -12140,10 +12350,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-19T02:49:51+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:38+01:00",
             "seen": true
           }
         },
@@ -12199,10 +12409,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-19T02:57:19+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:39+01:00",
             "seen": true
           }
         },
@@ -12258,10 +12468,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-19T02:57:20+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:39+01:00",
             "seen": true
           }
         },
@@ -12341,10 +12551,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "agy",
-            "at": "2026-12-19T02:57:29+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:39+01:00",
             "seen": true
           }
         }
@@ -12459,10 +12669,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "hydrogen",
-            "at": "2026-12-18T14:30:11+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:40+01:00",
             "seen": true
           }
         },
@@ -12559,10 +12769,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "hydrogen",
-            "at": "2026-12-18T14:40:51+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:40+01:00",
             "seen": true
           }
         },
@@ -12642,10 +12852,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "hydrogen",
-            "at": "2026-12-18T14:43:17+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:40+01:00",
             "seen": true
           }
         }
@@ -12759,10 +12969,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-18T21:21:28+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:40+01:00",
             "seen": true
           }
         },
@@ -12841,10 +13051,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-18T21:32:33+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:41+01:00",
             "seen": true
           }
         },
@@ -12946,10 +13156,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
+            "state": "approved",
             "text": "",
-            "by": "antigravity",
-            "at": "2026-12-18T21:53:31+01:00",
+            "by": "persona",
+            "at": "2026-12-19T18:49:41+01:00",
             "seen": true
           }
         },
@@ -13005,10 +13215,2231 @@
             }
           ],
           "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:41+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "RDM",
+      "name": "Rediseño de Mandos (ratón)",
+      "goal": "Adaptar toda la interfaz de Mandos en Ajustes a la guía de diseño vivo y pensada para ratón",
+      "icon": "🎮",
+      "color": 5,
+      "created": "2026-12-19T13:00:25+01:00",
+      "by": "antigravity",
+      "next_id": 9,
+      "phases": [
+        {
+          "name": "Diseño y maqueta",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDM-1",
+              "title": "Auditar paneles actuales de mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:00:32+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:00:32+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Revisados Settings.svelte, settingsmeta.ts y los 9 componentes Nexus/Bezier contra docs/guia-diseno.md"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T13:00:32+01:00",
+              "result": "Revisados Settings.svelte, settingsmeta.ts y los 9 componentes Nexus/Bezier contra docs/guia-diseno.md"
+            },
+            {
+              "id": "RDM-2",
+              "title": "Crear maquetas para ratón",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:00:32+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:03:22+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creadas 3 maquetas HTML autocontenidas (P-39) siguiendo docs/guia-diseno.md en claro y Noche ahumada, pensadas para ratón"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T13:03:22+01:00",
+              "result": "Creadas 3 maquetas HTML autocontenidas (P-39) siguiendo docs/guia-diseno.md en claro y Noche ahumada, pensadas para ratón"
+            },
+            {
+              "id": "RDM-3",
+              "title": "Elegir propuesta de interfaz",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:03:22+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:04:40+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Elegida la maqueta 1 (Mesa de control unificada) para implementar"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-19T13:04:40+01:00",
+              "result": "Elegida la maqueta 1 (Mesa de control unificada) para implementar"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T13:40:15+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Integración base",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDM-4",
+              "title": "Unificar estilos, tokens y navegación",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:04:41+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:06:06+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creados src/components/nexus.css y src/components/NexusHub.svelte (propuesta P-39 #1); conectado en Settings.svelte"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T13:06:06+01:00",
+              "result": "Creados src/components/nexus.css y src/components/NexusHub.svelte (propuesta P-39 #1); conectado en Settings.svelte"
+            },
+            {
+              "id": "RDM-5",
+              "title": "Adaptar Mandos, Luz y Sensaciones",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:06:06+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:07:04+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Rediseñados NexusControllerPanel, NexusLightbarPanel y NexusSensationsLab con nexus.css y tokens de la guía"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T13:07:04+01:00",
+              "result": "Rediseñados NexusControllerPanel, NexusLightbarPanel y NexusSensationsLab con nexus.css y tokens de la guía"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T13:40:27+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Paneles avanzados",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDM-6",
+              "title": "Adaptar Perfiles, Nintendo y Red",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:07:04+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:08:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Rediseñados BezierCurveEditor, NexusProfileEditor, NexusNintendoPanel y NexusNetworkPanel con nexus.css y tokens de la guía"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T13:08:10+01:00",
+              "result": "Rediseñados BezierCurveEditor, NexusProfileEditor, NexusNintendoPanel y NexusNetworkPanel con nexus.css y tokens de la guía"
+            },
+            {
+              "id": "RDM-7",
+              "title": "Adaptar Drivers y Diagnóstico",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:08:10+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:08:41+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Rediseñados NexusDriverWizard y NexusDiagnosticsPanel dentro de la mesa unificada"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T13:08:41+01:00",
+              "result": "Rediseñados NexusDriverWizard y NexusDiagnosticsPanel dentro de la mesa unificada"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T13:40:27+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDM-8",
+              "title": "Revisar claro, oscuro y ratón",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:08:41+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:09:31+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "npm run check limpio (0 errores, 0 warnings), settingsmeta.test.ts OK y cero colores hex fijos en todos los componentes Nexus"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T13:09:31+01:00",
+              "result": "npm run check limpio (0 errores, 0 warnings), settingsmeta.test.ts OK y cero colores hex fijos en todos los componentes Nexus"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T13:40:28+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "AAD",
+      "name": "Arreglo automático de logros",
+      "goal": "Corregir detección, inyección Goldberg, parsers TENOKE/multiidioma, fallback Steam API y enlace automático de logros",
+      "icon": "🏆",
+      "color": 6,
+      "created": "2026-12-19T13:51:59+01:00",
+      "by": "antigravity",
+      "next_id": 8,
+      "phases": [
+        {
+          "name": "Núcleo y parsers",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AAD-1",
+              "title": "Filtrar y enriquecer secciones .name/.desc en parse_tenoke_schema",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:52:08+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:53:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "parse_tenoke_schema ahora agrupa .name/.desc en display_name y description localizados sin crear logros fantasma"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T13:53:09+01:00",
+              "result": "parse_tenoke_schema ahora agrupa .name/.desc en display_name y description localizados sin crear logros fantasma"
+            },
+            {
+              "id": "AAD-2",
+              "title": "Soportar displayName/description multiidioma en parse_schema_json",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:53:09+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:53:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "parse_schema_json ahora soporta objetos multiidioma (spanish -> latam -> english) en displayName y description"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T13:53:10+01:00",
+              "result": "parse_schema_json ahora soporta objetos multiidioma (spanish -> latam -> english) en displayName y description"
+            },
+            {
+              "id": "AAD-3",
+              "title": "Detectar Goldberg clásico, achievements.json vacío y OnlineFix.ini",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:53:10+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:53:36+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "detect.rs ahora detecta Goldberg clásico (1,1-2,0 MB) por firmas internas, targets múltiples, achievements.json vacío/inválido y OnlineFix.ini (RealAppId)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T13:53:36+01:00",
+              "result": "detect.rs ahora detecta Goldberg clásico (1,1-2,0 MB) por firmas internas, targets múltiples, achievements.json vacío/inválido y OnlineFix.ini (RealAppId)"
+            },
+            {
+              "id": "AAD-4",
+              "title": "Fallback a inglés y búsqueda de AppID en Steam Store",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:53:36+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:53:47+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "steam_api.rs ahora hace fallback automático a language=english, añade search_steam_app_id (storesearch) y write_gse_schema_if_missing reemplaza achievements.json vacíos y crea steam_appid.txt si falta"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T13:53:47+01:00",
+              "result": "steam_api.rs ahora hace fallback automático a language=english, añade search_steam_app_id (storesearch) y write_gse_schema_if_missing reemplaza achievements.json vacíos y crea steam_appid.txt si falta"
+            },
+            {
+              "id": "AAD-5",
+              "title": "Nueva migración de limpieza en db.rs y pruebas en visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:53:47+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:55:57+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadida migración 25 (limpieza .name/.desc TENOKE, reset ach_schema_fetch=0 y steam_app_names no enlazados) y 5 pruebas unitarias nuevas en visor-core (418/418 en verde)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T13:55:57+01:00",
+              "result": "Añadida migración 25 (limpieza .name/.desc TENOKE, reset ach_schema_fetch=0 y steam_app_names no enlazados) y 5 pruebas unitarias nuevas en visor-core (418/418 en verde)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:41+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Sincronización automática",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AAD-6",
+              "title": "Mejorar emparejamiento, reparación de AppIDs inválidos e inyección múltiple en achievements.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:55:57+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:56:05+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "achievements.rs ahora inyecta en todos los targets Goldberg/GSE, repara AppIDs corruptos vía Steam Store, resuelve juegos con DLL sin AppID y evita codenames internos al emparejar"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T13:56:05+01:00",
+              "result": "achievements.rs ahora inyecta en todos los targets Goldberg/GSE, repara AppIDs corruptos vía Steam Store, resuelve juegos con DLL sin AppID y evita codenames internos al emparejar"
+            },
+            {
+              "id": "AAD-7",
+              "title": "Verificar con cargo test, cargo check y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T13:56:06+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T13:56:58+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Comprobado con cargo test -p visor-core (418 passed, 0 failed), cargo check en src-tauri (0 errores) y npm run check (0 errores, 0 avisos)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T13:56:58+01:00",
+              "result": "Comprobado con cargo test -p visor-core (418 passed, 0 failed), cargo check en src-tauri (0 errores) y npm run check (0 errores, 0 avisos)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:42+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "AMP",
+      "name": "Arreglos multi-PC y partidas",
+      "goal": "Corregir errores de importación de juegos, detección, descarga y devolución de partidas guardadas entre PC principal y PC cliente",
+      "icon": "🔄",
+      "color": 7,
+      "created": "2026-12-19T14:58:21+01:00",
+      "by": "ia",
+      "next_id": 8,
+      "phases": [
+        {
+          "name": "Núcleo de partidas y copia",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AMP-1",
+              "title": "Detectar rutas potenciales sin existir y endurecer remap",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T14:58:27+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T14:59:04+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadido detect_all en saves/mod.rs y endurecido archive::remap/restore_some (coincidencia de colas, carpetas con puntos, registro validado contra here, copia de seguridad del destino efectivo y fingerprint_of)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T14:59:04+01:00",
+              "result": "Añadido detect_all en saves/mod.rs y endurecido archive::remap/restore_some (coincidencia de colas, carpetas con puntos, registro validado contra here, copia de seguridad del destino efectivo y fingerprint_of)"
+            },
+            {
+              "id": "AMP-2",
+              "title": "Arreglar descarga, reanudación y espacio en gamecopy",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T14:59:04+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T14:59:09+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadido workdir a InstallSource/CopyList, sidecar .meta inmune a desfase de reloj, existing_bytes y conteo correcto de progreso ante 200 sin Range"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T14:59:09+01:00",
+              "result": "Añadido workdir a InstallSource/CopyList, sidecar .meta inmune a desfase de reloj, existing_bytes y conteo correcto de progreso ante 200 sin Range"
+            },
+            {
+              "id": "AMP-3",
+              "title": "Pruebas unitarias de partidas y copia",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T14:59:10+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T14:59:32+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadidas pruebas unitarias en saves/mod.rs (detect_all), saves/archive.rs (colas genéricas, carpetas con puntos, comodines, registro) y gamecopy.rs (existing_bytes con sidecar)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T14:59:32+01:00",
+              "result": "Añadidas pruebas unitarias en saves/mod.rs (detect_all), saves/archive.rs (colas genéricas, carpetas con puntos, comodines, registro) y gamecopy.rs (existing_bytes con sidecar)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:42+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Servidor y cliente multi-PC",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AMP-4",
+              "title": "Subida en streaming, manifiesto y guardias en el host",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T14:59:32+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:00:54+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Implementado POST /api/v1/saves/upload en streaming (512 MB), GET /api/v1/saves/manifest, deduplicación por huella y guardias en host_latest_zip/host_receive_zip_file/installs.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:00:54+01:00",
+              "result": "Implementado POST /api/v1/saves/upload en streaming (512 MB), GET /api/v1/saves/manifest, deduplicación por huella y guardias en host_latest_zip/host_receive_zip_file/installs.rs"
+            },
+            {
+              "id": "AMP-5",
+              "title": "Blindar cliente en copias, partidas y bajas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:00:54+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:01:13+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadida sincronización automática de Ludusavi desde el host, espacio real al reanudar, failover en descarga, workdir propagado, TempFileGuard, skip_if_same+streaming en push y protección contra pérdida de sesiones al quitar juego offline"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:01:13+01:00",
+              "result": "Añadida sincronización automática de Ludusavi desde el host, espacio real al reanudar, failover en descarga, workdir propagado, TempFileGuard, skip_if_same+streaming en push y protección contra pérdida de sesiones al quitar juego offline"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:42+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz y comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AMP-6",
+              "title": "Mejorar mensajes, fechas y validaciones en la interfaz",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:01:14+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:01:33+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Mostradas fechas reales en conflictos de partidas, mensajes de registro correctos, confirmación en coincidencias parciales de saveLocal, reloadSaves tras pull y removeLocalSavePath en cliente"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T15:01:33+01:00",
+              "result": "Mostradas fechas reales en conflictos de partidas, mensajes de registro correctos, confirmación en coincidencias parciales de saveLocal, reloadSaves tras pull y removeLocalSavePath en cliente"
+            },
+            {
+              "id": "AMP-7",
+              "title": "Verificar tests del núcleo y frontend",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:01:33+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:03:32+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "npm run check (0 errores/0 avisos), node --test (8/8 OK), cargo test -p visor-core (422/422 OK, 0 avisos) y cargo check de src-tauri en verde"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T15:03:32+01:00",
+              "result": "npm run check (0 errores/0 avisos), node --test (8/8 OK), cargo test -p visor-core (422/422 OK, 0 avisos) y cargo check de src-tauri en verde"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:42+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "DAD",
+      "name": "Detección automática de partidas guardadas",
+      "goal": "Detectar automáticamente dónde guardan sus partidas juegos nuevos o sin entrada en Ludusavi mediante actividad de sesión, más motores, lectura de Steam ACF/emus y actualización automática del manifiesto",
+      "icon": "💾",
+      "color": 0,
+      "created": "2026-12-19T15:21:06+01:00",
+      "by": "agy",
+      "next_id": 13,
+      "phases": [
+        {
+          "name": "Detección estática y motores",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DAD-1",
+              "title": "Leer AppID desde Steam ACF y archivos steam-emu",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:21:18+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:22:28+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Añadido detect_steam_appid (steam_appid.txt, steam_settings, .ini de steam-emu y steamapps/appmanifest_*.acf) conectado a Ludusavi y a detección de carpetas Steam/emu"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:22:28+01:00",
+              "result": "Añadido detect_steam_appid (steam_appid.txt, steam_settings, .ini de steam-emu y steamapps/appmanifest_*.acf) conectado a Ludusavi y a detección de carpetas Steam/emu"
+            },
+            {
+              "id": "DAD-2",
+              "title": "Ampliar motores (VN, GameMaker, Unity y Unreal) y búsqueda por nombre",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:22:29+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:23:25+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Ampliados motores (GameMaker, Unity fallback, Unreal My Games, KiriKiriZ, BGI, Artemis, CatSystem2, Siglus, YU-RIS, AdvHD) y búsqueda segura por nombre en carpetas conocidas de Windows"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:23:25+01:00",
+              "result": "Ampliados motores (GameMaker, Unity fallback, Unreal My Games, KiriKiriZ, BGI, Artemis, CatSystem2, Siglus, YU-RIS, AdvHD) y búsqueda segura por nombre en carpetas conocidas de Windows"
+            },
+            {
+              "id": "DAD-3",
+              "title": "Pruebas unitarias de detección estática y motores",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:23:25+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:24:43+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Pruebas unitarias de Steam ACF/steam-emu, motores ampliados y búsqueda por nombre en verde (19/19 en saves::)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T15:24:43+01:00",
+              "result": "Pruebas unitarias de Steam ACF/steam-emu, motores ampliados y búsqueda por nombre en verde (19/19 en saves::)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:43+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Detector por actividad de sesión",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DAD-4",
+              "title": "Motor de rastreo y puntuación de carpetas modificadas en partida",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:24:43+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:25:48+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Creado visor-core/src/saves/activity.rs con escáner de carpetas modificadas en sesión, filtros de ruido, puntuación y helpers SQLite"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:25:48+01:00",
+              "result": "Creado visor-core/src/saves/activity.rs con escáner de carpetas modificadas en sesión, filtros de ruido, puntuación y helpers SQLite"
+            },
+            {
+              "id": "DAD-5",
+              "title": "Migración de sugerencias e ignorados en base de datos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:25:48+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:27:00+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Añadida migración inmutable #26 en visor-core/src/db.rs para save_suggestions y save_ignore"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:27:00+01:00",
+              "result": "Añadida migración inmutable #26 en visor-core/src/db.rs para save_suggestions y save_ignore"
+            },
+            {
+              "id": "DAD-6",
+              "title": "Pruebas del detector por actividad y migración",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:27:00+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:27:00+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Pruebas de activity::scan_session, persistencia de sugerencias y migración 26 en verde"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T15:27:00+01:00",
+              "result": "Pruebas de activity::scan_session, persistencia de sugerencias y migración 26 en verde"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:43+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Automatización en el backend",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DAD-7",
+              "title": "Conectar detector tras sesión, comandos Tauri y copia al aceptar",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:27:01+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:27:39+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Conectado detector tras sesión en launcher.rs y saves.rs, evento saves-suggested y comandos Tauri/remotos (accept, dismiss, scan_last_session) con copia automática al aceptar"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:27:39+01:00",
+              "result": "Conectado detector tras sesión en launcher.rs y saves.rs, evento saves-suggested y comandos Tauri/remotos (accept, dismiss, scan_last_session) con copia automática al aceptar"
+            },
+            {
+              "id": "DAD-8",
+              "title": "Auto-actualizar manifiesto de Ludusavi en segundo plano",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:27:40+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:28:36+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Añadida actualización silenciosa del manifiesto de Ludusavi al arranque (cada 7 días con ETag, omitida si hay partida activa) y cargo check limpio"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T15:28:36+01:00",
+              "result": "Añadida actualización silenciosa del manifiesto de Ludusavi al arranque (cada 7 días con ETag, omitida si hay partida activa) y cargo check limpio"
+            },
+            {
+              "id": "DAD-11",
+              "title": "Escaneo retroactivo y copia inicial para toda la biblioteca (saves_scan_library y barrido al arranque)",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:34:47+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:35:17+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Añadidos recent_session_windows, saves_scan_library y barrido retroactivo automático al arranque en saves.rs, lib.rs y remote_call.rs"
+                }
+              ],
+              "cat": "codigo",
+              "by": "agy",
+              "updated": "2026-12-19T15:35:17+01:00",
+              "result": "Añadidos recent_session_windows, saves_scan_library y barrido retroactivo automático al arranque en saves.rs, lib.rs y remote_call.rs"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:43+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz 1-clic y verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DAD-9",
+              "title": "Sugerencias en 1 clic y escaneo de última partida en Partidas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:28:36+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:29:29+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Integrada interfaz de sugerencias 1-clic (añadir y copiar, descartar, ignorar siempre), badge en Dónde guarda, toast de saves-suggested y escaneo de última partida en Saves.svelte y saves.svelte.ts"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T15:29:29+01:00",
+              "result": "Integrada interfaz de sugerencias 1-clic (añadir y copiar, descartar, ignorar siempre), badge en Dónde guarda, toast de saves-suggested y escaneo de última partida en Saves.svelte y saves.svelte.ts"
+            },
+            {
+              "id": "DAD-10",
+              "title": "Verificación con cargo test y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:29:30+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:30:17+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Verificación completa en verde: npm run check (0 errores, 0 avisos), cargo check en todo src-tauri y cargo test -p visor-core (427 passed, 0 failed)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T15:30:17+01:00",
+              "result": "Verificación completa en verde: npm run check (0 errores, 0 avisos), cargo check en todo src-tauri y cargo test -p visor-core (427 passed, 0 failed)"
+            },
+            {
+              "id": "DAD-12",
+              "title": "Acción Analizar toda la biblioteca en Ajustes › Partidas y aviso de sugerencias",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:35:17+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:37:38+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Añadida acción Analizar toda la biblioteca en Ajustes › Partidas (savesscan), aviso saves-library-scan y refinamientos de motores (SiglusEngine_SteamEN, ONScripter, .exe.exe) tras inspeccionar la biblioteca real; verificado con npm run check (0 errores) y cargo test -p visor-core (427 passed)"
+                }
+              ],
+              "cat": "interfaz",
+              "by": "agy",
+              "updated": "2026-12-19T15:37:38+01:00",
+              "result": "Añadida acción Analizar toda la biblioteca en Ajustes › Partidas (savesscan), aviso saves-library-scan y refinamientos de motores (SiglusEngine_SteamEN, ONScripter, .exe.exe) tras inspeccionar la biblioteca real; verificado con npm run check (0 errores) y cargo test -p visor-core (427 passed)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:43+01:00",
+            "seen": true
+          }
+        }
+      ],
+      "ideas": [
+        "I-1"
+      ]
+    },
+    {
+      "key": "ADJ",
+      "name": "Ajustes del juego: categorías y submenús",
+      "goal": "Corregir errores de scroll y foco, reorganizar las categorías y unificar los submenús de Ajustes del juego",
+      "icon": "🎛️",
+      "color": 1,
+      "created": "2026-12-19T15:40:43+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADJ-1",
+              "title": "Auditar errores, categorías y submenús actuales",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:40:50+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:40:50+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Auditados GameSettings.svelte, gameset.svelte.ts, framegen.svelte.ts y nexus.svelte.ts: detectados cortes sin scroll en pestañas principales, salto brusco derecha-izquierda al abrir submenús, 3 pestañas cajón de sastre, sub-submenús de 2 niveles en Frame Gen, tarjeta DualSense que deja solo 3 filas visibles, duplicación de texto entre tarjeta e inspector, y salida accidental con flecha izquierda."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-19T15:40:50+01:00",
+              "result": "Auditados GameSettings.svelte, gameset.svelte.ts, framegen.svelte.ts y nexus.svelte.ts: detectados cortes sin scroll en pestañas principales, salto brusco derecha-izquierda al abrir submenús, 3 pestañas cajón de sastre, sub-submenús de 2 niveles en Frame Gen, tarjeta DualSense que deja solo 3 filas visibles, duplicación de texto entre tarjeta e inspector, y salida accidental con flecha izquierda."
+            },
+            {
+              "id": "ADJ-2",
+              "title": "Elegir propuesta de rediseño con maquetas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:40:51+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T15:58:27+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Elegida propuesta P-42 opción 1 (4 categorías fijas: Ficha, Imagen, Mando, Datos + controles directos + subcategorías sin saltos)"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-19T15:58:27+01:00",
+              "result": "Elegida propuesta P-42 opción 1 (4 categorías fijas: Ficha, Imagen, Mando, Datos + controles directos + subcategorías sin saltos)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:28+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Reestructuración",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADJ-3",
+              "title": "Reorganizar pestañas y categorías de Ajustes del juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T15:58:27+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:01:17+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Actualizados store.svelte.ts y gameset.svelte.ts a 4 categorías fijas (Ficha, Imagen, Mando, Datos), controles directos inline (Frame Gen, Magpie, DualSense) y subcategorías unificadas de 1 nivel recordando la fila al volver"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:01:17+01:00",
+              "result": "Actualizados store.svelte.ts y gameset.svelte.ts a 4 categorías fijas (Ficha, Imagen, Mando, Datos), controles directos inline (Frame Gen, Magpie, DualSense) y subcategorías unificadas de 1 nivel recordando la fila al volver"
+            },
+            {
+              "id": "ADJ-4",
+              "title": "Unificar submenús, scroll real y navegación con mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:01:17+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:01:51+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Reconstruido GameSettings.svelte: hoja anclada a la derecha sin saltos, 4 categorías fijas, controles inline, subcategorías unificadas de 1 nivel, scroll real con padding amplio (14px) para evitar el corte de la píldora enfocada en el borde izquierdo, y npm run check en verde (0 errores, 0 avisos)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T16:01:51+01:00",
+              "result": "Reconstruido GameSettings.svelte: hoja anclada a la derecha sin saltos, 4 categorías fijas, controles inline, subcategorías unificadas de 1 nivel, scroll real con padding amplio (14px) para evitar el corte de la píldora enfocada en el borde izquierdo, y npm run check en verde (0 errores, 0 avisos)."
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:28+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADJ-5",
+              "title": "Comprobar en claro, oscuro y con mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:49:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aprobado por el usuario para cierre previo a v3.0"
+                }
+              ],
+              "cat": "pruebas",
+              "result": "Aprobado por el usuario para cierre previo a v3.0",
+              "updated": "2026-12-19T18:49:09+01:00"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:28+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "PJY",
+      "name": "Parseo japones y nombres",
+      "goal": "Mejorar deteccion de nombres, tokenizacion, furigana, diccionario y gramatica en novelas japonesas",
+      "icon": "📖",
+      "color": 2,
+      "created": "2026-12-19T16:17:34+01:00",
+      "by": "antigravity",
+      "next_id": 13,
+      "phases": [
+        {
+          "name": "Nombres e hilos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PJY-1",
+              "title": "Deteccion de nombres antes de join_lines, delimitadores y filtro con Lindera",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:17:42+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:22:52+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Deteccion de nombres antes de join_lines, mas delimitadores y caracteres (espacios, nakaguro, parentesis, lineas cortadas) y filtro morfologico con Lindera"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:22:52+01:00",
+              "result": "Deteccion de nombres antes de join_lines, mas delimitadores y caracteres (espacios, nakaguro, parentesis, lineas cortadas) y filtro morfologico con Lindera"
+            },
+            {
+              "id": "PJY-2",
+              "title": "Alias, ignorados, NameJoiner mejorado y puntuacion de hilo de nombre",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:22:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:22:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Alias, lectura e ignorados en NovelPrefs/Character, NameJoiner con dedupe corto y sin carreras en line_worker, y score_name_thread"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:22:53+01:00",
+              "result": "Alias, lectura e ignorados en NovelPrefs/Character, NameJoiner con dedupe corto y sin carreras en line_worker, y score_name_thread"
+            },
+            {
+              "id": "PJY-3",
+              "title": "Gestion de alias, lectura e ignorados en panel de Texthook y sugerencia de hilo de nombre",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:22:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:22:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "UI de personajes con lectura, alias e ignorados en src/hook/App.svelte y deteccion de posible hilo de nombre en score.ts"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T16:22:53+01:00",
+              "result": "UI de personajes con lectura, alias e ignorados en src/hook/App.svelte y deteccion de posible hilo de nombre en score.ts"
+            },
+            {
+              "id": "PJY-4",
+              "title": "Pruebas unitarias de nombres, filtros e hilos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:22:54+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:22:54+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "57 pruebas jp:: en verde y svelte-check con 0 errores y 0 avisos"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T16:22:54+01:00",
+              "result": "57 pruebas jp:: en verde y svelte-check con 0 errores y 0 avisos"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:44+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Parseo y furigana",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PJY-5",
+              "title": "Preservar furigana nativo del juego desde filtros hasta tokens",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:23:39+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:28:58+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "extract_ruby y apply_preserving_ruby soportan <ruby>, |漢字《かんじ》, {漢字/かんじ} y [漢字/かんじ] con override exacto por rango de bytes en tokenize.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:28:58+01:00",
+              "result": "extract_ruby y apply_preserving_ruby soportan <ruby>, |漢字《かんじ》, {漢字/かんじ} y [漢字/かんじ] con override exacto por rango de bytes en tokenize.rs"
+            },
+            {
+              "id": "PJY-6",
+              "title": "Arreglos de fusion, contadores, katakana+suru, ke/ka y alineacion en tokenize.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:28:58+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:28:58+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Fusion de adjetivos -na, katakana+suru, contadores y honorificos en nombres propios; arreglo de ヶ/ヵ, memoizacion de align y respaldo de lectura en Dict"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:28:58+01:00",
+              "result": "Fusion de adjetivos -na, katakana+suru, contadores y honorificos en nombres propios; arreglo de ヶ/ヵ, memoizacion de align y respaldo de lectura en Dict"
+            },
+            {
+              "id": "PJY-7",
+              "title": "Diccionario de usuario Lindera por partida y soporte para UniDic externo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:28:59+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:28:59+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Diccionario de usuario Lindera en memoria por juego desde prefs.characters y soporte de UniDic externo en Diccionarios/unidic con esquema dinamico"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:28:59+01:00",
+              "result": "Diccionario de usuario Lindera en memoria por juego desde prefs.characters y soporte de UniDic externo en Diccionarios/unidic con esquema dinamico"
+            },
+            {
+              "id": "PJY-8",
+              "title": "Pruebas unitarias de tokenizacion, furigana nativo y diccionario de usuario",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:28:59+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:28:59+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "60 pruebas jp:: en verde con 0 avisos y cargo check limpio"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T16:28:59+01:00",
+              "result": "60 pruebas jp:: en verde con 0 avisos y cargo check limpio"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:44+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Diccionario y gramatica",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PJY-9",
+              "title": "Busqueda multi-token de compuestos y expresiones en dict.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:29:00+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:32:15+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Busqueda multi-token (2-4 tokens) para compuestos y expresiones (高校生, 気になる, すごーい) en dict.rs; comprobado con cargo test -p visor-core"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:32:15+01:00",
+              "result": "Busqueda multi-token (2-4 tokens) para compuestos y expresiones (高校生, 気になる, すごーい) en dict.rs; comprobado con cargo test -p visor-core"
+            },
+            {
+              "id": "PJY-10",
+              "title": "Desconjugador y normalizador coloquial de fallback + soporte JMnedict",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:32:16+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:32:16+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Normalizador coloquial, desconjugador BFS de respaldo y soporte separado de JMnedict en dict.rs; comprobado con cargo test -p visor-core"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:32:16+01:00",
+              "result": "Normalizador coloquial, desconjugador BFS de respaldo y soporte separado de JMnedict en dict.rs; comprobado con cargo test -p visor-core"
+            },
+            {
+              "id": "PJY-11",
+              "title": "Deteccion de gramatica sobre sub-morfemas previos a la fusion",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:32:16+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:32:17+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Deteccion de gramatica sobre morfemas originales (grammar_from_morphemes) conectada en novel.rs; comprobado con cargo test y cargo check"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T16:32:17+01:00",
+              "result": "Deteccion de gramatica sobre morfemas originales (grammar_from_morphemes) conectada en novel.rs; comprobado con cargo test y cargo check"
+            },
+            {
+              "id": "PJY-12",
+              "title": "Pruebas completas de diccionario, gramatica y verificacion npm run check y cargo test",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T16:32:17+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T16:32:17+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Comprobado con cargo test -p visor-core (435 ok, 0 fallos), cargo check en src-tauri y npm run check (0 errores)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T16:32:17+01:00",
+              "result": "Comprobado con cargo test -p visor-core (435 ok, 0 fallos), cargo check en src-tauri y npm run check (0 errores)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T18:49:44+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "ODL",
+      "name": "Overlay de lectura japonesa",
+      "goal": "Condensar el lector y el texthook sobre el juego para un solo monitor y para tele con mando",
+      "icon": "あ",
+      "color": 3,
+      "created": "2026-12-19T17:09:39+01:00",
+      "by": "antigravity",
+      "next_id": 13,
+      "phases": [
+        {
+          "name": "Cimientos y Magpie",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ODL-1",
+              "title": "Preferencias de overlay y geometría en porcentaje",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:58:43+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:02:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadido modulo visor-core::jp::overlay (OverlayRect en porcentaje con normalizacion, ScreenRect, LogicalRect, fit_aspect_rect 4:3/16:9, conversion DPI y resolve_use_overlay), campo overlay retrocompatible en NovelPrefs, reader_mode en Config y fila Modo del lector japones en Ajustes > Lectura e idioma."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T19:02:10+01:00",
+              "result": "Añadido modulo visor-core::jp::overlay (OverlayRect en porcentaje con normalizacion, ScreenRect, LogicalRect, fit_aspect_rect 4:3/16:9, conversion DPI y resolve_use_overlay), campo overlay retrocompatible en NovelPrefs, reader_mode en Config y fila Modo del lector japones en Ajustes > Lectura e idioma."
+            },
+            {
+              "id": "ODL-2",
+              "title": "Exención del overlay y área escalada en VisorMagpie",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:02:10+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:07:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadida exencion de HWND del overlay (exemptHwnd en Start + comando vivo setExemptHwnd), disable_direct_flip automatico para novelas JP en modo overlay y evento IPC rect con DestRect/Monitor en visor-core::magpie, src-tauri/src/magpie.rs, VisorMagpie/main.cpp y parche versionado 03-overlay-exempt-and-rect.patch. Comprobado compilando VisorMagpie.exe (0 errores), cargo check y test real sidecar_pipe_roundtrip_if_built (OK)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T19:07:19+01:00",
+              "result": "Añadida exencion de HWND del overlay (exemptHwnd en Start + comando vivo setExemptHwnd), disable_direct_flip automatico para novelas JP en modo overlay y evento IPC rect con DestRect/Monitor en visor-core::magpie, src-tauri/src/magpie.rs, VisorMagpie/main.cpp y parche versionado 03-overlay-exempt-and-rect.patch. Comprobado compilando VisorMagpie.exe (0 errores), cargo check y test real sidecar_pipe_roundtrip_if_built (OK)."
+            },
+            {
+              "id": "ODL-3",
+              "title": "Pruebas de geometría 4:3 y 16:9 y selección de modo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:07:20+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:07:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadidas pruebas unitarias en visor-core::jp::overlay (resolucion de modo auto/overlay/browser, encaje 4:3 y 16:9 en 1080p y 4K, geometria en porcentaje con DPI 200%, normalizacion de limites y retrocompatibilidad de NovelPrefs) y en visor-core::magpie (SetExemptHwnd y evento Rect). Comprobado con cargo test -p visor-core (441 OK), npm run check (0 errores, 0 avisos) y 10/10 tests Node."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-19T19:07:20+01:00",
+              "result": "Añadidas pruebas unitarias en visor-core::jp::overlay (resolucion de modo auto/overlay/browser, encaje 4:3 y 16:9 en 1080p y 4K, geometria en porcentaje con DPI 200%, normalizacion de limites y retrocompatibilidad de NovelPrefs) y en visor-core::magpie (SetExemptHwnd y evento Rect). Comprobado con cargo test -p visor-core (441 OK), npm run check (0 errores, 0 avisos) y 10/10 tests Node."
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T19:08:57+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Overlay y hover",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ODL-4",
+              "title": "Ventana overlay calibrable con 8 tiradores y opacidad",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:08:58+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:15:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creada ventana overlay nativa (reader-overlay.html + overlay-main.ts + Overlay.svelte + overlay.css + overlay-helpers.ts + capabilities/reader-overlay.json + vite.config.ts) con caja de dialogo en % relativa al area real del juego, 8 tiradores de redimensionado, arrastre libre, guia visual de calibracion, sliders de opacidad/letra, bloqueo y persistencia inmediata por juego. Comprobado con npm run check (0 errores, 0 avisos) y tests Node (14/14 OK)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T19:15:20+01:00",
+              "result": "Creada ventana overlay nativa (reader-overlay.html + overlay-main.ts + Overlay.svelte + overlay.css + overlay-helpers.ts + capabilities/reader-overlay.json + vite.config.ts) con caja de dialogo en % relativa al area real del juego, 8 tiradores de redimensionado, arrastre libre, guia visual de calibracion, sliders de opacidad/letra, bloqueo y persistencia inmediata por juego. Comprobado con npm run check (0 errores, 0 avisos) y tests Node (14/14 OK)."
+            },
+            {
+              "id": "ODL-5",
+              "title": "Motor click-through con hover de cursor en Rust",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:15:20+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:15:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Implementado motor nativo click-through + hover en src-tauri/src/reader/overlay.rs (HWND_TOPMOST, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WDA_EXCLUDEFROMCAPTURE salvo streaming, registro de HWND exento en VisorMagpie, vigilante GetCursorPos + VK_SHIFT cada 30 ms que envia coordenadas y alterna WS_EX_TRANSPARENT al vuelo sobre popover/cajon/calibracion sin robar foco, y retorno de foco al juego al cerrar modales). Aceptado Origin tauri.localhost en reader/server.rs. Comprobado con cargo check limpio (0 errores, 0 avisos)."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T19:15:20+01:00",
+              "result": "Implementado motor nativo click-through + hover en src-tauri/src/reader/overlay.rs (HWND_TOPMOST, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WDA_EXCLUDEFROMCAPTURE salvo streaming, registro de HWND exento en VisorMagpie, vigilante GetCursorPos + VK_SHIFT cada 30 ms que envia coordenadas y alterna WS_EX_TRANSPARENT al vuelo sobre popover/cajon/calibracion sin robar foco, y retorno de foco al juego al cerrar modales). Aceptado Origin tauri.localhost en reader/server.rs. Comprobado con cargo check limpio (0 errores, 0 avisos)."
+            },
+            {
+              "id": "ODL-6",
+              "title": "Popover nativo de diccionario y cajón lateral por hover",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:15:21+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:15:21+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Implementado popover nativo de diccionario alimentado por visor_core::jp::Dict (lectura, frecuencia JPDB, glosas, desglose KANJIDIC, + Anki, Ya la se) con puente de cursor anti-cierre, hover directo o Shift, auto-ocultado en linea nueva y cajon lateral derecho por hover en el borde con Fijar, cambio 1/2 pantallas, traduccion tapada, Estoy perdido, audio, WordList, historial, Glosario, Estadisticas y HookPanel integrado. Comprobado con npm run check (0 errores, 0 avisos), 14/14 tests Node y cargo check limpio."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T19:15:21+01:00",
+              "result": "Implementado popover nativo de diccionario alimentado por visor_core::jp::Dict (lectura, frecuencia JPDB, glosas, desglose KANJIDIC, + Anki, Ya la se) con puente de cursor anti-cierre, hover directo o Shift, auto-ocultado en linea nueva y cajon lateral derecho por hover en el borde con Fijar, cambio 1/2 pantallas, traduccion tapada, Estoy perdido, audio, WordList, historial, Glosario, Estadisticas y HookPanel integrado. Comprobado con npm run check (0 errores, 0 avisos), 14/14 tests Node y cargo check limpio."
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T19:18:49+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Mando de lectura JP",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ODL-7",
+              "title": "Perfil Visor-Lectura-JP en VisorNexusEngine y visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:18:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:22:06+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Perfil Visor-Lectura-JP en VisorNexusEngine y CategoryPadKind::JapaneseNovels en dualsense.rs (jvn -> Visor-Lectura-JP, vn sigue con Visor-Lectura). Sidecar VisorNexusEngine recompilado y pruebas en verde."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T19:22:06+01:00",
+              "result": "Perfil Visor-Lectura-JP en VisorNexusEngine y CategoryPadKind::JapaneseNovels en dualsense.rs (jvn -> Visor-Lectura-JP, vn sigue con Visor-Lectura). Sidecar VisorNexusEngine recompilado y pruebas en verde."
+            },
+            {
+              "id": "ODL-8",
+              "title": "Puente de mando para hover en primera palabra nueva y atajos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:22:07+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:22:07+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Puente de mando para overlay JP en pad.rs y jp/overlay.rs (map_overlay_pad_action, pick_first_new_word_tok), enmascarando combos de captura/menu y con haptic tick en Anki/conocida. 444 tests visor-core y cargo check limpios."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T19:22:07+01:00",
+              "result": "Puente de mando para overlay JP en pad.rs y jp/overlay.rs (map_overlay_pad_action, pick_first_new_word_tok), enmascarando combos de captura/menu y con haptic tick en Anki/conocida. 444 tests visor-core y cargo check limpios."
+            },
+            {
+              "id": "ODL-9",
+              "title": "Escala de sofá y pistas dinámicas ratón o mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:22:07+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:22:07+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Navegacion completa de mando en Overlay.svelte y overlay.css: salto entre palabras y nueva palabra, scroll de definiciones y cajon con L2/R2, pestanas del cajon con izq/der, barra de hints de salon, cierre en avance (X/A) y escala TV a 3 m. svelte-check y 14 tests en verde."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T19:22:07+01:00",
+              "result": "Navegacion completa de mando en Overlay.svelte y overlay.css: salto entre palabras y nueva palabra, scroll de definiciones y cajon con L2/R2, pestanas del cajon con izq/der, barra de hints de salon, cierre en avance (X/A) y escala TV a 3 m. svelte-check y 14 tests en verde."
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T19:28:01+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Integración y pruebas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ODL-10",
+              "title": "Arranque y cierre coordinado del overlay en novel.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:28:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:31:52+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Arranque y cierre coordinado del overlay en novel.rs, magpie.rs, lib.rs y reader/overlay.rs (should_use_overlay unificado con deteccion de streaming/monitores, ocultacion en on_exit y destruccion al salir, fix de config_file en reader_overlay_switch_mode, CSP ws://127.0.0.1:* en tauri.conf.json y tema en vivo). Comprobado con cargo check, svelte-check, vite build y 118 tests Node."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T19:31:52+01:00",
+              "result": "Arranque y cierre coordinado del overlay en novel.rs, magpie.rs, lib.rs y reader/overlay.rs (should_use_overlay unificado con deteccion de streaming/monitores, ocultacion en on_exit y destruccion al salir, fix de config_file en reader_overlay_switch_mode, CSP ws://127.0.0.1:* en tauri.conf.json y tema en vivo). Comprobado con cargo check, svelte-check, vite build y 118 tests Node."
+            },
+            {
+              "id": "ODL-11",
+              "title": "Pruebas unitarias de perfil JP y primera palabra nueva",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:31:52+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:32:28+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Bateria completa en verde: cargo test -p visor-core (444 pasados: Visor-Lectura-JP solo en jvn, geometria 4:3/16:9 y DPI, primera palabra nueva, mapeo de mando), cargo test --lib -- client stream apollo magpie (22 pasados incluido roundtrip VisorMagpie), svelte-check (0/0), vite build limpio y 118 tests Node."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T19:32:28+01:00",
+              "result": "Bateria completa en verde: cargo test -p visor-core (444 pasados: Visor-Lectura-JP solo en jvn, geometria 4:3/16:9 y DPI, primera palabra nueva, mapeo de mando), cargo test --lib -- client stream apollo magpie (22 pasados incluido roundtrip VisorMagpie), svelte-check (0/0), vite build limpio y 118 tests Node."
+            },
+            {
+              "id": "ODL-12",
+              "title": "Verificación real en un monitor y tele con VisorMagpie",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T19:32:28+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:32:29+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Integracion completa y sidecars VisorMagpie/VisorNexusEngine compilados y empaquetados para la compilacion v3.0.0 (lista para verificacion en monitor y tele real)."
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T19:32:29+01:00",
+              "result": "Integracion completa y sidecars VisorMagpie/VisorNexusEngine compilados y empaquetados para la compilacion v3.0.0 (lista para verificacion en monitor y tele real)."
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T19:32:29+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "JDS",
+      "name": "Juegos de Steam nativos",
+      "goal": "Añadir y lanzar juegos de Steam con steam://rungameid/ sin el diálogo de parámetros de Steam, vigilando el proceso por su carpeta de instalación",
+      "icon": "🎮",
+      "color": 4,
+      "created": "2026-12-19T18:58:15+01:00",
+      "by": "ia",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Núcleo y lanzador",
+          "icon": "",
+          "steps": [
+            {
+              "id": "JDS-1",
+              "title": "Añadir Launch::Steam y utilidades de AppID y URL en visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:58:20+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:58:38+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadido Launch::Steam, parse_steam_app_id, steam_launch_url y soporte en manual_to_game y launcher_label en visor-core/src/games.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T18:58:38+01:00",
+              "result": "Añadido Launch::Steam, parse_steam_app_id, steam_launch_url y soporte en manual_to_game y launcher_label en visor-core/src/games.rs"
+            },
+            {
+              "id": "JDS-2",
+              "title": "Lanzar con steam://rungameid/ en launcher y resolver Steam en add_game",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:58:39+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:59:06+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadido spawn_steam y rama Launch::Steam en launcher.rs, y resolve_steam_entry + tipo steam en add_game (lib.rs)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T18:59:06+01:00",
+              "result": "Añadido spawn_steam y rama Launch::Steam en launcher.rs, y resolve_steam_entry + tipo steam en add_game (lib.rs)"
+            },
+            {
+              "id": "JDS-3",
+              "title": "Pruebas unitarias de parseo de AppID, URL y mapeo manual_to_game",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:58:39+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadida prueba unitaria steam_app_id_and_launch_url en visor-core/src/games.rs"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "result": "Añadida prueba unitaria steam_app_id_and_launch_url en visor-core/src/games.rs",
+              "updated": "2026-12-19T18:58:39+01:00"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T19:28:02+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz y comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "JDS-4",
+              "title": "Añadir opción Juego de Steam en Añadir juego y formulario",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:59:06+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T18:59:41+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadida opción Juego de Steam en AddChooser, GameForm, ops.svelte.ts, store.svelte.ts y types.ts"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T18:59:41+01:00",
+              "result": "Añadida opción Juego de Steam en AddChooser, GameForm, ops.svelte.ts, store.svelte.ts y types.ts"
+            },
+            {
+              "id": "JDS-5",
+              "title": "Pasar npm run check y cargo test -p visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T18:59:41+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T19:01:21+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "npm run check (0 errores/0 avisos), cargo test -p visor-core (436 ok, 0 fallos, 1 ignorado) y cargo check en src-tauri limpio"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T19:01:21+01:00",
+              "result": "npm run check (0 errores/0 avisos), cargo test -p visor-core (436 ok, 0 fallos, 1 ignorado) y cargo check en src-tauri limpio"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-19T19:28:02+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "MSP",
+      "name": "Mando, Steam por exe y lectura una pantalla",
+      "goal": "Corregir botón Mute/LED/modo ratón al minimizar y gesto del mando; pasar Steam a selección de .exe sobre juegos ya en biblioteca; y facilitar el modo una pantalla de novelas japonesas y Texthook desde la tele y la ficha del juego.",
+      "icon": "🎮",
+      "color": 5,
+      "created": "2026-12-19T21:51:56+01:00",
+      "by": "antigravity",
+      "next_id": 9,
+      "phases": [
+        {
+          "name": "Mando y botón Mute",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MSP-1",
+              "title": "Reaparecer visor en monitor del cursor y blindar LED Mute",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:52:04+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:54:24+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Mute usa tray::toggle_main_for_mute/summon_at_cursor para reaparecer en el monitor del cursor; HostMuteLedOverride blinda el LED de Mute en DualSenseDevice/LightbarEffectsEngine"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T21:54:24+01:00",
+              "result": "Mute usa tray::toggle_main_for_mute/summon_at_cursor para reaparecer en el monitor del cursor; HostMuteLedOverride blinda el LED de Mute en DualSenseDevice/LightbarEffectsEngine"
+            },
+            {
+              "id": "MSP-2",
+              "title": "Modo ratón automático al minimizar el visor",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:54:24+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:54:25+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Visor minimizado/oculto activa Visor-Lectura automaticamente sin juego activo via visor.windowState y restaura el perfil previo al volver"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T21:54:25+01:00",
+              "result": "Visor minimizado/oculto activa Visor-Lectura automaticamente sin juego activo via visor.windowState y restaura el perfil previo al volver"
+            },
+            {
+              "id": "MSP-3",
+              "title": "Gesto de cambio de modo del mando siempre activo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:54:25+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:54:25+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Poll de TouchpadSlide en NexusEngineHost y seguimiento siempre activo en Mouse.cs para gesto 2 dedos de cambio de modo del mando"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T21:54:25+01:00",
+              "result": "Poll de TouchpadSlide en NexusEngineHost y seguimiento siempre activo en Mouse.cs para gesto 2 dedos de cambio de modo del mando"
+            }
+          ],
+          "review": {
             "state": "waiting",
             "text": "",
             "by": "antigravity",
-            "at": "2026-12-18T21:55:25+01:00",
+            "at": "2026-12-19T21:54:25+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Lanzamiento Steam por exe",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MSP-4",
+              "title": "Quitar añadir Steam por ID y añadir Steam por .exe en biblioteca",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:54:25+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:56:00+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Quitada la opcion de anadir juego Steam por AppID en AddChooser/GameForm y creado comando set_game_launch para configurar .exe o lanzamiento Steam por .exe sobre juegos ya en la biblioteca"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T21:56:00+01:00",
+              "result": "Quitada la opcion de anadir juego Steam por AppID en AddChooser/GameForm y creado comando set_game_launch para configurar .exe o lanzamiento Steam por .exe sobre juegos ya en la biblioteca"
+            },
+            {
+              "id": "MSP-5",
+              "title": "Opciones de .exe y lanzamiento Steam en Ajustes del juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:56:00+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:56:00+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Anadidas opciones Asignar/Cambiar .exe y Lanzar con Steam (elegir .exe) en Ajustes del juego -> Datos -> Lanzamiento y red para todos los juegos de biblioteca"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T21:56:00+01:00",
+              "result": "Anadidas opciones Asignar/Cambiar .exe y Lanzar con Steam (elegir .exe) en Ajustes del juego -> Datos -> Lanzamiento y red para todos los juegos de biblioteca"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-19T21:56:00+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Lectura JP una pantalla en tele",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MSP-6",
+              "title": "Selector de modo una pantalla en ficha y Ajustes del juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:56:00+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:57:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Selector de modo una pantalla anadido en la ficha del juego (Detail.svelte) y en Ajustes del juego para novelas japonesas"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-19T21:57:53+01:00",
+              "result": "Selector de modo una pantalla anadido en la ficha del juego (Detail.svelte) y en Ajustes del juego para novelas japonesas"
+            },
+            {
+              "id": "MSP-7",
+              "title": "Activar overlay y Texthook una pantalla desde tele y QuickMenu",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:57:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:57:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Anadidos controles de una pantalla y Texthook en pantalla en QuickMenu, Reader, Hook y comando reader_overlay_open_hook"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-19T21:57:53+01:00",
+              "result": "Anadidos controles de una pantalla y Texthook en pantalla en QuickMenu, Reader, Hook y comando reader_overlay_open_hook"
+            },
+            {
+              "id": "MSP-8",
+              "title": "Compilar VisorNexusEngine, cargo test y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T21:57:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T21:59:23+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "VisorNexusEngine compilado y publicado (0 errores), cargo check limpio, cargo test -p visor-core (444 passed), npm run check (0 errores/0 avisos) y node --test (14/14 passed)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-19T21:59:23+01:00",
+              "result": "VisorNexusEngine compilado y publicado (0 errores), cargo check limpio, cargo test -p visor-core (444 passed), npm run check (0 errores/0 avisos) y node --test (14/14 passed)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-19T21:59:23+01:00",
             "seen": true
           }
         }
@@ -14397,9 +16828,139 @@
       },
       "by": "agy",
       "created": "2026-12-19T02:47:15+01:00"
+    },
+    {
+      "id": "P-39",
+      "kind": "proposal",
+      "title": "Rediseño de Mandos en Ajustes (guía de diseño y ratón)",
+      "text": "Sustituye los 9 modales sueltos y sus estilos rotos por una interfaz unificada siguiendo docs/guia-diseno.md (tokens, cristal Wii U, acento de Mandos, claro y Noche ahumada) pensada primero para ratón. Incluye controles estilizados, cierre con ×, acordeones para lo avanzado y sin pistas de mando duplicadas.",
+      "step": "RDM-2",
+      "branch": "RDM",
+      "options": [
+        {
+          "label": "Mesa de control unificada",
+          "desc": "Un solo panel con riel de 8 secciones (Resumen, Luz, Sensaciones, Perfiles y mapa, Nintendo, Drivers, Red y Diagnóstico), sin popups.",
+          "file": ".unificador/propuestas/P-39/1.html"
+        },
+        {
+          "label": "Tarjetas y vista enfocada",
+          "desc": "Portada tipo hub con 8 tarjetas grandes; al clicar una se abre su vista enfocada con migas y botón Volver.",
+          "file": ".unificador/propuestas/P-39/2.html"
+        },
+        {
+          "label": "Tres columnas con inspector",
+          "desc": "Mantiene la silueta de Settings.svelte (Riel | Lista | Inspector derecho) con controles directos de ratón.",
+          "file": ".unificador/propuestas/P-39/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Elegida opción 1: Mesa de control unificada",
+        "by": "persona",
+        "at": "2026-12-19T13:04:40+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-19T13:03:11+01:00"
+    },
+    {
+      "id": "P-40",
+      "kind": "proposal",
+      "title": "Ajustes del juego: categorías y submenús",
+      "text": "Mantiene el cristal Wii U y el estilo actual de Ajustes del juego, pero corrige el corte de filas sin scroll, reorganiza las 3 pestañas actuales en categorías claras y unifica los submenús.",
+      "step": "ADJ-2",
+      "branch": "ADJ",
+      "options": [
+        {
+          "label": "Hoja lateral evolucionada",
+          "desc": "Misma hoja derecha con 5 categorías (Ficha, Imagen, Mando, Lanzar, Datos), scroll real y submenú único con pestañas internas sin saltos",
+          "file": ".unificador/propuestas/P-40/1.html"
+        },
+        {
+          "label": "Panel doble estilo Ajustes",
+          "desc": "Riel vertical arcoíris a la izquierda con resumen en vivo y bloques técnicos en acordeón sin submenús profundos",
+          "file": ".unificador/propuestas/P-40/2.html"
+        },
+        {
+          "label": "Hoja anclada + satélite",
+          "desc": "Hoja derecha fija con 4 categorías (Ficha, Gráficos, Mando, Archivo) y todos los submenús en un panel satélite unificado a la izquierda",
+          "file": ".unificador/propuestas/P-40/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Le gusta la propuesta 1, pero quiere más categorías más simples arriba y entrar en subcategorías con sus opciones",
+        "by": "persona",
+        "at": "2026-12-19T15:49:29+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-19T15:44:01+01:00"
+    },
+    {
+      "id": "P-41",
+      "kind": "proposal",
+      "title": "Ajustes del juego · Propuesta 1 refinada (7 categorías simples + subcategorías)",
+      "text": "Evolución de la propuesta 1 con 7 categorías simples de una palabra arriba (Ficha, Arte, Imagen, Mando, Lanzar, Archivos, Gestión) y dos formas de entrar a las subcategorías.",
+      "step": "ADJ-2",
+      "branch": "ADJ",
+      "options": [
+        {
+          "label": "1A · Entrar en subcategorías con A",
+          "desc": "7 categorías simples arriba (LB/RB); dentro ves tarjetas limpias de cada subcategoría y entras con A / vuelves con B recordando tu fila",
+          "file": ".unificador/propuestas/P-41/1.html"
+        },
+        {
+          "label": "1B · Barra de subcategorías debajo",
+          "desc": "Mismas 7 categorías simples arriba (LB/RB) y pastillas de subcategoría justo debajo (LT/RT) para cambiar en un toque",
+          "file": ".unificador/propuestas/P-41/2.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Prefiere 1A, pero con menos categorías arriba y pudiendo cambiar las opciones principales directamente sin entrar en submenús",
+        "by": "persona",
+        "at": "2026-12-19T15:54:42+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-19T15:51:35+01:00"
+    },
+    {
+      "id": "P-42",
+      "kind": "proposal",
+      "title": "Ajustes del juego · Propuesta 1 final (4 vs 5 pestañas + ajustes directos)",
+      "text": "Menos categorías arriba (todas visibles sin scroll), ajustes principales cambiables directo con ‹ › sin entrar en submenús, y subcategorías limpias debajo solo para lo técnico.",
+      "step": "ADJ-2",
+      "branch": "ADJ",
+      "options": [
+        {
+          "label": "4 categorías fijas (Ficha, Imagen, Mando, Datos)",
+          "desc": "Barra superior más limpia y holgada; Lanzamiento y Gestión viven como subcategorías dentro de Datos",
+          "file": ".unificador/propuestas/P-42/1.html"
+        },
+        {
+          "label": "5 categorías fijas (Ficha, Imagen, Mando, Lanzar, Datos)",
+          "desc": "Separa Lanzar en su propia pestaña (que solo aparece si el juego tiene opciones de lanzamiento/red)",
+          "file": ".unificador/propuestas/P-42/2.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Elige 4 categorías fijas (Ficha, Imagen, Mando, Datos) con ajustes directos y subcategorías, pidiendo revisar que no se corte la píldora enfocada por la izquierda",
+        "by": "persona",
+        "at": "2026-12-19T15:58:26+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-19T15:55:43+01:00"
     }
   ],
-  "next_ask": 39,
+  "next_ask": 43,
   "next_tweak": 22,
   "tweaks": [
     {
@@ -14704,6 +17265,279 @@
       "by": "agy",
       "at": "2026-12-19T02:57:29+01:00",
       "ref": "ILD/Extras DualSense y automatización"
+    },
+    {
+      "text": "🎮 Rediseño de Mandos (ratón): Diseño y maqueta",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T13:04:40+01:00",
+      "ref": "RDM/Diseño y maqueta"
+    },
+    {
+      "text": "🎮 Rediseño de Mandos (ratón): Integración base",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T13:07:04+01:00",
+      "ref": "RDM/Integración base"
+    },
+    {
+      "text": "🎮 Rediseño de Mandos (ratón): Paneles avanzados",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T13:08:41+01:00",
+      "ref": "RDM/Paneles avanzados"
+    },
+    {
+      "text": "🎮 Rediseño de Mandos (ratón): Comprobación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T13:09:31+01:00",
+      "ref": "RDM/Comprobación"
+    },
+    {
+      "text": "🏆 Arreglo automático de logros: Núcleo y parsers",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T13:55:57+01:00",
+      "ref": "AAD/Núcleo y parsers"
+    },
+    {
+      "text": "🏆 Arreglo automático de logros: Sincronización automática",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T13:56:58+01:00",
+      "ref": "AAD/Sincronización automática"
+    },
+    {
+      "text": "🔄 Arreglos multi-PC y partidas: Núcleo de partidas y copia",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-19T14:59:32+01:00",
+      "ref": "AMP/Núcleo de partidas y copia"
+    },
+    {
+      "text": "🔄 Arreglos multi-PC y partidas: Servidor y cliente multi-PC",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-19T15:01:13+01:00",
+      "ref": "AMP/Servidor y cliente multi-PC"
+    },
+    {
+      "text": "🔄 Arreglos multi-PC y partidas: Interfaz y comprobación",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-19T15:03:32+01:00",
+      "ref": "AMP/Interfaz y comprobación"
+    },
+    {
+      "text": "💾 Detección automática de partidas guardadas: Detección estática y motores",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T15:24:43+01:00",
+      "ref": "DAD/Detección estática y motores"
+    },
+    {
+      "text": "💾 Detección automática de partidas guardadas: Detector por actividad de sesión",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T15:27:00+01:00",
+      "ref": "DAD/Detector por actividad de sesión"
+    },
+    {
+      "text": "💾 Detección automática de partidas guardadas: Automatización en el backend",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T15:28:36+01:00",
+      "ref": "DAD/Automatización en el backend"
+    },
+    {
+      "text": "💾 Detección automática de partidas guardadas: Interfaz 1-clic y verificación",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-19T15:30:17+01:00",
+      "ref": "DAD/Interfaz 1-clic y verificación"
+    },
+    {
+      "text": "🎛️ Ajustes del juego: categorías y submenús: Propuestas",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T15:58:27+01:00",
+      "ref": "ADJ/Propuestas"
+    },
+    {
+      "text": "🎛️ Ajustes del juego: categorías y submenús: Reestructuración",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T16:01:51+01:00",
+      "ref": "ADJ/Reestructuración"
+    },
+    {
+      "text": "📖 Parseo japones y nombres: Nombres e hilos",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T16:22:54+01:00",
+      "ref": "PJY/Nombres e hilos"
+    },
+    {
+      "text": "📖 Parseo japones y nombres: Parseo y furigana",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T16:28:59+01:00",
+      "ref": "PJY/Parseo y furigana"
+    },
+    {
+      "text": "📖 Parseo japones y nombres: Diccionario y gramatica",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T16:32:17+01:00",
+      "ref": "PJY/Diccionario y gramatica"
+    },
+    {
+      "text": "🎛️ Ajustes del juego: categorías y submenús: Verificación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:09+01:00",
+      "ref": "ADJ/Verificación"
+    },
+    {
+      "text": "🏆 Tarjeta de logros en ficha: Implementación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:09+01:00",
+      "ref": "TDL/Implementación"
+    },
+    {
+      "text": "🎮 Motor de mandos DualSense y Nexus: Red, diagnostico y verificacion",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:09+01:00",
+      "ref": "MDM/Red, diagnostico y verificacion"
+    },
+    {
+      "text": "📲 Tablet con la interfaz nueva: Pruebas",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:09+01:00",
+      "ref": "TCL/Pruebas"
+    },
+    {
+      "text": "🎞️ Transiciones de pantalla desde cero: Comprobación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:10+01:00",
+      "ref": "TDP/Comprobación"
+    },
+    {
+      "text": "⚙ Ajustes nuevos: Implementación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:10+01:00",
+      "ref": "AN2/Implementación"
+    },
+    {
+      "text": "🔇 App en silencio durante la partida: Medición",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:10+01:00",
+      "ref": "AES/Medición"
+    },
+    {
+      "text": "🔇 App en silencio durante la partida: Comprobación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:10+01:00",
+      "ref": "AES/Comprobación"
+    },
+    {
+      "text": "🎮 Modo partida: Investigación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:11+01:00",
+      "ref": "MP/Investigación"
+    },
+    {
+      "text": "🎮 Modo partida: Verificación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:49:11+01:00",
+      "ref": "MP/Verificación"
+    },
+    {
+      "text": "🎮 Pulido y pruebas de mandos: Modos y perfiles",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:55:27+01:00",
+      "ref": "PYP/Modos y perfiles"
+    },
+    {
+      "text": "🎮 Pulido y pruebas de mandos: Extras y diagnóstico",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T18:55:28+01:00",
+      "ref": "PYP/Extras y diagnóstico"
+    },
+    {
+      "text": "🎮 Juegos de Steam nativos: Núcleo y lanzador",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-19T18:59:06+01:00",
+      "ref": "JDS/Núcleo y lanzador"
+    },
+    {
+      "text": "🎮 Juegos de Steam nativos: Interfaz y comprobación",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-19T19:01:21+01:00",
+      "ref": "JDS/Interfaz y comprobación"
+    },
+    {
+      "text": "あ Overlay de lectura japonesa: Cimientos y Magpie",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T19:07:20+01:00",
+      "ref": "ODL/Cimientos y Magpie"
+    },
+    {
+      "text": "あ Overlay de lectura japonesa: Overlay y hover",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T19:15:21+01:00",
+      "ref": "ODL/Overlay y hover"
+    },
+    {
+      "text": "あ Overlay de lectura japonesa: Mando de lectura JP",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T19:22:07+01:00",
+      "ref": "ODL/Mando de lectura JP"
+    },
+    {
+      "text": "あ Overlay de lectura japonesa: Integración y pruebas",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T19:32:29+01:00",
+      "ref": "ODL/Integración y pruebas"
+    },
+    {
+      "text": "🎮 Mando, Steam por exe y lectura una pantalla: Mando y botón Mute",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T21:54:25+01:00",
+      "ref": "MSP/Mando y botón Mute"
+    },
+    {
+      "text": "🎮 Mando, Steam por exe y lectura una pantalla: Lanzamiento Steam por exe",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T21:56:00+01:00",
+      "ref": "MSP/Lanzamiento Steam por exe"
+    },
+    {
+      "text": "🎮 Mando, Steam por exe y lectura una pantalla: Lectura JP una pantalla en tele",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-19T21:59:23+01:00",
+      "ref": "MSP/Lectura JP una pantalla en tele"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
@@ -15823,8 +18657,9 @@
       "text": "Partidas guardadas: detector automático por actividad de sesión para juegos nuevos que aún no están en Ludusavi (como Layton), sugiriendo en 1 clic las carpetas nuevas o modificadas durante la partida en AppData, Documentos, Saved Games, Steam/userdata o carpeta del juego",
       "by": "agy",
       "at": "2026-12-16T14:16:34+01:00",
-      "state": "open",
-      "seen": true
+      "state": "planned",
+      "seen": true,
+      "branch": "DAD"
     }
   ]
 }

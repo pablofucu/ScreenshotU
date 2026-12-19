@@ -1,0 +1,125 @@
+diff --git a/src/Magpie.Core/ScalingRuntime.cpp b/src/Magpie.Core/ScalingRuntime.cpp
+index 4a9c017..3518f56 100644
+--- a/src/Magpie.Core/ScalingRuntime.cpp
++++ b/src/Magpie.Core/ScalingRuntime.cpp
+@@ -94,6 +94,10 @@ void ScalingRuntime::Stop() {
+ 	});
+ }
+ 
++void ScalingRuntime::SetExemptOverlayHwnd(HWND hwnd) noexcept {
++	ScalingWindow::SetExemptOverlayHwnd(hwnd);
++}
++
+ static std::optional<bool> IsSrcRepositioning(HWND hwndSrc) noexcept {
+ 	if (!IsWindow(hwndSrc)) {
+ 		Logger::Get().Info("源窗口已销毁");
+diff --git a/src/Magpie.Core/ScalingWindow.cpp b/src/Magpie.Core/ScalingWindow.cpp
+index ef05251..3ef4227 100644
+--- a/src/Magpie.Core/ScalingWindow.cpp
++++ b/src/Magpie.Core/ScalingWindow.cpp
+@@ -22,6 +22,14 @@ static bool IsTopmostWindow(HWND hWnd) noexcept {
+ 	return GetWindowExStyle(hWnd) & WS_EX_TOPMOST;
+ }
+ 
++bool ScalingWindow::IsExemptOverlayHwnd(HWND hWnd) noexcept {
++	const HWND exempt = _exemptOverlayHwnd.load(std::memory_order_relaxed);
++	if (!exempt || !hWnd) {
++		return false;
++	}
++	return hWnd == exempt || IsChild(exempt, hWnd) || GetAncestor(hWnd, GA_ROOTOWNER) == exempt;
++}
++
+ ScalingWindow::ScalingWindow() noexcept {}
+ 
+ ScalingWindow::~ScalingWindow() noexcept {
+@@ -325,6 +333,9 @@ void ScalingWindow::Start(HWND hwndSrc, ScalingOptions&& options) noexcept {
+ 
+ 	// 缩放结束后失效
+ 	_options = std::move(options);
++	if (_options.exemptOverlayHwnd) {
++		SetExemptOverlayHwnd(_options.exemptOverlayHwnd);
++	}
+ 	_options.Prepare();
+ 
+ 	ScalingError error = _StartImpl(hwndSrc);
+@@ -591,7 +602,7 @@ LRESULT ScalingWindow::_MessageHandler(UINT msg, WPARAM wParam, LPARAM lParam) n
+ 		// 2、光标位于叠加层或黑边上
+ 		// 这时鼠标点击将激活源窗口
+ 		const HWND hwndForground = GetForegroundWindow();
+-		if (hwndForground != _srcTracker.Handle()) {
++		if (hwndForground != _srcTracker.Handle() && !IsExemptOverlayHwnd(hwndForground)) {
+ 			if (!_srcTracker.SetFocus()) {
+ 				// 设置前台窗口失败，可能是因为前台窗口是开始菜单
+ 				if (WindowHelper::IsStartMenu(hwndForground)) {
+@@ -1280,6 +1291,9 @@ bool ScalingWindow::_UpdateSrcState(
+ 	bool& srcFocusedChanged
+ ) noexcept {
+ 	HWND hwndFore = GetForegroundWindow();
++	if (IsExemptOverlayHwnd(hwndFore)) {
++		hwndFore = _srcTracker.Handle();
++	}
+ 
+ 	if (hwndFore == Handle()) {
+ 		// 缩放窗口不应该得到焦点，我们通过 WS_EX_NOACTIVATE 样式和处理 WM_MOUSEACTIVATE
+@@ -1406,6 +1420,10 @@ void ScalingWindow::_UpdateWindowProps() const noexcept {
+ 	SetProp(hWnd, L"Magpie.DestTop", (HANDLE)(INT_PTR)destRect.top);
+ 	SetProp(hWnd, L"Magpie.DestRight", (HANDLE)(INT_PTR)destRect.right);
+ 	SetProp(hWnd, L"Magpie.DestBottom", (HANDLE)(INT_PTR)destRect.bottom);
++
++	if (_options.onDestRectChanged) {
++		_options.onDestRectChanged(destRect, _rendererRect);
++	}
+ }
+ 
+ // 供 TouchHelper.exe 使用
+diff --git a/src/Magpie.Core/ScalingWindow.h b/src/Magpie.Core/ScalingWindow.h
+index c1a3d58..65c866f 100644
+--- a/src/Magpie.Core/ScalingWindow.h
++++ b/src/Magpie.Core/ScalingWindow.h
+@@ -28,6 +28,12 @@ public:
+ 		return _dispatcher;
+ 	}
+ 
++	static void SetExemptOverlayHwnd(HWND hwnd) noexcept {
++		_exemptOverlayHwnd.store(hwnd, std::memory_order_relaxed);
++	}
++
++	static bool IsExemptOverlayHwnd(HWND hwnd) noexcept;
++
+ 	void Start(HWND hwndSrc, ScalingOptions&& options) noexcept;
+ 
+ 	void Stop() noexcept;
+@@ -168,6 +174,7 @@ private:
+ 	void _DelayedStop(bool onSrcHung = false, bool onSrcRepositioning = false) const noexcept;
+ 
+ 	static inline std::atomic<uint32_t> _runId = 0;
++	static inline std::atomic<HWND> _exemptOverlayHwnd{ nullptr };
+ 	static inline winrt::DispatcherQueue _dispatcher{ nullptr };
+ 
+ 	RECT _windowRect{};
+diff --git a/src/Magpie.Core/include/ScalingOptions.h b/src/Magpie.Core/include/ScalingOptions.h
+index 3a302ec..efa7a57 100644
+--- a/src/Magpie.Core/include/ScalingOptions.h
++++ b/src/Magpie.Core/include/ScalingOptions.h
+@@ -224,6 +224,8 @@ struct ScalingOptions {
+ 	void (*showToast)(HWND hwndTarget, std::wstring_view title, std::wstring_view msg) noexcept = nullptr;
+ 	void (*showError)(HWND hwndTarget, ScalingError error) noexcept = nullptr;
+ 	void (*save)(const ScalingOptions& options, HWND hwndScaling) noexcept = nullptr;
++	void (*onDestRectChanged)(const RECT& destRect, const RECT& rendererRect) noexcept = nullptr;
++	HWND exemptOverlayHwnd = nullptr;
+ 
+ 	void Prepare() noexcept;
+ };
+diff --git a/src/Magpie.Core/include/ScalingRuntime.h b/src/Magpie.Core/include/ScalingRuntime.h
+index 1f7c703..e8db227 100644
+--- a/src/Magpie.Core/include/ScalingRuntime.h
++++ b/src/Magpie.Core/include/ScalingRuntime.h
+@@ -24,6 +24,8 @@ public:
+ 
+ 	void Stop();
+ 
++	void SetExemptOverlayHwnd(HWND hwnd) noexcept;
++
+ 	ScalingState State() const noexcept {
+ 		return _state.load(std::memory_order_relaxed);
+ 	}

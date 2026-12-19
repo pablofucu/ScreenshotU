@@ -147,6 +147,13 @@ pub struct MagpieEvent {
     pub error: bool,
 }
 
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MagpieRectEvent {
+    pub dest: visor_core::jp::ScreenRect,
+    pub monitor: visor_core::jp::ScreenRect,
+}
+
 enum Outcome {
     /// Magpie ya estaba al dia (o el juego no lo usa).
     Unchanged,
@@ -289,6 +296,47 @@ struct SidecarState {
     active_game_id: Option<String>,
     pending_uac: bool,
     last_error: Option<String>,
+    reader_overlay_active: bool,
+    exempt_overlay_hwnd: u64,
+    scaled_rect: Option<(visor_core::jp::ScreenRect, visor_core::jp::ScreenRect)>,
+}
+
+/// Registra si el overlay nativo de lectura japonesa esta activo y su HWND exento de cortar el escalado.
+/// Si el sidecar `VisorMagpie.exe` esta en marcha, actualiza la exencion en vivo por Named Pipe.
+pub fn set_reader_overlay_state(active: bool, exempt_hwnd: u64) {
+    let hwnd = if active { exempt_hwnd } else { 0 };
+    if let Ok(mut m) = side_mgr().lock() {
+        m.reader_overlay_active = active;
+        m.exempt_overlay_hwnd = hwnd;
+    }
+    imp::sidecar_set_exempt_hwnd(hwnd);
+}
+
+/// Devuelve el rectangulo fisico efectivo `(area_escalada, monitor)` si Magpie esta escalando ahora mismo.
+/// Prioriza el evento IPC en vivo del sidecar y recurre a las propiedades `Magpie.Dest*` de la ventana escalada.
+pub fn active_scaled_rect() -> Option<(visor_core::jp::ScreenRect, visor_core::jp::ScreenRect)> {
+    if let Ok(m) = side_mgr().lock() {
+        if m.scaling_state == "scaling" {
+            if let Some(pair) = m.scaled_rect {
+                return Some(pair);
+            }
+        }
+    }
+    imp::read_magpie_window_rect()
+}
+
+fn game_uses_reader_overlay(st: &AppState, game_id: &str) -> bool {
+    let is_jvn = st
+        .games
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|g| g.id == game_id)
+        .is_some_and(|g| g.platform == visor_core::config::NOVELS_PLATFORM);
+    if !is_jvn {
+        return false;
+    }
+    crate::reader::overlay::should_use_overlay(st)
 }
 
 fn start_sidecar_for_window(app: &AppHandle, game_id: &str, w: &GameWindow, target: magpie::Target) -> Result<Option<String>, String> {
@@ -321,7 +369,15 @@ fn start_sidecar_for_window(app: &AppHandle, game_id: &str, w: &GameWindow, targ
         m.managed = false;
     });
 
-    let Some(options) = plan.to_sidecar_options() else {
+    let (ov_active, exempt_hwnd) = {
+        let m = side_mgr().lock().unwrap();
+        (m.reader_overlay_active, m.exempt_overlay_hwnd)
+    };
+    let use_reader_overlay = ov_active || game_uses_reader_overlay(&st, game_id);
+    let Some(options) = plan.to_sidecar_options_with_overlay(
+        use_reader_overlay,
+        (exempt_hwnd != 0).then_some(exempt_hwnd),
+    ) else {
         stop_if_running();
         return Ok(Some(summary));
     };
@@ -878,7 +934,27 @@ mod imp {
                                 let cur_gen = SIDECAR_GEN.load(Ordering::Relaxed);
                                 if gen == 0 || gen >= cur_gen.saturating_sub(1) {
                                     if let Ok(mut m) = side_mgr().lock() {
+                                        if state == "idle" {
+                                            m.scaled_rect = None;
+                                        }
                                         m.scaling_state = state;
+                                    }
+                                }
+                            }
+                            SidecarEvent::Rect { gen, dest, monitor } => {
+                                let cur_gen = SIDECAR_GEN.load(Ordering::Relaxed);
+                                if gen == 0 || gen >= cur_gen.saturating_sub(1) {
+                                    let d = dest.to_screen_rect();
+                                    let mon = monitor.to_screen_rect();
+                                    if d.is_valid() && mon.is_valid() {
+                                        if let Ok(mut m) = side_mgr().lock() {
+                                            m.scaled_rect = Some((d, mon));
+                                        }
+                                        let _ = tauri::Emitter::emit(
+                                            &app_r,
+                                            "magpie-rect",
+                                            super::MagpieRectEvent { dest: d, monitor: mon },
+                                        );
                                     }
                                 }
                             }
@@ -1028,6 +1104,46 @@ mod imp {
         Ok(())
     }
 
+    pub fn sidecar_set_exempt_hwnd(hwnd: u64) {
+        if let Ok(mut m) = side_mgr().lock() {
+            if let Some(r) = m.running.as_mut() {
+                if r.is_alive() {
+                    let _ = r.send_cmd(&SidecarCommand::SetExemptHwnd { hwnd });
+                }
+            }
+        }
+    }
+
+    /// Lee `Magpie.DestLeft/Top/Right/Bottom` de una ventana activa de Magpie (respaldo externo o antes del evento IPC).
+    pub fn read_magpie_window_rect() -> Option<(visor_core::jp::ScreenRect, visor_core::jp::ScreenRect)> {
+        use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetPropW, GetWindowRect, IsWindowVisible};
+        let cls = wide("Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22");
+        let hwnd = unsafe { FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) }.ok()?;
+        if hwnd.0.is_null() || unsafe { !IsWindowVisible(hwnd).as_bool() } {
+            return None;
+        }
+        let prop = |name: &str| -> i32 {
+            let w = wide(name);
+            unsafe { GetPropW(hwnd, PCWSTR(w.as_ptr())).0 as isize as i32 }
+        };
+        let dest = visor_core::jp::ScreenRect::new(
+            prop("Magpie.DestLeft"),
+            prop("Magpie.DestTop"),
+            prop("Magpie.DestRight"),
+            prop("Magpie.DestBottom"),
+        );
+        let mut wr = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut wr) }.is_err() {
+            return None;
+        }
+        let mon = visor_core::jp::ScreenRect::new(wr.left, wr.top, wr.right, wr.bottom);
+        if dest.is_valid() && mon.is_valid() {
+            Some((dest, mon))
+        } else {
+            None
+        }
+    }
+
     pub fn sidecar_stop() {
         let gen = SIDECAR_GEN.fetch_add(1, Ordering::Relaxed) + 1;
         if let Ok(mut m) = side_mgr().lock() {
@@ -1040,6 +1156,7 @@ mod imp {
                 }
             }
             m.scaling_state = "idle".into();
+            m.scaled_rect = None;
         }
     }
 
@@ -1050,6 +1167,7 @@ mod imp {
             }
             m.active_game_id = None;
             m.scaling_state.clear();
+            m.scaled_rect = None;
             m.pending_uac = false;
         }
         SIDECAR_PID.store(0, Ordering::Relaxed);
@@ -1275,6 +1393,10 @@ mod imp {
     }
     pub fn sidecar_start(_: &AppHandle, _: &Path, _: &str, _: u64, _: SidecarStartOptions) -> Result<(), String> {
         Err("Magpie solo existe en Windows".into())
+    }
+    pub fn sidecar_set_exempt_hwnd(_: u64) {}
+    pub fn read_magpie_window_rect() -> Option<(visor_core::jp::ScreenRect, visor_core::jp::ScreenRect)> {
+        None
     }
     pub fn sidecar_stop() {}
     pub fn sidecar_shutdown() {}

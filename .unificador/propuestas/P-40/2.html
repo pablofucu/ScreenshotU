@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuesta 2 · Panel doble estilo Ajustes (Riel lateral + acordeón sin submenús)</title>
+<style>
+:root{
+  --round:"Segoe UI Variable","Segoe UI","SF Pro Rounded",system-ui,-apple-system,sans-serif;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --panel:rgba(255,255,255,.84);--glass-in:rgba(255,255,255,.62);--glass-chip:rgba(255,255,255,.85);
+  --hl:rgba(255,255,255,.95);--hl-ring:rgba(255,255,255,.6);--hl-bot:rgba(255,255,255,.9);--tint-base:#fff;
+  --ok:#3BB54A;--ok-f:#27833a;--bad:#E8384F;--bad-f:#d92c44;--warn:#F2B807;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-violeta:#9A4BD8;
+  --f1:#2f57d8;--f2:#5c3ec8;--gf:linear-gradient(125deg,#3f63e0,#7a45d4);--v1:#3F63E0;--v2:#9A4BD8;--gv:linear-gradient(125deg,#3F63E0,#9A4BD8);--on:#fff;
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.10),0 14px 24px -14px rgba(40,50,70,.35);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+  --bg-page:radial-gradient(circle at 18% 22%,#d8e4ff 0%,transparent 48%),radial-gradient(circle at 82% 78%,#f0d9ff 0%,transparent 52%),#e7ecf5;
+}
+[data-theme="dark"]{
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --panel:rgba(28,32,42,.88);--glass-in:rgba(255,255,255,.07);--glass-chip:rgba(42,47,60,.86);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --f1:#5e82ff;--f2:#9b6bff;--gf:linear-gradient(125deg,#4b6ef0,#8752e0);--v1:#6a8dff;--v2:#b07aff;
+  --ring:0 0 0 3px var(--v1),0 0 24px 3px color-mix(in srgb,var(--v2) 55%,transparent);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.35),0 14px 24px -14px rgba(0,0,0,.65);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+  --bg-page:radial-gradient(circle at 18% 22%,#1f294d 0%,transparent 50%),radial-gradient(circle at 82% 78%,#321b47 0%,transparent 52%),#12151d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100vh;font-family:var(--round);color:var(--ink);background:var(--bg-page);transition:background var(--d-3) var(--e-soft),color var(--d-2) var(--e-soft)}
+
+.demo-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:var(--panel);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;flex-wrap:wrap}
+.demo-title{display:flex;align-items:center;gap:10px;font:800 14px/1.2 var(--round)}
+.demo-badge{padding:3px 10px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:800 11px/1.2 var(--round);text-transform:uppercase}
+.btn-pill{appearance:none;border:0;height:32px;padding:0 12px;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font:700 12px/1 var(--round);cursor:pointer}
+
+.stage{max-width:1180px;margin:20px auto;padding:0 20px}
+.modal-shell{border-radius:var(--r-l);background:var(--panel);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 var(--line),var(--sh-3);display:grid;grid-template-columns:280px 1fr;min-height:620px;max-height:calc(100vh - 120px);overflow:hidden}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+
+/* Riel izquierdo: cabecera del juego + 5 categorías con resumen en vivo + ayuda fija */
+.rail{padding:20px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--glass-in) 55%,transparent)}
+.ghead{display:flex;align-items:center;gap:12px}
+.cov{width:44px;height:62px;border-radius:var(--r-s);background:linear-gradient(145deg,#3F63E0,#9A4BD8);color:#fff;display:grid;place-items:center;font:800 13px/1 var(--round);flex:none;box-shadow:var(--sh-1)}
+.ghead h2{margin:2px 0;font:800 18px/1.15 var(--round)}
+.ghead small{font:600 12px/1.2 var(--round);color:var(--ink-2)}
+
+.nav-list{display:flex;flex-direction:column;gap:6px;flex:1}
+.nav-item{appearance:none;border:0;width:100%;padding:10px 12px;border-radius:var(--r-m);background:transparent;display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;color:var(--ink);transition:all var(--d-2) var(--e-bounce)}
+.nav-item:hover{background:var(--glass-in)}
+.nav-item.on{background:var(--gf);color:#fff;box-shadow:inset 0 1px 0 var(--hl-ring),var(--sh-1);transform:scale(1.02)}
+.nav-tile{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--tc);flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.nav-tile svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.28))}
+.nav-item.on .nav-tile{background:rgba(255,255,255,.22)}
+.nav-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nav-txt b{font:700 14px/1.15 var(--round)}
+.nav-txt span{font:600 11px/1.15 var(--round);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-item.on .nav-txt span{color:rgba(255,255,255,.88)}
+
+.rail-help{padding:12px;font:500 var(--t-s)/1.35 var(--round);color:var(--ink-2)}
+.rail-help b{display:block;font:800 var(--t-s)/1.2 var(--round);color:var(--ink);margin-bottom:4px}
+
+/* Panel derecho: 100 % dedicado a opciones con bloques desplegables */
+.content{padding:22px 24px;display:flex;flex-direction:column;gap:14px;min-width:0;overflow:hidden}
+.content-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.content-head h3{margin:0;font:800 var(--t-xl)/1.2 var(--round)}
+.live-pill{padding:5px 12px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ok) 16%,var(--tint-base));color:var(--ok-f);font:800 var(--t-xs)/1 var(--round);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 35%,transparent)}
+[data-theme="dark"] .live-pill{color:#7ee68e}
+
+.scroll-area{flex:1;min-height:0;overflow-y:auto;padding:4px;margin:-4px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.group{margin-bottom:14px}
+.group:last-child{margin-bottom:0}
+.group-hd{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 8px;font:800 var(--t-xs)/1 var(--round);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.group-hd.danger{color:var(--bad)}
+.acc-toggle{appearance:none;border:0;width:100%;padding:10px 14px;border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:space-between;font:800 var(--t-s)/1.2 var(--round);color:var(--ink);cursor:pointer;margin-bottom:8px}
+.acc-toggle span{display:inline-flex;align-items:center;gap:8px}
+.acc-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--d-2) var(--e-soft)}
+.acc-toggle.open svg{transform:rotate(90deg)}
+
+.row{appearance:none;border:0;width:100%;min-height:54px;margin-bottom:6px;padding:8px 14px;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;color:var(--ink);border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line);transition:transform var(--d-2) var(--e-bounce),background var(--d-1) var(--e-soft)}
+.row.f{background:var(--gf);color:#fff;box-shadow:inset 0 1.5px 0 var(--hl-ring),var(--ring);transform:scale(1.01)}
+.row.danger.f{background:linear-gradient(115deg,var(--bad-f),var(--bad));box-shadow:inset 0 1.5px 0 var(--hl-ring),0 0 0 3px var(--bad)}
+.row.dis{opacity:.48}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lbl{font:700 var(--t-m)/1.2 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.f .sub{color:#fff;opacity:.9}
+.val{display:flex;align-items:center;gap:6px;flex:none;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.row.f .val{color:#fff}
+.arr{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;background:var(--line);font:800 16px/1 var(--round)}
+.row.f .arr{background:rgba(255,255,255,.24)}
+.pill-act{height:26px;padding:0 10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--f1) 14%,var(--tint-base));color:var(--f1);display:inline-flex;align-items:center;font:800 var(--t-xs)/1 var(--round)}
+.row.f .pill-act{background:rgba(255,255,255,.24);color:#fff}
+
+.hints{max-width:1180px;margin:12px auto 16px;padding:0 20px;display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.hint{display:inline-flex;align-items:center;gap:6px}
+.k{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:var(--r-pill);background:var(--ink);color:var(--tint-base);font:800 11px/1 var(--round)}
+.k.a{background:var(--ok-f);color:#fff}
+.k.b{background:var(--bad-f);color:#fff}
+
+@media (max-width:820px){
+  .modal-shell{grid-template-columns:1fr;max-height:none}
+  .rail{border-right:0;border-bottom:1px solid var(--line)}
+  .nav-list{flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .nav-item{min-width:130px;flex:none}
+  .rail-help{display:none}
+}
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <div class="demo-title">
+    <span class="demo-badge">Propuesta 2</span>
+    <span>Panel doble estilo Ajustes (Riel lateral arcoíris + acordeón sin submenús)</span>
+  </div>
+  <button class="btn-pill" id="themeBtn" type="button">Cambiar a Noche ahumada</button>
+</div>
+
+<div class="stage">
+  <div class="modal-shell">
+    <aside class="rail">
+      <div class="ghead">
+        <div class="cov">EN</div>
+        <div>
+          <h2>Estrella del Norte</h2>
+          <small>Juegos · 42 h 17 min</small>
+        </div>
+      </div>
+      <nav class="nav-list" id="navList"></nav>
+      <div class="rail-help glass-in">
+        <b id="helpTitle"></b>
+        <span id="helpBody"></span>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="content-head">
+        <h3 id="secTitle"></h3>
+        <span class="live-pill" id="livePill"></span>
+      </div>
+      <div class="scroll-area" id="scrollArea"></div>
+    </main>
+  </div>
+</div>
+
+<div class="hints">
+  <span class="hint"><i class="k">LB / RB</i>Categoría</span>
+  <span class="hint"><i class="k">← →</i>Cambiar valor</span>
+  <span class="hint"><i class="k a">A</i>Desplegar / Elegir</span>
+  <span class="hint"><i class="k b">B</i>Cerrar</span>
+</div>
+
+<script>
+const IC = {
+  card:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h5M7 13h10"/></svg>',
+  img:'<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+  pad:'<svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg>',
+  play:'<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+  data:'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+  chevR:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+};
+
+const state = {
+  cat: 'img',
+  row: 0,
+  advOpen: { img: false, pad: false },
+  v: {
+    fgEngine: 1, fgMode: 0, fgCap: 1, magpie: 0, flow: 1, captureApi: 0, online: 0,
+    padMode: 0, haptics: 1, gain: 2, triggers: 1, gyro: 0, audioSrc: 0,
+  }
+};
+
+const OPT = {
+  fgEngine:['Apagado','Automático (LSFG 3.1)','OptiScaler (DX12)','Lossless Scaling'],
+  fgMode:['LSFG 2×','LSFG 3×','Adaptativo 120 FPS'],
+  fgCap:['Sin límite','60 FPS','72 FPS'],
+  magpie:['Apagado','Automático','2×','4×'],
+  flow:['50 % (4K)','Automático (75 %)','100 %'],
+  captureApi:['WGC (Win11)','DXGI'],
+  online:['No','Sí (bloquea inyección)'],
+  padMode:['Automático (Inmersivo)','Nativo directo PS5','Inmersivo (Xbox + Nexus)','PlayStation / DSX','Ratón / Lectura'],
+  haptics:['Apagado','Automático (Sí)','Siempre activo'],
+  gain:['50 %','75 %','Automático (100 %)','125 %'],
+  triggers:['Apagados','Activos'],
+  gyro:['Apagado','Activo (DSU 26760)'],
+  audioSrc:['Seguir salida activa','Auriculares Arctis 7','TV LG HDMI'],
+};
+
+function cats(){
+  return [
+    { k:'fic', name:'Ficha y arte', tc:'var(--arc-rojo)', ico:IC.card, sum:'En marcha · 2 col.' },
+    { k:'img', name:'Imagen', tc:'var(--arc-naranja)', ico:IC.img, sum: state.v.fgEngine ? `${OPT.fgMode[state.v.fgMode]} · ${OPT.fgCap[state.v.fgCap]}` : `Magpie: ${OPT.magpie[state.v.magpie]}` },
+    { k:'pad', name:'Mando', tc:'var(--arc-verde)', ico:IC.pad, sum: OPT.padMode[state.v.padMode].split(' ')[0] + (state.v.haptics ? ' · Háptica' : '') },
+    { k:'run', name:'Lanzar', tc:'var(--arc-azul)', ico:IC.play, sum:'Local · PC principal' },
+    { k:'dat', name:'Datos', tc:'var(--arc-violeta)', ico:IC.data, sum:'4 copias · Juegos' },
+  ];
+}
+
+function getData(){
+  const fgOn = state.v.fgEngine !== 0;
+  if (state.cat === 'fic') return {
+    title:'Ficha y arte', pill:'En marcha',
+    groups:[
+      { hd:'Organización', rows:[
+        { l:'Estado en Mi lista', s:'Organiza el juego dentro de Juegos', v:'En marcha', kind:'act', help:'Cambia el estado entre En marcha, Pendiente, Terminado o Abandonado.' },
+        { l:'Colecciones', s:'Agrupa juegos sin mezclar categorías', v:'En 2', kind:'act', help:'Añade o quita este juego de tus colecciones.' },
+        { l:'Fecha de lanzamiento', s:'Año y mes para ordenar en la biblioteca', v:'Feb 2022', kind:'act', help:'Se usa en la vista cronológica y resumen anual.' },
+      ]},
+      { hd:'Imágenes y color', rows:[
+        { l:'Imágenes del juego', s:'Portada, fondo, logo e icono (SteamGridDB)', v:'Elegir', kind:'act', help:'Descarga arte nuevo o selecciona archivos locales.' },
+        { l:'Color del juego', s:'Tiñe su ficha, paneles y estadísticas', v:'Automático', kind:'act', help:'El color se adapta a la portada o al que elijas.' },
+        { l:'Recargar imágenes desde disco', s:'Refresca archivos modificados fuera del visor', v:'Recargar', kind:'act', help:'Limpia la caché de portada, hero y logo.' },
+      ]}
+    ]
+  };
+  if (state.cat === 'img') return {
+    title:'Imagen y rendimiento', pill: fgOn ? 'LSFG 3.1 activo · 144 Hz VRR' : 'Sin Frame Gen',
+    groups:[
+      { hd:'Básico', rows:[
+        { l:'Motor de Frame Generation', s:'Excluyente con Magpie · ‹ › para cambiar', key:'fgEngine', kind:'cycle', help:'Sin submenús: el motor, modo y límite están directamente aquí.' },
+        ...(fgOn ? [
+          { l:'Modo de generación', s:'Multiplicador o objetivo adaptativo', key:'fgMode', kind:'cycle', help:'2× ofrece el mejor equilibrio entre fluidez y latencia.' },
+          { l:'Límite de FPS base', s:'Evita saturar la GPU al 100 %', key:'fgCap', kind:'cycle', help:'Mantiene margen de GPU para generar fotogramas sin tirones.' },
+        ] : []),
+        { l:'Escalado con Magpie', s: fgOn ? 'Bloqueado mientras Frame Generation está activo' : 'Escala ventanas pequeñas a pantalla completa', key:'magpie', kind:'cycle', dis:fgOn, help:'Se muestra justo aquí para entender su exclusividad con Frame Gen.' },
+      ]},
+      ...(fgOn ? [{
+        accordion:'img', label:'Ajustes técnicos (Lossless / OptiScaler / Compatibilidad)',
+        rows:[
+          { l:'Escala de flujo (LSFG 3.1)', s:'Resolución del flujo óptico', key:'flow', kind:'cycle', help:'Bajarla ahorra GPU en 4K.' },
+          { l:'API de captura', s:'WGC (Win11) o DXGI', key:'captureApi', kind:'cycle', help:'WGC va mejor en ventana sin bordes y Dual GPU.' },
+          { l:'Juego online o competitivo', s:'Bloquea inyección de OptiScaler', key:'online', kind:'cycle', help:'Previene conflictos con Anti-Cheat.' },
+        ]
+      }] : [])
+    ]
+  };
+  if (state.cat === 'pad') return {
+    title:'Mando y háptica (DualSense)', pill:'USB · HidHide activo',
+    groups:[
+      { hd:'Perfil del juego', rows:[
+        { l:'Modo de mando', s:'Cómo recibe el juego tu DualSense', key:'padMode', kind:'cycle', help:'Todo el mando en un único panel, sin tarjetas gigantes que tapen la lista.' },
+        { l:'Vibración háptica (Audio Haptics)', s:'Convierte el sonido en vibración HD', key:'haptics', kind:'cycle', help:'Reengancha automáticamente si cambias de salida de audio.' },
+        { l:'Gatillos adaptativos (L2 / R2)', s:'Resistencia dinámica de Trigger Lab', key:'triggers', kind:'cycle', help:'Activa o apaga la resistencia física en L2 y R2.' },
+        { l:'Probar vibración háptica (3 s)', s:'Envía un pulso directo al DualSense', v:'Probar', kind:'act', help:'Comprueba al momento que el mando responde.' },
+      ]},
+      {
+        accordion:'pad', label:'Ajustes avanzados de háptica y sensores',
+        rows:[
+          { l:'Intensidad háptica', s:'Ganancia de Audio Haptics', key:'gain', kind:'cycle', help:'De 50 % a 125 % por juego.' },
+          { l:'Fuente de audio para háptica', s:'Salida de Windows que escucha Nexus', key:'audioSrc', kind:'cycle', help:'Con respaldo automático si desconectas auriculares.' },
+          { l:'Giroscopio DSU (emuladores)', s:'Servidor UDP 26760', key:'gyro', kind:'cycle', help:'Apuntado por movimiento en emuladores.' },
+        ]
+      }
+    ]
+  };
+  if (state.cat === 'run') return {
+    title:'Lanzamiento y red', pill:'Instalado en local',
+    groups:[
+      { hd:'Ejecución local', rows:[
+        { l:'Ejecutable', s:'EstrellaDelNorte.exe', v:'Cambiar', kind:'act', help:'Cambia el archivo que se ejecuta al pulsar Jugar.' },
+        { l:'Carpeta de trabajo', s:'D:\\Juegos\\Estrella del Norte', v:'Cambiar', kind:'act', help:'Directorio base al arrancar el ejecutable.' },
+      ]},
+      { hd:'Multiequipo', rows:[
+        { l:'Jugar en streaming', s:'Lanza en el PC principal con Apollo / Moonlight', v:'Lanzar', kind:'act', help:'Útil cuando estás en otro equipo de tu red local.' },
+        { l:'Sincronizar partidas con el host', s:'Traer o subir el último guardado', v:'Al día', kind:'act', help:'Guarda respaldo automático antes de aplicar.' },
+      ]}
+    ]
+  };
+  return {
+    title:'Datos y biblioteca', pill:'Categoría: Juegos',
+    groups:[
+      { hd:'Partidas y capturas', rows:[
+        { l:'Partidas guardadas (Ludusavi)', s:'Copias manuales y automáticas', v:'4 copias', kind:'act', help:'Consulta, restaura o crea respaldos.' },
+        { l:'Abrir carpeta de capturas', s:'Muestra la carpeta en el explorador', v:'Abrir', kind:'act', help:'Abre el directorio de capturas del juego.' },
+        { l:'Añadir capturas', s:'Importa imágenes sueltas a la galería', v:'Importar', kind:'act', help:'Copia imágenes externas a la carpeta del juego.' },
+      ]},
+      { hd:'Gestión en la biblioteca', danger:true, rows:[
+        { l:'Mover a otra categoría', s:'Actual: Juegos', v:'Elegir', kind:'act', help:'Mueve el juego y sus capturas a otra plataforma.' },
+        { l:'Ocultar de la biblioteca', s:'Lo oculta sin borrar archivos', v:'Ocultar', kind:'act', help:'Reversible desde Ajustes generales.' },
+        { l:'Quitar de la biblioteca', s:'Pide confirmación · las capturas no se borran', v:'Quitar', danger:true, kind:'act', help:'Retira la ficha manteniendo intacta la carpeta.' },
+      ]}
+    ]
+  };
+}
+
+function render(){
+  const list = cats();
+  document.getElementById('navList').innerHTML = list.map(c => `
+    <button class="nav-item ${c.k===state.cat?'on':''}" data-cat="${c.k}" style="--tc:${c.tc}">
+      <span class="nav-tile">${c.ico}</span>
+      <span class="nav-txt"><b>${c.name}</b><span>${c.sum}</span></span>
+    </button>`).join('');
+
+  const data = getData();
+  document.getElementById('secTitle').textContent = data.title;
+  document.getElementById('livePill').textContent = data.pill;
+
+  const flatRows = [];
+  let html = '';
+  data.groups.forEach(g => {
+    html += '<div class="group">';
+    if (g.accordion) {
+      const open = !!state.advOpen[g.accordion];
+      html += `<button class="acc-toggle ${open?'open':''}" data-acc="${g.accordion}"><span>${g.label} (${g.rows.length})</span>${IC.chevR}</button>`;
+      if (open) {
+        g.rows.forEach(r => { const i = flatRows.length; flatRows.push(r); html += rowHtml(r, i); });
+      }
+    } else {
+      html += `<div class="group-hd ${g.danger?'danger':''}">${g.hd}</div>`;
+      g.rows.forEach(r => { const i = flatRows.length; flatRows.push(r); html += rowHtml(r, i); });
+    }
+    html += '</div>';
+  });
+
+  if (state.row >= flatRows.length) state.row = Math.max(0, flatRows.length - 1);
+  document.getElementById('scrollArea').innerHTML = html;
+  // Highlight focused row
+  document.querySelectorAll('.row').forEach(el => {
+    if (Number(el.dataset.i) === state.row) el.classList.add('f');
+  });
+
+  const cur = flatRows[state.row];
+  document.getElementById('helpTitle').textContent = cur ? cur.l : data.title;
+  document.getElementById('helpBody').textContent = cur ? cur.help : '';
+
+  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { state.cat = b.dataset.cat; state.row = 0; render(); });
+  document.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { state.advOpen[b.dataset.acc] = !state.advOpen[b.dataset.acc]; render(); });
+  document.querySelectorAll('.row').forEach(r => {
+    const i = Number(r.dataset.i);
+    r.onmouseenter = () => { if (state.row !== i) { state.row = i; render(); } };
+    r.onclick = () => { state.row = i; if (flatRows[i]?.kind === 'cycle' && !flatRows[i].dis) stepVal(flatRows[i], 1); };
+  });
+  document.querySelectorAll('.arr').forEach(a => {
+    a.onclick = (e) => { e.stopPropagation(); const i = Number(a.dataset.i); state.row = i; stepVal(flatRows[i], Number(a.dataset.step)); };
+  });
+}
+
+function rowHtml(r, i){
+  const val = r.kind === 'cycle' ? (r.dis ? 'Bloqueado' : OPT[r.key][state.v[r.key]]) : r.v;
+  const right = r.kind === 'cycle'
+    ? `<span class="val"><span class="arr" data-i="${i}" data-step="-1">‹</span><span>${val}</span><span class="arr" data-i="${i}" data-step="1">›</span></span>`
+    : `<span class="val"><span class="pill-act">${val}</span></span>`;
+  return `<button class="row ${r.danger?'danger':''} ${r.dis?'dis':''}" data-i="${i}">
+    <span class="txt"><span class="lbl">${r.l}</span><span class="sub">${r.s}</span></span>${right}
+  </button>`;
+}
+
+function stepVal(r, dir){
+  if (!r || r.dis || r.kind !== 'cycle') return;
+  const arr = OPT[r.key];
+  state.v[r.key] = (state.v[r.key] + dir + arr.length) % arr.length;
+  render();
+}
+
+document.getElementById('themeBtn').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? '' : 'dark');
+  document.getElementById('themeBtn').textContent = dark ? 'Cambiar a Noche ahumada' : 'Cambiar a tema Claro';
+};
+
+render();
+</script>
+</body>
+</html>

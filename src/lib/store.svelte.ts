@@ -33,6 +33,7 @@ export const DEFAULT_CONFIG: Config = {
   captureMagpie: 'scaled',
   magpieExe: '',
   magpieBackend: 'sidecar',
+  readerMode: 'auto',
   captureSound: true,
   capturePeek: true,
   captureOnlyGames: true,
@@ -105,7 +106,7 @@ export const DEFAULT_CONFIG: Config = {
 
 export type MenuItem =
   | 'folder' | 'reload' | 'remove' | 'hide' | 'unhide' | 'addshots' | 'accent'
-  | 'select' | 'unselect' | 'selall' | 'move' | 'reveal' | 'addcoll' | 'sgdb' | 'magpie' | 'framegen' | 'padmode' | 'phrases' | 'status' | 'release' | 'saves' | 'category' | 'delshot' | 'delsel' | 'setexe' | 'setdir' | 'copyhere' | 'streamplay' | 'syncpull' | 'syncpush' | `cat:${string}`
+  | 'select' | 'unselect' | 'selall' | 'move' | 'reveal' | 'addcoll' | 'sgdb' | 'magpie' | 'framegen' | 'padmode' | 'phrases' | 'status' | 'release' | 'saves' | 'category' | 'delshot' | 'delsel' | 'setexe' | 'setsteam' | 'setdir' | 'copyhere' | 'streamplay' | 'syncpull' | 'syncpush' | `cat:${string}`
   /* Menú de Start de la lista de juegos (y «Salida de audio», también en el de capturas). */
   | 'filter' | `flt:${string}` | 'order' | 'tsize' | 'audio' | 'settings' | 'gstats' | 'play' | 'closegame' | 'listopts' | 'copy' | 'pin' | 'collshots' | 'colledit';
 export type Overlay = '' | 'settings' | 'menu' | 'form' | 'add' | 'gdir' | 'hidden' | 'moveto' | 'accent' | 'collform' | 'picker' | 'addcoll' | 'sgdb' | 'sgdbtitles' | 'phrases' | 'saves' | 'library' | 'status' | 'release' | 'stalled' | 'achievements' | 'gameset' | 'ntimport' | 'search' | 'copy';
@@ -137,7 +138,17 @@ export interface PickerState { q: string; ids: string[]; filter: 'all' | 'sel'; 
 /** «Añadir a una colección»: juego (índice en la categoría) y fila elegida. */
 export interface AddCollState { ti: number; row: number }
 /** Pestañas de «Ajustes del juego». */
-export type GameTab = 'fic' | 'jug' | 'dat';
+export type GameTab = 'fic' | 'img' | 'pad' | 'dat';
+export type GameSubList =
+  | ''
+  | 'arte'
+  | 'fg_ls'
+  | 'fg_opti'
+  | 'fg_compat'
+  | 'pad_adv'
+  | 'launch'
+  | 'gestion'
+  | 'category';
 export interface GameSetState {
   /** Índice del juego en la categoría (app.t). */
   title: number;
@@ -145,9 +156,11 @@ export interface GameSetState {
   /** false = el foco está en las pestañas; true = en las filas. */
   inRows: boolean;
   row: number;
-  /** Lista de opciones abierta dentro del panel (Magpie, Frame Generation, submenús FG, Mando o categorías). */
-  list: '' | 'magpie' | 'category' | 'framegen' | 'framegen_ls' | 'framegen_opti' | 'framegen_compat' | 'padmode';
+  /** Subcategoría abierta dentro del panel. */
+  list: GameSubList;
   lrow: number;
+  /** Fila recordada en la pestaña principal al entrar en una subcategoría. */
+  savedRow?: number;
   /** «Quitar»: pulsa A otra vez. */
   confirm: boolean;
 }

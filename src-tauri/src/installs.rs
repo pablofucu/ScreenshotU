@@ -295,23 +295,54 @@ fn install_source_uncached(state: &AppState, id: &str) -> Result<visor_core::gam
         _ => return Err("Este juego no tiene un ejecutable que copiar (p. ej. es de Steam)".into()),
     };
     let exe_p = Path::new(&exe);
+    let norm_path = |p: &Path| {
+        let mut s = p.to_string_lossy().replace('\\', "/").to_lowercase();
+        while s.len() > 1 && s.ends_with('/') {
+            s.pop();
+        }
+        s
+    };
+    let exe_norm = norm_path(exe_p);
+    let inside_ci = |dir: &Path| {
+        let dn = norm_path(dir);
+        !dn.is_empty() && (exe_norm == dn || exe_norm.starts_with(&format!("{dn}/")))
+    };
     // La carpeta del juego: la de instalacion o la de trabajo si contienen el ejecutable; si no, la del ejecutable.
-    let dir = [g.install_dir.clone().unwrap_or_default(), workdir]
+    let dir = [g.install_dir.clone().unwrap_or_default(), workdir.clone()]
         .into_iter()
         .filter(|d| !d.is_empty())
         .map(std::path::PathBuf::from)
-        .find(|d| exe_p.starts_with(d))
+        .find(|d| inside_ci(d))
         .or_else(|| exe_p.parent().map(Path::to_path_buf))
         .ok_or("No se sabe en qué carpeta está el juego")?;
     // Nunca una unidad entera (`D:\`) ni una carpeta de primer nivel compartida por muchos juegos.
     if dir.components().count() < 3 {
         return Err(format!("La carpeta del juego es demasiado general para copiarla: {}", dir.display()));
     }
-    let rel = exe_p.strip_prefix(&dir).map_err(|_| "El ejecutable no está dentro de la carpeta del juego")?;
+    let rel_from = |target: &Path| -> Option<String> {
+        let dn = norm_path(target);
+        let base = norm_path(&dir);
+        if dn == base {
+            return Some(String::new());
+        }
+        if !dn.starts_with(&format!("{base}/")) {
+            return None;
+        }
+        let skip = dir.components().count();
+        let rel: std::path::PathBuf = target.components().skip(skip).collect();
+        Some(rel.to_string_lossy().replace('\\', "/"))
+    };
+    let rel_exe = rel_from(exe_p).filter(|s| !s.is_empty()).ok_or("El ejecutable no está dentro de la carpeta del juego")?;
+    let rel_workdir = if workdir.trim().is_empty() {
+        String::new()
+    } else {
+        rel_from(Path::new(workdir.trim())).unwrap_or_default()
+    };
     Ok(visor_core::gamecopy::InstallSource {
         dir,
-        exe: rel.to_string_lossy().replace('\\', "/"),
+        exe: rel_exe,
         args,
+        workdir: rel_workdir,
         name: title_name.unwrap_or_else(|| g.name.clone()),
         platform: g.platform.clone(),
     })
@@ -323,14 +354,34 @@ pub fn resolve_game(state: &AppState, id: &str) -> Option<games::Game> {
         return Some(g);
     }
     let (lib, found) = library(state);
-    let gid = lib
+    let hit = lib
         .platforms
         .iter()
-        .flat_map(|p| p.titles.iter())
-        .find(|t| t.id == id || t.game_id.as_deref() == Some(id))
-        .and_then(|t| t.game_id.clone())
-        .unwrap_or_else(|| id.to_string());
-    found.into_iter().find(|g| g.id == gid)
+        .find_map(|p| p.titles.iter().find(|t| t.id == id || t.game_id.as_deref() == Some(id)).map(|t| (p, t)));
+    if let Some((p, t)) = hit {
+        if let Some(gid) = t.game_id.as_deref() {
+            if let Some(g) = found.into_iter().find(|g| g.id == gid) {
+                return Some(g);
+            }
+        } else {
+            // Titulo de solo carpeta (sin entrada en `manual_games`): permite guardar/recibir copias manuales sin cambiar su id.
+            return Some(games::Game {
+                id: t.id.clone(),
+                name: t.name.clone(),
+                source: games::Source::Manual,
+                platform: p.id.clone(),
+                folder: t.folder.clone(),
+                launch: Launch::None,
+                install_dir: None,
+                cover: None,
+                hero: None,
+                logo: None,
+                removable: false,
+            });
+        }
+        return None;
+    }
+    found.into_iter().find(|g| g.id == id)
 }
 
 /// Recibe una captura hecha jugando en local en un PC cliente y la guarda en la carpeta del juego en el host

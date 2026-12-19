@@ -16,7 +16,17 @@ export interface GrammarHit { toks: [number, number]; term: string; defs: WordDe
 export interface DictState { names: string[]; loading: boolean; dir: string }
 export interface ReaderLine { id: number; at: number; who: string | null; color: string | null; text: string; toks: Tok[]; words?: WordInfo[]; grammar?: GrammarHit[] }
 export interface RegexRule { pattern: string; replace: string; on: boolean }
-export interface Character { name: string; color: string | null }
+export interface Character { name: string; color: string | null; reading?: string | null; aliases?: string[] }
+export interface OverlayRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  opacity: number;
+  fontSize: number;
+  locked: boolean;
+  hoverMode: 'direct' | 'shift';
+}
 export interface NovelPrefs {
   hookCodes: string[];
   threadKey: string | null;
@@ -24,7 +34,9 @@ export interface NovelPrefs {
   filters: { dedupeChars: boolean; joinLines: boolean; dedupeLines: boolean; splitName: boolean;
     dedupePhrase: boolean; dedupeSegments: boolean; dedupeIncremental: boolean; removeControl: boolean; removeTags: boolean; removeBraces: boolean; regex: RegexRule[] };
   characters: Character[];
+  ignoredNames?: string[];
   reader: { furigana: 'all' | 'off'; posColors: boolean; fontSize: number };
+  overlay?: OverlayRect;
   out: { reader: boolean; clipboard: boolean };
 }
 export interface ChainPiece { kind: 'v' | 'g' | 'n'; piece: string; meaning: string }

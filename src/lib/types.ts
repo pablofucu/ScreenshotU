@@ -41,6 +41,8 @@ export interface Config {
   magpieExe: string;
   /** Motor de escalado de Magpie: "sidecar" (VisorMagpie integrado) | "external" (Magpie.exe de respaldo). */
   magpieBackend: 'sidecar' | 'external';
+  /** Modo del lector de novelas japonesas: "auto" (1 monitor -> overlay, 2+ -> navegador) | "overlay" | "browser". */
+  readerMode: 'auto' | 'overlay' | 'browser';
   /** Mostrar atenuados los juegos ocultos. */
   showHidden: boolean;
   /** Clave de la API de SteamGridDB ("" = sin conexión). */
@@ -623,7 +625,7 @@ export interface HiddenEntry { id: string; name: string; platform: string }
 /** Fecha de lanzamiento: año siempre; mes (1-12) y día opcionales. `auto` = sacada de SteamGridDB (se puede sustituir sola). */
 export interface ReleaseDate { year: number; month?: number | null; day?: number | null; auto?: boolean }
 export interface NewGame {
-  kind: 'exe' | 'emulator' | 'captures';
+  kind: 'exe' | 'emulator' | 'captures' | 'steam';
   name: string;
   exe: string;
   args: string;
@@ -886,6 +888,7 @@ export interface Backend {
   moveGamePlatform(gameId: string, platform: string): Promise<void>;
   /** Cambia el ejecutable y/o la carpeta de trabajo de un juego .exe añadido a mano (`undefined` = no se toca; "" = la del ejecutable). */
   setGamePaths(gameId: string, exe?: string, workdir?: string): Promise<void>;
+  setGameLaunch(opts: { id: string | null; name: string; platform: string; folder: string; exe: string; viaSteam: boolean }): Promise<string>;
   pickFile(kind: 'exe' | 'rom' | 'image'): Promise<string | null>;
   /** Diálogo de guardar: devuelve la ruta elegida o null. */
   pickSaveZip(defaultName: string): Promise<string | null>;

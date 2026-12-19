@@ -1,0 +1,701 @@
+//! Ventana overlay nativa de lectura japonesa (1 monitor / tele con mando):
+//! - WebView2 transparente, sin bordes, `HWND_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`.
+//! - Excluida de capturas locales (`WDA_EXCLUDEFROMCAPTURE`; visible en streaming como el resto de overlays).
+//! - Motor click-through + hover simultaneo: en reposo mantiene `WS_EX_TRANSPARENT` para dejar pasar todos los
+//!   clics al juego mientras un vigilante ligero (`GetCursorPos` cada 30 ms solo mientras esta visible) envia
+//!   coordenadas a la webview para abrir el diccionario al pasar por una palabra. Al entrar en el popover,
+//!   el borde derecho, el cajon o en calibracion retira `WS_EX_TRANSPARENT` manteniendo `WS_EX_NOACTIVATE`
+//!   para pulsar `+ Anki`, `Ya la se` o `Traducir` sin robar foco ni cortar `VisorMagpie`.
+use crate::state::AppState;
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use visor_core::jp::overlay::{
+    game_area_in_monitor_logical, logical_to_physical, LogicalRect, OverlayRect, ScreenRect,
+};
+
+pub const LABEL: &str = "reader-overlay";
+
+static VISIBLE: AtomicBool = AtomicBool::new(false);
+static WATCHER: AtomicBool = AtomicBool::new(false);
+static INTERACTIVE_OPEN: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Clone)]
+struct OverlayState {
+    monitor: ScreenRect,
+    game_area: ScreenRect,
+    dpi_scale: f64,
+    interactive_rects: Vec<ScreenRect>,
+    calibrating: bool,
+    allow_focus: bool,
+    game_hwnd: isize,
+    click_through: bool,
+    last_allow_focus: bool,
+    game_pids: Vec<u32>,
+}
+
+impl Default for OverlayState {
+    fn default() -> Self {
+        Self {
+            monitor: ScreenRect::from_size(0, 0, 1920, 1080),
+            game_area: ScreenRect::from_size(0, 0, 1920, 1080),
+            dpi_scale: 1.0,
+            interactive_rects: Vec::new(),
+            calibrating: false,
+            allow_focus: false,
+            game_hwnd: 0,
+            click_through: true,
+            last_allow_focus: false,
+            game_pids: Vec::new(),
+        }
+    }
+}
+
+fn state() -> &'static Mutex<OverlayState> {
+    static S: OnceLock<Mutex<OverlayState>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(OverlayState::default()))
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayInitState {
+    pub ws_url: String,
+    pub http_url: String,
+    pub theme: String,
+    pub monitor: ScreenRect,
+    pub game_area: ScreenRect,
+    pub game_logical: LogicalRect,
+    pub dpi_scale: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayLayoutEvent {
+    pub monitor: ScreenRect,
+    pub game_area: ScreenRect,
+    pub game_logical: LogicalRect,
+    pub dpi_scale: f64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayCursorEvent {
+    pub x: f64,
+    pub y: f64,
+    pub shift: bool,
+    pub inside_game: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InteractivePayload {
+    pub rects: Vec<LogicalRect>,
+    #[serde(default)]
+    pub calibrating: bool,
+    #[serde(default)]
+    pub allow_focus: bool,
+    #[serde(default)]
+    pub panel_open: bool,
+}
+
+/// El overlay de lectura japonesa esta visible ahora mismo.
+pub fn is_visible() -> bool {
+    VISIBLE.load(Ordering::Relaxed)
+}
+
+/// Hay un popover, cajon o modal abierto en el overlay (para interceptar botones de mando en Fase 3).
+pub fn is_panel_open() -> bool {
+    INTERACTIVE_OPEN.load(Ordering::Relaxed)
+}
+
+/// Resuelve si esta sesion debe usar el overlay nativo (1 pantalla / streaming) o el navegador (doble pantalla).
+pub fn should_use_overlay(st: &AppState) -> bool {
+    let mode = st.config.lock().unwrap().reader_mode.clone();
+    let streaming = crate::stream::is_streaming() || crate::display::virtual_monitor().is_some();
+    let monitors = if streaming { 1 } else { crate::display::monitors().len() };
+    visor_core::jp::overlay::resolve_use_overlay(&mode, monitors)
+}
+
+/// Actualiza el tema claro/oscuro en el overlay si esta abierto.
+pub fn set_theme(app: &AppHandle, theme: &str) {
+    if is_visible() {
+        let _ = app.emit_to(LABEL, "reader-overlay-theme", theme);
+    }
+}
+
+/// Envia una accion de mando al overlay (`hoverToggle`, `wordPrev`, `wordNext`, `translate`, `explain`, `anki`, `known`, `drawerToggle`, `boxToggle`, `close`).
+pub fn emit_pad_action(app: &AppHandle, action: &str) {
+    if !is_visible() {
+        return;
+    }
+    let _ = app.emit_to(LABEL, "reader-overlay-pad", action);
+}
+
+/// Abre (o muestra y reposiciona) el overlay nativo sobre el monitor del juego.
+pub fn show(app: &AppHandle, pids: Vec<u32>) -> Result<(), String> {
+    crate::reader::server::start(app)?;
+    let (monitor, game_area, game_hwnd, dpi_scale) = imp::detect_layout(&pids);
+    {
+        let mut st = state().lock().unwrap();
+        st.monitor = monitor;
+        st.game_area = game_area;
+        st.dpi_scale = dpi_scale;
+        st.game_hwnd = game_hwnd;
+        st.game_pids = pids;
+        st.interactive_rects.clear();
+        st.calibrating = false;
+        st.allow_focus = false;
+        st.click_through = true;
+        st.last_allow_focus = false;
+    }
+    INTERACTIVE_OPEN.store(false, Ordering::Relaxed);
+
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let win = match app2.get_webview_window(LABEL) {
+            Some(w) => w,
+            None => match build(&app2, monitor, dpi_scale) {
+                Some(w) => w,
+                None => return,
+            },
+        };
+        imp::place_and_show(&win, monitor);
+        imp::apply_window_styles(&win, true, false);
+        let hwnd_u64 = imp::window_hwnd_u64(&win);
+        crate::magpie::set_reader_overlay_state(true, hwnd_u64);
+        let real_dpi = imp::window_dpi_scale(&win).unwrap_or(dpi_scale);
+        {
+            let mut st = state().lock().unwrap();
+            st.dpi_scale = real_dpi;
+        }
+        emit_layout(&app2);
+    });
+
+    VISIBLE.store(true, Ordering::SeqCst);
+    start_watcher(app.clone());
+    Ok(())
+}
+
+/// Oculta el overlay, detiene el vigilante y limpia la exencion de `VisorMagpie`.
+pub fn hide(app: &AppHandle) {
+    VISIBLE.store(false, Ordering::SeqCst);
+    INTERACTIVE_OPEN.store(false, Ordering::Relaxed);
+    crate::magpie::set_reader_overlay_state(false, 0);
+    let restore_hwnd = {
+        let mut st = state().lock().unwrap();
+        st.interactive_rects.clear();
+        st.calibrating = false;
+        st.allow_focus = false;
+        st.game_pids.clear();
+        st.game_hwnd
+    };
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = app2.get_webview_window(LABEL) {
+            imp::hide_quiet(&w);
+        }
+        if restore_hwnd != 0 {
+            imp::restore_focus(restore_hwnd);
+        }
+    });
+}
+
+/// Cierra y destruye la ventana overlay al salir de la aplicacion.
+pub fn destroy(app: &AppHandle) {
+    hide(app);
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = app2.get_webview_window(LABEL) {
+            let _ = w.destroy();
+        }
+    });
+}
+
+fn emit_layout(app: &AppHandle) {
+    let ev = {
+        let st = state().lock().unwrap();
+        OverlayLayoutEvent {
+            monitor: st.monitor,
+            game_area: st.game_area,
+            game_logical: game_area_in_monitor_logical(st.monitor, st.game_area, st.dpi_scale),
+            dpi_scale: st.dpi_scale,
+        }
+    };
+    let _ = app.emit_to(LABEL, "reader-overlay-layout", ev);
+}
+
+fn build(app: &AppHandle, monitor: ScreenRect, dpi_scale: f64) -> Option<tauri::WebviewWindow> {
+    let w = (monitor.width().max(640) as f64 / dpi_scale.max(0.5)).round();
+    let h = (monitor.height().max(480) as f64 / dpi_scale.max(0.5)).round();
+    let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("reader-overlay.html".into()))
+        .title("Lectura japonesa")
+        .inner_size(w, h)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(|e| eprintln!("No se pudo crear el overlay de lectura japonesa: {e}"))
+        .ok()?;
+    imp::apply_window_styles(&win, true, false);
+    Some(win)
+}
+
+fn start_watcher(app: AppHandle) {
+    if WATCHER.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("reader-overlay-watch".into())
+        .spawn(move || {
+            let mut last_pt: Option<(i32, i32, bool)> = None;
+            let mut ticks: u32 = 0;
+
+            while VISIBLE.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(30));
+                ticks = ticks.wrapping_add(1);
+
+                // 1. Cursor + Shift + click-through dinamico
+                if let Some((px, py, shift)) = imp::cursor_and_shift() {
+                    let (mon, game_area, dpi, want_ct, allow_focus, prev_ct, prev_focus, restore_hwnd) = {
+                        let mut st = state().lock().unwrap();
+                        let over_hit = st.interactive_rects.iter().any(|r| r.contains_point(px, py));
+                        let want_ct = !(st.calibrating || st.allow_focus || over_hit);
+                        let prev_ct = st.click_through;
+                        let prev_focus = st.last_allow_focus;
+                        st.click_through = want_ct;
+                        st.last_allow_focus = st.allow_focus;
+                        (
+                            st.monitor,
+                            st.game_area,
+                            st.dpi_scale,
+                            want_ct,
+                            st.allow_focus,
+                            prev_ct,
+                            prev_focus,
+                            st.game_hwnd,
+                        )
+                    };
+
+                    if want_ct != prev_ct || allow_focus != prev_focus {
+                        let a = app.clone();
+                        let should_restore = prev_focus && !allow_focus && restore_hwnd != 0;
+                        let _ = app.run_on_main_thread(move || {
+                            if let Some(w) = a.get_webview_window(LABEL) {
+                                imp::apply_window_styles(&w, want_ct, allow_focus);
+                            }
+                            if should_restore {
+                                imp::restore_focus(restore_hwnd);
+                            }
+                        });
+                    }
+
+                    if mon.contains_point(px, py) {
+                        let cur = (px, py, shift);
+                        if last_pt != Some(cur) {
+                            last_pt = Some(cur);
+                            let scale = dpi.max(0.5);
+                            let ev = OverlayCursorEvent {
+                                x: ((px - mon.left) as f64 / scale * 100.0).round() / 100.0,
+                                y: ((py - mon.top) as f64 / scale * 100.0).round() / 100.0,
+                                shift,
+                                inside_game: game_area.contains_point(px, py),
+                            };
+                            let _ = app.emit_to(LABEL, "reader-overlay-cursor", ev);
+                        }
+                    }
+                }
+
+                // 2. Cada ~300 ms: sincroniza area escalada (VisorMagpie / ventana juego) y mantiene TOPMOST.
+                if ticks % 10 == 0 {
+                    let (pids, old_mon, old_game) = {
+                        let st = state().lock().unwrap();
+                        (st.game_pids.clone(), st.monitor, st.game_area)
+                    };
+                    let (mon, game_area, hwnd, dpi) = imp::detect_layout(&pids);
+                    let changed = mon != old_mon || game_area != old_game;
+                    if changed {
+                        let mut st = state().lock().unwrap();
+                        st.monitor = mon;
+                        st.game_area = game_area;
+                        if hwnd != 0 {
+                            st.game_hwnd = hwnd;
+                        }
+                        st.dpi_scale = dpi;
+                    }
+                    let a = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        if let Some(w) = a.get_webview_window(LABEL) {
+                            if changed {
+                                imp::place_and_show(&w, mon);
+                            } else {
+                                imp::keep_topmost(&w);
+                            }
+                            if let Some(real_dpi) = imp::window_dpi_scale(&w) {
+                                let mut st = state().lock().unwrap();
+                                st.dpi_scale = real_dpi;
+                            }
+                        }
+                        if changed {
+                            emit_layout(&a);
+                        }
+                    });
+                }
+            }
+            WATCHER.store(false, Ordering::SeqCst);
+        });
+    if spawned.is_err() {
+        WATCHER.store(false, Ordering::SeqCst);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Comandos Tauri del overlay                                         */
+/* ------------------------------------------------------------------ */
+
+#[tauri::command]
+pub fn reader_overlay_get_state(app: AppHandle) -> OverlayInitState {
+    let http_url = crate::reader::server::url();
+    let ws_url = http_url.replacen("http://", "ws://", 1).trim_end_matches('/').to_string() + "/ws";
+    let theme = app.state::<AppState>().config.lock().unwrap().theme.clone();
+    let st = state().lock().unwrap();
+    OverlayInitState {
+        ws_url,
+        http_url,
+        theme,
+        monitor: st.monitor,
+        game_area: st.game_area,
+        game_logical: game_area_in_monitor_logical(st.monitor, st.game_area, st.dpi_scale),
+        dpi_scale: st.dpi_scale,
+    }
+}
+
+#[tauri::command]
+pub fn reader_overlay_set_interactive(app: AppHandle, payload: InteractivePayload) {
+    INTERACTIVE_OPEN.store(payload.panel_open || payload.calibrating || payload.allow_focus, Ordering::Relaxed);
+    let (want_ct, allow_focus, should_restore, restore_hwnd) = {
+        let mut st = state().lock().unwrap();
+        let mon = st.monitor;
+        let dpi = st.dpi_scale;
+        st.calibrating = payload.calibrating;
+        let prev_focus = st.allow_focus;
+        st.allow_focus = payload.allow_focus;
+        st.interactive_rects = payload
+            .rects
+            .into_iter()
+            .filter_map(|lr| {
+                let p = logical_to_physical(lr, dpi);
+                let abs = ScreenRect::from_size(mon.left + p.left, mon.top + p.top, p.width(), p.height());
+                abs.is_valid().then_some(abs)
+            })
+            .collect();
+        let over_now = imp::cursor_and_shift()
+            .is_some_and(|(px, py, _)| st.interactive_rects.iter().any(|r| r.contains_point(px, py)));
+        let want_ct = !(st.calibrating || st.allow_focus || over_now);
+        st.click_through = want_ct;
+        st.last_allow_focus = st.allow_focus;
+        (want_ct, st.allow_focus, prev_focus && !st.allow_focus && st.game_hwnd != 0, st.game_hwnd)
+    };
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = a.get_webview_window(LABEL) {
+            imp::apply_window_styles(&w, want_ct, allow_focus);
+        }
+        if should_restore {
+            imp::restore_focus(restore_hwnd);
+        }
+    });
+}
+
+#[tauri::command]
+pub fn reader_overlay_save_rect(app: AppHandle, rect: OverlayRect) -> Result<OverlayRect, String> {
+    crate::novel::save_active_overlay_rect(&app, rect)
+}
+
+#[tauri::command]
+pub fn reader_overlay_open(app: AppHandle) -> Result<(), String> {
+    let pids = app
+        .state::<AppState>()
+        .active
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|a| a.pids.lock().unwrap().clone())
+        .unwrap_or_default();
+    show(&app, pids)
+}
+
+#[tauri::command]
+pub fn reader_overlay_close(app: AppHandle) {
+    hide(&app);
+}
+
+#[tauri::command]
+pub fn reader_overlay_switch_mode(app: AppHandle, mode: String) -> Result<(), String> {
+    let norm = visor_core::jp::overlay::normalize_reader_mode(&mode).to_string();
+    {
+        let st = app.state::<AppState>();
+        let mut cfg = st.config.lock().unwrap();
+        cfg.reader_mode = norm.clone();
+        if st.lib_mode != crate::state::LibMode::Missing {
+            let _ = cfg.save(&st.config_file());
+        }
+    }
+    let _ = app.emit("reader-mode-changed", &norm);
+    let want_overlay = if norm == visor_core::jp::overlay::READER_MODE_OVERLAY {
+        true
+    } else if norm == visor_core::jp::overlay::READER_MODE_BROWSER {
+        false
+    } else {
+        should_use_overlay(&app.state::<AppState>())
+    };
+    if want_overlay {
+        if let Some(w) = app.get_webview_window("texthook") {
+            let _ = w.close();
+        }
+        reader_overlay_open(app)?;
+    } else {
+        hide(&app);
+        if crate::novel::current_game().is_some() {
+            crate::novel::open_reader_browser(&app)?;
+        }
+    }
+    Ok(())
+}
+
+/// Abre el overlay nativo de una pantalla y despliega directamente el panel de Texthook sobre el juego (tele/mando).
+#[tauri::command]
+pub fn reader_overlay_open_hook(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("texthook") {
+        let _ = w.close();
+    }
+    crate::reader::server::set_extra("needHook", serde_json::json!(true));
+    if !is_visible() {
+        reader_overlay_open(app.clone())?;
+    }
+    let _ = app.emit_to(LABEL, "reader-overlay-open-hook", true);
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(450));
+        if is_visible() {
+            let _ = app2.emit_to(LABEL, "reader-overlay-open-hook", true);
+        }
+    });
+    Ok(())
+}
+
+/* ------------------------------------------------------------------ */
+/* Implementacion Windows                                             */
+/* ------------------------------------------------------------------ */
+
+#[cfg(windows)]
+mod imp {
+    use visor_core::jp::ScreenRect;
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        MONITOR_DEFAULTTOPRIMARY,
+    };
+    use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, IsWindow, SetForegroundWindow,
+        SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE,
+        WDA_NONE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    };
+
+    pub fn window_hwnd_u64(w: &tauri::WebviewWindow) -> u64 {
+        w.hwnd().map(|h| h.0 as usize as u64).unwrap_or(0)
+    }
+
+    pub fn window_dpi_scale(w: &tauri::WebviewWindow) -> Option<f64> {
+        let h = w.hwnd().ok()?;
+        let dpi = unsafe { GetDpiForWindow(HWND(h.0)) };
+        (dpi > 0).then_some(dpi as f64 / 96.0)
+    }
+
+    fn monitor_dpi_scale(hmon: windows::Win32::Graphics::Gdi::HMONITOR) -> f64 {
+        let mut x = 96u32;
+        let mut y = 96u32;
+        if unsafe { GetDpiForMonitor(hmon, MDT_EFFECTIVE_DPI, &mut x, &mut y) }.is_ok() && x > 0 {
+            x as f64 / 96.0
+        } else {
+            1.0
+        }
+    }
+
+    fn should_exclude_from_capture() -> bool {
+        !crate::stream::is_streaming() && crate::display::virtual_monitor().is_none()
+    }
+
+    pub fn sync_affinity(hwnd: HWND) {
+        let aff = if should_exclude_from_capture() { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+        unsafe {
+            let _ = SetWindowDisplayAffinity(hwnd, aff);
+        }
+    }
+
+    pub fn apply_window_styles(w: &tauri::WebviewWindow, click_through: bool, allow_focus: bool) {
+        let Ok(h) = w.hwnd() else { return };
+        let hwnd = HWND(h.0);
+        let _ = w.set_ignore_cursor_events(click_through);
+        unsafe {
+            let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            ex |= WS_EX_TOOLWINDOW.0 as isize;
+            if click_through {
+                ex |= WS_EX_TRANSPARENT.0 as isize;
+            } else {
+                ex &= !(WS_EX_TRANSPARENT.0 as isize);
+            }
+            if allow_focus {
+                ex &= !(WS_EX_NOACTIVATE.0 as isize);
+            } else {
+                ex |= WS_EX_NOACTIVATE.0 as isize;
+            }
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+        }
+        sync_affinity(hwnd);
+    }
+
+    pub fn place_and_show(w: &tauri::WebviewWindow, monitor: ScreenRect) {
+        let Ok(h) = w.hwnd() else { return };
+        let hwnd = HWND(h.0);
+        sync_affinity(hwnd);
+        unsafe {
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                monitor.left,
+                monitor.top,
+                monitor.width(),
+                monitor.height(),
+                SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW,
+            );
+        }
+    }
+
+    pub fn keep_topmost(w: &tauri::WebviewWindow) {
+        let Ok(h) = w.hwnd() else { return };
+        let hwnd = HWND(h.0);
+        sync_affinity(hwnd);
+        unsafe {
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+            );
+        }
+    }
+
+    pub fn hide_quiet(w: &tauri::WebviewWindow) {
+        if let Ok(h) = w.hwnd() {
+            unsafe {
+                let _ = ShowWindow(HWND(h.0), SW_HIDE);
+            }
+        }
+    }
+
+    pub fn restore_focus(hwnd_raw: isize) {
+        if hwnd_raw == 0 {
+            return;
+        }
+        let hwnd = HWND(hwnd_raw as *mut std::ffi::c_void);
+        unsafe {
+            if IsWindow(Some(hwnd)).as_bool() {
+                let _ = SetForegroundWindow(hwnd);
+            }
+        }
+    }
+
+    pub fn cursor_and_shift() -> Option<(i32, i32, bool)> {
+        let mut pt = POINT::default();
+        unsafe { GetCursorPos(&mut pt) }.ok()?;
+        let shift = unsafe { (GetAsyncKeyState(VK_SHIFT.0 as i32) as u16) & 0x8000 != 0 };
+        Some((pt.x, pt.y, shift))
+    }
+
+    fn client_screen_rect(hwnd: HWND) -> Option<ScreenRect> {
+        let mut rc = RECT::default();
+        unsafe { GetClientRect(hwnd, &mut rc) }.ok()?;
+        let mut tl = POINT { x: rc.left, y: rc.top };
+        let mut br = POINT { x: rc.right, y: rc.bottom };
+        unsafe {
+            if !ClientToScreen(hwnd, &mut tl).as_bool() || !ClientToScreen(hwnd, &mut br).as_bool() {
+                return None;
+            }
+        }
+        let sr = ScreenRect::new(tl.x, tl.y, br.x, br.y);
+        sr.is_valid().then_some(sr)
+    }
+
+    /// Detecta `(monitor_fisico, area_efectiva_del_juego, game_hwnd, dpi_scale)`.
+    /// Prioriza el `DestRect` exacto de `VisorMagpie` (clave para VNs 4:3 en pantallas 16:9), luego el area
+    /// cliente de la ventana del juego y por ultimo el monitor principal.
+    pub fn detect_layout(pids: &[u32]) -> (ScreenRect, ScreenRect, isize, f64) {
+        let game_win = (!pids.is_empty()).then(|| crate::magpie::find_game_window(pids)).flatten();
+        let game_hwnd = game_win.as_ref().map(|w| w.hwnd).unwrap_or(0);
+
+        if let Some((dest, mon)) = crate::magpie::active_scaled_rect() {
+            let cx = (mon.left + mon.right) / 2;
+            let cy = (mon.top + mon.bottom) / 2;
+            let hmon = unsafe { MonitorFromPoint(POINT { x: cx, y: cy }, MONITOR_DEFAULTTONEAREST) };
+            return (mon, dest, game_hwnd, monitor_dpi_scale(hmon));
+        }
+
+        if let Some(gw) = game_win {
+            let hwnd = HWND(gw.hwnd as *mut std::ffi::c_void);
+            let hmon = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+            let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            let mon = if unsafe { GetMonitorInfoW(hmon, &mut mi).as_bool() } {
+                ScreenRect::new(mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom)
+            } else {
+                ScreenRect::from_size(0, 0, gw.monitor.0 as i32, gw.monitor.1 as i32)
+            };
+            let area = client_screen_rect(hwnd).unwrap_or(mon);
+            return (mon, area, gw.hwnd, monitor_dpi_scale(hmon));
+        }
+
+        // Respaldo: monitor de la ventana en primer plano o principal.
+        let fg = unsafe { GetForegroundWindow() };
+        let hmon = if !fg.is_invalid() && !fg.0.is_null() {
+            unsafe { MonitorFromWindow(fg, MONITOR_DEFAULTTOPRIMARY) }
+        } else {
+            unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) }
+        };
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let mon = if unsafe { GetMonitorInfoW(hmon, &mut mi).as_bool() } {
+            ScreenRect::new(mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom)
+        } else {
+            ScreenRect::from_size(0, 0, 1920, 1080)
+        };
+        (mon, mon, 0, monitor_dpi_scale(hmon))
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    use visor_core::jp::ScreenRect;
+    pub fn window_hwnd_u64(_: &tauri::WebviewWindow) -> u64 { 0 }
+    pub fn window_dpi_scale(_: &tauri::WebviewWindow) -> Option<f64> { Some(1.0) }
+    pub fn apply_window_styles(_: &tauri::WebviewWindow, _: bool, _: bool) {}
+    pub fn place_and_show(_: &tauri::WebviewWindow, _: ScreenRect) {}
+    pub fn keep_topmost(_: &tauri::WebviewWindow) {}
+    pub fn hide_quiet(_: &tauri::WebviewWindow) {}
+    pub fn restore_focus(_: isize) {}
+    pub fn cursor_and_shift() -> Option<(i32, i32, bool)> { None }
+    pub fn detect_layout(_: &[u32]) -> (ScreenRect, ScreenRect, isize, f64) {
+        let r = ScreenRect::from_size(0, 0, 1920, 1080);
+        (r, r, 0, 1.0)
+    }
+}

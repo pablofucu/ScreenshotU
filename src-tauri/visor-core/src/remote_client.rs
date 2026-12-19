@@ -431,20 +431,58 @@ pub fn download_save_latest(addr: &str, token: &str, version: &str, id: &str, de
     Ok((created_ms, files))
 }
 
-/// Sube una copia `.zip` de partidas al host (`POST /api/v1/saves/upload`).
-pub fn upload_save(addr: &str, token: &str, version: &str, id: &str, bytes: &[u8], restore: bool, force: bool) -> Result<serde_json::Value> {
+/// Sube una copia `.zip` de partidas al host (`POST /api/v1/saves/upload`) leyendo en streaming desde disco.
+pub fn upload_save_file(addr: &str, token: &str, version: &str, id: &str, file: &std::path::Path, restore: bool, force: bool) -> Result<serde_json::Value> {
+    let f = std::fs::File::open(file).context("abriendo la copia local para subir")?;
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
     let path = format!(
         "/api/v1/saves/upload?id={}&restore={}&force={}",
         urlenc(id),
         if restore { "1" } else { "0" },
         if force { "1" } else { "0" },
     );
-    let r = with_headers(agent_long().post(&url(addr, &path)), version)
+    let mut req = with_headers(agent_long().post(&url(addr, &path)), version)
         .set("Authorization", &format!("Bearer {token}"))
-        .set("Content-Type", "application/zip")
-        .send_bytes(bytes)
-        .map_err(|e| http_err(addr, e))?;
+        .set("Content-Type", "application/zip");
+    if len > 0 {
+        req = req.set("Content-Length", &len.to_string());
+    }
+    let r = req.send(f).map_err(|e| http_err(addr, e))?;
     Ok(r.into_json().context("respuesta al subir partidas")?)
+}
+
+/// Descarga el indice resumido de Ludusavi del host (`GET /api/v1/saves/manifest`) a la cache local del cliente.
+/// Devuelve `true` si se actualizo, `false` si ya estaba al dia (304) o si el host no lo tiene (404).
+pub fn fetch_saves_manifest(addr: &str, token: &str, version: &str, cache_dir: &std::path::Path) -> Result<bool> {
+    use crate::saves::manifest as mf;
+    use std::io::Read;
+    let old = mf::load_meta(cache_dir).filter(|_| cache_dir.join(mf::INDEX_FILE).is_file());
+    let mut req = with_headers(agent_long().get(&url(addr, "/api/v1/saves/manifest")), version)
+        .set("Authorization", &format!("Bearer {token}"));
+    if let Some(e) = old.as_ref().and_then(|m| m.etag.as_deref()) {
+        req = req.set("If-None-Match", e);
+    }
+    let r = match req.call() {
+        Ok(r) => r,
+        Err(ureq::Error::Status(404, _)) => return Ok(false),
+        Err(e) => return Err(http_err(addr, e)),
+    };
+    if r.status() == 304 {
+        return Ok(false);
+    }
+    let etag = r.header("ETag").map(str::to_string);
+    let games = r.header("X-Visor-Manifest-Games").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let mut bytes = Vec::new();
+    r.into_reader().take(64 * 1024 * 1024).read_to_end(&mut bytes).context("leyendo indice de Ludusavi del host")?;
+    let parsed: Vec<mf::MEntry> = serde_json::from_slice(&bytes).context("indice de Ludusavi del host no valido")?;
+    let count = if games > 0 { games } else { parsed.len() };
+    let now_ms = chrono::Local::now().timestamp_millis();
+    std::fs::create_dir_all(cache_dir).context("creando carpeta de cache")?;
+    let tmp = cache_dir.join(format!("{}.part", mf::INDEX_FILE));
+    std::fs::write(&tmp, &bytes).context("escribiendo indice de Ludusavi")?;
+    std::fs::rename(&tmp, cache_dir.join(mf::INDEX_FILE)).context("guardando indice de Ludusavi")?;
+    mf::save_meta(cache_dir, &mf::IndexMeta { etag, fetched_ms: now_ms, games: count }).context("guardando metadatos de Ludusavi")?;
+    Ok(true)
 }
 
 /// Sube una captura hecha en local en un PC cliente al host (`POST /api/v1/shots/upload`).

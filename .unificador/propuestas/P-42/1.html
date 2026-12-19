@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuesta 1 · 4 categorías fijas + controles directos + subcategorías</title>
+<style>
+:root{
+  --round:"Segoe UI Variable","Segoe UI","SF Pro Rounded",system-ui,-apple-system,sans-serif;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --panel:rgba(255,255,255,.84);--glass-in:rgba(255,255,255,.62);--glass-chip:rgba(255,255,255,.86);
+  --hl:rgba(255,255,255,.95);--hl-ring:rgba(255,255,255,.6);--hl-bot:rgba(255,255,255,.9);--tint-base:#fff;
+  --ok:#3BB54A;--ok-f:#27833a;--bad:#E8384F;--bad-f:#d92c44;--warn:#F2B807;
+  --f1:#2f57d8;--f2:#5c3ec8;--gf:linear-gradient(125deg,#3f63e0,#7a45d4);--v1:#3F63E0;--v2:#9A4BD8;--on:#fff;
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.10),0 14px 24px -14px rgba(40,50,70,.35);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+  --bg-page:radial-gradient(circle at 18% 22%,#d8e4ff 0%,transparent 48%),radial-gradient(circle at 82% 78%,#f0d9ff 0%,transparent 52%),#e7ecf5;
+}
+[data-theme="dark"]{
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --panel:rgba(28,32,42,.88);--glass-in:rgba(255,255,255,.07);--glass-chip:rgba(42,47,60,.88);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --f1:#5e82ff;--f2:#9b6bff;--gf:linear-gradient(125deg,#4b6ef0,#8752e0);--v1:#6a8dff;--v2:#b07aff;
+  --ring:0 0 0 3px var(--v1),0 0 24px 3px color-mix(in srgb,var(--v2) 55%,transparent);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.35),0 14px 24px -14px rgba(0,0,0,.65);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+  --bg-page:radial-gradient(circle at 18% 22%,#1f294d 0%,transparent 50%),radial-gradient(circle at 82% 78%,#321b47 0%,transparent 52%),#12151d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100vh;font-family:var(--round);color:var(--ink);background:var(--bg-page);transition:background var(--d-3) var(--e-soft),color var(--d-2) var(--e-soft)}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:var(--panel);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;flex-wrap:wrap}
+.demo-title{display:flex;align-items:center;gap:10px;font:800 14px/1.2 var(--round)}
+.demo-badge{padding:3px 10px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:800 11px/1.2 var(--round);text-transform:uppercase}
+.btn-pill{appearance:none;border:0;height:32px;padding:0 12px;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font:700 12px/1 var(--round);cursor:pointer}
+
+.stage{max-width:1280px;min-height:calc(100vh - 54px);margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr minmax(0,620px);gap:24px;align-items:stretch}
+.backdrop-detail{border-radius:var(--r-l);padding:28px;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;background:linear-gradient(150deg,color-mix(in srgb,var(--v1) 24%,var(--panel)),color-mix(in srgb,var(--v2) 18%,var(--panel)));box-shadow:var(--sh-1);min-height:520px;opacity:.72}
+.backdrop-detail h1{margin:0;font:800 32px/1.15 var(--round)}
+.backdrop-detail p{margin:0;font:500 15px/1.4 var(--round);color:var(--ink-2);max-width:420px}
+.backdrop-pills{display:flex;gap:8px;flex-wrap:wrap}
+.bpill{padding:6px 12px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);font:700 13px/1 var(--round);color:var(--ink-2)}
+
+.sheet{border-radius:var(--r-l);background:var(--panel);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 var(--line),var(--sh-3);display:flex;flex-direction:column;gap:12px;padding:20px;height:644px;max-height:calc(100vh - 110px);overflow:hidden}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+
+.head{display:flex;align-items:center;gap:12px;flex:none}
+.cov{width:42px;height:58px;border-radius:var(--r-s);background:linear-gradient(145deg,#3F63E0,#9A4BD8);color:#fff;display:grid;place-items:center;font:800 13px/1 var(--round);flex:none}
+.title-blk{flex:1;min-width:0}
+.kicker{font:800 var(--t-xs)/1.2 var(--round);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:block}
+.title-blk h2{margin:2px 0;font:800 var(--t-xl)/1.2 var(--round)}
+.meta{margin:0;font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+.stpill{height:28px;padding:0 12px;border-radius:var(--r-pill);background:linear-gradient(180deg,color-mix(in srgb,#E8384F 72%,var(--tint-base)),#E8384F);color:#fff;font:700 var(--t-s)/28px var(--round);flex:none}
+
+/* 4 categorías ultra limpias arriba */
+.tabs{position:relative;padding:4px;border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.tlist{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr)}
+.tslide{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:var(--r-s);background:var(--gf);box-shadow:inset 0 1px 0 var(--hl-ring),var(--sh-1);transition:transform var(--d-2) var(--e-bounce);pointer-events:none}
+.tab{appearance:none;border:0;background:transparent;height:42px;border-radius:var(--r-s);display:flex;align-items:center;justify-content:center;gap:7px;font:700 14px/1 var(--round);color:var(--ink-2);cursor:pointer;position:relative;z-index:1}
+.tab.on{color:#fff}
+.tab svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab-dot{width:6px;height:6px;border-radius:99px;background:var(--ok)}
+.tab.on .tab-dot{background:#fff}
+
+.subbar{display:flex;align-items:center;gap:10px;flex:none}
+.back-btn{appearance:none;border:0;height:34px;padding:0 12px;border-radius:var(--r-pill);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);font:700 var(--t-s)/1 var(--round);color:var(--ink);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.back-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.crumb{display:flex;align-items:center;gap:6px;font:800 var(--t-l)/1.2 var(--round)}
+.crumb small{color:var(--ink-3)}
+
+.status-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:var(--r-s);background:color-mix(in srgb,var(--v1) 10%,var(--glass-in));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--v1) 28%,transparent);font:700 var(--t-s)/1.2 var(--round);flex:none}
+.status-strip .st-main{display:flex;align-items:center;gap:8px}
+.status-strip .dot{width:8px;height:8px;border-radius:99px;background:var(--ok)}
+.status-strip .st-meta{font:600 var(--t-xs)/1 var(--round);color:var(--ink-2)}
+
+.rows-wrap{flex:1;min-height:0;overflow-y:auto;padding:4px 4px 10px;margin:-4px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.sec-lbl{font:800 var(--t-xs)/1 var(--round);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:10px 6px 6px}
+.sec-lbl:first-child{padding-top:2px}
+.row{appearance:none;border:0;width:100%;min-height:56px;margin-bottom:6px;padding:8px 14px;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;color:var(--ink);border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line);transition:transform var(--d-2) var(--e-bounce),background var(--d-1) var(--e-soft)}
+.row.f{background:var(--gf);color:#fff;box-shadow:inset 0 1.5px 0 var(--hl-ring),var(--ring);transform:scale(1.012)}
+.row.danger .ico{background:color-mix(in srgb,var(--bad) 15%,var(--tint-base));color:var(--bad)}
+.row.danger.f{background:linear-gradient(115deg,var(--bad-f),var(--bad));box-shadow:inset 0 1.5px 0 var(--hl-ring),0 0 0 3px var(--bad)}
+.row.dis{opacity:.48}
+.ico{width:36px;height:36px;border-radius:var(--r-s);display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--v1) 14%,var(--tint-base));color:var(--f1)}
+.row.f .ico{background:rgba(255,255,255,.22);color:#fff}
+.ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lbl{font:700 var(--t-m)/1.2 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.f .sub{color:#fff;opacity:.9}
+.val{display:flex;align-items:center;gap:6px;flex:none;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.row.f .val{color:#fff}
+.arr{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;background:var(--line);font:800 16px/1 var(--round)}
+.row.f .arr{background:rgba(255,255,255,.24)}
+.sub-badge{padding:3px 9px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--v1) 14%,var(--tint-base));color:var(--f1);font:800 11px/1.2 var(--round)}
+.row.f .sub-badge{background:rgba(255,255,255,.24);color:#fff}
+.pill-act{height:26px;padding:0 10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--f1) 14%,var(--tint-base));color:var(--f1);display:inline-flex;align-items:center;font:800 var(--t-xs)/1 var(--round)}
+.row.f .pill-act{background:rgba(255,255,255,.24);color:#fff}
+.chev svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+.ctx{padding:10px 14px;flex:none}
+.ctx b{display:block;font:800 var(--t-s)/1.2 var(--round);margin-bottom:2px}
+.ctx p{margin:0;font:500 var(--t-s)/1.35 var(--round);color:var(--ink-2)}
+
+.hints{max-width:1280px;margin:0 auto;padding:0 24px 16px;display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.hint{display:inline-flex;align-items:center;gap:6px}
+.k{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:var(--r-pill);background:var(--ink);color:var(--tint-base);font:800 11px/1 var(--round)}
+.k.a{background:var(--ok-f);color:#fff}
+.k.b{background:var(--bad-f);color:#fff}
+
+@media (max-width:960px){
+  .stage{grid-template-columns:1fr;padding:12px}
+  .backdrop-detail{display:none}
+  .sheet{height:auto;min-height:580px;max-height:none}
+}
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <div class="demo-title">
+    <span class="demo-badge">Propuesta 1 · 4 pestañas</span>
+    <span>Solo 4 categorías arriba (Ficha, Imagen, Mando, Datos) + ajustes directos + subcategorías</span>
+  </div>
+  <button class="btn-pill" id="themeBtn" type="button">Cambiar a Noche ahumada</button>
+</div>
+
+<div class="stage">
+  <section class="backdrop-detail" aria-hidden="true">
+    <div class="backdrop-pills"><span class="bpill">Juegos</span><span class="bpill">42 h 17 min</span><span class="bpill">31 sesiones</span></div>
+    <h1>Estrella del Norte</h1>
+    <p>Solo 4 categorías amplias arriba (caben holgadas incluso en pantalla pequeña). Controles directos con ‹ › y subcategorías limpias para lo técnico, lanzamiento y biblioteca.</p>
+  </section>
+
+  <section class="sheet" aria-label="Ajustes del juego">
+    <div class="head">
+      <div class="cov">EN</div>
+      <div class="title-blk">
+        <span class="kicker">Ajustes del juego</span>
+        <h2>Estrella del Norte</h2>
+        <p class="meta">Juegos · 42 h 17 min</p>
+      </div>
+      <span class="stpill" id="headStatus">En marcha</span>
+    </div>
+
+    <div id="topNav"></div>
+    <div id="stripArea"></div>
+    <div class="rows-wrap" id="rowsWrap"></div>
+
+    <div class="ctx glass-in">
+      <b id="ctxTitle"></b>
+      <p id="ctxBody"></p>
+    </div>
+  </section>
+</div>
+
+<div class="hints" id="hints"></div>
+
+<script>
+const IC = {
+  card:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h5M7 13h10"/></svg>',
+  img:'<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+  pad:'<svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.7a2.6 2.6 0 0 1-4.4 1.1L14 16h-4l-2.4 2.1a2.6 2.6 0 0 1-4.4-1.1l-1-3.7A5 5 0 0 1 7 7z"/></svg>',
+  data:'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+  sliders:'<svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>',
+  folder:'<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  art:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg>',
+  play:'<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+  chevR:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  chevL:'<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
+};
+
+const TABS = [
+  { k:'ficha', name:'Ficha', ico:IC.card },
+  { k:'imagen', name:'Imagen', ico:IC.img, active:true },
+  { k:'mando', name:'Mando', ico:IC.pad, active:true },
+  { k:'datos', name:'Datos', ico:IC.data },
+];
+
+const state = {
+  tab:'imagen', sub:null, row:0, savedRow:0,
+  v:{ status:0, fgEngine:1, fgMode:0, fgCap:1, magpie:0, flow:1, captureApi:0, optiDll:0, online:0, padMode:0, haptics:1, triggers:1, gyro:0, gain:2, audioSrc:0, btPolicy:0 }
+};
+
+const OPT = {
+  status:['En marcha','Pendiente','Terminado','Abandonado','Sin estado'],
+  fgEngine:['Apagado','Auto (LSFG 3.1)','OptiScaler','Lossless'],
+  fgMode:['LSFG 2×','LSFG 3×','Adaptativo 120'],
+  fgCap:['Sin límite','60 FPS','72 FPS'],
+  magpie:['Apagado','Automático','2×','4×'],
+  flow:['50 % (4K)','Auto (75 %)','100 %'],
+  captureApi:['WGC (Win11)','DXGI'],
+  optiDll:['Auto (dxgi.dll)','winmm.dll','version.dll'],
+  online:['No','Sí (bloquea DLL)'],
+  padMode:['Auto (Inmersivo)','Nativo PS5','Inmersivo','PlayStation','Lectura'],
+  haptics:['Apagado','Automático (Sí)','Siempre'],
+  triggers:['Apagados','Activos'],
+  gyro:['Apagado','Activo (DSU)'],
+  gain:['50 %','75 %','Auto (100 %)','125 %'],
+  audioSrc:['Salida activa','Arctis 7','TV LG HDMI'],
+  btPolicy:['Audio Haptics BT','Sin háptica HD'],
+};
+
+function getScreen(){
+  const fgOn = state.v.fgEngine !== 0;
+  if (state.sub === 'arte') return {
+    parent:'Ficha', title:'Arte e imágenes',
+    rows:[
+      { ico:IC.art, l:'Imágenes del juego…', s:'Portada, fondo, logo e icono (SteamGridDB)', kind:'chev', help:'Descarga arte nuevo o elige archivos locales.' },
+      { ico:IC.art, l:'Color del juego…', s:'Tiñe su ficha, paneles y estadísticas', v:'Automático', kind:'chev', help:'El cambio se refleja al instante.' },
+      { ico:IC.sliders, l:'Recargar imágenes desde disco', s:'Refresca archivos modificados fuera del visor', v:'Recargar', kind:'act', help:'Limpia la caché de grafismos.' },
+    ]
+  };
+  if (state.sub === 'fg_ls') return {
+    parent:'Imagen', title:'Lossless Scaling (LSFG 3.1)',
+    rows:[
+      { ico:IC.sliders, l:'Límite de FPS base', s:'Evita saturar la GPU al 100 %', key:'fgCap', kind:'cycle', help:'Mantiene un ritmo de fotogramas limpio.' },
+      { ico:IC.sliders, l:'Escala de flujo', s:'Resolución del flujo óptico', key:'flow', kind:'cycle', help:'Bajarla ahorra GPU en 4K.' },
+      { ico:IC.sliders, l:'API de captura', s:'WGC (Win11) o DXGI', key:'captureApi', kind:'cycle', help:'WGC va mejor en ventana sin bordes.' },
+    ]
+  };
+  if (state.sub === 'fg_opti') return {
+    parent:'Imagen', title:'OptiScaler y compatibilidad',
+    rows:[
+      { ico:IC.sliders, l:'DLL de inyección', s:'Archivo de carga de OptiScaler', key:'optiDll', kind:'cycle', help:'Cambia solo si el modo automático no engancha.' },
+      { ico:IC.sliders, l:'Juego online / Anti-Cheat', s:'Bloquea inyección y forzado de ventana', key:'online', kind:'cycle', help:'Evita conflictos con Anti-Cheat.' },
+    ]
+  };
+  if (state.sub === 'pad_hap') return {
+    parent:'Mando', title:'Háptica, Bluetooth y diagnóstico',
+    rows:[
+      { ico:IC.sliders, l:'Intensidad háptica', s:'Ganancia de Audio Haptics', key:'gain', kind:'cycle', help:'De 50 % a 125 %.' },
+      { ico:IC.sliders, l:'Fuente de audio', s:'Salida de Windows que escucha Nexus', key:'audioSrc', kind:'cycle', help:'Reengancha sola si cambias de salida.' },
+      { ico:IC.pad, l:'En Bluetooth (modo nativo)', s:'Qué hacer si juegas sin cable', key:'btPolicy', kind:'cycle', help:'Audio Haptics suple la háptica HD por BT.' },
+      { ico:IC.play, l:'Probar vibración háptica (3 s)', s:'Pulso directo al DualSense', v:'Probar', kind:'act', help:'Comprueba USB/BT sin abrir el juego.' },
+    ]
+  };
+  if (state.sub === 'launch') return {
+    parent:'Datos', title:'Lanzamiento y red',
+    rows:[
+      { ico:IC.folder, l:'Ejecutable…', s:'EstrellaDelNorte.exe', kind:'chev', help:'Archivo lanzado al pulsar Jugar.' },
+      { ico:IC.folder, l:'Carpeta de trabajo…', s:'D:\\Juegos\\Estrella del Norte', kind:'chev', help:'Directorio base al iniciar.' },
+      { ico:IC.play, l:'Jugar en streaming', s:'Lanza en el PC principal vía Apollo / Moonlight', v:'Lanzar', kind:'act', help:'Streaming en red local.' },
+      { ico:IC.data, l:'Sincronizar partidas con PC principal', s:'Traer o subir el último guardado', v:'Al día', kind:'chev', help:'Con copia de seguridad previa.' },
+    ]
+  };
+  if (state.sub === 'gestion') return {
+    parent:'Datos', title:'Gestión en la biblioteca',
+    rows:[
+      { ico:IC.folder, l:'Mover a otra categoría…', s:'Actual: Juegos', kind:'chev', help:'Mueve ficha y carpeta de capturas.' },
+      { ico:IC.sliders, l:'Ocultar de la biblioteca', s:'Sin borrar archivos', v:'Ocultar', kind:'act', help:'Reversible desde Ajustes generales.' },
+      { ico:IC.trash, l:'Quitar de la biblioteca', s:'Pide confirmación · conserva capturas', v:'Quitar', danger:true, kind:'act', help:'Elimina la ficha manteniendo intacta la carpeta.' },
+    ]
+  };
+
+  if (state.tab === 'ficha') return {
+    rows:[
+      { sec:'Rápido' },
+      { ico:IC.card, l:'Estado en Mi lista', s:'Cambia directo con ‹ › sin submenús', key:'status', kind:'cycle', help:'Cambia el estado en Mi lista al instante.' },
+      { ico:IC.card, l:'Colecciones…', s:'Agrupa juegos dentro de Juegos', v:'En 2', kind:'chev', help:'Añade o quita de colecciones.' },
+      { ico:IC.card, l:'Fecha de lanzamiento…', s:'Año y mes para ordenar', v:'Feb 2022', kind:'chev', help:'Orden cronológico y resumen anual.' },
+      { sec:'Subcategoría' },
+      { ico:IC.art, l:'Arte e imágenes', s:'Portada SteamGridDB, color y recargar', badge:'3 opciones', openSub:'arte', help:'Gestiona portadas, fondos y color.' },
+    ]
+  };
+  if (state.tab === 'imagen') return {
+    strip:{ main: fgOn ? `${OPT.fgEngine[state.v.fgEngine]} · ${OPT.fgMode[state.v.fgMode]}` : `Magpie: ${OPT.magpie[state.v.magpie]}`, meta:'2560×1440 · 144 Hz VRR' },
+    rows:[
+      { sec:'Ajustes directos (sin submenú)' },
+      { ico:IC.img, l:'Frame Generation', s:'Cambia motor al instante con ‹ ›', key:'fgEngine', kind:'cycle', help:'Activa o cambia motor directamente aquí.' },
+      { ico:IC.img, l:'Modo de generación', s:'Multiplicador o FPS adaptativos', key:'fgMode', kind:'cycle', dis:!fgOn, help:'2× es el equilibrio recomendado.' },
+      { ico:IC.img, l:'Escalado con Magpie', s: fgOn ? 'Bloqueado mientras Frame Gen está activo' : 'Escala ventanas pequeñas', key:'magpie', kind:'cycle', dis:fgOn, help:'Excluyente con Frame Generation.' },
+      { sec:'Subcategorías avanzadas' },
+      { ico:IC.sliders, l:'Lossless Scaling (LSFG 3.1)', s:'FPS Cap, escala de flujo y API de captura', badge:`Flow ${OPT.flow[state.v.flow]}`, openSub:'fg_ls', help:'Ajustes finos de Lossless Scaling.' },
+      { ico:IC.sliders, l:'OptiScaler y compatibilidad', s:'DLL de inyección y modo online / Anti-Cheat', badge:OPT.optiDll[state.v.optiDll].split(' ')[0], openSub:'fg_opti', help:'Ajustes de OptiScaler y juego online.' },
+    ]
+  };
+  if (state.tab === 'mando') return {
+    strip:{ main:`${OPT.padMode[state.v.padMode]} · USB conectado`, meta:'HidHide activo' },
+    rows:[
+      { sec:'Ajustes directos (sin submenú)' },
+      { ico:IC.pad, l:'Modo de mando', s:'Cambia la ruta del DualSense con ‹ ›', key:'padMode', kind:'cycle', help:'Automático detecta soporte nativo PS5.' },
+      { ico:IC.sliders, l:'Audio Haptics (vibración HD)', s:'Convierte el sonido en vibración', key:'haptics', kind:'cycle', help:'Activa o apaga al instante.' },
+      { ico:IC.pad, l:'Gatillos adaptativos (L2 / R2)', s:'Resistencia dinámica Trigger Lab', key:'triggers', kind:'cycle', help:'Activa o apaga la resistencia física.' },
+      { ico:IC.pad, l:'Giroscopio DSU', s:'Servidor UDP 26760 para emuladores', key:'gyro', kind:'cycle', help:'Enciende o apaga el giroscopio.' },
+      { sec:'Subcategoría avanzada' },
+      { ico:IC.sliders, l:'Háptica, Bluetooth y diagnóstico', s:'Intensidad %, fuente de audio y prueba 3 s', badge:OPT.gain[state.v.gain], openSub:'pad_hap', help:'Ajustes detallados y prueba directa.' },
+    ]
+  };
+  return {
+    rows:[
+      { sec:'Archivos' },
+      { ico:IC.data, l:'Partidas guardadas…', s:'Copias manuales y automáticas de Ludusavi', v:'4 copias', kind:'chev', help:'Consulta, restaura o crea respaldos.' },
+      { ico:IC.folder, l:'Abrir carpeta de capturas', s:'Muestra la carpeta en el explorador', kind:'chev', help:'Acceso directo al disco.' },
+      { ico:IC.art, l:'Añadir capturas…', s:'Importa imágenes sueltas a la galería', kind:'chev', help:'Copia imágenes externas.' },
+      { sec:'Subcategorías' },
+      { ico:IC.play, l:'Lanzamiento y red', s:'Ejecutable, carpeta de trabajo, streaming y sync', badge:'4 opciones', openSub:'launch', help:'Rutas técnicas y opciones multiequipo.' },
+      { ico:IC.trash, l:'Gestión en la biblioteca', s:'Mover categoría, ocultar o quitar de la biblioteca', badge:'3 acciones', openSub:'gestion', help:'Acciones de organización y borrado aparte.' },
+    ]
+  };
+}
+
+function render(){
+  const scr = getScreen();
+  const acts = scr.rows.filter(x => !x.sec);
+  if (state.row >= acts.length) state.row = Math.max(0, acts.length - 1);
+  const cur = acts[state.row];
+  document.getElementById('headStatus').textContent = OPT.status[state.v.status];
+
+  const topNav = document.getElementById('topNav');
+  if (!state.sub) {
+    const idx = TABS.findIndex(t => t.k === state.tab);
+    topNav.innerHTML = `<div class="tabs"><span class="tslide" style="transform:translateX(${idx*100}%)"></span><div class="tlist">${
+      TABS.map(t => `<button class="tab ${t.k===state.tab?'on':''}" data-tab="${t.k}">${t.ico}<span>${t.name}</span>${t.active?'<i class="tab-dot"></i>':''}</button>`).join('')
+    }</div></div>`;
+  } else {
+    topNav.innerHTML = `<div class="subbar"><button class="back-btn" id="backBtn">${IC.chevL}<span>${scr.parent}</span></button><div class="crumb"><small>/</small><span>${scr.title}</span></div></div>`;
+  }
+
+  document.getElementById('stripArea').innerHTML = scr.strip
+    ? `<div class="status-strip"><span class="st-main"><i class="dot"></i>${scr.strip.main}</span><span class="st-meta">${scr.strip.meta}</span></div>` : '';
+
+  let ri = 0;
+  document.getElementById('rowsWrap').innerHTML = scr.rows.map(r => {
+    if (r.sec) return `<div class="sec-lbl">${r.sec}</div>`;
+    const i = ri++;
+    const f = i === state.row;
+    let right = '';
+    if (r.openSub) right = `<span class="val">${r.badge?`<span class="sub-badge">${r.badge}</span>`:''}<span class="chev">${IC.chevR}</span></span>`;
+    else if (r.kind === 'cycle') right = `<span class="val"><span class="arr" data-step="-1" data-i="${i}">‹</span><span>${r.dis?'Bloqueado':OPT[r.key][state.v[r.key]]}</span><span class="arr" data-step="1" data-i="${i}">›</span></span>`;
+    else if (r.kind === 'act') right = `<span class="val"><span class="pill-act">${r.v}</span></span>`;
+    else right = `<span class="val">${r.v?`<span>${r.v}</span>`:''}<span class="chev">${IC.chevR}</span></span>`;
+    return `<button class="row ${f?'f':''} ${r.danger?'danger':''} ${r.dis?'dis':''}" data-i="${i}"><span class="ico">${r.ico}</span><span class="txt"><span class="lbl">${r.l}</span><span class="sub">${r.s}</span></span>${right}</button>`;
+  }).join('');
+
+  const tabName = TABS.find(t => t.k === state.tab)?.name || '';
+  document.getElementById('ctxTitle').textContent = cur ? `${state.sub ? scr.title : tabName} · ${cur.l.replace('…','')}` : tabName;
+  document.getElementById('ctxBody').textContent = cur?.help || '';
+
+  document.getElementById('hints').innerHTML = [
+    ...(cur?.kind === 'cycle' ? [['← →','Cambiar','']] : []),
+    ...(!state.sub ? [['LB / RB','Categoría','']] : []),
+    ['A', cur?.openSub ? 'Abrir subcategoría' : 'Elegir', 'a'],
+    ['B', state.sub ? 'Volver' : 'Cerrar', 'b'],
+  ].map(([k,t,c]) => `<span class="hint"><i class="k ${c}">${k}</i>${t}</span>`).join('');
+
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.row = 0; render(); });
+  const back = document.getElementById('backBtn'); if (back) back.onclick = () => { state.sub = null; state.row = state.savedRow; render(); };
+  document.querySelectorAll('.row').forEach(r => {
+    const i = Number(r.dataset.i);
+    r.onmouseenter = () => { if (state.row !== i) { state.row = i; render(); } };
+    r.onclick = () => { state.row = i; const item = acts[i]; if (item.openSub) { state.savedRow = i; state.sub = item.openSub; state.row = 0; render(); } else if (item.kind === 'cycle' && !item.dis) { const arr = OPT[item.key]; state.v[item.key] = (state.v[item.key] + 1) % arr.length; render(); } };
+  });
+  document.querySelectorAll('.arr').forEach(a => {
+    a.onclick = (e) => { e.stopPropagation(); const i = Number(a.dataset.i); state.row = i; const item = acts[i]; if (item.kind === 'cycle' && !item.dis) { const arr = OPT[item.key]; state.v[item.key] = (state.v[item.key] + Number(a.dataset.step) + arr.length) % arr.length; render(); } };
+  });
+}
+
+document.getElementById('themeBtn').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? '' : 'dark');
+  document.getElementById('themeBtn').textContent = dark ? 'Cambiar a Noche ahumada' : 'Cambiar a tema Claro';
+};
+
+render();
+</script>
+</body>
+</html>

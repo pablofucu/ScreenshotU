@@ -3156,7 +3156,7 @@ namespace DS4Windows.InputDevices
 
         public void SetProfileMuteLedState(bool enabled, bool ledOn)
         {
-            if (physicalOutputStateMailbox.SetMuteLedOverride(enabled, ledOn))
+            if (physicalOutputStateMailbox.SetHostMuteLedOverride(enabled, ledOn))
             {
                 QueuePhysicalOutputUpdate();
             }
@@ -3670,7 +3670,7 @@ namespace DS4Windows.InputDevices
                     (left ? s.LeftTriggerLabActive : s.RightTriggerLabActive) ? "profile / Trigger Lab" :
                     (left ? s.DsxOverlay.Left.HasValue : s.DsxOverlay.Right.HasValue) ? "external effect" :
                     (left ? s.LeftXboxImpulse != 0 : s.RightXboxImpulse != 0) ? "game impulse conversion" : "game / automatic fallback";
-                return $"Game rumble: {(s.RumbleTestOwner != null ? "temporary HID rumble test" : s.UsbPcmOwner != null ? "Audio PCM owns grip output" : !s.UseRumble ? "disabled" : s.PreviewLightRumbleActive || s.PreviewHeavyRumbleActive ? "temporary test" : "game rumble lane enabled")}\nAdaptive trigger owners: L2 {Trigger(true)} · R2 {Trigger(false)}\nLightbar owner: {(s.PreviewLightbar.HasValue ? "temporary preview" : s.UseProfileLightbar ? "Profile" : "Game")}\nPlayer indicators: mask {s.ActivePlayerLedMask:X2} · Mute indicator: {(s.MuteLedOverride ? "profile override" : "controller / game state")}";
+                return $"Game rumble: {(s.RumbleTestOwner != null ? "temporary HID rumble test" : s.UsbPcmOwner != null ? "Audio PCM owns grip output" : !s.UseRumble ? "disabled" : s.PreviewLightRumbleActive || s.PreviewHeavyRumbleActive ? "temporary test" : "game rumble lane enabled")}\nAdaptive trigger owners: L2 {Trigger(true)} · R2 {Trigger(false)}\nLightbar owner: {(s.PreviewLightbar.HasValue ? "temporary preview" : s.UseProfileLightbar ? "Profile" : "Game")}\nPlayer indicators: mask {s.ActivePlayerLedMask:X2} · Mute indicator: {(s.EffectiveMuteLedOverride ? "profile override" : "controller / game state")}";
             }
         }
         internal string NexusTriggerDiagnostics =>
@@ -4227,9 +4227,9 @@ namespace DS4Windows.InputDevices
             in DualSensePhysicalOutputSnapshot current)
         {
             byte result = 0;
-            bool previousLedOwned = previous.MuteLedOverride ||
+            bool previousLedOwned = previous.EffectiveMuteLedOverride ||
                 previous.MicrophoneMuteOverride;
-            bool currentLedOwned = current.MuteLedOverride ||
+            bool currentLedOwned = current.EffectiveMuteLedOverride ||
                 current.MicrophoneMuteOverride;
             if (previousLedOwned && !currentLedOwned)
             {
@@ -5881,7 +5881,7 @@ namespace DS4Windows.InputDevices
                 outputReport[2] = (byte)(0x55 |
                     (outputState.EnableSpeakerOutput && !outputState.HeadsetOnlyAudio ?
                         DualSenseOutputFlag1AudioControl2Enable : 0x00) |
-                    (outputState.MuteLedOverride || outputState.MicrophoneMuteOverride ? 0x01 : 0x00) |
+                    (outputState.EffectiveMuteLedOverride || outputState.MicrophoneMuteOverride ? 0x01 : 0x00) |
                     (outputState.MicrophoneMuteOverride ? 0x02 : 0x00));
 
                 if (outputState.UseRumble || outputState.UseAccurateRumble)
@@ -5912,7 +5912,7 @@ namespace DS4Windows.InputDevices
                         DualSenseAudioControlOutputSpeaker) : (byte)0x00;
 
                 // Mute button LED. 0x01 = Solid. 0x02 = Pulsating
-                outputReport[9] = outputState.MuteLedOverride ? (outputState.MuteLedOn ? (byte)0x01 : (byte)0x00) :
+                outputReport[9] = outputState.EffectiveMuteLedOverride ? (outputState.EffectiveMuteLedOn ? (byte)0x01 : (byte)0x00) :
                     outputState.MicrophoneMuteOverride ? (outputState.MicrophoneMuted ? (byte)0x01 : (byte)0x00) : outputState.MuteLedByte;
 
                 // audio settings requiring mute toggling flags
@@ -6058,7 +6058,7 @@ namespace DS4Windows.InputDevices
                 outputReport[3] = (byte)(0x55 |
                     (outputState.EnableSpeakerOutput && !outputState.HeadsetOnlyAudio ?
                         DualSenseOutputFlag1AudioControl2Enable : 0x00) |
-                    (outputState.MuteLedOverride || outputState.MicrophoneMuteOverride ? 0x01 : 0x00) |
+                    (outputState.EffectiveMuteLedOverride || outputState.MicrophoneMuteOverride ? 0x01 : 0x00) |
                     (outputState.MicrophoneMuteOverride ? 0x02 : 0x00));
 
                 if (outputState.UseRumble || outputState.UseAccurateRumble)
@@ -6087,7 +6087,7 @@ namespace DS4Windows.InputDevices
                         DualSenseAudioControlOutputSpeaker) : (byte)0x00;
 
                 // Mute button LED. 0x01 = Solid. 0x02 = Pulsating
-                outputReport[10] = outputState.MuteLedOverride ? (outputState.MuteLedOn ? (byte)0x01 : (byte)0x00) :
+                outputReport[10] = outputState.EffectiveMuteLedOverride ? (outputState.EffectiveMuteLedOn ? (byte)0x01 : (byte)0x00) :
                     outputState.MicrophoneMuteOverride ? (outputState.MicrophoneMuted ? (byte)0x01 : (byte)0x00) : outputState.MuteLedByte;
 
                 // audio settings requiring mute toggling flags
@@ -8134,11 +8134,11 @@ namespace DS4Windows.InputDevices
                 throw new ArgumentOutOfRangeException(nameof(stateOffset));
             }
 
-            if (outputState.MuteLedOverride)
+            if (outputState.EffectiveMuteLedOverride)
             {
                 report[stateOffset + 1] |=
                     DualSenseOutputFlag1MicrophoneMuteLedControlEnable;
-                report[stateOffset + 8] = outputState.MuteLedOn ?
+                report[stateOffset + 8] = outputState.EffectiveMuteLedOn ?
                     (byte)0x01 : (byte)0x00;
             }
 
@@ -8181,7 +8181,7 @@ namespace DS4Windows.InputDevices
             // The successful report still acknowledges the older strobe
             // because it explicitly writes the same controller field.
             if ((releaseStrobes & ProfileMuteReleaseLed) != 0 &&
-                !outputState.MuteLedOverride &&
+                !outputState.EffectiveMuteLedOverride &&
                 !outputState.MicrophoneMuteOverride)
             {
                 report[stateOffset + 1] |=
@@ -8315,7 +8315,7 @@ namespace DS4Windows.InputDevices
             }
             byte? mic = overlay.MicLed;
             if (!mic.HasValue && (releasedFields & DualSenseDsxOverlay.MicField) != 0)
-                mic = outputState.MuteLedOverride ? (outputState.MuteLedOn ? (byte)1 : (byte)0) :
+                mic = outputState.EffectiveMuteLedOverride ? (outputState.EffectiveMuteLedOn ? (byte)1 : (byte)0) :
                     outputState.MicrophoneMuteOverride ? (outputState.MicrophoneMuted ? (byte)1 : (byte)0) :
                     native.MicLed ?? outputState.MuteLedByte;
             if (mic.HasValue)
@@ -8374,8 +8374,8 @@ namespace DS4Windows.InputDevices
                 (outputState.HeadsetOnlyAudio ?
                     DualSenseAudioControlOutputHeadphones :
                     DualSenseAudioControlOutputSpeaker) : (byte)0;
-            report[stateOffset + 8] = outputState.MuteLedOverride ?
-                (outputState.MuteLedOn ? (byte)0x01 : (byte)0x00) :
+            report[stateOffset + 8] = outputState.EffectiveMuteLedOverride ?
+                (outputState.EffectiveMuteLedOn ? (byte)0x01 : (byte)0x00) :
                 outputState.MicrophoneMuteOverride ?
                     (outputState.MicrophoneMuted ?
                         (byte)0x01 : (byte)0x00) :

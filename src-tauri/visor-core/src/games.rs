@@ -27,6 +27,15 @@ pub enum Launch {
     },
     /// Emulador + plantilla de argumentos con `{rom}` + ruta de la ROM.
     Emulator { exe: String, args: String, rom: String },
+    /// Un juego de Steam lanzado por protocolo `steam://rungameid/<app_id>` (sin el aviso de parametros de Steam).
+    /// `install_dir` permite vigilar los procesos del juego aunque el lanzador vuelva enseguida.
+    Steam {
+        app_id: String,
+        #[serde(default)]
+        args: String,
+        #[serde(default)]
+        install_dir: String,
+    },
     /// Sin lanzador: solo una carpeta de capturas que se quiere tener en la lista.
     None,
 }
@@ -35,7 +44,7 @@ impl Launch {
     /// Para `Exe` y `Emulator`: programa y argumentos ya separados.
     pub fn command(&self) -> Option<(String, Vec<String>)> {
         match self {
-            Launch::None => None,
+            Launch::None | Launch::Steam { .. } => None,
             Launch::Exe { exe, args, .. } => Some((exe.clone(), split_args(args))),
             Launch::Emulator { exe, args, rom } => Some((exe.clone(), build_emulator_args(args, rom))),
         }
@@ -45,6 +54,7 @@ impl Launch {
     pub fn workdir(&self) -> Option<&str> {
         match self {
             Launch::Exe { workdir, .. } if !workdir.is_empty() => Some(workdir),
+            Launch::Steam { install_dir, .. } if !install_dir.is_empty() => Some(install_dir),
             _ => None,
         }
     }
@@ -78,8 +88,11 @@ pub struct Game {
 }
 
 impl Game {
-    /// Nombre corto del lanzador para la interfaz: el emulador (por su ejecutable).
+    /// Nombre corto del lanzador para la interfaz: Steam o el emulador (por su ejecutable).
     pub fn launcher_label(&self) -> Option<String> {
+        if matches!(&self.launch, Launch::Steam { .. }) {
+            return Some("Steam".into());
+        }
         match self.source {
             Source::Emulator => match &self.launch {
                 Launch::Emulator { exe, .. } => Some(emulator_label(exe)),
@@ -287,11 +300,59 @@ pub fn new_manual_id() -> String {
     format!("manual:{n:x}")
 }
 
-/// Tipos de entrada de `games.json`.
-pub const MANUAL_KINDS: &[&str] = &["exe", "emulator", "captures"];
+/// Extrae el AppID numerico de Steam desde un numero (`12345`), una URI (`steam://rungameid/12345`,
+/// `steam://rungameid/12345//...`, `steam://launch/12345`) o el contenido de un acceso directo `.url`.
+pub fn parse_steam_app_id(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if s.bytes().all(|b| b.is_ascii_digit()) {
+        return (s != "0").then(|| s.to_string());
+    }
+    for line in s.lines() {
+        let trimmed = line.trim();
+        let candidate = if trimmed.len() >= 4 && trimmed[..4].eq_ignore_ascii_case("url=") {
+            trimmed[4..].trim()
+        } else {
+            trimmed
+        };
+        let lower = candidate.to_ascii_lowercase();
+        for prefix in ["steam://rungameid/", "steam://launch/"] {
+            if let Some(rest) = lower.strip_prefix(prefix) {
+                let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if !digits.is_empty() && digits != "0" {
+                    return Some(digits);
+                }
+            }
+        }
+    }
+    None
+}
 
-/// Convierte una entrada de `games.json` en juego. Devuelve `None` para tipos desconocidos (p. ej. las
-/// entradas de Steam de versiones anteriores).
+/// Construye la URL de lanzamiento nativa de Steam. Sin argumentos no incluye `//` para evitar
+/// el dialogo de Steam de «parametros opcionales».
+pub fn steam_launch_url(app_id: &str, args: &str) -> String {
+    let id = app_id.trim();
+    let trimmed_args = args.trim();
+    if trimmed_args.is_empty() {
+        return format!("steam://rungameid/{id}");
+    }
+    let mut enc = String::with_capacity(trimmed_args.len());
+    for b in trimmed_args.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            enc.push(b as char);
+        } else {
+            enc.push_str(&format!("%{b:02X}"));
+        }
+    }
+    format!("steam://rungameid/{id}//{enc}")
+}
+
+/// Tipos de entrada de `games.json`.
+pub const MANUAL_KINDS: &[&str] = &["exe", "emulator", "captures", "steam"];
+
+/// Convierte una entrada de `games.json` en juego. Devuelve `None` para tipos desconocidos.
 pub fn manual_to_game(m: &ManualGame) -> Option<Game> {
     let emu = m.kind == "emulator";
     let exe_dir = Path::new(&m.exe).parent().map(|p| p.to_string_lossy().into_owned()).filter(|p| !p.is_empty());
@@ -315,6 +376,12 @@ pub fn manual_to_game(m: &ManualGame) -> Option<Game> {
         "captures" => base(Source::Manual, Launch::None, None),
         "emulator" if emu => base(Source::Emulator, Launch::Emulator { exe: m.exe.clone(), args: m.args.clone(), rom: m.rom.clone() }, exe_dir),
         "exe" => base(Source::Manual, Launch::Exe { exe: m.exe.clone(), args: m.args.clone(), workdir }, exe_dir),
+        "steam" => {
+            let app_id = parse_steam_app_id(&m.exe)?;
+            let install_dir = if !workdir.is_empty() { workdir.clone() } else { m.rom.trim().to_string() };
+            let dir_opt = (!install_dir.is_empty()).then_some(install_dir.clone());
+            base(Source::Manual, Launch::Steam { app_id, args: m.args.clone(), install_dir }, dir_opt)
+        }
         _ => return None,
     })
 }
@@ -638,5 +705,48 @@ mod tests {
         // 00:30-01:30 (UTC+2) = 14 oct 22:30-23:30 UTC = 14 oct 14:30-15:30 en UTC-8 -> el dia anterior.
         assert_eq!(st2.week_minutes(early), vec![0, 0, 0, 0, 0, 60, 0]);
         assert_eq!(PlayStat::default().week_minutes(now), vec![0; 7]);
+    }
+
+    #[test]
+    fn steam_app_id_and_launch_url() {
+        assert_eq!(parse_steam_app_id("1091500").as_deref(), Some("1091500"));
+        assert_eq!(parse_steam_app_id("steam://rungameid/1091500").as_deref(), Some("1091500"));
+        assert_eq!(parse_steam_app_id("STEAM://RUNGAMEID/440//foo").as_deref(), Some("440"));
+        assert_eq!(parse_steam_app_id("steam://launch/730/dialog").as_deref(), Some("730"));
+        assert_eq!(
+            parse_steam_app_id("[InternetShortcut]\r\nURL=steam://rungameid/1245620\r\nIconIndex=0\r\n").as_deref(),
+            Some("1245620")
+        );
+        assert_eq!(parse_steam_app_id(""), None);
+        assert_eq!(parse_steam_app_id("0"), None);
+        assert_eq!(parse_steam_app_id("C:\\Games\\foo.exe"), None);
+
+        assert_eq!(steam_launch_url("1091500", ""), "steam://rungameid/1091500");
+        assert_eq!(steam_launch_url("1091500", "   "), "steam://rungameid/1091500");
+        assert_eq!(steam_launch_url("1091500", "-dx11 -novid"), "steam://rungameid/1091500//-dx11%20-novid");
+
+        let m = ManualGame {
+            id: "manual:steam1".into(),
+            name: "Elden Ring".into(),
+            kind: "steam".into(),
+            exe: "steam://rungameid/1245620".into(),
+            args: String::new(),
+            rom: String::new(),
+            platform: "pc".into(),
+            folder: None,
+            workdir: "C:\\Steam\\steamapps\\common\\ELDEN RING".into(),
+        };
+        let g = manual_to_game(&m).unwrap();
+        assert_eq!(
+            g.launch,
+            Launch::Steam {
+                app_id: "1245620".into(),
+                args: String::new(),
+                install_dir: "C:\\Steam\\steamapps\\common\\ELDEN RING".into(),
+            }
+        );
+        assert_eq!(g.launch.command(), None);
+        assert_eq!(g.install_dir.as_deref(), Some("C:\\Steam\\steamapps\\common\\ELDEN RING"));
+        assert_eq!(g.launcher_label().as_deref(), Some("Steam"));
     }
 }

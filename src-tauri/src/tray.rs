@@ -70,6 +70,7 @@ pub fn hide_main(app: &AppHandle) {
     WAS_FULL.store(w.is_fullscreen().unwrap_or(true), Ordering::SeqCst);
     HIDDEN.store(true, Ordering::SeqCst);
     let _ = w.hide();
+    crate::nexus::sync_visor_window_state(app, false);
 }
 
 /// Arranque en segundo plano: deja "main" oculta con el icono de la bandeja. `false` = no hay icono (se abre normal).
@@ -92,24 +93,60 @@ pub fn show_main(app: &AppHandle) {
         let _ = w.set_fullscreen(true);
     }
     crate::platform::focus_window(&w);
+    crate::nexus::sync_visor_window_state(app, true);
 }
 
 /// Trae "main" delante (desde la bandeja, minimizada o detras de otra ventana) en el monitor del raton.
 pub fn summon_at_cursor(app: &AppHandle) {
-    show_main(app);
     let Some(w) = app.get_webview_window("main") else { return };
-    let Some(m) = crate::display::of_cursor() else { return };
-    let cur = crate::display::of_window(crate::launcher::main_hwnd(app));
-    if cur.map(|c| !c.device.eq_ignore_ascii_case(&m.device)).unwrap_or(true) {
-        crate::move_window_to(&w, &m);
-        crate::platform::focus_window(&w);
+    let target = crate::display::of_cursor();
+    let want_full = WAS_FULL.load(Ordering::SeqCst) || w.is_fullscreen().unwrap_or(false);
+    HIDDEN.store(false, Ordering::SeqCst);
+    let _ = w.unminimize();
+    let _ = w.show();
+    if let Some(m) = target {
+        let cur = crate::display::of_window(crate::launcher::main_hwnd(app));
+        if cur.map(|c| !c.device.eq_ignore_ascii_case(&m.device)).unwrap_or(true) {
+            if w.is_fullscreen().unwrap_or(false) {
+                let _ = w.set_fullscreen(false);
+            }
+            let _ = w.set_position(tauri::PhysicalPosition::new(m.x + 40, m.y + 40));
+            if want_full {
+                let _ = w.set_fullscreen(true);
+            }
+        } else if want_full && !w.is_fullscreen().unwrap_or(false) {
+            let _ = w.set_fullscreen(true);
+        }
+    } else if want_full && !w.is_fullscreen().unwrap_or(false) {
+        let _ = w.set_fullscreen(true);
     }
+    crate::platform::focus_window(&w);
+    crate::nexus::sync_visor_window_state(app, true);
 }
 
 /// Minimiza "main" a la barra de tareas (no hace falta el icono de la bandeja).
 pub fn minimize_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
+        if !w.is_minimized().unwrap_or(false) {
+            WAS_FULL.store(w.is_fullscreen().unwrap_or(true), Ordering::SeqCst);
+        }
         let _ = w.minimize();
+    }
+    crate::nexus::sync_visor_window_state(app, false);
+}
+
+/// Alterna el visor al pulsar el boton Mute del DualSense: si esta delante y enfocado lo minimiza;
+/// si no (minimizado, en bandeja o detras), lo trae al monitor donde esta el cursor.
+pub fn toggle_main_for_mute(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    let up = !is_hidden()
+        && w.is_visible().unwrap_or(false)
+        && !w.is_minimized().unwrap_or(false)
+        && w.is_focused().unwrap_or(false);
+    if up {
+        minimize_main(app);
+    } else {
+        summon_at_cursor(app);
     }
 }
 

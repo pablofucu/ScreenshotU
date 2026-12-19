@@ -4,6 +4,7 @@
 //! motor ([`engines`]: Ren'Py, RPG Maker, KiriKiri, Unity...) y las que el usuario anade a mano. Se recalculan
 //! cada vez; en la base (tabla `save_paths`) solo se guardan las manuales y las detectadas que el usuario
 //! desactiva. Las copias estan en [`archive`]. Los archivos del juego solo se leen, salvo al restaurar.
+pub mod activity;
 pub mod archive;
 pub mod engines;
 pub mod glob;
@@ -168,6 +169,16 @@ pub fn literal_prefix(pattern: &str) -> PathBuf {
 /// Detecta las ubicaciones de un juego. `exe` es su ejecutable (los emuladores y las entradas de solo capturas
 /// no tienen: para esos solo cuentan las manuales). Las detectadas que no existen no se devuelven.
 pub fn detect(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, env: &SaveEnv, rows: &[PathRow]) -> Detection {
+    detect_inner(name, exe, manifest, env, rows, false)
+}
+
+/// Como [`detect`], pero incluye tambien las ubicaciones detectadas que todavia no existen en disco.
+/// Sirve para mapear e importar partidas en un equipo donde el juego aun no se ha abierto.
+pub fn detect_all(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, env: &SaveEnv, rows: &[PathRow]) -> Detection {
+    detect_inner(name, exe, manifest, env, rows, true)
+}
+
+fn detect_inner(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, env: &SaveEnv, rows: &[PathRow], include_missing: bool) -> Detection {
     let mut out = Detection::default();
     let mut cands: Vec<(String, LocKind, Origin, String)> = Vec::new();
     // Carpeta del juego, para nombrar las rutas que caen dentro.
@@ -195,11 +206,11 @@ pub fn detect(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, env: 
             cands.push((l.pattern, l.kind, Origin::Engine, l.engine.to_string()));
         }
     }
-    // Detectadas: solo las que existen, sin repetir ni incluir una que ya este dentro de otra.
+    // Detectadas: sin repetir ni incluir una que ya este dentro de otra.
     let mut kept: Vec<SaveLoc> = Vec::new();
     for (path, kind, origin, label) in cands {
         let loc = measure(path, kind, origin, label);
-        if !loc.exists {
+        if !include_missing && !loc.exists {
             continue;
         }
         let covered = kept.iter().any(|k| {
@@ -465,5 +476,23 @@ mod tests {
         // Motor (www/save) y carpeta generica (www/save, a dos niveles) son la misma.
         assert_eq!(det.locs.len(), 1);
         assert_eq!(det.locs[0].label, "RPG Maker MV");
+    }
+
+    #[test]
+    fn detect_all_includes_missing_engine_paths() {
+        let d = tempfile::tempdir().unwrap();
+        let g = d.path().join("DDLC");
+        fs::create_dir_all(g.join("renpy")).unwrap();
+        fs::create_dir_all(g.join("game")).unwrap();
+        fs::write(g.join("game/options.rpy"), "define config.save_directory = \"DDLC-999\"\n").unwrap();
+        let exe = g.join("DDLC.exe");
+        let e = env(&d.path().join("home"));
+        // Sin abrir el juego todavia: detect() no devuelve nada, detect_all() si.
+        assert!(detect("DDLC", Some(&exe), None, &e, &[]).locs.is_empty());
+        let all = detect_all("DDLC", Some(&exe), None, &e, &[]);
+        assert_eq!(all.locs.len(), 2);
+        assert!(all.locs.iter().all(|l| !l.exists));
+        assert!(all.locs.iter().any(|l| l.path.ends_with("game/saves")));
+        assert!(all.locs.iter().any(|l| l.path.ends_with("RenPy/DDLC-999")));
     }
 }

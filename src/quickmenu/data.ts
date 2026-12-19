@@ -43,6 +43,8 @@ export interface QuickMenuState {
   partida?: PartidaStatus | null;
   pads: number;
   padNexus?: QuickMenuPadSummary | null;
+  readerMode?: 'auto' | 'overlay' | 'browser';
+  readerOverlayOpen?: boolean;
   gen?: number;
 }
 
@@ -613,6 +615,18 @@ export async function quickmenuSetAppMute(pid: number, mute: boolean): Promise<A
   const app = mockAudio.apps.find((a) => a.pid === pid);
   if (app) app.mute = mute;
   return { ...mockAudio };
+}
+
+export async function quickmenuSwitchReaderMode(mode: 'auto' | 'overlay' | 'browser'): Promise<void> {
+  if (!isTauri()) return;
+  const { invoke } = await import('../lib/ipc');
+  await invoke('reader_overlay_switch_mode', { mode });
+}
+
+export async function quickmenuOpenReaderHook(): Promise<void> {
+  if (!isTauri()) return;
+  const { invoke } = await import('../lib/ipc');
+  await invoke('reader_overlay_open_hook');
 }
 
 export async function getThumbUrl(path: string): Promise<string> {

@@ -248,7 +248,7 @@ fn is_local_host(h: &str) -> bool {
     let h = h.split("://").last().unwrap_or(h);
     let h = h.split('/').next().unwrap_or(h);
     let name = if let Some(rest) = h.strip_prefix('[') { rest.split(']').next().unwrap_or("") } else { h.split(':').next().unwrap_or("") };
-    matches!(name, "127.0.0.1" | "localhost" | "::1")
+    matches!(name, "127.0.0.1" | "localhost" | "::1" | "tauri.localhost")
 }
 
 fn handle(mut s: TcpStream, app: &tauri::AppHandle) -> std::io::Result<()> {

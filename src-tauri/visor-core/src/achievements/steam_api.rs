@@ -28,13 +28,18 @@ pub fn fetch_steam_game_achievements(
         return Ok((Vec::new(), Vec::new()));
     }
     let agent = steam_agent();
-    let es = fetch_lang(&agent, app_id, "spanish")?;
-    if es.is_empty() {
+    let mut primary = fetch_lang(&agent, app_id, "spanish")?;
+    let mut used_english_as_primary = false;
+    if primary.is_empty() {
+        primary = fetch_lang(&agent, app_id, "english")?;
+        used_english_as_primary = true;
+    }
+    if primary.is_empty() {
         return Ok((Vec::new(), Vec::new()));
     }
 
     // Si algun logro vino sin titulo localizado, consultar `english` como respaldo.
-    let needs_en = es.iter().any(|x| x.localized_name.trim().is_empty());
+    let needs_en = !used_english_as_primary && primary.iter().any(|x| x.localized_name.trim().is_empty());
     let en_map: std::collections::HashMap<String, SteamAchItem> = if needs_en {
         fetch_lang(&agent, app_id, "english")
             .unwrap_or_default()
@@ -46,10 +51,10 @@ pub fn fetch_steam_game_achievements(
     };
 
     let cache_app_dir = icon_cache_dir.map(|d| d.join(app_id));
-    let mut list = Vec::with_capacity(es.len());
-    let mut rarities = Vec::with_capacity(es.len());
+    let mut list = Vec::with_capacity(primary.len());
+    let mut rarities = Vec::with_capacity(primary.len());
 
-    for item in es {
+    for item in primary {
         let fallback = en_map.get(&item.internal_name);
         let display_name = {
             let s = item.localized_name.trim();
@@ -309,8 +314,136 @@ pub fn download_icons_to_dir(
     });
 }
 
-/// Genera `achievements.json` en formato Goldberg/GSE dentro de `settings_dir` (solo si aun no existe),
-/// junto con `achievement_images/<sha1>.jpg` descargados de Steam para que el emulador registre logros en disco.
+/// Limpia sufijos habituales de colecciones o ediciones para mejorar el emparejamiento con Steam Store.
+pub fn clean_title_for_steam_match(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut depth = 0usize;
+    for ch in s.chars() {
+        match ch {
+            '(' | '[' | '【' => depth += 1,
+            ')' | ']' | '】' => depth = depth.saturating_sub(1),
+            '™' | '®' | '©' => {}
+            _ if depth == 0 => out.push(ch),
+            _ => {}
+        }
+    }
+    let mut trimmed = out.trim().to_string();
+    let lower = trimmed.to_ascii_lowercase();
+    for suffix in [
+        " - goty edition",
+        " goty edition",
+        " game of the year edition",
+        " definitive edition",
+        " complete edition",
+        " anniversary edition",
+        " remastered",
+    ] {
+        if lower.ends_with(suffix) && trimmed.len() > suffix.len() + 3 {
+            trimmed.truncate(trimmed.len() - suffix.len());
+            break;
+        }
+    }
+    trimmed.trim().to_string()
+}
+
+/// Normaliza un titulo para comparar coincidencias con Steam Store (ignora puntuacion, marcas y parentesis).
+pub fn steam_title_match_key(s: &str) -> String {
+    let cleaned = clean_title_for_steam_match(s);
+    crate::games::norm_key(&cleaned)
+}
+
+fn url_encode_query(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() * 2);
+    for &b in s.as_bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b' ' => out.push_str("%20"),
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+/// Busca un juego en Steam Store (`storesearch`) por nombre y devuelve `(app_id, nombre_oficial)` solo
+/// cuando hay una coincidencia fiable de titulo (evitando demos/bandas sonoras salvo que el titulo las pida).
+pub fn search_steam_app_id(game_name: &str) -> Result<Option<(String, String)>> {
+    let query = clean_title_for_steam_match(game_name);
+    let q_key = crate::games::norm_key(&query);
+    let raw_key = crate::games::norm_key(game_name);
+    if q_key.len() < 3 {
+        return Ok(None);
+    }
+    let wants_demo = game_name.to_ascii_lowercase().contains("demo");
+    let agent = steam_agent();
+    let url = format!(
+        "https://store.steampowered.com/api/storesearch/?term={}&l=english&cc=US",
+        url_encode_query(&query)
+    );
+    let resp = match agent.get(&url).call() {
+        Ok(r) => r,
+        Err(ureq::Error::Status(code, _)) if (400..500).contains(&code) && code != 429 => return Ok(None),
+        Err(e) => return Err(anyhow::anyhow!(e)),
+    };
+    let mut body = String::new();
+    std::io::Read::read_to_string(&mut resp.into_reader().take(2_000_000), &mut body)?;
+    parse_storesearch_best_match(&body, &raw_key, &q_key, wants_demo)
+}
+
+pub(crate) fn parse_storesearch_best_match(
+    body: &str,
+    raw_key: &str,
+    clean_key: &str,
+    wants_demo: bool,
+) -> Result<Option<(String, String)>> {
+    let v: serde_json::Value = serde_json::from_str(body)?;
+    let Some(items) = v.get("items").and_then(|x| x.as_array()) else {
+        return Ok(None);
+    };
+
+    let mut best: Option<(u8, usize, String, String)> = None;
+    for item in items {
+        let Some(id_num) = item.get("id").and_then(|x| x.as_u64()) else { continue };
+        if id_num == 0 {
+            continue;
+        }
+        let Some(name) = item.get("name").and_then(|x| x.as_str()).map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let nlow = name.to_ascii_lowercase();
+        if !wants_demo && (nlow.ends_with(" demo") || nlow.contains("soundtrack") || nlow.contains("artbook")) {
+            continue;
+        }
+        let item_raw = crate::games::norm_key(name);
+        let item_clean = steam_title_match_key(name);
+        if item_raw.is_empty() {
+            continue;
+        }
+        let score = if item_raw == raw_key || item_raw == clean_key {
+            Some(0u8)
+        } else if item_clean == clean_key {
+            Some(1u8)
+        } else if clean_key.len() >= 6 && (item_clean.starts_with(clean_key) || clean_key.starts_with(&item_clean)) {
+            let diff = item_clean.len().abs_diff(clean_key.len());
+            if diff <= 14 && item_clean.len().min(clean_key.len()) * 10 >= item_clean.len().max(clean_key.len()) * 6 {
+                Some(2u8)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(sc) = score {
+            let diff = item_clean.len().abs_diff(clean_key.len());
+            if best.as_ref().is_none_or(|(bs, bd, _, _)| (sc, diff) < (*bs, *bd)) {
+                best = Some((sc, diff, id_num.to_string(), name.to_string()));
+            }
+        }
+    }
+    Ok(best.map(|(_, _, id, name)| (id, name)))
+}
+
+/// Genera `achievements.json` en formato Goldberg/GSE dentro de `settings_dir` (si falta, está vacío o corrupto),
+/// junto con `achievement_images/<sha1>.jpg` y `steam_appid.txt` si faltaba, para que el emulador registre logros.
 pub fn write_gse_schema_if_missing(
     settings_dir: &Path,
     app_id: &str,
@@ -319,21 +452,22 @@ pub fn write_gse_schema_if_missing(
     if list.is_empty() {
         return Ok(false);
     }
-    // Comprobar de forma insensible a mayusculas si ya existe un achievements.json valido
-    if let Ok(rd) = fs::read_dir(settings_dir) {
-        for e in rd.flatten() {
-            if e.file_name()
-                .to_str()
-                .is_some_and(|n| n.eq_ignore_ascii_case("achievements.json"))
-            {
-                if e.metadata().is_ok_and(|m| m.len() > 2) {
-                    return Ok(false);
-                }
-            }
-        }
+    if super::detect::has_valid_achievements_json(settings_dir) {
+        return Ok(false);
     }
 
     fs::create_dir_all(settings_dir)?;
+    if !app_id.is_empty() && app_id.bytes().all(|b| b.is_ascii_digit()) {
+        let appid_path = settings_dir.join("steam_appid.txt");
+        let needs_appid = fs::read(&appid_path)
+            .ok()
+            .map(|b| super::parsers::decode_text_bytes(&b))
+            .and_then(|s| super::detect::parse_appid_txt(&s))
+            .is_none();
+        if needs_appid {
+            let _ = fs::write(&appid_path, app_id);
+        }
+    }
     let img_dir = settings_dir.join("achievement_images");
     let agent = steam_agent();
     download_icons_to_dir(&agent, app_id, list, &img_dir);

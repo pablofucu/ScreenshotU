@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 pub mod browser;
 pub mod monitor;
+pub mod overlay;
 pub mod server;
 
 use visor_core::jp::ReaderLine;

@@ -665,6 +665,7 @@ pub fn spawn(app: AppHandle) {
         let mut main_was_focused = false;
         let mut main_ignore: Option<u32> = None;
         let mut last_main: Option<MainPad> = None;
+        let mut prev_ov_buttons = 0u32;
         loop {
             std::thread::sleep(Duration::from_millis(12));
             let st = app.state::<crate::state::AppState>();
@@ -672,14 +673,18 @@ pub fn spawn(app: AppHandle) {
             let mask = st.combo_mask.load(Ordering::Relaxed);
             let audio_mask = st.audio_mask.load(Ordering::Relaxed);
             let menu_mask = st.overlay_mask.load(Ordering::Relaxed);
+            let reader_ov_visible = crate::reader::overlay::is_visible();
             let main_focused = !learning && crate::platform::own_window_focused() && !quickmenu::is_open();
-            dualsense::WANT.store(bridge_enabled() || learning || (mask | audio_mask | menu_mask) & XI_MUTE != 0, Ordering::Relaxed);
+            dualsense::WANT.store(
+                bridge_enabled() || learning || reader_ov_visible || (mask | audio_mask | menu_mask) & XI_MUTE != 0,
+                Ordering::Relaxed,
+            );
             if learning != was_learning {
                 was_learning = learning;
                 learner.reset();
                 last_sent = None;
             }
-            if mask == 0 && audio_mask == 0 && menu_mask == 0 && !learning && !main_focused {
+            if mask == 0 && audio_mask == 0 && menu_mask == 0 && !learning && !main_focused && !reader_ov_visible {
                 // Sin combinacion ni ventana propia delante no hace falta consultar el mando.
                 det.mask = 0;
                 audio_det.mask = 0;
@@ -842,6 +847,30 @@ pub fn spawn(app: AppHandle) {
                     // Con Moonlight en primer plano en un PC cliente, el mando ya llega al host y su combo captura alli.
                     crate::snap::trigger_from_pad(&app, pressing);
                 }
+            }
+
+            // Puente de mando al overlay de lectura japonesa (`Visor-Lectura-JP`, ODL-8).
+            if reader_ov_visible && !crate::platform::own_window_focused() && !quickmenu::is_open() {
+                let mut ov_btns = buttons;
+                // Si se esta pulsando una combinacion de captura/menu/audio, no disparamos atajos del overlay.
+                for cm in [mask, audio_mask, menu_mask] {
+                    if cm != 0 && (buttons & cm) == cm {
+                        ov_btns &= !cm;
+                    }
+                }
+                let newly = ov_btns & !prev_ov_buttons;
+                prev_ov_buttons = ov_btns;
+                if let Some(act) = visor_core::jp::overlay::map_overlay_pad_action(
+                    newly,
+                    crate::reader::overlay::is_panel_open(),
+                ) {
+                    crate::reader::overlay::emit_pad_action(&app, act);
+                    if act == "anki" || act == "known" {
+                        rumble_tick(connected_mask());
+                    }
+                }
+            } else {
+                prev_ov_buttons = buttons;
             }
         }
     });

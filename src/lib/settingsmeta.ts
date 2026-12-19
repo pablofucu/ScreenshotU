@@ -28,7 +28,7 @@ put('Metas diarias', ['goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
 // Submenú: Estadísticas de entrada
 put('Estadísticas de entrada', ['inputmouse', 'inputkeys']);
 // Submenú: Partidas guardadas (Ludusavi)
-put('Partidas guardadas', ['savesauto', 'ludusavi']);
+put('Partidas guardadas', ['savesauto', 'ludusavi', 'savesscan']);
 // Submenú: Copias de seguridad del visor
 put('Copias de seguridad', ['autobackup', 'backupmedia', 'backup', 'restore']);
 
@@ -66,7 +66,7 @@ put('OptiScaler', ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremo
 put('Escalado con Magpie', ['magpiebackend', 'magpieexe', 'magpie']);
 
 // 1.6 Lectura e idioma
-put('Estudio y repaso', ['phrasesreview', 'rechotkey']);
+put('Estudio y repaso', ['readermode', 'phrasesreview', 'rechotkey']);
 put('Traducción y tarjetas', ['sub_deepseek', 'sub_anki']);
 // Submenús de Lectura
 put('Traducción · DeepSeek', ['dskey', 'dsmodel']);
@@ -111,12 +111,12 @@ const ICONS: Record<string, string> = {
   connport: 'plug', connaddrs: 'wifi', connapp: 'play', conncreds: 'lock', conncredsclear: 'trash', conncursor: 'cursor',
   pcuse: 'pc', pcmode: 'wifi', pcaddr: 'plus', pcstream: 'link', pcmoon: 'play', pcsync: 'reload', pcwake: 'power', pcunpair: 'close',
   root: 'folder', rescan: 'reload', addgame: 'plus', hidden: 'eyeOff', showhidden: 'eye',
-  savesauto: 'save', ludusavi: 'download', inputmouse: 'mouse', inputkeys: 'key',
+  savesauto: 'save', ludusavi: 'download', savesscan: 'search', inputmouse: 'mouse', inputkeys: 'key',
   backup: 'shield', backupmedia: 'image', restore: 'history', autobackup: 'clock',
   goalvn: 'target', goaljvn: 'target', goalpc: 'target', goalswitch: 'target',
   dskey: 'lock', dsmodel: 'chip', ankiurl: 'link', ankitest: 'checks', ankiauto: 'play', ankiexe: 'folder', ankideck: 'cards',
   ankicreate: 'plus', ankimodel: 'note', ankistyle: 'palette',
-  rechotkey: 'mic', phrasesreview: 'book',
+  rechotkey: 'mic', phrasesreview: 'book', readermode: 'layers',
   liststalled: 'bell', liststalleddays: 'calendar', liststalledact: 'move', listautoplay: 'play',
   ntaccount: 'user', ntmin: 'clock', ntimport: 'download', ntalbum: 'album', ntalbumkey: 'lock', ntalbumauto: 'reload', ntalbumnow: 'download',
   update: 'download', bgtray: 'tray', bgstart: 'power', minimize: 'minimize', quit: 'close',
@@ -245,14 +245,14 @@ const PREVIEW: Record<string, PreviewKind> = {
   // Biblioteca
   root: 'lib_tree', addgame: 'lib_tree',
   hidden: 'lib_hidden', showhidden: 'lib_hidden',
-  savesauto: 'lib_saves', ludusavi: 'lib_saves',
+  savesauto: 'lib_saves', ludusavi: 'lib_saves', savesscan: 'lib_saves',
   inputmouse: 'lib_input', inputkeys: 'lib_input',
   backup: 'lib_backup', backupmedia: 'lib_backup', restore: 'lib_backup', autobackup: 'lib_backup',
   goalvn: 'goal', goaljvn: 'goal', goalpc: 'goal', goalswitch: 'goal',
   dskey: 'anki', dsmodel: 'anki',
   ankiurl: 'anki', ankitest: 'anki', ankiauto: 'anki', ankiexe: 'anki',
   ankideck: 'anki', ankicreate: 'anki', ankimodel: 'anki', ankistyle: 'anki',
-  phrasesreview: 'anki',
+  phrasesreview: 'anki', readermode: 'anki',
   // Mi lista
   liststalled: 'stalled', liststalleddays: 'stalled', liststalledact: 'stalled',
   listautoplay: 'autoplay',

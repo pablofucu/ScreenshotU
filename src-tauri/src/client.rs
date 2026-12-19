@@ -767,12 +767,26 @@ pub fn client_launch(app: AppHandle, state: State<'_, AppState>, id: String) -> 
 }
 
 /// Quita un juego de este equipo (no toca sus archivos) y se lo dice al host si responde.
-/// Antes sube cualquier partida o lectura local pendiente de ese juego para que no quede huerfana.
+/// Antes sube cualquier partida o lectura local pendiente de ese juego; si quedan datos sin subir y `force` es `false`, avisa antes de quitarlo.
 #[tauri::command]
-pub async fn client_remove_game(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+pub async fn client_remove_game(app: AppHandle, state: State<'_, AppState>, id: String, force: Option<bool>) -> Result<(), String> {
     if ClientCfg::load(&state.config_dir).is_some() {
         let app_sync = app.clone();
         let _ = blocking(move || sync_once(&app_sync)).await;
+    }
+    if !force.unwrap_or(false) {
+        let pending = state
+            .db
+            .with(|c| {
+                let s = visor_core::installs::unsynced(c, 2000)?.into_iter().filter(|x| x.game_id == id).count();
+                let r = visor_core::readsync::unsynced_reads(c, 2000)?.into_iter().filter(|x| x.game_id == id).count();
+                let p = visor_core::readsync::unsynced_phrases(c, 2000)?.into_iter().filter(|x| x.game_id == id).count();
+                anyhow::Ok(s + r + p)
+            })
+            .unwrap_or(0);
+        if pending > 0 {
+            return Err(format!("Quedan {pending} registros locales sin subir al PC principal. Conéctate para sincronizarlos antes de quitar el juego."));
+        }
     }
     state.db.with(|c| visor_core::db::data::manual_remove(c, &id)).map_err(|e| e.to_string())?;
     if let Ok(cfg) = current(&state) {
@@ -932,13 +946,33 @@ fn spawn_overlay_hotkey(app: AppHandle) {
     );
 }
 
+/// Descarga el indice resumido de Ludusavi del PC principal si cambio (sin depender de internet).
+fn sync_manifest_from_host(st: &AppState, cfg: &ClientCfg, ver: &str) -> Result<bool, String> {
+    let updated = with_host_failover_val(cfg, |addr| rc::fetch_saves_manifest(addr, &cfg.token, ver, &st.cache_dir))?;
+    if updated {
+        crate::saves::reload_manifest(st);
+    }
+    Ok(updated)
+}
+
 /// Hilo que sube las partidas locales al host cada minuto (si este equipo es cliente).
 pub fn spawn_sync(app: AppHandle) {
     let _ = HANDLE.set(app.clone());
     spawn_overlay_hotkey(app.clone());
     let _ = std::thread::Builder::new().name("client-sync".into()).spawn(move || {
         std::thread::sleep(Duration::from_secs(15));
+        let mut manifest_tick = 0u64;
         loop {
+            if manifest_tick % 60 == 0 {
+                let st = app.state::<AppState>();
+                if let Some(cfg) = ClientCfg::load(&st.config_dir) {
+                    let ver = version(&app);
+                    if let Err(e) = sync_manifest_from_host(&st, &cfg, &ver) {
+                        eprintln!("cliente: no se pudo sincronizar el índice de Ludusavi: {e}");
+                    }
+                }
+            }
+            manifest_tick = manifest_tick.wrapping_add(1);
             if let Err(e) = sync_once(&app) {
                 eprintln!("cliente: no se pudieron subir las partidas: {e}");
             }
@@ -1024,44 +1058,66 @@ pub async fn client_copy_game(app: AppHandle, state: State<'_, AppState>, id: St
     let ver = version(&app);
     let (app2, id2) = (app.clone(), id.clone());
     let res = blocking(move || {
-        let addr = probe(&cfg, false).unwrap_or_else(|| cfg.addr().to_string());
-        let list = visor_core::gamecopy::fetch_list(&addr, &cfg.token, &ver, &id2).map_err(|e| format!("{e:#}"))?;
+        let mut addr = probe(&cfg, false).unwrap_or_else(|| cfg.addr().to_string());
+        let list = match visor_core::gamecopy::fetch_list(&addr, &cfg.token, &ver, &id2) {
+            Ok(l) => l,
+            Err(e) if cfg.host_addrs.len() > 1 => match probe(&cfg, true) {
+                Some(a) if a != addr => {
+                    addr = a;
+                    visor_core::gamecopy::fetch_list(&addr, &cfg.token, &ver, &id2).map_err(|e| format!("{e:#}"))?
+                }
+                _ => return Err(format!("{e:#}")),
+            },
+            Err(e) => return Err(format!("{e:#}")),
+        };
         let dir = Path::new(&dest).join(folder_name(&list.folder));
-        // Comprobar espacio libre antes de empezar (con 128 MiB de margen; descontando lo que ya exista en `dir`).
+        // Comprobar espacio libre real antes de empezar (con 128 MiB de margen; descontando lo que ya exista en `dir`).
         if let Some(free) = crate::library::free_space(Path::new(&dest)) {
-            let need = list.total.saturating_add(128 * 1024 * 1024);
-            if free < need && !dir.exists() {
+            let already = visor_core::gamecopy::existing_bytes(&list, &dir);
+            let remaining = list.total.saturating_sub(already);
+            let need = remaining.saturating_add(128 * 1024 * 1024);
+            if free < need {
                 let gb_need = (need as f64) / (1024.0 * 1024.0 * 1024.0);
                 let gb_free = (free as f64) / (1024.0 * 1024.0 * 1024.0);
                 return Err(format!("No hay espacio suficiente en ese disco ({gb_free:.1} GB libres, hacen falta ~{gb_need:.1} GB)"));
             }
         }
-        let started = std::time::Instant::now();
-        let mut last = started - Duration::from_secs(1);
-        let mut prev_done = 0u64;
-        let mut smooth_bps = 0.0f64;
-        let r = visor_core::gamecopy::download(&addr, &cfg.token, &ver, &list, &dir, &COPY_CANCEL, |p| {
-            let elapsed = last.elapsed();
-            if elapsed >= Duration::from_millis(250) || p.files_done == p.files {
-                let dt = elapsed.as_secs_f64().max(0.05);
-                let delta = p.done.saturating_sub(prev_done) as f64;
-                let inst_bps = delta / dt;
-                smooth_bps = if smooth_bps <= 1.0 { inst_bps } else { smooth_bps * 0.7 + inst_bps * 0.3 };
-                prev_done = p.done;
-                last = std::time::Instant::now();
-                let rem = p.total.saturating_sub(p.done) as f64;
-                let eta_secs = if smooth_bps > 1024.0 { Some((rem / smooth_bps).ceil() as u64) } else { None };
-                let _ = app2.emit(
-                    "client-copy-progress",
-                    serde_json::json!({
-                        "id": id2,
-                        "progress": p,
-                        "speedBps": smooth_bps.round() as u64,
-                        "etaSecs": eta_secs,
-                    }),
-                );
-            }
-        });
+        let run_dl = |dl_addr: &str| {
+            let started = std::time::Instant::now();
+            let mut last = started - Duration::from_secs(1);
+            let mut prev_done = 0u64;
+            let mut smooth_bps = 0.0f64;
+            visor_core::gamecopy::download(dl_addr, &cfg.token, &ver, &list, &dir, &COPY_CANCEL, |p| {
+                let elapsed = last.elapsed();
+                if elapsed >= Duration::from_millis(250) || p.files_done == p.files {
+                    let dt = elapsed.as_secs_f64().max(0.05);
+                    let delta = p.done.saturating_sub(prev_done) as f64;
+                    let inst_bps = delta / dt;
+                    smooth_bps = if smooth_bps <= 1.0 { inst_bps } else { smooth_bps * 0.7 + inst_bps * 0.3 };
+                    prev_done = p.done;
+                    last = std::time::Instant::now();
+                    let rem = p.total.saturating_sub(p.done) as f64;
+                    let eta_secs = if smooth_bps > 1024.0 { Some((rem / smooth_bps).ceil() as u64) } else { None };
+                    let _ = app2.emit(
+                        "client-copy-progress",
+                        serde_json::json!({
+                            "id": id2,
+                            "progress": p,
+                            "speedBps": smooth_bps.round() as u64,
+                            "etaSecs": eta_secs,
+                        }),
+                    );
+                }
+            })
+        };
+        let r = match run_dl(&addr) {
+            Ok(()) => Ok(()),
+            Err(e) if !COPY_CANCEL.load(std::sync::atomic::Ordering::Relaxed) && cfg.host_addrs.len() > 1 => match probe(&cfg, true) {
+                Some(a) if a != addr => run_dl(&a),
+                _ => Err(e),
+            },
+            Err(e) => Err(e),
+        };
         r.map_err(|e| format!("{e:#}"))?;
         Ok((list, dir))
     })
@@ -1069,6 +1125,13 @@ pub async fn client_copy_game(app: AppHandle, state: State<'_, AppState>, id: St
     *COPYING.lock().unwrap() = None;
     let (list, dir) = res?;
     let exe = dir.join(visor_core::gamecopy::safe_rel(&list.exe).ok_or("El ejecutable del juego no es válido")?);
+    let workdir = if list.workdir.trim().is_empty() {
+        String::new()
+    } else {
+        visor_core::gamecopy::safe_rel(&list.workdir)
+            .map(|r| dir.join(r).to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
     let game = LocalAdd {
         game_id: Some(id),
         platform: list.platform,
@@ -1076,10 +1139,13 @@ pub async fn client_copy_game(app: AppHandle, state: State<'_, AppState>, id: St
         kind: "exe".into(),
         exe: exe.to_string_lossy().into_owned(),
         args: list.args,
+        workdir,
         size_bytes: list.total as i64,
         ..Default::default()
     };
-    client_add_game(app, state, game).await
+    client_add_game(app, state, game)
+        .await
+        .map_err(|e| format!("Los archivos ya están descargados en {}, pero no se pudo registrar el juego ({e}). Vuelve a pulsar «Descargar» para registrarlo sin bajar todo otra vez.", dir.display()))
 }
 
 /// Para la copia en curso (lo ya bajado se aprovecha al volver a copiar).
@@ -1101,8 +1167,23 @@ pub struct SaveSyncResult {
     pub registry: usize,
     pub newest_host_ms: i64,
     pub newest_local_ms: i64,
+    pub game_running: bool,
     pub host_name: String,
     pub message: String,
+}
+
+struct TempFileGuard(PathBuf);
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn ensure_client_manifest(app: &AppHandle, cfg: &ClientCfg, ver: &str) {
+    let st = app.state::<AppState>();
+    if !crate::saves::has_manifest(&st) {
+        let _ = sync_manifest_from_host(&st, cfg, ver);
+    }
 }
 
 fn local_game_by_id(state: &AppState, id: &str) -> Result<visor_core::games::Game, String> {
@@ -1143,24 +1224,27 @@ pub async fn client_pull_save(app: AppHandle, state: State<'_, AppState>, id: St
     let host_name = cfg.host_name.clone();
     let cache_dir = state.cache_dir.clone();
     let saves_root = crate::saves::saves_root(&state);
-    let here = crate::saves::local_here_locs(&state, &game);
+    let app_bg = app.clone();
     blocking(move || {
+        ensure_client_manifest(&app_bg, &cfg, &ver);
+        let here = crate::saves::local_here_locs(&app_bg.state::<AppState>(), &game);
         let key = visor_core::catalog::sha256_bytes(id.as_bytes());
         let tmp_zip = cache_dir.join("save-sync").join(format!("pull-{}.zip", &key[..16]));
+        let _guard = TempFileGuard(tmp_zip.clone());
         with_host_failover_val(&cfg, |addr| rc::download_save_latest(addr, &cfg.token, &ver, &id, &tmp_zip))?;
         let plan = visor_core::saves::archive::plan_import(&tmp_zip, &here).map_err(|e| format!("{e:#}"))?;
-        let can_map = plan.locs.iter().any(|l| l.kind == visor_core::saves::LocKind::Registry || l.to.is_some());
+        let can_map = plan.locs.iter().any(|l| l.mapped);
         if !can_map {
-            let _ = std::fs::remove_file(&tmp_zip);
             return Err("No se detectó dónde guarda este juego en este equipo. Añade la carpeta local en Partidas › Dónde guarda.".into());
         }
         if plan.local_newer && !force {
             return Ok(SaveSyncResult {
                 status: "local_newer".into(),
                 files: plan.files,
-                registry: 0,
+                registry: plan.locs.iter().filter(|l| l.kind == visor_core::saves::LocKind::Registry && l.mapped).count(),
                 newest_host_ms: plan.newest_copy_ms,
                 newest_local_ms: plan.newest_local_ms,
+                game_running: false,
                 host_name,
                 message: "La partida de este equipo es más reciente que la del PC principal".into(),
             });
@@ -1168,22 +1252,29 @@ pub async fn client_pull_save(app: AppHandle, state: State<'_, AppState>, id: St
         let dir = visor_core::saves::archive::game_dir(&saves_root, &game.id, &game.name);
         let rep = visor_core::saves::archive::restore_import(&tmp_zip, &dir, &here, crate::saves::local_now_ms(), &crate::saves::local_stamp())
             .map_err(|e| format!("{e:#}"))?;
-        let _ = std::fs::remove_file(&tmp_zip);
+        let msg = if rep.registry > 0 && rep.files > 0 {
+            format!("Partida traída del PC principal ({} archivos y {} claves del registro)", rep.files, rep.registry)
+        } else if rep.registry > 0 {
+            format!("Partida traída del PC principal ({} claves del registro)", rep.registry)
+        } else {
+            format!("Partida traída del PC principal ({} archivos)", rep.files)
+        };
         Ok(SaveSyncResult {
             status: "restored".into(),
             files: rep.files,
             registry: rep.registry,
             newest_host_ms: plan.newest_copy_ms,
             newest_local_ms: plan.newest_local_ms,
+            game_running: false,
             host_name,
-            message: format!("Partida traída del PC principal ({} archivos)", rep.files),
+            message: msg,
         })
     })
     .await
 }
 
 /// Crea una copia de la partida local de este equipo y la sube al PC principal (restaurándola allí con copia previa).
-/// Si la partida del host es más reciente y `force` es `false`, la guarda como copia y devuelve `status: "host_newer"`.
+/// Si la partida del host es más reciente y `force` es `false`, devuelve `status: "host_newer"` sin sobrescribirla.
 #[tauri::command]
 pub async fn client_push_save(app: AppHandle, state: State<'_, AppState>, id: String, force: Option<bool>) -> Result<SaveSyncResult, String> {
     if state.active.lock().unwrap().as_ref().is_some_and(|a| a.id == id) {
@@ -1195,11 +1286,13 @@ pub async fn client_push_save(app: AppHandle, state: State<'_, AppState>, id: St
     let force = force.unwrap_or(false);
     let host_name = cfg.host_name.clone();
     let saves_root = crate::saves::saves_root(&state);
-    let locs = crate::saves::local_enabled_locs(&state, &game);
-    if locs.is_empty() {
-        return Err("No hay partidas guardadas de este juego en este equipo".into());
-    }
+    let app_bg = app.clone();
     blocking(move || {
+        ensure_client_manifest(&app_bg, &cfg, &ver);
+        let locs = crate::saves::local_enabled_locs(&app_bg.state::<AppState>(), &game);
+        if locs.is_empty() {
+            return Err("No hay partidas guardadas de este juego en este equipo".into());
+        }
         let dir = visor_core::saves::archive::game_dir(&saves_root, &game.id, &game.name);
         let stp = crate::saves::local_stamp();
         let req = visor_core::saves::archive::CopyReq {
@@ -1210,15 +1303,20 @@ pub async fn client_push_save(app: AppHandle, state: State<'_, AppState>, id: St
             kind: visor_core::saves::archive::CopyKind::Manual,
             now_ms: crate::saves::local_now_ms(),
             stamp: &stp,
-            skip_if_same: false,
+            skip_if_same: true,
         };
-        let copy = visor_core::saves::archive::create(&req)
-            .map_err(|e| format!("{e:#}"))?
-            .ok_or_else(|| "Las ubicaciones locales están vacías: no hay partida que subir".to_string())?;
-        let bytes = std::fs::read(&copy.file).map_err(|e| format!("No se pudo leer la copia local: {e}"))?;
-        let res = with_host_failover_val(&cfg, |addr| rc::upload_save(addr, &cfg.token, &ver, &id, &bytes, true, force))?;
+        let copy = match visor_core::saves::archive::create(&req).map_err(|e| format!("{e:#}"))? {
+            Some(c) => c,
+            None => visor_core::saves::archive::list(&dir)
+                .into_iter()
+                .next()
+                .ok_or_else(|| "Las ubicaciones locales están vacías: no hay partida que subir".to_string())?,
+        };
+        let copy_path = PathBuf::from(&copy.file);
+        let res = with_host_failover_val(&cfg, |addr| rc::upload_save_file(addr, &cfg.token, &ver, &id, &copy_path, true, force))?;
         let host_newer = res["hostNewer"].as_bool().unwrap_or(false);
         let restored = res["restored"].as_bool().unwrap_or(false);
+        let game_running = res["gameRunning"].as_bool().unwrap_or(false);
         let files = res["files"].as_u64().unwrap_or(copy.files as u64) as usize;
         let registry = res["registry"].as_u64().unwrap_or(0) as usize;
         let newest_host_ms = res["newestHostMs"].as_i64().unwrap_or(0);
@@ -1236,6 +1334,7 @@ pub async fn client_push_save(app: AppHandle, state: State<'_, AppState>, id: St
             .map(String::from)
             .unwrap_or_else(|| match status {
                 "host_newer" => format!("La partida de {host_name} es más reciente: pulsa otra vez para sobrescribirla allí"),
+                "restored" if registry > 0 => format!("Partida subida y aplicada en {host_name} ({files} archivos y {registry} claves del registro)"),
                 "restored" => format!("Partida subida y aplicada en {host_name} ({files} archivos)"),
                 _ => format!("Copia guardada en {host_name}"),
             });
@@ -1245,6 +1344,7 @@ pub async fn client_push_save(app: AppHandle, state: State<'_, AppState>, id: St
             registry,
             newest_host_ms,
             newest_local_ms,
+            game_running,
             host_name,
             message,
         })
@@ -1281,6 +1381,15 @@ pub fn client_local_saves_add(state: State<'_, AppState>, id: String, path: Stri
     state
         .db
         .with(|c| visor_core::saves::row_add_manual(c, &id, &path, visor_core::saves::LocKind::Path))
+        .map_err(|e| e.to_string())
+}
+
+/// Quita una ruta local manual de partidas en este equipo cliente.
+#[tauri::command]
+pub fn client_local_saves_remove(state: State<'_, AppState>, id: String, path: String) -> Result<bool, String> {
+    state
+        .db
+        .with(|c| visor_core::saves::row_remove_manual(c, &id, &path))
         .map_err(|e| e.to_string())
 }
 
@@ -1441,7 +1550,9 @@ pub async fn client_thumb_mirror(app: AppHandle, state: State<'_, AppState>, pat
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             maybe_prune_remote_thumbs(parent.to_path_buf());
         }
-        let part = target.with_extension(format!("part-{}", std::process::id()));
+        static THUMB_PART_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = THUMB_PART_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let part = target.with_extension(format!("part-{}-{seq}", std::process::id()));
         std::fs::write(&part, &bytes).map_err(|e| e.to_string())?;
         if target.exists() {
             let _ = std::fs::remove_file(&part);

@@ -168,6 +168,129 @@ pub fn load_index(cache_dir: &Path) -> Option<Manifest> {
     Some(Manifest::new(entries))
 }
 
+/* ---------- detección de Steam AppID ---------- */
+
+/// Nombres frecuentes de ficheros `.ini` de emuladores de Steam que declaran `AppId=...`.
+const STEAM_EMU_INIS: &[&str] = &[
+    "steam_emu.ini",
+    "tenoke.ini",
+    "rune.ini",
+    "codex.ini",
+    "flt.ini",
+    "ali213.ini",
+    "smartsteamemu.ini",
+    "cream_api.ini",
+    "steam_api.ini",
+    "steam_api64.ini",
+    "valve.ini",
+];
+
+fn parse_appid_txt(p: &Path) -> Option<u32> {
+    let txt = fs::read_to_string(p).ok()?;
+    let line = txt.trim_start_matches('\u{feff}').lines().map(str::trim).find(|l| !l.is_empty())?;
+    line.parse::<u32>().ok().filter(|&id| id > 0)
+}
+
+fn parse_appid_ini(p: &Path, allow_bare_id: bool) -> Option<u32> {
+    let txt = fs::read_to_string(p).ok()?;
+    for raw in txt.trim_start_matches('\u{feff}').lines() {
+        let line = raw.split(['#', ';']).next().unwrap_or("").trim();
+        let Some((k, v)) = line.split_once('=') else { continue };
+        let key = k.trim().to_ascii_lowercase();
+        if key == "appid" || (allow_bare_id && key == "id") {
+            let val = v.trim().trim_matches('"').trim_matches('\'').trim();
+            if let Some(id) = val.parse::<u32>().ok().filter(|&id| id > 0) {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+fn acf_kv<'a>(line: &'a str) -> Option<(&'a str, &'a str)> {
+    let mut parts = line.split('"');
+    let _ = parts.next()?;
+    let k = parts.next()?;
+    let _ = parts.next()?;
+    let v = parts.next()?;
+    Some((k, v))
+}
+
+fn appid_from_steamapps(install_dir: &Path) -> Option<u32> {
+    let folder = install_dir.file_name()?.to_string_lossy();
+    let common = install_dir.parent()?;
+    if !common.file_name()?.to_string_lossy().eq_ignore_ascii_case("common") {
+        return None;
+    }
+    let steamapps = common.parent()?;
+    if !steamapps.file_name()?.to_string_lossy().eq_ignore_ascii_case("steamapps") {
+        return None;
+    }
+    let rd = fs::read_dir(steamapps).ok()?;
+    for e in rd.flatten() {
+        let fname = e.file_name().to_string_lossy().to_ascii_lowercase();
+        if !fname.starts_with("appmanifest_") || !fname.ends_with(".acf") {
+            continue;
+        }
+        let Ok(txt) = fs::read_to_string(e.path()) else { continue };
+        let mut matched_dir = false;
+        let mut appid: Option<u32> = None;
+        for line in txt.lines() {
+            let Some((k, v)) = acf_kv(line) else { continue };
+            if k.eq_ignore_ascii_case("installdir") && v.eq_ignore_ascii_case(&folder) {
+                matched_dir = true;
+            } else if k.eq_ignore_ascii_case("appid") {
+                appid = v.trim().parse::<u32>().ok().filter(|&id| id > 0);
+            }
+        }
+        if matched_dir {
+            if let Some(id) = appid {
+                return Some(id);
+            }
+            if let Some(id) = fname
+                .strip_prefix("appmanifest_")
+                .and_then(|s| s.strip_suffix(".acf"))
+                .and_then(|s| s.parse::<u32>().ok())
+                .filter(|&id| id > 0)
+            {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+/// Descubre el AppID de Steam a partir del ejecutable:
+/// 1) `steam_appid.txt` o `steam_settings/steam_appid.txt`,
+/// 2) archivos `.ini` habituales de emuladores de Steam (`steam_emu.ini`, `tenoke.ini`, `rune.ini`, etc.),
+/// 3) `steamapps/appmanifest_*.acf` cuando el juego está instalado en una biblioteca de Steam.
+pub fn detect_steam_appid(exe: &Path) -> Option<u32> {
+    let dir = exe.parent()?;
+    let ancestors: Vec<&Path> = dir.ancestors().take(4).filter(|a| a.file_name().is_some()).collect();
+    for a in &ancestors {
+        if let Some(id) = parse_appid_txt(&a.join("steam_appid.txt")) {
+            return Some(id);
+        }
+        if let Some(id) = parse_appid_txt(&a.join("steam_settings").join("steam_appid.txt")) {
+            return Some(id);
+        }
+        for ini in STEAM_EMU_INIS {
+            let p = a.join(ini);
+            if p.is_file() {
+                if let Some(id) = parse_appid_ini(&p, *ini == "tenoke.ini") {
+                    return Some(id);
+                }
+            }
+        }
+    }
+    for a in &ancestors {
+        if let Some(id) = appid_from_steamapps(a) {
+            return Some(id);
+        }
+    }
+    None
+}
+
 /* ---------- busqueda ---------- */
 
 /// Juego reconocido: entrada, carpeta de instalacion (`<base>`) y como se encontro.
@@ -233,12 +356,11 @@ impl Manifest {
                 .unwrap_or_default()
         };
         let name_key = norm_key(name);
-        // 1. Id de Steam.
-        for a in ancestors.iter().take(3) {
-            let Ok(txt) = fs::read_to_string(a.join("steam_appid.txt")) else { continue };
-            if let Some(&i) = txt.trim().parse::<u32>().ok().and_then(|id| self.by_steam.get(&id)) {
+        // 1. Id de Steam (steam_appid.txt, steam_settings, archivos .ini de steam-emu o appmanifest_*.acf).
+        if let Some(id) = exe.and_then(detect_steam_appid) {
+            if let Some(&i) = self.by_steam.get(&id) {
                 let e = &self.entries[i];
-                return Some(Match { entry: e, base: base_for(e), how: "id de Steam", steam_id: txt.trim().parse().ok() });
+                return Some(Match { entry: e, base: base_for(e), how: "id de Steam", steam_id: Some(id) });
             }
         }
         // 2. Carpeta de instalacion (la mas cercana al ejecutable primero).
@@ -473,5 +595,42 @@ mod tests {
         assert!(fill("<xdgConfig>/a", &hit, &env()).is_none());
         let reg = m.find("Registro", None).unwrap();
         assert_eq!(resolve(&reg, &env())[0], Resolved { pattern: r"HKEY_CURRENT_USER\Software\Empresa\Registro".into(), kind: LocKind::Registry, tags: vec!["save".into()] });
+    }
+
+    #[test]
+    fn detects_steam_appid_from_ini_settings_and_acf() {
+        let d = tempfile::tempdir().unwrap();
+        // 1) steam_settings/steam_appid.txt (Goldberg / GSE)
+        let g1 = d.path().join("g1");
+        fs::create_dir_all(g1.join("steam_settings")).unwrap();
+        fs::write(g1.join("steam_settings/steam_appid.txt"), "\u{feff}480\r\n").unwrap();
+        assert_eq!(detect_steam_appid(&g1.join("game.exe")), Some(480));
+
+        // 2) tenoke.ini / steam_emu.ini
+        let g2 = d.path().join("g2");
+        fs::create_dir_all(g2.join("Binaries/Win64")).unwrap();
+        fs::write(g2.join("tenoke.ini"), "[TENOKE]\nid = 246800 # comentario\n").unwrap();
+        assert_eq!(detect_steam_appid(&g2.join("Binaries/Win64/ship.exe")), Some(246800));
+
+        let g3 = d.path().join("g3");
+        fs::create_dir_all(&g3).unwrap();
+        fs::write(g3.join("steam_emu.ini"), "[Settings]\nAppId=111\n").unwrap();
+        assert_eq!(detect_steam_appid(&g3.join("a.exe")), Some(111));
+
+        // 3) steamapps/appmanifest_*.acf
+        let steamapps = d.path().join("SteamLibrary/steamapps");
+        let game_dir = steamapps.join("common/Mi Juego Nuevo");
+        fs::create_dir_all(&game_dir).unwrap();
+        fs::write(
+            steamapps.join("appmanifest_111.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"111\"\n\t\"installdir\"\t\t\"Mi Juego Nuevo\"\n}\n",
+        )
+        .unwrap();
+        assert_eq!(detect_steam_appid(&game_dir.join("Bin/play.exe")), Some(111));
+
+        // Manifest::find reconoce el juego por ACF aunque el nombre y carpeta no coincidan con Ludusavi.
+        let m = Manifest::new(build_index(YAML).unwrap());
+        let hit = m.find("Nombre distinto", Some(&game_dir.join("Bin/play.exe"))).unwrap();
+        assert_eq!((hit.entry.title.as_str(), hit.how, hit.steam_id), ("Juego Uno", "id de Steam", Some(111)));
     }
 }

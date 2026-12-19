@@ -1,0 +1,51 @@
+diff --git a/src/Magpie.Core/CursorDrawer.cpp b/src/Magpie.Core/CursorDrawer.cpp
+index 9ea821f..346d895 100644
+--- a/src/Magpie.Core/CursorDrawer.cpp
++++ b/src/Magpie.Core/CursorDrawer.cpp
+@@ -218,8 +218,8 @@ void CursorDrawer::Draw(ID3D11Texture2D* backBuffer, POINT drawOffset) noexcept
+ 		ID3D11ShaderResourceView* cursorSrv = cursorInfo->textureSrv.get();
+ 		d3dDC->PSSetShaderResources(0, 1, &cursorSrv);
+ 
+-		const bool useBilinear = options.cursorInterpolationMode == CursorInterpolationMode::Bilinear &&
+-			std::abs(options.cursorScaleFactor - 1.0f) > 1e-3;
++		const bool useBilinear = (options.cursorInterpolationMode == CursorInterpolationMode::Bilinear &&
++			std::abs(options.cursorScaleFactor - 1.0f) > 1e-3) || cursorInfo->downscaled;
+ 		ID3D11SamplerState* cursorSampler = _deviceResources->GetSampler(
+ 			useBilinear ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_MIP_POINT,
+ 			D3D11_TEXTURE_ADDRESS_CLAMP
+@@ -415,6 +415,23 @@ const CursorDrawer::_CursorInfo* CursorDrawer::_ResolveCursor(HCURSOR hCursor) n
+ 		// 单色光标的 hbmMask 高度为实际高度的两倍
+ 		.size = { bmp.bmWidth, iconInfo.hbmColor ? bmp.bmHeight : bmp.bmHeight / 2 }
+ 	};
++
++	// Some custom/animated cursors (e.g. 128x128 .ani frames) return the raw bitmap size
++	// from GetIconInfo() instead of the DPI-scaled logical size drawn by Windows.
++	if (cursorInfo.size.cx > 0 && cursorInfo.size.cy > 0) {
++		const UINT dpi = GetDpiForWindow(ScalingWindow::Get().Handle());
++		const UINT effDpi = dpi > 0 ? dpi : 96;
++		const float targetW = GetSystemMetricsForDpi(SM_CXCURSOR, effDpi) * (effDpi / 96.0f);
++		const float targetH = GetSystemMetricsForDpi(SM_CYCURSOR, effDpi) * (effDpi / 96.0f);
++		const float ratio = std::min(targetW / cursorInfo.size.cx, targetH / cursorInfo.size.cy);
++		if (ratio < 1.0f) {
++			cursorInfo.size.cx = std::max<LONG>(1, lroundf(cursorInfo.size.cx * ratio));
++			cursorInfo.size.cy = std::max<LONG>(1, lroundf(cursorInfo.size.cy * ratio));
++			cursorInfo.hotSpot.x = lroundf(cursorInfo.hotSpot.x * ratio);
++			cursorInfo.hotSpot.y = lroundf(cursorInfo.hotSpot.y * ratio);
++			cursorInfo.downscaled = true;
++		}
++	}
+ 	winrt::com_ptr<ID3D11Texture2D> cursorTexture;
+ 
+ 	ID3D11Device* d3dDevice = _deviceResources->GetD3DDevice();
+diff --git a/src/Magpie.Core/CursorDrawer.h b/src/Magpie.Core/CursorDrawer.h
+index 71e1ee3..11be787 100644
+--- a/src/Magpie.Core/CursorDrawer.h
++++ b/src/Magpie.Core/CursorDrawer.h
+@@ -49,6 +49,7 @@ private:
+ 		SIZE size{};
+ 		winrt::com_ptr<ID3D11ShaderResourceView> textureSrv = nullptr;
+ 		_CursorType type = _CursorType::Color;
++		bool downscaled = false;
+ 	};
+ 
+ 	const _CursorInfo* _ResolveCursor(HCURSOR hCursor) noexcept;

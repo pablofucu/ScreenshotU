@@ -1573,28 +1573,33 @@ namespace DS4Windows
             {
                 profileSwipeTracking = false;
             }
-            else if (Global.SwipeProfiles &&
-                !Global.useTempProfile[deviceNum] &&
-                profileSwipeTracking &&
-                !(dragging || dragging2) &&
-                TryGetProfileSwipeDirection(profileSwipeOriginX,
-                    profileSwipeOriginY, arg.Touches, out int direction))
+            else if (Global.SwipeProfiles && !(dragging || dragging2))
             {
-                // One physical gesture produces exactly one queued profile
-                // transition. It remains latched until the UI consumes it,
-                // even if the fingers lift between timer ticks.
-                profileSwipeTracking = false;
-                if (direction > 0 && !slideleft)
+                if (!profileSwipeTracking && !slideleft && !slideright)
                 {
-                    slideright = true;
-                    Interlocked.CompareExchange(
-                        ref pendingProfileSwipeDirection, 1, 0);
+                    BeginProfileSwipe(arg.Touches);
                 }
-                else if (direction < 0 && !slideright)
+
+                if (profileSwipeTracking &&
+                    TryGetProfileSwipeDirection(profileSwipeOriginX,
+                        profileSwipeOriginY, arg.Touches, out int direction))
                 {
-                    slideleft = true;
-                    Interlocked.CompareExchange(
-                        ref pendingProfileSwipeDirection, -1, 0);
+                    // One physical gesture produces exactly one queued profile
+                    // transition. It remains latched until the UI consumes it,
+                    // even if the fingers lift between timer ticks.
+                    profileSwipeTracking = false;
+                    if (direction > 0 && !slideleft)
+                    {
+                        slideright = true;
+                        Interlocked.CompareExchange(
+                            ref pendingProfileSwipeDirection, 1, 0);
+                    }
+                    else if (direction < 0 && !slideright)
+                    {
+                        slideleft = true;
+                        Interlocked.CompareExchange(
+                            ref pendingProfileSwipeDirection, -1, 0);
+                    }
                 }
             }
 

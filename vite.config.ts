@@ -25,6 +25,7 @@ export default defineConfig({
         index: 'index.html',
         hook: 'hook.html',
         reader: 'reader.html',
+        readerOverlay: 'reader-overlay.html',
         rec: 'rec.html',
         peek: 'peek.html',
         ach: 'ach.html',

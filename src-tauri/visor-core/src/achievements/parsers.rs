@@ -45,8 +45,40 @@ pub fn decode_text_bytes(bytes: &[u8]) -> String {
     }
 }
 
+/// Extrae texto de un valor JSON que puede ser cadena directa o mapa multiidioma
+/// (`{"spanish": "...", "english": "...", "token": "..."}`, usado por Goldberg/GSE Fork).
+fn pick_json_lang_str(val: Option<&serde_json::Value>) -> Option<String> {
+    let v = val?;
+    if let Some(s) = v.as_str() {
+        let t = s.trim();
+        return (!t.is_empty()).then(|| t.to_string());
+    }
+    if let Some(map) = v.as_object() {
+        for pref in ["spanish", "latam", "english"] {
+            if let Some(s) = map
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(pref))
+                .and_then(|(_, x)| x.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                return Some(s.to_string());
+            }
+        }
+        for (k, x) in map {
+            if k.eq_ignore_ascii_case("token") {
+                continue;
+            }
+            if let Some(s) = x.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                return Some(s.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// Parsea el fichero `achievements.json` de definiciones (schema).
-/// Soporta arrays simples u objetos `{ "achievements": [...] }`.
+/// Soporta arrays simples u objetos `{ "achievements": [...] }`, y textos directos o multiidioma.
 pub fn parse_schema_json(
     app_id: &str,
     json_str: &str,
@@ -79,23 +111,15 @@ pub fn parse_schema_json(
             continue;
         }
 
-        let display_name = item
-            .get("displayName")
-            .or_else(|| item.get("display_name"))
-            .or_else(|| item.get("localized_name"))
-            .or_else(|| item.get("name"))
-            .and_then(|v| v.as_str())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or(api_name)
-            .to_string();
+        let display_name = pick_json_lang_str(item.get("displayName"))
+            .or_else(|| pick_json_lang_str(item.get("display_name")))
+            .or_else(|| pick_json_lang_str(item.get("localized_name")))
+            .or_else(|| pick_json_lang_str(item.get("name")))
+            .unwrap_or_else(|| api_name.to_string());
 
-        let description = item
-            .get("description")
-            .or_else(|| item.get("localized_desc"))
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
+        let description = pick_json_lang_str(item.get("description"))
+            .or_else(|| pick_json_lang_str(item.get("localized_desc")))
+            .unwrap_or_default();
 
         let hidden = match item.get("hidden") {
             Some(v) if v.is_boolean() => v.as_bool().unwrap_or(false),
@@ -323,53 +347,48 @@ pub fn parse_ini_runtime(content: &str) -> HashMap<String, (bool, Option<i64>)> 
     out
 }
 
-/// Parsea las definiciones `[ACHIEVEMENTS.<API_NAME>]` dentro de `tenoke.ini` (hashes de iconos y `hidden`).
-pub fn parse_tenoke_schema(app_id: &str, ini_str: &str, cache_icons_dir: Option<&Path>) -> Vec<Achievement> {
-    let mut list = Vec::new();
-    let mut cur_api: Option<String> = None;
-    let mut icon: Option<String> = None;
-    let mut icon_gray: Option<String> = None;
-    let mut hidden = false;
-
-    let flush = |api_opt: &mut Option<String>,
-                 icon: &mut Option<String>,
-                 icon_gray: &mut Option<String>,
-                 hidden: &mut bool,
-                 list: &mut Vec<Achievement>| {
-        if let Some(api) = api_opt.take() {
-            let resolve = |val: Option<String>| -> Option<String> {
-                let name = val?;
-                let clean = name.trim().trim_matches('"');
-                if clean.is_empty() {
-                    return None;
-                }
-                if let Some(dir) = cache_icons_dir {
-                    Some(dir.join(clean).to_string_lossy().into_owned())
-                } else {
-                    Some(format!(
-                        "https://shared.fastly.steamstatic.com/community_assets/images/apps/{app_id}/{clean}"
-                    ))
-                }
-            };
-            list.push(Achievement {
-                app_id: app_id.to_string(),
-                api_name: api.clone(),
-                display_name: api,
-                description: String::new(),
-                hidden: *hidden,
-                icon: resolve(icon.take()),
-                icon_gray: resolve(icon_gray.take()),
-                earned: false,
-                unlocked_at: None,
-                source: "tenoke".to_string(),
-                stat_current: None,
-                stat_max: None,
-                rarity_tier: 0,
-                rarity_pct: None,
-            });
+/// Elige el mejor texto localizado (`spanish` -> `latam` -> `english` -> primer valor no vacio).
+fn pick_lang_map(map: &HashMap<String, String>) -> Option<String> {
+    for pref in ["spanish", "latam", "english"] {
+        if let Some(s) = map.get(pref).map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            return Some(s.to_string());
         }
-        *hidden = false;
-    };
+    }
+    let mut keys: Vec<&String> = map.keys().collect();
+    keys.sort();
+    for k in keys {
+        if k == "token" {
+            continue;
+        }
+        if let Some(s) = map.get(k).map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            return Some(s.to_string());
+        }
+    }
+    None
+}
+
+/// Parsea las definiciones `[ACHIEVEMENTS.<API_NAME>]` dentro de `tenoke.ini` (hashes de iconos, `hidden`
+/// y las subsecciones localizadas `[ACHIEVEMENTS.<API_NAME>.name]` / `[ACHIEVEMENTS.<API_NAME>.desc]`,
+/// sin crear logros fantasma a partir de `.name`/`.desc`).
+pub fn parse_tenoke_schema(app_id: &str, ini_str: &str, cache_icons_dir: Option<&Path>) -> Vec<Achievement> {
+    #[derive(Clone, Copy)]
+    enum SecKind {
+        Meta,
+        Name,
+        Desc,
+    }
+    #[derive(Default)]
+    struct TenokeEntry {
+        icon: Option<String>,
+        icon_gray: Option<String>,
+        hidden: bool,
+        names: HashMap<String, String>,
+        descs: HashMap<String, String>,
+    }
+
+    let mut order: Vec<String> = Vec::new();
+    let mut entries: HashMap<String, TenokeEntry> = HashMap::new();
+    let mut cur: Option<(String, SecKind)> = None;
 
     for raw in ini_str.replace('\0', "").lines() {
         let line = raw.trim();
@@ -377,33 +396,100 @@ pub fn parse_tenoke_schema(app_id: &str, ini_str: &str, cache_icons_dir: Option<
             continue;
         }
         if line.starts_with('[') && line.ends_with(']') {
-            flush(&mut cur_api, &mut icon, &mut icon_gray, &mut hidden, &mut list);
+            cur = None;
             let sec = line[1..line.len() - 1].trim();
-            if let Some(api) = sec
-                .strip_prefix("ACHIEVEMENTS.")
-                .or_else(|| sec.strip_prefix("achievements."))
-            {
-                let a = api.trim();
-                if !a.is_empty() {
-                    cur_api = Some(a.to_string());
-                }
+            let rest = if sec.len() > 13 && sec[..13].eq_ignore_ascii_case("achievements.") {
+                sec[13..].trim()
+            } else {
+                ""
+            };
+            if rest.is_empty() {
+                continue;
             }
+            let lower = rest.to_ascii_lowercase();
+            let (api, kind) = if lower.ends_with(".name") && rest.len() > 5 {
+                (&rest[..rest.len() - 5], SecKind::Name)
+            } else if lower.ends_with(".desc") && rest.len() > 5 {
+                (&rest[..rest.len() - 5], SecKind::Desc)
+            } else if lower.ends_with(".display_name") && rest.len() > 13 {
+                (&rest[..rest.len() - 13], SecKind::Name)
+            } else if lower.ends_with(".description") && rest.len() > 12 {
+                (&rest[..rest.len() - 12], SecKind::Desc)
+            } else {
+                (rest, SecKind::Meta)
+            };
+            let api = api.trim();
+            if api.is_empty() {
+                continue;
+            }
+            if !entries.contains_key(api) {
+                order.push(api.to_string());
+                entries.insert(api.to_string(), TenokeEntry::default());
+            }
+            cur = Some((api.to_string(), kind));
             continue;
         }
-        if cur_api.is_none() {
-            continue;
-        }
+        let Some((ref api, kind)) = cur else { continue };
         let Some((k, v)) = line.split_once('=') else { continue };
         let key = k.trim().to_ascii_lowercase();
         let val = v.trim().trim_matches('"').to_string();
-        match key.as_str() {
-            "icon" => icon = Some(val),
-            "icon_gray" | "icongray" => icon_gray = Some(val),
-            "hidden" => hidden = val == "1" || val.eq_ignore_ascii_case("true"),
-            _ => {}
+        if val.is_empty() {
+            continue;
+        }
+        let entry = entries.get_mut(api).unwrap();
+        match kind {
+            SecKind::Meta => match key.as_str() {
+                "icon" => entry.icon = Some(val),
+                "icon_gray" | "icongray" => entry.icon_gray = Some(val),
+                "hidden" => entry.hidden = val == "1" || val.eq_ignore_ascii_case("true"),
+                _ => {}
+            },
+            SecKind::Name => {
+                entry.names.insert(key, val);
+            }
+            SecKind::Desc => {
+                entry.descs.insert(key, val);
+            }
         }
     }
-    flush(&mut cur_api, &mut icon, &mut icon_gray, &mut hidden, &mut list);
+
+    let resolve = |val: Option<String>| -> Option<String> {
+        let name = val?;
+        let clean = name.trim().trim_matches('"');
+        if clean.is_empty() {
+            return None;
+        }
+        if let Some(dir) = cache_icons_dir {
+            Some(dir.join(clean).to_string_lossy().into_owned())
+        } else {
+            Some(format!(
+                "https://shared.fastly.steamstatic.com/community_assets/images/apps/{app_id}/{clean}"
+            ))
+        }
+    };
+
+    let mut list = Vec::with_capacity(order.len());
+    for api in order {
+        let Some(e) = entries.remove(&api) else { continue };
+        let display_name = pick_lang_map(&e.names).unwrap_or_else(|| api.clone());
+        let description = pick_lang_map(&e.descs).unwrap_or_default();
+        list.push(Achievement {
+            app_id: app_id.to_string(),
+            api_name: api,
+            display_name,
+            description,
+            hidden: e.hidden,
+            icon: resolve(e.icon),
+            icon_gray: resolve(e.icon_gray),
+            earned: false,
+            unlocked_at: None,
+            source: "tenoke".to_string(),
+            stat_current: None,
+            stat_max: None,
+            rarity_tier: 0,
+            rarity_pct: None,
+        });
+    }
     list
 }
 

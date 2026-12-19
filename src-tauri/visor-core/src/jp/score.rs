@@ -53,6 +53,43 @@ pub fn score(samples: &[String]) -> u8 {
     (v * 100.0).round().clamp(0.0, 100.0) as u8
 }
 
+/// Puntuacion 0..100 de cuanto parece un «hilo de nombre» (nombres cortos sin puntuacion de frase,
+/// que se repiten entre un grupo reducido de hablantes).
+pub fn score_name_thread(samples: &[String]) -> u8 {
+    let cleaned: Vec<String> = samples.iter().map(|s| super::names::clean_name_thread_text(s)).filter(|s| !s.is_empty()).collect();
+    if cleaned.is_empty() {
+        return 0;
+    }
+    let n = cleaned.len() as f64;
+    let mut ok = 0.0;
+    let mut has_sentence_punct = 0usize;
+    let mut too_long = 0usize;
+    for s in &cleaned {
+        let chars: Vec<char> = s.chars().filter(|c| !c.is_whitespace()).collect();
+        let len = chars.len();
+        if len == 0 {
+            continue;
+        }
+        if len > 12 {
+            too_long += 1;
+        }
+        if chars.iter().any(|c| matches!(c, '。' | '、' | '「' | '」' | '『' | '』' | '！')) {
+            has_sentence_punct += 1;
+        }
+        let jp = chars.iter().filter(|c| is_kana(**c) || is_kanji(**c) || **c == '？' || **c == '・').count() as f64;
+        if len <= 10 && jp / len as f64 >= 0.6 {
+            ok += 1.0;
+        }
+    }
+    let ratio = ok / n;
+    let punct_pen = 1.0 - (has_sentence_punct as f64 / n);
+    let long_pen = 1.0 - 0.8 * (too_long as f64 / n);
+    // Los hilos de nombre suelen repetir varios nombres distintos (si hay >=3 muestras y variedad razonable, suma).
+    let uniq = cleaned.iter().collect::<HashSet<_>>().len();
+    let variety = if cleaned.len() >= 3 && uniq >= 2 && uniq <= cleaned.len() { 1.0 } else { 0.85 };
+    (ratio * punct_pen * long_pen * variety * 100.0).round().clamp(0.0, 100.0) as u8
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,5 +111,15 @@ mod tests {
         assert!(corto < 30, "{corto}");
         assert!(basura < 10, "{basura}");
         assert_eq!(score(&[]), 0);
+    }
+
+    #[test]
+    fn hilo_de_nombre() {
+        let nombres = score_name_thread(&v(&["美雪", "健", "美雪", "【店主】", "？？？"]));
+        let dialogo = score_name_thread(&v(&["美雪「明日、駅まで一緒に行ってくれないかな」", "窓の外では、雪が音もなく降り続いていた。"]));
+        let basura = score_name_thread(&v(&["ABCD1234", "kernel32.dll"]));
+        assert!(nombres >= 80, "{nombres}");
+        assert!(dialogo < 20, "{dialogo}");
+        assert!(basura < 10, "{basura}");
     }
 }

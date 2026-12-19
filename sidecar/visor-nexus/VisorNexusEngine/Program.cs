@@ -285,6 +285,12 @@ namespace VisorNexusEngine
                     return new { ok = host.FlashLightbar(kind, r, g, b, durationMs, pulses, slot) };
                 }
 
+                case "visor.windowState":
+                {
+                    bool open = GetBool(req.Params, "open", true);
+                    return host.SetVisorWindowState(open);
+                }
+
                 case "quickswitch.get":
                     return host.GetQuickSwitchConfig();
 

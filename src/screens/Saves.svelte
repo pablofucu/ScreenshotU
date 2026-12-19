@@ -9,7 +9,7 @@
   import { fmtBytes } from '../lib/controller.svelte';
   import { fmtHM } from '../lib/stats';
   import {
-    KIND_LABEL, KIND_SHORT, STATE_LABEL, backupNow, closeMenu, dayLabel, focusTable, hhmm, locsClick, menuItems, openLocs, openMenu, originLabel, pickRow,
+    KIND_LABEL, KIND_SHORT, STATE_LABEL, backupNow, closeMenu, dayLabel, dismissSuggestion, focusTable, hhmm, locsClick, menuItems, openLocs, openMenu, originLabel, pickRow,
     reloadSaves, restoreCopy, restoreFile, rowHelp, runMenu, savesCmd, savesRows, savesSummary, selectCopy, setFilter, sv, togglePin, visibleFiles, when,
     type CopyFile, type FileFilter, type SaveCopy, type SaveRow,
   } from '../lib/saves.svelte';
@@ -30,7 +30,8 @@
   const pushArmed = $derived(!!title && saveSync.confirmKind === 'push' && saveSync.confirmId === title.id);
   async function doClientPull() {
     if (!title) return;
-    await syncPullSave(title.id, title.name);
+    const ok = await syncPullSave(title.id, title.name);
+    if (ok) await reloadSaves();
   }
   async function doClientPush() {
     if (!title) return;
@@ -95,10 +96,15 @@
   /* ---------- cajón «Dónde guarda» ---------- */
   const rows = $derived.by(() => { void sv.focus; void sv.busy; return savesRows(); });
   const focusedRow = $derived(rows[sv.row]);
-  function locText(r: SaveRow): { l: string; v: string; dim?: boolean } {
+  function locText(r: SaveRow): { l: string; v: string; dim?: boolean; sug?: boolean } {
     const i = info!;
     switch (r.k) {
       case 'download': return { l: '↓  Descargar la base de Ludusavi', v: sv.busy === 'download' ? 'Descargando…' : '18 MB' };
+      case 'sug': {
+        const s = i.suggestions[r.i];
+        return { l: s.place, v: `${s.files} ${s.files === 1 ? 'archivo' : 'archivos'} · ${fmtBytes(s.size)}`, sug: true };
+      }
+      case 'scan': return { l: 'Buscar en la última partida', v: sv.busy === 'scan' ? 'Buscando…' : '' };
       case 'loc': {
         const l = i.locs[r.i];
         return { l: l.place, v: !l.exists ? 'No existe' : l.kind === 'registry' ? originLabel(l) : `${originLabel(l)} · ${l.files} archivos · ${fmtBytes(l.size)}`, dim: !l.enabled };
@@ -115,6 +121,16 @@
     const armed = sv.confirm === 'all';
     if (sv.focus === 'locs') {
       const r = focusedRow;
+      if (r?.k === 'sug') {
+        const h: Array<[string, string, string?]> = [
+          ['A', 'Añadir y copiar', 'a'],
+          ['X', 'Descartar', 'x'],
+          ['RB', 'Ignorar siempre', 'rb'],
+        ];
+        if (!IS_TABLET && !isClient()) h.push(['Y', 'Abrir ubicación', 'y']);
+        h.push(['B', 'Volver', 'b']);
+        return h;
+      }
       const h: Array<[string, string, string?]> = [['A', r?.k === 'loc' ? (info!.locs[r.i].enabled ? 'No copiar' : 'Copiar') : 'Elegir', 'a']];
       if (r?.k === 'loc' && info!.locs[r.i].origin === 'manual') h.push(['X', 'Quitar', 'x']);
       if (!IS_TABLET && !isClient()) h.push(['Y', r?.k === 'loc' ? 'Abrir ubicación' : 'Abrir copias', 'y']);
@@ -179,7 +195,7 @@
         </button>
         <button class="bt sm" onclick={() => openLocs()}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>Dónde guarda
-          <span class="cbadge">{info?.locs.filter((l) => l.enabled).length ?? 0}</span>
+          <span class="cbadge" class:sug={!!info?.suggestions.length}>{info?.suggestions.length ? `+${info.suggestions.length}` : (info?.locs.filter((l) => l.enabled).length ?? 0)}</span>
         </button>
       </div>
       {#if canClientSync}
@@ -318,10 +334,17 @@
         {#each rows as r, i}
           {@const t = locText(r)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="srow" class:f={sv.row === i} class:dim={t.dim} onmousemove={() => { if (sv.row !== i) pickRow(i); }} onclick={() => locsClick(i)}>
+          <div class="srow" class:f={sv.row === i} class:dim={t.dim} class:sug={t.sug} onmousemove={() => { if (sv.row !== i) pickRow(i); }} onclick={() => locsClick(i)}>
             {#if r.k === 'loc'}<span class="tog" class:on={!t.dim}><i></i></span>{/if}
+            {#if r.k === 'sug'}<span class="sugpill">Sugerida</span>{/if}
+            {#if r.k === 'scan'}<svg class="sico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>{/if}
             <span class="sl">{t.l}</span>
             <span class="sv">{t.v}</span>
+            {#if r.k === 'sug'}
+              <button class="sugx" title="Descartar sugerencia" aria-label="Descartar sugerencia" onclick={(e) => { e.stopPropagation(); void dismissSuggestion(r.i, false); }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            {/if}
           </div>
         {/each}
       </div>
@@ -350,6 +373,7 @@
   .lbtns.csync { margin-top: 8px; }
   .lbtns.csync .bt { flex: 1; padding: 0 10px; }
   .cbadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-s); background: var(--ok); color: var(--on); font-size: var(--t-s); }
+  .cbadge.sug { background: var(--warn); }
 
   /* lista por días */
   .lwrap { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; margin: 0 -8px; padding: 0 8px 8px; }
@@ -460,6 +484,13 @@
   .sdrawer .srow .sl { overflow: hidden; text-overflow: ellipsis; }
   .sdrawer .srow .sv { max-width: 200px; font-size: var(--t-s); }
   .sdrawer .srow.dim:not(.f) { color: var(--ink-3); }
+  .sdrawer .srow.sug:not(.f) { background: color-mix(in srgb, var(--acc) 10%, transparent); }
+  .sugpill { flex: none; height: 22px; padding: 0 8px; border-radius: var(--r-pill); display: inline-flex; align-items: center; font-size: var(--t-xs); font-weight: 800; background: var(--acc); color: var(--acc-ink); }
+  .sdrawer .srow.f .sugpill { background: color-mix(in srgb, var(--on) 22%, transparent); color: var(--on); }
+  .sico { width: 17px; height: 17px; flex: none; opacity: 0.85; }
+  .sugx { flex: none; width: 26px; height: 26px; border: 0; border-radius: var(--r-s); background: transparent; color: inherit; opacity: 0.65; display: grid; place-items: center; cursor: pointer; }
+  .sugx:hover { opacity: 1; background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
+  .sugx :global(svg) { width: 14px; height: 14px; }
   .sdrawer .bt { align-self: flex-start; }
   .tog { flex: none; position: relative; width: 38px; height: 22px; border-radius: var(--r-s); background: var(--line-2); transition: background 0.15s; }
   .tog i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--on); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: left 0.15s; }

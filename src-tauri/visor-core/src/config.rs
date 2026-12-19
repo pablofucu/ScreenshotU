@@ -84,6 +84,8 @@ pub struct Config {
     pub magpie_exe: String,
     /// Motor de escalado de Magpie: "sidecar" (integrado, por defecto) | "external" (Magpie.exe de respaldo).
     pub magpie_backend: String,
+    /// Modo del lector de novelas japonesas: "auto" (1 monitor -> overlay, 2+ -> navegador) | "overlay" | "browser".
+    pub reader_mode: String,
     /// Mostrar atenuados los juegos ocultos en las listas.
     pub show_hidden: bool,
     /// Clave de la API de SteamGridDB ("" = sin conexion).
@@ -256,6 +258,7 @@ impl Default for Config {
             capture_rumble: true,
             magpie_exe: String::new(),
             magpie_backend: crate::magpie::BACKEND_SIDECAR.into(),
+            reader_mode: crate::jp::overlay::READER_MODE_AUTO.into(),
             show_hidden: false,
             sgdb_key: String::new(),
             sgdb_auto: true,
@@ -388,6 +391,7 @@ impl Config {
         if ![crate::magpie::BACKEND_SIDECAR, crate::magpie::BACKEND_EXTERNAL].contains(&c.magpie_backend.as_str()) {
             c.magpie_backend = crate::magpie::BACKEND_SIDECAR.into();
         }
+        c.reader_mode = crate::jp::overlay::normalize_reader_mode(&c.reader_mode).into();
         c.sgdb_key = c.sgdb_key.trim().to_string();
         c.deepseek_key = c.deepseek_key.trim().to_string();
         c.deepseek_model = c.deepseek_model.trim().to_string();

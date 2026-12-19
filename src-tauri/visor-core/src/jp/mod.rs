@@ -8,6 +8,7 @@ pub mod dict;
 pub mod filters;
 pub mod known;
 pub mod names;
+pub mod overlay;
 pub mod phrases;
 pub mod prompt;
 pub mod readstats;
@@ -17,6 +18,7 @@ pub mod tokenize;
 pub use dict::Dict;
 pub use filters::LineDeduper;
 pub use names::NameJoiner;
+pub use overlay::{LogicalRect, OverlayRect, ScreenRect};
 pub use tokenize::Tokenizer;
 
 /// Categoria gramatical simplificada para colorear: n, v, a, adv, p, aux, i, x.
@@ -152,12 +154,18 @@ impl Default for Filters {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Character {
     pub name: String,
     /// `#rrggbb`; `None` = gris por defecto.
     pub color: Option<String>,
+    /// Lectura opcional en kana (para furigana y diccionario de usuario del tokenizador).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading: Option<String>,
+    /// Otros nombres o etiquetas con los que aparece el mismo personaje (p. ej. `？？？`, `桜井 美雪`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -197,6 +205,11 @@ pub struct NovelPrefs {
     pub name_thread_key: Option<String>,
     pub filters: Filters,
     pub characters: Vec<Character>,
+    /// Candidatos descartados por el usuario para no detectarlos como nombre de personaje.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ignored_names: Vec<String>,
     pub reader: ReaderPrefs,
+    #[serde(default)]
+    pub overlay: OverlayRect,
     pub out: OutPrefs,
 }

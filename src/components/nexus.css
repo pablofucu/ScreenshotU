@@ -1,0 +1,549 @@
+/* Mesa de control unificada · Mandos (docs/guia-diseno.md, propuesta P-39 #1).
+   Solo tokens de src/tokens.css: sin hex fijos, sin px fuera de escala, claro y Noche ahumada. */
+
+/* Contenedor principal de cada sección dentro de NexusHub */
+.nxm-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.nxm-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.nxm-head h2 {
+  margin: 0;
+  font: 800 var(--t-2xl)/1.15 var(--round);
+  color: var(--ink);
+}
+.nxm-head p {
+  margin: var(--s-1) 0 0;
+  font: 500 var(--t-s)/1.35 var(--round);
+  color: var(--ink-2);
+}
+
+.nxm-card {
+  border-radius: var(--r-m);
+  background: var(--glass-in);
+  box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.nxm-card.cur {
+  box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1.5px color-mix(in srgb, var(--f1) 48%, var(--line));
+}
+.nxm-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.nxm-card-title h3,
+.nxm-card h3 {
+  margin: 0;
+  font: 800 var(--t-l)/1.2 var(--round);
+  color: var(--ink);
+}
+.nxm-card strong,
+.nxm-subbox strong {
+  font: 800 var(--t-m)/1.2 var(--round);
+  color: var(--ink);
+}
+
+.nxm-subbox {
+  padding: var(--s-3);
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--tint-base) 42%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.nxm-sec-lbl {
+  font: 800 var(--t-xs)/1 var(--round);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.nxm-muted {
+  margin: 0;
+  font: 500 var(--t-s)/1.35 var(--round);
+  color: var(--ink-2);
+}
+
+/* Rejillas y utilidades de fila */
+.nxm-g2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+.nxm-g2-tight {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.nxm-g3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.nxm-g4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.nxm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.nxm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.nxm-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+/* Fila de ajuste */
+.nxm-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.nxm-set-row.clickable {
+  cursor: pointer;
+  padding: var(--s-3);
+  border-radius: var(--r-s);
+  border-bottom: 0;
+  transition: background var(--d-1) var(--e-soft);
+}
+.nxm-set-row.clickable:hover,
+.nxm-set-row.clickable.f {
+  background: var(--glass-chip);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.nxm-set-row:first-child {
+  padding-top: 0;
+}
+.nxm-set-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.nxm-set-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.nxm-set-txt b {
+  font: 700 var(--t-m)/1.25 var(--round);
+  color: var(--ink);
+}
+.nxm-set-txt small {
+  font: 500 var(--t-s)/1.3 var(--round);
+  color: var(--ink-2);
+}
+
+/* Acordeones para opciones avanzadas */
+details.nxm-adv {
+  border-radius: var(--r-m);
+  background: var(--glass-in);
+  box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+details.nxm-adv > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: var(--s-3) var(--s-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font: 800 var(--t-m)/1.2 var(--round);
+  color: var(--ink);
+  user-select: none;
+  transition: background var(--d-1) var(--e-soft);
+}
+details.nxm-adv > summary:hover {
+  background: var(--glass-chip);
+}
+details.nxm-adv > summary::-webkit-details-marker {
+  display: none;
+}
+details.nxm-adv > summary .nxm-sum-sub {
+  font: 500 var(--t-s)/1.2 var(--round);
+  color: var(--ink-2);
+  margin-left: auto;
+  margin-right: var(--s-2);
+}
+details.nxm-adv > summary .nxm-chev {
+  width: var(--i-s);
+  height: var(--i-s);
+  color: var(--ink-2);
+  flex: none;
+  transition: transform var(--d-2) var(--e-soft);
+}
+details.nxm-adv[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+details.nxm-adv[open] > summary .nxm-chev {
+  transform: rotate(180deg);
+}
+.nxm-adv-body {
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* Botones y selectores (ratón primero, coherentes con guía §7) */
+.nxm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 36px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 700 var(--t-s)/1 var(--round);
+  color: var(--ink);
+  background: var(--glass-chip);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--d-2) var(--e-bounce), background var(--d-1) var(--e-soft), box-shadow var(--d-2) var(--e-soft), color var(--d-1) var(--e-soft);
+}
+.nxm-btn:hover,
+.nxm-btn.f {
+  transform: scale(1.04);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line-2), 0 4px 12px -6px color-mix(in srgb, var(--f2) 40%, transparent);
+}
+.nxm-btn:active {
+  transform: scale(.97);
+  transition-duration: var(--d-1);
+}
+.nxm-btn:disabled {
+  opacity: .45;
+  pointer-events: none;
+  box-shadow: none;
+}
+.nxm-btn.on {
+  background: color-mix(in srgb, var(--f1) 16%, var(--tint-base));
+  color: var(--f1);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--f1) 50%, transparent);
+}
+#stage[data-theme="dark"] .nxm-btn.on {
+  color: var(--g1);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--g1) 50%, transparent);
+}
+.nxm-btn.acc {
+  background: var(--gf);
+  color: var(--on);
+  box-shadow: inset 0 1.5px 0 color-mix(in srgb, white 45%, transparent), 0 8px 16px -8px color-mix(in srgb, var(--f2) 70%, black);
+}
+.nxm-btn.danger {
+  color: var(--bad-f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 40%, transparent);
+}
+#stage[data-theme="dark"] .nxm-btn.danger {
+  color: color-mix(in srgb, var(--bad) 72%, white);
+}
+.nxm-btn.sm {
+  height: 32px;
+  padding: 0 var(--s-3);
+}
+.nxm-btn svg {
+  width: var(--i-s);
+  height: var(--i-s);
+  flex: none;
+}
+
+/* Distintivos de estado */
+.nxm-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  height: 24px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  font: 800 var(--t-xs)/1 var(--round);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: var(--glass-chip);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  white-space: nowrap;
+}
+.nxm-tag.ok {
+  background: color-mix(in srgb, var(--ok) 18%, var(--tint-base));
+  color: var(--ok-f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 40%, transparent);
+}
+#stage[data-theme="dark"] .nxm-tag.ok {
+  color: color-mix(in srgb, var(--ok) 68%, white);
+}
+.nxm-tag.warn {
+  background: color-mix(in srgb, var(--warn) 24%, var(--tint-base));
+  color: var(--amk);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 50%, transparent);
+}
+.nxm-tag.bad {
+  background: color-mix(in srgb, var(--bad) 18%, var(--tint-base));
+  color: var(--bad-f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent);
+}
+#stage[data-theme="dark"] .nxm-tag.bad {
+  color: color-mix(in srgb, var(--bad) 72%, white);
+}
+.nxm-tag.acc {
+  background: color-mix(in srgb, var(--v1) 16%, var(--tint-base));
+  color: var(--f1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 35%, transparent);
+}
+#stage[data-theme="dark"] .nxm-tag.acc {
+  color: var(--g1);
+}
+
+/* Interruptor estilizado */
+.nxm-sw {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--line-2);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, black 18%, transparent);
+  cursor: pointer;
+  flex: none;
+  padding: 0;
+  transition: background var(--d-2) var(--e-soft);
+}
+.nxm-sw i {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--tint-base);
+  box-shadow: 0 1px 3px color-mix(in srgb, black 28%, transparent);
+  transition: translate var(--d-2) var(--e-bounce);
+}
+.nxm-sw.on {
+  background: var(--gf);
+}
+.nxm-sw.on i {
+  translate: 18px 0;
+  background: var(--on);
+}
+
+/* Campos, selects, inputs y sliders estilizados */
+.nxm-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.nxm-field-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font: 700 var(--t-s)/1.2 var(--round);
+  color: var(--ink-2);
+}
+.nxm-field-lbl b {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.nxm-select,
+.nxm-input {
+  height: 38px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--glass-chip);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--ink);
+  font: 700 var(--t-s)/1 var(--round);
+  outline: none;
+  width: 100%;
+  transition: box-shadow var(--d-1) var(--e-soft);
+}
+.nxm-select:focus,
+.nxm-input:focus {
+  box-shadow: var(--ring);
+}
+.nxm-select option {
+  background: var(--face);
+  color: var(--ink);
+}
+
+input[type='range'].nxm-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--line-2);
+  outline: none;
+  cursor: pointer;
+  margin: var(--s-1) 0;
+}
+input[type='range'].nxm-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gv);
+  border: 2px solid var(--on);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--f1) 45%, transparent);
+  cursor: grab;
+  transition: transform var(--d-1) var(--e-bounce);
+}
+input[type='range'].nxm-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+/* Tarjeta seleccionable de modo / preset */
+.nxm-mode-card {
+  position: relative;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-m);
+  background: var(--glass-in);
+  box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: inherit;
+  transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft), background var(--d-1) var(--e-soft);
+}
+.nxm-mode-card:hover,
+.nxm-mode-card.f {
+  transform: translateY(-2px);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v1) 50%, var(--line));
+}
+.nxm-mode-card.on {
+  background: color-mix(in srgb, var(--v1) 14%, var(--panel));
+  box-shadow: inset 0 0 0 2px var(--f1);
+}
+#stage[data-theme="dark"] .nxm-mode-card.on {
+  box-shadow: inset 0 0 0 2px var(--g1);
+}
+.nxm-mode-card b {
+  font: 800 var(--t-m)/1.2 var(--round);
+  color: var(--ink);
+}
+.nxm-mode-card small {
+  font: 500 var(--t-s)/1.3 var(--round);
+  color: var(--ink-2);
+}
+
+/* Barra medidora */
+.nxm-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.nxm-meter-bar {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--line-2);
+  overflow: hidden;
+}
+.nxm-meter-bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--gv);
+  transition: width var(--d-2) var(--e-soft);
+}
+
+/* Aviso suave / alerta */
+.nxm-notice {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--v1) 12%, var(--tint-base));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 35%, transparent);
+  font: 500 var(--t-s)/1.35 var(--round);
+  color: var(--ink);
+}
+.nxm-notice.warn {
+  background: color-mix(in srgb, var(--warn) 18%, var(--tint-base));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.nxm-notice.bad {
+  background: color-mix(in srgb, var(--bad) 14%, var(--tint-base));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent);
+  color: var(--bad-f);
+}
+#stage[data-theme="dark"] .nxm-notice.bad {
+  color: color-mix(in srgb, var(--bad) 72%, white);
+}
+
+/* Foco visible para navegación con mando y sofá (guía de diseño §3) */
+.nx-pad-f {
+  outline: none !important;
+  box-shadow: var(--ring) !important;
+  position: relative;
+  z-index: 2;
+}
+button.nx-pad-f,
+summary.nx-pad-f,
+.nxm-mode-card.nx-pad-f {
+  transform: scale(1.03);
+}
+input[type='range'].nxm-slider.nx-pad-f {
+  box-shadow: var(--ring) !important;
+  border-radius: var(--r-pill);
+}
+g.nxe-spot.nx-pad-f circle {
+  stroke: var(--f1) !important;
+  stroke-width: 3.5 !important;
+  filter: drop-shadow(0 0 8px var(--f1));
+}
+#stage[data-theme="dark"] g.nxe-spot.nx-pad-f circle {
+  stroke: var(--g1) !important;
+  filter: drop-shadow(0 0 10px var(--g1));
+}

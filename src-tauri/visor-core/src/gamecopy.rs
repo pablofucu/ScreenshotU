@@ -21,6 +21,8 @@ pub struct InstallSource {
     /// Ejecutable relativo a `dir`.
     pub exe: String,
     pub args: String,
+    /// Carpeta de trabajo relativa a `dir` (vacia = la del ejecutable).
+    pub workdir: String,
     pub name: String,
     pub platform: String,
 }
@@ -45,6 +47,8 @@ pub struct CopyList {
     pub folder: String,
     pub exe: String,
     pub args: String,
+    /// Carpeta de trabajo relativa a `folder` (vacia = la del ejecutable).
+    pub workdir: String,
     pub total: u64,
     pub files: Vec<CopyFile>,
 }
@@ -81,6 +85,7 @@ pub fn copy_list(id: &str, src: &InstallSource) -> Result<CopyList> {
         folder: src.dir.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| "Juego".into()),
         exe: src.exe.clone(),
         args: src.args.clone(),
+        workdir: src.workdir.clone(),
         total: files.iter().map(|f| f.size).sum(),
         files,
     })
@@ -196,6 +201,56 @@ fn part_path(p: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// Metadatos remotos del `.visor-part` (`mtime size`) para reanudar sin depender de los relojes.
+fn part_meta_path(part: &Path) -> PathBuf {
+    let mut s = part.as_os_str().to_owned();
+    s.push(".meta");
+    PathBuf::from(s)
+}
+
+fn part_meta_matches(part: &Path, f: &CopyFile) -> bool {
+    let Ok(txt) = fs::read_to_string(part_meta_path(part)) else { return false };
+    let mut it = txt.split_whitespace();
+    let (Some(mt), Some(sz), None) = (it.next(), it.next(), it.next()) else { return false };
+    mt.parse::<i64>().ok() == Some(f.mtime) && sz.parse::<u64>().ok() == Some(f.size)
+}
+
+fn write_part_meta(part: &Path, f: &CopyFile) {
+    let _ = fs::write(part_meta_path(part), format!("{} {}", f.mtime, f.size));
+}
+
+fn clear_part_meta(part: &Path) {
+    let _ = fs::remove_file(part_meta_path(part));
+}
+
+/// Bytes de `list` que ya estan en `dest` (completos o parciales validos), para calcular el espacio necesario real.
+pub fn existing_bytes(list: &CopyList, dest: &Path) -> u64 {
+    if !dest.is_dir() {
+        return 0;
+    }
+    let mut sum = 0u64;
+    for f in &list.files {
+        let Some(rel) = safe_rel(&f.f) else { continue };
+        let target = dest.join(rel);
+        if let Ok(md) = fs::metadata(&target) {
+            let mtime_ok = f.mtime <= 0 || (crate::scan::mtime_ms(&md) - f.mtime).abs() <= 2000;
+            if md.is_file() && md.len() == f.size && mtime_ok {
+                sum = sum.saturating_add(f.size);
+                continue;
+            }
+        }
+        let part = part_path(&target);
+        if part_meta_matches(&part, f) {
+            if let Ok(md) = fs::metadata(&part) {
+                if md.is_file() && md.len() <= f.size {
+                    sum = sum.saturating_add(md.len());
+                }
+            }
+        }
+    }
+    sum
+}
+
 fn set_file_mtime(p: &Path, mtime_ms: i64) {
     if mtime_ms <= 0 {
         return;
@@ -245,17 +300,9 @@ fn download_one(
             std::thread::sleep(Duration::from_millis(300 * attempt as u64));
         }
         let mut have = match fs::metadata(&part) {
-            Ok(md) if md.is_file() => {
-                // Si el archivo del host cambio despues de empezar `.visor-part`, reiniciar desde 0.
-                let host_newer = f.mtime > 0 && crate::scan::mtime_ms(&md) + 2000 < f.mtime;
-                if host_newer || md.len() > f.size { 0 } else { md.len() }
-            }
+            Ok(md) if md.is_file() && part_meta_matches(&part, f) && md.len() <= f.size => md.len(),
             _ => 0,
         };
-        if have > credited {
-            on_bytes(have - credited);
-            credited = have;
-        }
         if have < f.size || f.size == 0 {
             let path = format!("/api/v1/install/file?id={}&f={}", enc(game_id), enc(&f.f));
             let mut req = get_with(agent, addr, token, version, &path);
@@ -273,8 +320,13 @@ fn download_one(
                 fs::OpenOptions::new().append(true).open(&part)?
             } else {
                 have = 0;
+                write_part_meta(&part, f);
                 fs::File::create(&part)?
             };
+            if have > credited {
+                on_bytes(have - credited);
+                credited = have;
+            }
             let mut rd = r.into_reader();
             let mut got = have;
             let mut io_failed = false;
@@ -307,6 +359,7 @@ fn download_one(
                 continue;
             }
             if got != f.size {
+                clear_part_meta(&part);
                 last_err = Some(anyhow!("{} llegó incompleto ({got} de {} bytes)", f.f, f.size));
                 continue;
             }
@@ -315,6 +368,7 @@ fn download_one(
             fs::remove_file(&target).with_context(|| format!("no se pudo reemplazar {}", target.display()))?;
         }
         fs::rename(&part, &target)?;
+        clear_part_meta(&part);
         set_file_mtime(&target, f.mtime);
         if f.size > credited {
             on_bytes(f.size - credited);
@@ -429,7 +483,7 @@ mod tests {
         fs::write(g.join("game.exe"), b"exe").unwrap();
         fs::write(g.join("data/a.pak"), b"12345").unwrap();
         fs::write(t.path().join("fuera.txt"), b"x").unwrap();
-        let src = InstallSource { dir: g.clone(), exe: "game.exe".into(), args: String::new(), name: "Juego".into(), platform: "pc".into() };
+        let src = InstallSource { dir: g.clone(), exe: "game.exe".into(), args: String::new(), workdir: String::new(), name: "Juego".into(), platform: "pc".into() };
         let l = copy_list("manual:1", &src).unwrap();
         assert_eq!(l.folder, "Juego");
         assert_eq!(l.total, 8);
@@ -439,5 +493,29 @@ mod tests {
         assert!(resolve(&g, "../fuera.txt").is_none());
         assert!(resolve(&g, "data").is_none());
         assert!(resolve(&g, "C:/Windows/win.ini").is_none());
+    }
+
+    #[test]
+    fn existing_bytes_counts_complete_and_valid_part_only() {
+        let t = tempfile::tempdir().unwrap();
+        let dest = t.path().join("dst");
+        fs::create_dir_all(&dest).unwrap();
+        let f1 = CopyFile { f: "a.bin".into(), size: 10, mtime: 1_700_000_000_000 };
+        let f2 = CopyFile { f: "b.bin".into(), size: 20, mtime: 1_700_000_000_000 };
+        let f3 = CopyFile { f: "c.bin".into(), size: 30, mtime: 1_700_000_000_000 };
+        let list = CopyList { id: "g".into(), total: 60, files: vec![f1.clone(), f2.clone(), f3.clone()], ..Default::default() };
+        // a.bin completo con mtime coincidente
+        let p1 = dest.join("a.bin");
+        fs::write(&p1, [0u8; 10]).unwrap();
+        set_file_mtime(&p1, f1.mtime);
+        // b.bin parcial con sidecar coincidente
+        let p2 = part_path(&dest.join("b.bin"));
+        fs::write(&p2, [0u8; 7]).unwrap();
+        write_part_meta(&p2, &f2);
+        // c.bin parcial con sidecar de otra version (no debe contar)
+        let p3 = part_path(&dest.join("c.bin"));
+        fs::write(&p3, [0u8; 15]).unwrap();
+        write_part_meta(&p3, &CopyFile { mtime: 1_600_000_000_000, ..f3 });
+        assert_eq!(existing_bytes(&list, &dest), 17);
     }
 }

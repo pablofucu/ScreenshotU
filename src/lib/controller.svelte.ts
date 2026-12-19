@@ -40,7 +40,7 @@ import { openPhrases, phrasesCmd } from './phrases.svelte';
 import { gameSetCmd, openGameSettings } from './gameset.svelte';
 import { GOAL_TXT, goalMin, goalMinLeft, goalTrack, goalHistOf, groupOf, localDay, EXTRA_MIN_PLAY, type GoalKey } from './readgoals';
 import { openSearch, searchCmd } from './search.svelte';
-import { listenSaves, openSaves, refreshSavesStatus, savesCmd, updateManifestFromSettings } from './saves.svelte';
+import { listenSaves, openSaves, refreshSavesStatus, savesCmd, scanLibrarySavesFromSettings, updateManifestFromSettings } from './saves.svelte';
 import { libraryCmd, loadLibraryInfo, openLibrary } from './library.svelte';
 import { addCollCmd, collCmd, collFirst, openCollShots, collFormCmd, collKey, collTab, collValid, loadCollections, openAddColl, openCollForm, pickerCmd, resetColl, setCollFocus } from './coleccion.svelte';
 import { makeMoved } from './pointer';
@@ -153,6 +153,7 @@ function validKey(view: View, key: string | undefined): string | undefined {
     if (key === 'dach') return key;
     if (key === 'dst') return key;
     if (key === 'drel') return !t.members ? key : undefined;
+    if (key === 'dreader') return !t.members && !IS_TABLET && !isClient() && app.platform?.id === 'jvn' ? key : undefined;
     if (key === 'dcopy') return isClient() && !IS_TABLET && !t.members && (!installedHere(t) && canCopyHere(t) || copying.id === t.id) ? key : undefined;
     if (key === 'dsyncpull' || key === 'dsyncpush') return isClient() && !IS_TABLET && !t.members && installedHere(t) ? key : undefined;
     if (/^ds\d+$/.test(key)) return n < Math.min(DETAIL_SHOTS, t.shots.length) ? key : undefined;
@@ -672,7 +673,7 @@ export async function menuAct(item: MenuItem) {
   if (!t) { closeOverlay(); return; }
   if (item === 'hide' || item === 'unhide') { await toggleHideTitle(t, item === 'hide'); return; }
   if (item === 'accent') { openAccentPicker(); return; }
-  if (item === 'setexe' || item === 'setdir') { void changeGamePath(t, item); return; }
+  if (item === 'setexe' || item === 'setsteam' || item === 'setdir') { void changeGamePath(t, item); return; }
   if (item === 'status') { openStatusBar(app.menu.title); return; }
   if (item === 'release') { openRelease(app.menu.title); return; }
   if (item === 'addcoll') { const ti = app.menu.title; closeOverlay(); openAddColl(ti); return; }
@@ -728,15 +729,23 @@ export async function menuAct(item: MenuItem) {
   blip(1320);
 }
 
-/** Cambia el ejecutable o la carpeta de trabajo de un juego .exe; se aplica en el próximo lanzamiento. */
-async function changeGamePath(t: Title, item: 'setexe' | 'setdir') {
+/** Cambia el ejecutable, vincula lanzamiento por Steam (desde .exe) o cambia la carpeta de trabajo. */
+async function changeGamePath(t: Title, item: 'setexe' | 'setsteam' | 'setdir') {
   closeOverlay();
   try {
-    if (item === 'setexe') {
+    if (item === 'setexe' || item === 'setsteam') {
       const exe = await backend.pickFile('exe');
       if (!exe) return;
-      await backend.setGamePaths(t.gameId!, exe);
-      toast(`Ejecutable de «${t.name}» cambiado`);
+      const platform = app.platform?.id ?? 'pc';
+      const msg = await backend.setGameLaunch({
+        id: t.gameId,
+        name: t.name,
+        platform,
+        folder: t.folder,
+        exe,
+        viaSteam: item === 'setsteam',
+      });
+      toast(`«${t.name}» · ${msg}`, 2800);
     } else {
       const dir = await backend.pickFolder('Carpeta de trabajo del juego');
       if (!dir) return;
@@ -744,11 +753,34 @@ async function changeGamePath(t: Title, item: 'setexe' | 'setdir') {
       toast(`Carpeta de trabajo de «${t.name}» cambiada`);
     }
     await softRefresh();
-  } catch (e) { toastErr('No se pudo cambiar la ruta del juego', e, 3200); }
+  } catch (e) { toastErr('No se pudo configurar el lanzamiento del juego', e, 3600); }
 }
 
 export const MAGPIE_LABEL: Record<MagpieMode, string> = { off: 'Desactivado', auto: 'Automático', '2x': 'Forzar 2x', '4x': 'Forzar 4x' };
 export const MAGPIE_ORDER: MagpieMode[] = ['off', 'auto', '2x', '4x'];
+
+const READER_MODE_ORDER: Array<'auto' | 'overlay' | 'browser'> = ['auto', 'overlay', 'browser'];
+const READER_MODE_TOAST: Record<'auto' | 'overlay' | 'browser', string> = {
+  auto: 'Lector japonés: Automático (1 monitor overlay · 2 monitores navegador)',
+  overlay: 'Lector japonés: Una pantalla (overlay sobre el juego)',
+  browser: 'Lector japonés: Doble pantalla (navegador en otro monitor)',
+};
+
+/** Alterna el modo del lector japonés (Automático → Una pantalla → Doble pantalla) y lo aplica al vuelo si hay novela abierta. */
+export async function cycleReaderMode(dir: -1 | 1 = 1) {
+  const cur = (app.config.readerMode || 'auto') as 'auto' | 'overlay' | 'browser';
+  const i = Math.max(0, READER_MODE_ORDER.indexOf(cur));
+  const next = READER_MODE_ORDER[(i + dir + READER_MODE_ORDER.length) % READER_MODE_ORDER.length];
+  await patchConfig({ readerMode: next });
+  blip(880);
+  toast(READER_MODE_TOAST[next], 2400);
+  if (backend.isTauri && app.playing && app.platform?.id === 'jvn') {
+    try {
+      const { invoke } = await import('./ipc');
+      await invoke('reader_overlay_switch_mode', { mode: next });
+    } catch { /* sin sesión activa de lectura */ }
+  }
+}
 
 /** Fija el modo de Magpie (Desactivado, Automático, 2x o 4x). Con el motor integrado se aplica al vuelo si el juego está abierto. */
 export async function setMagpie(t: Title, next: MagpieMode) {
@@ -853,6 +885,9 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
   } else if (a === 'play') {
     const t = app.platform?.titles[app.t];
     if (t) void playTitle(t);
+    return;
+  } else if (a === 'dreader') {
+    void cycleReaderMode(1);
     return;
   } else if (a === 'dcopy') {
     const t = app.platform?.titles[app.t];
@@ -1951,7 +1986,7 @@ export type SettingId =
   | 'ntaccount' | 'ntmin' | 'ntimport'
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
   | 'backup' | 'backupmedia' | 'restore' | 'autobackup'
-  | 'savesauto' | 'ludusavi' | 'inputmouse' | 'inputkeys' | 'update'
+  | 'savesauto' | 'ludusavi' | 'savesscan' | 'inputmouse' | 'inputkeys' | 'update'
   | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
   | 'tabpc' | 'tabstate' | 'tabdisc'
   | SubmenuId
@@ -2001,7 +2036,7 @@ export function submenuRows(id: SubmenuId): SettingId[] {
     case 'sub_milista': return app.config.listStalled ? ['listautoplay', 'liststalled', 'liststalleddays', 'liststalledact'] : ['listautoplay', 'liststalled'];
     case 'sub_goals': return ['goalvn', 'goaljvn', 'goalpc', 'goalswitch'];
     case 'sub_input': return ['inputmouse', 'inputkeys'];
-    case 'sub_saves': return ['savesauto', 'ludusavi'];
+    case 'sub_saves': return ['savesauto', 'ludusavi', 'savesscan'];
     case 'sub_backup': return ['autobackup', 'backupmedia', 'backup', 'restore'];
     case 'sub_qm_shortcuts': return ['qmpad', 'qmkey', 'qmmouse'];
     case 'sub_cap_shortcuts': return ['combo', 'hotkey', 'mouse'];
@@ -2112,7 +2147,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
     get rows(): SettingId[] {
       return IS_TABLET
         ? ['phrasesreview', 'sub_deepseek']
-        : ['phrasesreview', 'rechotkey', 'sub_deepseek', 'sub_anki'];
+        : ['readermode', 'phrasesreview', 'rechotkey', 'sub_deepseek', 'sub_anki'];
     },
   },
   {
@@ -2445,6 +2480,7 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'liststalledact') { void patchConfig({ listStalledAction: cycleIn(['ask', 'pending', 'dropped'] as Config['listStalledAction'][], app.config.listStalledAction, dir || 1) }); blip(1320); }
   else if (id === 'listautoplay') { void patchConfig({ listAutoPlay: !app.config.listAutoPlay }); blip(1320); }
   else if (id === 'ludusavi' && dir === 0) void updateManifestFromSettings();
+  else if (id === 'savesscan' && dir === 0) void scanLibrarySavesFromSettings();
   else if (id === 'sgdbkey' && dir === 0) editSgdbKey();
   else if (id === 'sgdbauto') toggleSgdbAuto();
   else if (id === 'sgdbnow' && dir === 0) void sgdbAuto(true);

@@ -24,7 +24,7 @@ namespace VisorNexusEngine.Ipc
         private readonly object _lifecycleLock = new();
         private readonly Stopwatch _uptime = Stopwatch.StartNew();
         private readonly Action<string, object> _emitEvent;
-        private readonly HashSet<string> _subscriptions = new(StringComparer.OrdinalIgnoreCase) { "status", "controllers", "setup", "native", "visor-toggle-window", "mute-poweroff" };
+        private readonly HashSet<string> _subscriptions = new(StringComparer.OrdinalIgnoreCase) { "status", "controllers", "setup", "native", "visor-toggle-window", "mute-poweroff", "profile-switched" };
         private readonly object _subLock = new();
         private readonly object _nativeLock = new();
 
@@ -49,6 +49,10 @@ namespace VisorNexusEngine.Ipc
         private Timer _muteTimer;
         private readonly long[] _muteDownMs = new long[Global.MAX_DS4_CONTROLLER_COUNT];
         private readonly bool[] _muteLongFired = new bool[Global.MAX_DS4_CONTROLLER_COUNT];
+        private readonly long[] _lastSwipeMs = new long[Global.MAX_DS4_CONTROLLER_COUNT];
+        private bool _visorWindowOpen = true;
+        private bool _visorMinimizedMouseActive;
+        private readonly Dictionary<int, string> _preMinimizeProfiles = new();
         private NativeRestoreCheckpoint _nativeSession;
         private IDisposable _activeTriggerPreview;
         private IDisposable _activeHapticsPreview;
@@ -771,6 +775,31 @@ namespace VisorNexusEngine.Ipc
                 }
             }
 
+            string readingJpPath = Path.Combine(profilesDir, "Visor-Lectura-JP.xml");
+            bool seedReadingJp = !File.Exists(readingJpPath);
+            if (!seedReadingJp)
+            {
+                try
+                {
+                    string existingJp = File.ReadAllText(readingJpPath);
+                    if (!existingJp.Contains("LeftMouse", StringComparison.OrdinalIgnoreCase))
+                        seedReadingJp = true;
+                }
+                catch { }
+            }
+            if (seedReadingJp)
+            {
+                try
+                {
+                    File.Copy(defaultXml, readingJpPath, overwrite: true);
+                    SeedReadingJpProfile(readingJpPath);
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.LogToGui($"[Profiles] No se pudo inicializar Visor-Lectura-JP.xml: {ex.Message}", true);
+                }
+            }
+
             string switchPath = Path.Combine(profilesDir, "Visor-Switch-Gyro.xml");
             if (!File.Exists(switchPath))
             {
@@ -832,6 +861,53 @@ namespace VisorNexusEngine.Ipc
             Global.store.audioHapticsSettings[scratch] = ah;
 
             Global.SaveProfile(scratch, "Visor-Lectura");
+        }
+
+        private void SeedReadingJpProfile(string readingJpPath)
+        {
+            int scratch = Global.TEST_PROFILE_INDEX;
+            foreach (var dcs in Global.getDS4CSettings(scratch)) dcs.Reset();
+
+            // Left Stick -> raton libre
+            Global.GetDS4CSetting(scratch, DS4Controls.LXNeg).UpdateSettings(false, X360Controls.MouseLeft, "", DS4KeyType.None);
+            Global.GetDS4CSetting(scratch, DS4Controls.LXPos).UpdateSettings(false, X360Controls.MouseRight, "", DS4KeyType.None);
+            Global.GetDS4CSetting(scratch, DS4Controls.LYNeg).UpdateSettings(false, X360Controls.MouseUp, "", DS4KeyType.None);
+            Global.GetDS4CSetting(scratch, DS4Controls.LYPos).UpdateSettings(false, X360Controls.MouseDown, "", DS4KeyType.None);
+            // Boton inferior (A / Cruz) y R2 -> clic izquierdo; B / Circulo -> clic derecho
+            Global.GetDS4CSetting(scratch, DS4Controls.Cross).UpdateSettings(false, X360Controls.LeftMouse, "", DS4KeyType.None);
+            Global.GetDS4CSetting(scratch, DS4Controls.R2).UpdateSettings(false, X360Controls.LeftMouse, "", DS4KeyType.None);
+            Global.GetDS4CSetting(scratch, DS4Controls.Circle).UpdateSettings(false, X360Controls.RightMouse, "", DS4KeyType.None);
+            // LB / L1 = scroll arriba, LT / L2 = scroll abajo (dejando RB / R1 libre para hover de diccionario)
+            Global.GetDS4CSetting(scratch, DS4Controls.L1).UpdateSettings(false, X360Controls.WUP, "", DS4KeyType.None);
+            Global.GetDS4CSetting(scratch, DS4Controls.L2).UpdateSettings(false, X360Controls.WDOWN, "", DS4KeyType.None);
+            // Triangulo / Y -> Espacio (Avance/Auto); Cuadrado / X -> Ctrl (Skip)
+            Global.GetDS4CSetting(scratch, DS4Controls.Triangle).UpdateSettings(false, 0x20, "", DS4KeyType.None);
+            Global.GetDS4CSetting(scratch, DS4Controls.Square).UpdateSettings(false, 0x11, "", DS4KeyType.None);
+
+            // Touchpad como raton con toque y scroll
+            Global.TouchOutMode[scratch] = TouchpadOutMode.Mouse;
+            Global.TapSensitivity[scratch] = 50;
+            Global.DoubleTap[scratch] = true;
+            Global.ScrollSensitivity[scratch] = 50;
+            Global.TouchpadJitterCompensation[scratch] = true;
+
+            // Gatillos adaptativos y Audio Haptics apagados en lectura JP
+            var tl = (Global.store.triggerLabSettings[scratch] ?? new TriggerLabProfileSettings()).Normalize();
+            tl.Enabled = false;
+            tl.LeftActive = false;
+            tl.RightActive = false;
+            tl.LeftGameRumbleVibration = false;
+            tl.RightGameRumbleVibration = false;
+            tl.Left.ProfileId = "off";
+            tl.Right.ProfileId = "off";
+            Global.store.triggerLabSettings[scratch] = tl;
+
+            var ah = Global.store.audioHapticsSettings[scratch] ?? new AudioHapticsProfileSettings();
+            ah.NexusDefaultsVersion = 1;
+            ah.Enabled = false;
+            Global.store.audioHapticsSettings[scratch] = ah;
+
+            Global.SaveProfile(scratch, "Visor-Lectura-JP");
         }
 
         private void SeedSwitchGyroProfile(string switchPath)
@@ -1023,12 +1099,38 @@ namespace VisorNexusEngine.Ipc
 
         private void PollMuteButtonForVisor()
         {
-            if (_disposed || _service == null || !_service.running || _lightbar == null) return;
-            if (!string.Equals(_lightbar.GetMuteLedMode(), "visor", StringComparison.OrdinalIgnoreCase)) return;
+            if (_disposed || _service == null || !_service.running) return;
 
             var ctrls = _service.DS4Controllers;
             if (ctrls == null) return;
             long now = _uptime.ElapsedMilliseconds;
+
+            // 1. Touchpad 2-finger swipe gesture to switch controller mode: always active when SwipeProfiles is enabled.
+            if (Global.SwipeProfiles)
+            {
+                for (int slot = 0; slot < ctrls.Length && slot < _lastSwipeMs.Length; slot++)
+                {
+                    var dev = ctrls[slot];
+                    if (dev == null || dev.IsRemoving || dev.IsRemoved) continue;
+                    string slide;
+                    try { slide = _service.TouchpadSlide(slot); }
+                    catch { continue; }
+                    if (slide == "left" || slide == "right")
+                    {
+                        if (now - _lastSwipeMs[slot] >= 450)
+                        {
+                            _lastSwipeMs[slot] = now;
+                            int dir = slide == "left" ? -1 : 1;
+                            try { CycleQuickSwitchProfile(slot, dir); } catch { }
+                        }
+                    }
+                }
+            }
+
+            if (_lightbar == null) return;
+            bool muteVisorMode = string.Equals(_lightbar.GetMuteLedMode(), "visor", StringComparison.OrdinalIgnoreCase);
+            bool muteProfileToggle = _quickSwitch.MuteToggleEnabled;
+            if (!muteVisorMode && !muteProfileToggle) return;
 
             for (int slot = 0; slot < ctrls.Length && slot < _muteDownMs.Length; slot++)
             {
@@ -1072,9 +1174,147 @@ namespace VisorNexusEngine.Ipc
                     _muteLongFired[slot] = false;
                     if (!firedLong && heldMs >= 30)
                     {
-                        EmitIfSubscribed("visor-toggle-window", new { slot });
+                        if (muteProfileToggle)
+                        {
+                            try { ToggleMuteProfilePair(slot); } catch { }
+                        }
+                        else if (muteVisorMode)
+                        {
+                            EmitIfSubscribed("visor-toggle-window", new { slot });
+                        }
+                    }
+                    // Immediately re-assert Visor's Mute LED so controller firmware doesn't drift out of sync.
+                    try { _lightbar?.SyncDualSenseExtras(); } catch { }
+                }
+            }
+        }
+
+        private void ToggleMuteProfilePair(int slot)
+        {
+            EnsureBuiltInCategoryProfiles();
+            string profA = string.IsNullOrWhiteSpace(_quickSwitch.MuteProfileA) ? "Default" : _quickSwitch.MuteProfileA.Trim();
+            string profB = string.IsNullOrWhiteSpace(_quickSwitch.MuteProfileB) ? "Visor-Lectura" : _quickSwitch.MuteProfileB.Trim();
+            string current = slot >= 0 && slot < Global.ProfilePath.Length ? (Global.ProfilePath[slot] ?? "Default") : "Default";
+            string nextProfile = string.Equals(current, profB, StringComparison.OrdinalIgnoreCase) ? profA : profB;
+            ApplyProfile(slot, nextProfile);
+            Rumble(slot, 60, 120, 65);
+            FlashLightbar("profile", null, null, null, 550, 1, slot);
+            EmitIfSubscribed("profile-switched", new { slot, profile = nextProfile, previous = current });
+        }
+
+        public object SetVisorWindowState(bool open)
+        {
+            lock (_nativeLock)
+            {
+                _visorWindowOpen = open;
+                _lightbar?.SetVisorWindowOpen(open);
+
+                if (_nativeSession == null)
+                {
+                    if (!open)
+                    {
+                        ApplyMinimizedMouseModeLocked();
+                    }
+                    else if (_visorMinimizedMouseActive)
+                    {
+                        RestoreFromMinimizedMouseModeLocked();
                     }
                 }
+
+                _lightbar?.SyncDualSenseExtras();
+                return new { open = _visorWindowOpen, mouseMode = _visorMinimizedMouseActive };
+            }
+        }
+
+        private void ApplyMinimizedMouseModeLocked()
+        {
+            if (_service == null || !_service.running) return;
+            var ctrls = _service.DS4Controllers;
+            if (ctrls == null) return;
+
+            EnsureBuiltInCategoryProfiles();
+            _visorMinimizedMouseActive = true;
+            bool changed = false;
+
+            for (int i = 0; i < ctrls.Length; i++)
+            {
+                var dev = ctrls[i];
+                if (dev == null || dev.IsRemoved || dev.IsRemoving) continue;
+                string cur = i < Global.ProfilePath.Length && !string.IsNullOrWhiteSpace(Global.ProfilePath[i])
+                    ? Global.ProfilePath[i]
+                    : "Default";
+                if (!string.Equals(cur, "Visor-Lectura", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!_preMinimizeProfiles.ContainsKey(i))
+                        _preMinimizeProfiles[i] = cur;
+                    try
+                    {
+                        Global.ProfilePath[i] = "Visor-Lectura";
+                        if (i < Global.OlderProfilePath.Length) Global.OlderProfilePath[i] = "Visor-Lectura";
+                        Global.LoadProfile(i, true, _service);
+                        changed = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.LogToGui($"[Visor] No se pudo activar modo ratón al minimizar (slot {i}): {ex.Message}", true);
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                _lightbar?.RefreshNow(false);
+                EmitControllersSnapshot(force: true);
+            }
+        }
+
+        private void RestoreFromMinimizedMouseModeLocked()
+        {
+            _visorMinimizedMouseActive = false;
+            if (_service == null || !_service.running)
+            {
+                _preMinimizeProfiles.Clear();
+                return;
+            }
+            var ctrls = _service.DS4Controllers;
+            if (ctrls == null)
+            {
+                _preMinimizeProfiles.Clear();
+                return;
+            }
+
+            bool changed = false;
+            for (int i = 0; i < ctrls.Length; i++)
+            {
+                var dev = ctrls[i];
+                if (dev == null || dev.IsRemoved || dev.IsRemoving) continue;
+                string target = _preMinimizeProfiles.TryGetValue(i, out string prev) &&
+                    !string.IsNullOrWhiteSpace(prev) &&
+                    !string.Equals(prev, "Visor-Lectura", StringComparison.OrdinalIgnoreCase)
+                    ? prev
+                    : "Default";
+                string cur = i < Global.ProfilePath.Length ? (Global.ProfilePath[i] ?? "Default") : "Default";
+                if (!string.Equals(cur, target, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        Global.ProfilePath[i] = target;
+                        if (i < Global.OlderProfilePath.Length) Global.OlderProfilePath[i] = target;
+                        Global.LoadProfile(i, true, _service);
+                        changed = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.LogToGui($"[Visor] No se pudo restaurar perfil '{target}' al abrir Visor (slot {i}): {ex.Message}", true);
+                    }
+                }
+            }
+
+            _preMinimizeProfiles.Clear();
+            if (changed)
+            {
+                _lightbar?.RefreshNow(false);
+                EmitControllersSnapshot(force: true);
             }
         }
 
@@ -1105,6 +1345,13 @@ namespace VisorNexusEngine.Ipc
                     _slotWasCharging[slot] = charging;
                     _slotLowBatAlerted[slot] = !charging && bat > 0 && bat <= 15;
                     _slotFullBatAlerted[slot] = charging && bat >= 100;
+                    lock (_nativeLock)
+                    {
+                        if (!_visorWindowOpen && _nativeSession == null)
+                        {
+                            ApplyMinimizedMouseModeLocked();
+                        }
+                    }
                     _lightbar.RefreshNow(false);
                     _lightbar.TriggerFlash("connected", null, null, null, 650, 1, slot, bypassFilter: false);
                     continue;
@@ -1141,6 +1388,8 @@ namespace VisorNexusEngine.Ipc
                     _slotLowBatAlerted[slot] = false;
                 }
             }
+            // Keep DualSense Mute & Player LEDs locked even across reconnects/profile changes (no-op if unchanged).
+            _lightbar.SyncDualSenseExtras();
         }
 
         public QuickSwitchConfigDto GetQuickSwitchConfig()
@@ -1173,12 +1422,26 @@ namespace VisorNexusEngine.Ipc
 
         public object CycleQuickSwitchProfile(int slot, int dir)
         {
-            var pool = (_quickSwitch.Whitelist != null && _quickSwitch.Whitelist.Length > 0)
-                ? _quickSwitch.Whitelist.ToList()
-                : ListProfiles().Select(p => p.Name).ToList();
+            EnsureBuiltInCategoryProfiles();
+            string current = slot >= 0 && slot < Global.ProfilePath.Length ? (Global.ProfilePath[slot] ?? "Default") : "Default";
+            List<string> pool;
+            if (_quickSwitch.Whitelist != null && _quickSwitch.Whitelist.Length > 0)
+            {
+                pool = _quickSwitch.Whitelist.ToList();
+            }
+            else
+            {
+                var all = ListProfiles().Select(p => p.Name).ToList();
+                // Keep automatic category profiles out of the default 2-finger cycle unless currently active,
+                // so a single swipe cleanly toggles Controller (Default) <-> Mouse (Visor-Lectura) (+ user profiles).
+                pool = all.Where(p =>
+                    (!string.Equals(p, "Visor-Lectura-JP", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(p, "Visor-Switch-Gyro", StringComparison.OrdinalIgnoreCase)) ||
+                    string.Equals(p, current, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
             if (pool.Count == 0) pool.Add("Default");
 
-            string current = slot >= 0 && slot < Global.ProfilePath.Length ? (Global.ProfilePath[slot] ?? "Default") : "Default";
             int idx = pool.FindIndex(p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
             int step = dir < 0 ? -1 : 1;
             int nextIdx = idx < 0 ? 0 : (idx + step + pool.Count) % pool.Count;
@@ -2134,7 +2397,9 @@ namespace VisorNexusEngine.Ipc
                     {
                         var dev = ctrls[i];
                         if (dev == null || dev.IsRemoved || dev.IsRemoving) continue;
-                        if (i < Global.ProfilePath.Length && !string.IsNullOrWhiteSpace(Global.ProfilePath[i]))
+                        if (_visorMinimizedMouseActive && _preMinimizeProfiles.TryGetValue(i, out string preMin) && !string.IsNullOrWhiteSpace(preMin))
+                            cp.PreviousProfiles[i] = preMin;
+                        else if (i < Global.ProfilePath.Length && !string.IsNullOrWhiteSpace(Global.ProfilePath[i]))
                             cp.PreviousProfiles[i] = Global.ProfilePath[i];
                         if (i < Global.store.triggerLabSettings.Length && Global.store.triggerLabSettings[i] != null)
                             cp.PreviousTriggersEnabled[i] = Global.store.triggerLabSettings[i].Enabled;
@@ -2142,6 +2407,8 @@ namespace VisorNexusEngine.Ipc
                             cp.PreviousHapticsEnabled[i] = Global.store.audioHapticsSettings[i].Enabled;
                     }
                 }
+                _visorMinimizedMouseActive = false;
+                _preMinimizeProfiles.Clear();
 
                 if (normMode == "native")
                 {
@@ -2384,12 +2651,13 @@ namespace VisorNexusEngine.Ipc
                     msg = normMode switch
                     {
                         "playstation" => $"Salida PlayStation / DSX aplicada para {cp.GameName}.",
-                        "reading" => $"Modo Ratón / Lectura (Visor-Lectura) aplicado para {cp.GameName}.",
+                        "reading" => $"Modo Ratón / Lectura ({(string.IsNullOrWhiteSpace(targetProfile) ? "Visor-Lectura" : targetProfile)}) aplicado para {cp.GameName}.",
                         _ => $"Modo Inmersivo (Xbox 360 + Nexus) aplicado para {cp.GameName}."
                     };
                 }
 
                 var st = GetNativeStatus(recoveredPending: false, message: msg);
+                _lightbar?.RefreshNow(false);
                 EmitIfSubscribed("native", st);
                 EmitControllersSnapshot(force: true);
                 return st;
@@ -2541,10 +2809,16 @@ namespace VisorNexusEngine.Ipc
                 {
                     DeleteNativeCheckpoint();
                 }
+                if (!_visorWindowOpen)
+                {
+                    ApplyMinimizedMouseModeLocked();
+                }
+                _lightbar?.RefreshNow(false);
                 string msg = had
                     ? "DualSense restaurado al motor Nexus."
                     : "No había sesión de modo nativo activa.";
                 var st = GetNativeStatus(recoveredPending: false, message: msg);
+                _lightbar?.RefreshNow(false);
                 EmitIfSubscribed("native", st);
                 EmitControllersSnapshot(force: true);
                 return st;

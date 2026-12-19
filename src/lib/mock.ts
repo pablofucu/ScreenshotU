@@ -345,7 +345,7 @@ export async function mockBackend(): Promise<Backend> {
   const q = new URLSearchParams(location.search);
   const base: Config = { root: 'mock://biblioteca', achievementsCardVariant: 1, titlesView: 'grid', shotsView: 'grid', shotsOrder: 'recent', accentMode: 'art', accentFixed: 4, sound: false,
     platforms: MOCK_PLATS.map((p) => ({ id: p.id, name: p.name, folder: p.folder, accent: p.accent, icon: p.icon })),
-    captureHotkey: 'F12', captureCombo: 'back+rb', captureMouse: '', captureMagpie: 'scaled', captureSound: true, capturePeek: true, captureOnlyGames: true, captureRumble: true, magpieExe: '', magpieBackend: 'sidecar', showHidden: false,
+    captureHotkey: 'F12', captureCombo: 'back+rb', captureMouse: '', captureMagpie: 'scaled', captureSound: true, capturePeek: true, captureOnlyGames: true, captureRumble: true, magpieExe: '', magpieBackend: 'sidecar', readerMode: 'auto', showHidden: false,
     sgdbKey: q.has('sgdb') ? 'mock' : '', sgdbAuto: true, deepseekKey: '', deepseekModel: 'deepseek-chat',
     ankiUrl: 'http://127.0.0.1:8765', ankiDeck: 'Japonés::Novelas', ankiModel: '', ankiStyle: 'limpio', ankiAutostart: true, ankiExe: '', recordHotkey: 'F9', audioCombo: 'start+rb', audioHotkey: '', overlayHotkey: 'F24', overlayCombo: 'off', overlayMouse: '', overlayHoldForce: true, overlayHoldMs: 1500, overlayPause: true, autoBackup: true, openOnCursor: false, keepInTray: false, savesAuto: true, savesDir: '', goalVn: 60, goalJvn: 30, goalPc: 60, goalSwitch: 30, goalHist: {}, remoteEnabled: true, remotePort: 8787, remoteToken: '', remoteId: '', startWithWindows: false, streamHideCursor: true, titlesOrder: {}, titlesZoom: 0, collectionsStyle: 'aurora', motionStyle: 'cristal', listStalled: true, listStalledDays: 30, nintendoMinMinutes: 60, nintendoAlbumAuto: false, nintendoAlbumAck: false, listStalledAction: 'ask', listAutoPlay: true, inputMouse: true, inputKeys: false, gameMode: { enabled: true, stopWallpaper: true, boostGame: true, relaunchClosed: true, rules: {}, disabledGames: [] }, ankiMap: { word: 'Word', reading: 'WordReading', meaning: 'PrimaryDefinition', sentence: 'Sentence', translation: 'SentenceTranslation', shot: 'Picture', audio: 'SentenceAudio' } };
   let cfg: Config = base;
@@ -942,6 +942,7 @@ export async function mockBackend(): Promise<Backend> {
       for (const p of lib.platforms) p.titles = p.titles.filter((t) => t.gameId !== id);
     },
     async setGamePaths() {},
+    async setGameLaunch({ viaSteam }) { return viaSteam ? 'Lanzamiento por Steam activado' : 'Ejecutable actualizado'; },
     async moveGamePlatform(id, platform) {
       const to = lib.platforms.find((p) => p.id === platform);
       for (const p of lib.platforms) {

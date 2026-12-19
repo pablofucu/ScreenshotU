@@ -94,10 +94,11 @@ pub fn parse_appid_txt(s: &str) -> Option<String> {
     None
 }
 
-/// Extrae `AppId=...` (CODEX, RUNE, FLT, SmartSteamEmu, ALI213) o `id = ...` (`tenoke.ini`).
+/// Extrae `AppId=...` (CODEX, RUNE, FLT, SmartSteamEmu, ALI213), `RealAppId=...` (`OnlineFix.ini`) o `id = ...` (`tenoke.ini`).
 pub fn parse_emu_ini_appid(s: &str) -> Option<String> {
     let cleaned = s.replace('\0', "").replace('\u{feff}', "");
     let mut section = String::new();
+    let mut fallback: Option<String> = None;
     for raw in cleaned.lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with(';') || line.starts_with("//") {
@@ -109,7 +110,9 @@ pub fn parse_emu_ini_appid(s: &str) -> Option<String> {
         }
         let Some((k, v)) = line.split_once('=') else { continue };
         let key = k.trim().to_ascii_lowercase();
-        let is_appid_key = key == "appid"
+        let is_real_appid = key == "realappid";
+        let is_appid_key = is_real_appid
+            || key == "appid"
             || key == "app_id"
             || (key == "id" && (section.is_empty() || section == "tenoke"));
         if !is_appid_key {
@@ -121,12 +124,17 @@ pub fn parse_emu_ini_appid(s: &str) -> Option<String> {
         if !val.is_empty() && val.bytes().all(|b| b.is_ascii_digit()) {
             if let Ok(n) = val.parse::<u64>() {
                 if n > 0 {
-                    return Some(n.to_string());
+                    if is_real_appid {
+                        return Some(n.to_string());
+                    }
+                    if fallback.is_none() {
+                        fallback = Some(n.to_string());
+                    }
                 }
             }
         }
     }
-    None
+    fallback
 }
 
 /// Extrae `(appid, name, installdir)` de un `appmanifest_<appid>.acf`.
@@ -261,6 +269,7 @@ pub fn find_app_id_with_steam(
         "smartsteamemu.ini",
         "ali213.ini",
         "configs.app.ini",
+        "onlinefix.ini",
     ];
 
     // 1. Comprobaciones directas junto al ejecutable y la raiz del juego
@@ -409,14 +418,84 @@ pub fn find_tenoke_ini(game_dir: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Si el juego usa Goldberg/GSE pero le falta `steam_settings/achievements.json`, devuelve la carpeta
-/// donde debe escribirse `achievements.json` para que el emulador registre logros en futuras partidas.
-pub fn find_gse_injection_target(game_dir: &Path) -> Option<PathBuf> {
-    if !game_dir.is_dir() {
-        return None;
+fn contains_ascii_ci(haystack: &[u8], needle: &[u8]) -> bool {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return false;
     }
-    // 1. Si ya hay una carpeta `steam_settings` (cualquier capitalizacion) sin `achievements.json` (o vacia), usarla.
-    //    Confirmar que hay senales de GSE/Goldberg (`configs.*.ini` o DLL >= 3.5 MB).
+    haystack
+        .windows(needle.len())
+        .any(|w| w.eq_ignore_ascii_case(needle))
+}
+
+/// Detecta si una `steam_api*.dll` corresponde a Goldberg clásico (1,1–2,0 MB) o GSE/gbe_fork (>= 3,5 MB).
+pub fn is_goldberg_dll(path: &Path) -> bool {
+    let Ok(meta) = fs::metadata(path) else { return false };
+    let len = meta.len();
+    if len >= 3_500_000 {
+        return true;
+    }
+    if len < 900_000 {
+        return false;
+    }
+    let Ok(bytes) = fs::read(path) else { return false };
+    contains_ascii_ci(&bytes, b"steam_settings")
+        || contains_ascii_ci(&bytes, b"Goldberg SteamEmu")
+        || contains_ascii_ci(&bytes, b"GSE Saves")
+        || contains_ascii_ci(&bytes, b"gbe_fork")
+}
+
+/// Comprueba si `dir` ya contiene un `achievements.json` no vacío y parseable con al menos 1 logro.
+pub fn has_valid_achievements_json(dir: &Path) -> bool {
+    let Some(p) = find_file_ci(dir, "achievements.json") else {
+        return false;
+    };
+    let Ok(meta) = fs::metadata(&p) else { return false };
+    if meta.len() <= 2 {
+        return false;
+    }
+    let Ok(bytes) = fs::read(&p) else { return false };
+    let txt = super::parsers::decode_text_bytes(&bytes);
+    super::parsers::parse_schema_json("0", &txt, None)
+        .map(|l| !l.is_empty())
+        .unwrap_or(false)
+}
+
+/// Indica si el directorio del juego contiene alguna `steam_api.dll`, `steam_api64.dll` u `OnlineFix.ini`.
+pub fn has_steam_integration(game_dir: &Path) -> bool {
+    if !game_dir.is_dir() {
+        return false;
+    }
+    for entry in WalkDir::new(game_dir)
+        .max_depth(GAME_SCAN_MAX_DEPTH)
+        .into_iter()
+        .filter_entry(should_descend)
+        .filter_map(|e| e.ok())
+    {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if name == "steam_api64.dll" || name == "steam_api.dll" || name == "onlinefix.ini" {
+            let rel = entry
+                .path()
+                .strip_prefix(game_dir)
+                .unwrap_or(entry.path())
+                .to_string_lossy()
+                .to_ascii_lowercase();
+            if !is_low_priority_path(&rel) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Devuelve todas las carpetas `steam_settings` de un juego Goldberg/GSE que necesitan inyección
+/// de `achievements.json` (porque falta, está vacío de 0 bytes o corrupto).
+pub fn find_gse_injection_targets(game_dir: &Path) -> Vec<PathBuf> {
+    if !game_dir.is_dir() {
+        return Vec::new();
+    }
     let mut settings_dirs: Vec<PathBuf> = Vec::new();
     let mut gse_dll_dirs: Vec<PathBuf> = Vec::new();
 
@@ -444,45 +523,58 @@ pub fn find_gse_injection_target(game_dir: &Path) -> Option<PathBuf> {
                 .unwrap_or(entry.path())
                 .to_string_lossy()
                 .to_ascii_lowercase();
-            if !is_low_priority_path(&rel) {
-                if let Ok(m) = entry.metadata() {
-                    if m.len() >= 3_500_000 {
-                        if let Some(p) = entry.path().parent() {
-                            gse_dll_dirs.push(p.to_path_buf());
-                        }
-                    }
+            if !is_low_priority_path(&rel) && is_goldberg_dll(entry.path()) {
+                if let Some(p) = entry.path().parent() {
+                    gse_dll_dirs.push(p.to_path_buf());
                 }
             }
         }
     }
 
+    let mut targets: Vec<PathBuf> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut push = |p: PathBuf| {
+        let key = p.to_string_lossy().to_ascii_lowercase();
+        if seen.insert(key) {
+            targets.push(p);
+        }
+    };
+
+    // 1. Priorizar carpetas `steam_settings` situadas junto a una DLL de Goldberg/GSE.
+    for dll_dir in &gse_dll_dirs {
+        let candidate = find_dir_ci(dll_dir, "steam_settings").unwrap_or_else(|| dll_dir.join("steam_settings"));
+        if !has_valid_achievements_json(&candidate) {
+            push(candidate);
+        }
+    }
+
+    // 2. Cualquier otra `steam_settings` con señales de Goldberg clásico o gbe_fork sin `achievements.json` válido.
     for dir in &settings_dirs {
-        let has_ach = find_file_ci(dir, "achievements.json")
-            .and_then(|p| fs::metadata(p).ok())
-            .is_some_and(|m| m.len() > 2);
-        if has_ach {
-            return None;
+        if has_valid_achievements_json(dir) {
+            continue;
         }
         let has_gse_cfg = find_file_ci(dir, "configs.app.ini").is_some()
             || find_file_ci(dir, "configs.user.ini").is_some()
             || find_file_ci(dir, "configs.main.ini").is_some()
+            || find_file_ci(dir, "steam_interfaces.txt").is_some()
+            || find_file_ci(dir, "offline.txt").is_some()
+            || find_file_ci(dir, "disable_networking.txt").is_some()
+            || find_file_ci(dir, "dlc.txt").is_some()
+            || find_file_ci(dir, "steam_appid.txt").is_some()
+            || find_file_ci(dir, "achievements.json").is_some()
             || dir.parent().is_some_and(|p| gse_dll_dirs.iter().any(|d| d == p));
         if has_gse_cfg {
-            return Some(dir.clone());
+            push(dir.clone());
         }
     }
 
-    if let Some(dll_dir) = gse_dll_dirs.first() {
-        let candidate = find_dir_ci(dll_dir, "steam_settings").unwrap_or_else(|| dll_dir.join("steam_settings"));
-        let has_ach = find_file_ci(&candidate, "achievements.json")
-            .and_then(|p| fs::metadata(p).ok())
-            .is_some_and(|m| m.len() > 2);
-        if !has_ach {
-            return Some(candidate);
-        }
-    }
+    targets
+}
 
-    None
+/// Si el juego usa Goldberg/GSE pero le falta `steam_settings/achievements.json`, devuelve la primera carpeta
+/// donde debe escribirse `achievements.json` para que el emulador registre logros en futuras partidas.
+pub fn find_gse_injection_target(game_dir: &Path) -> Option<PathBuf> {
+    find_gse_injection_targets(game_dir).into_iter().next()
 }
 
 /// Busca el esquema binario de Steam (`UserGameStatsSchema_<appid>.bin`), si existe en disco.
@@ -716,12 +808,12 @@ pub fn classify_game(game_dir: &Path, exe_path: Option<&Path>) -> super::GameDet
             let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
             if name == "steam_api64.dll" || name == "steam_api.dll" {
                 has_dll = true;
-                if let Ok(meta) = entry.metadata() {
+                if is_goldberg_dll(entry.path()) {
+                    is_emu = true;
+                    dll_state = "emulator".to_string();
+                } else if let Ok(meta) = entry.metadata() {
                     let size = meta.len();
-                    if size >= 3_500_000 {
-                        is_emu = true;
-                        dll_state = "emulator".to_string();
-                    } else if size <= 900 * 1024 {
+                    if size <= 900 * 1024 {
                         is_valve = true;
                         dll_state = "valve".to_string();
                     } else {

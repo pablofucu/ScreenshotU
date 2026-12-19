@@ -1034,6 +1034,8 @@ fn state(app: &AppHandle) -> Value {
         "partida": crate::partida::status(),
         "pads": crate::pad::connected_mask(),
         "padNexus": crate::nexus::quickmenu_pad_summary(),
+        "readerMode": c.reader_mode,
+        "readerOverlayOpen": crate::reader::overlay::is_visible(),
     })
 }
 

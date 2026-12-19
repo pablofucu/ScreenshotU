@@ -1,0 +1,622 @@
+/* Overlay nativo de lectura japonesa (Propuesta A refinada · tokens de src/tokens.css y reader.css). */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+  font-family: var(--round);
+  color: var(--ink);
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.ov-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: transparent;
+  --ov-box-bg: var(--face-hi);
+  --ov-box-ink: var(--ink);
+  --ov-drawer-bg: var(--face-hi);
+}
+
+.ov-stage[data-theme='dark'] {
+  color-scheme: dark;
+  --ov-box-bg: var(--panel);
+  --ov-box-ink: var(--ink);
+  --ov-drawer-bg: var(--face-hi);
+}
+
+/* Guia del area real del juego (visible solo en calibracion, util para VNs 4:3 en 16:9) */
+.ov-game-guide {
+  position: absolute;
+  pointer-events: none;
+  border: 2px dashed color-mix(in srgb, var(--v1) 70%, transparent);
+  border-radius: var(--r-s);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on) 22%, transparent);
+  z-index: 5;
+}
+.ov-calib-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  background: var(--face-hi);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--hl), 0 0 0 1.5px var(--v1), var(--sh-3);
+  font: 700 var(--t-s)/1.2 var(--round);
+  white-space: nowrap;
+}
+
+/* ===== Caja de dialogo calibrable ===== */
+.ov-box {
+  position: absolute;
+  z-index: 15;
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--ov-box-bg) calc(var(--box-op, 0.78) * 100%), transparent);
+  backdrop-filter: blur(16px) saturate(1.55);
+  -webkit-backdrop-filter: blur(16px) saturate(1.55);
+  box-shadow: inset 0 1px 0 var(--hl), 0 0 0 1px var(--line), var(--sh-1);
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-3) var(--s-4);
+  transition: box-shadow var(--d-2) var(--e-soft), opacity var(--d-2) var(--e-soft);
+}
+.ov-box.locked {
+  box-shadow: inset 0 1px 0 var(--hl-ring), 0 0 0 1px var(--line);
+}
+.ov-box.calibrating {
+  cursor: move;
+  box-shadow: 0 0 0 2px var(--v1), 0 0 26px color-mix(in srgb, var(--v1) 45%, transparent), inset 0 1px 0 var(--hl);
+}
+.ov-box.dragging {
+  transition: none;
+}
+.ov-box.hidden-box {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+  min-height: 26px;
+  flex: none;
+}
+.ov-char-ico {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-xs);
+  display: grid;
+  place-items: center;
+  font: 800 12px/1 var(--round);
+  color: var(--on);
+  background: var(--gf);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--on) 50%, transparent);
+}
+.ov-who {
+  font: 800 var(--t-m)/1.1 var(--round);
+  color: var(--c, var(--ov-box-ink));
+}
+.ov-tools {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.42;
+  transition: opacity var(--d-2) var(--e-soft);
+}
+.ov-box.calibrating .ov-tools,
+.ov-box.tools-hot .ov-tools,
+.ov-box:hover .ov-tools {
+  opacity: 1;
+}
+.ov-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 800 11.5px/1 var(--round);
+  color: var(--ink-2);
+  background: var(--glass-chip);
+  box-shadow: inset 0 0 0 1px var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--d-1) var(--e-bounce), background var(--d-1), color var(--d-1);
+}
+.ov-btn:hover {
+  background: var(--panel);
+  color: var(--ink);
+  transform: scale(1.03);
+}
+.ov-btn.on {
+  background: var(--gf);
+  color: var(--on);
+  box-shadow: none;
+}
+
+.ov-calib-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 10px;
+  margin-bottom: var(--s-2);
+  border-radius: var(--r-s);
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 700 11.5px/1 var(--round);
+  color: var(--ink-2);
+}
+.ov-calib-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ov-calib-bar input[type='range'] {
+  width: 82px;
+  accent-color: var(--v1);
+  cursor: pointer;
+}
+.ov-coords {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--ink);
+  margin-left: auto;
+}
+
+.ov-text-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ov-tx {
+  margin: 0;
+  font-family: var(--jp);
+  line-height: 1.72;
+  color: var(--ov-box-ink);
+  font-size: var(--box-fs, 28px);
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--scrim) 22%, transparent);
+}
+.ov-stage.couch .ov-tx {
+  font-size: calc(var(--box-fs, 28px) * 1.15);
+}
+.ov-tx .w {
+  display: inline;
+  border-radius: 6px;
+  padding: 1px 2px;
+  margin: 0 1px;
+  border-bottom: 2px solid transparent;
+  transition: background var(--d-1), box-shadow var(--d-1), opacity var(--d-1);
+}
+.ov-tx .w.known {
+  opacity: 0.72;
+}
+.ov-tx .w.hl {
+  background: color-mix(in srgb, var(--v1) 30%, transparent) !important;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--v1) 65%, transparent);
+}
+.ov-tx .w.g {
+  border-bottom-style: dotted;
+  border-bottom-color: var(--rd-gram);
+}
+.ov-tx.pos .w.n { border-bottom-color: color-mix(in srgb, var(--ink-3) 50%, transparent); }
+.ov-tx.pos .w.v { border-bottom-color: var(--v2); }
+.ov-tx.pos .w.a { border-bottom-color: var(--ok); }
+.ov-tx.pos .w.adv { border-bottom-color: var(--warn); }
+.ov-tx ruby { ruby-position: over; }
+.ov-tx rt {
+  font-family: var(--round);
+  font-size: 0.45em;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.ov-tx.nofuri rt { display: none; }
+
+.ov-empty {
+  margin: 0;
+  font: 600 var(--t-m)/1.35 var(--round);
+  color: var(--ink-2);
+}
+
+.ov-trans {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--line-2);
+  font: 600 var(--t-m)/1.35 var(--round);
+  color: var(--ink);
+  flex: none;
+}
+.ov-stage.couch .ov-trans {
+  font-size: var(--t-l);
+}
+.ov-couch-hints {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font: 700 12px/1.2 var(--round);
+  color: var(--ink-2);
+  flex: none;
+}
+.ov-couch-hints b {
+  display: inline-block;
+  padding: 2px 6px;
+  margin-right: 4px;
+  border-radius: var(--r-pill);
+  background: var(--glass-chip);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+/* 8 tiradores de redimensionado (visibles en calibracion) */
+.rz {
+  position: absolute;
+  z-index: 25;
+  display: none;
+}
+.ov-box.calibrating .rz { display: block; }
+.rz.n  { top: -5px; left: 16px; right: 16px; height: 10px; cursor: ns-resize; }
+.rz.s  { bottom: -5px; left: 16px; right: 16px; height: 10px; cursor: ns-resize; }
+.rz.w  { left: -5px; top: 16px; bottom: 16px; width: 10px; cursor: ew-resize; }
+.rz.e  { right: -5px; top: 16px; bottom: 16px; width: 10px; cursor: ew-resize; }
+.rz.nw { top: -7px; left: -7px; width: 15px; height: 15px; cursor: nwse-resize; }
+.rz.ne { top: -7px; right: -7px; width: 15px; height: 15px; cursor: nesw-resize; }
+.rz.sw { bottom: -7px; left: -7px; width: 15px; height: 15px; cursor: nesw-resize; }
+.rz.se { bottom: -7px; right: -7px; width: 15px; height: 15px; cursor: nwse-resize; }
+.rz.nw::after, .rz.ne::after, .rz.sw::after, .rz.se::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--v1);
+  border: 2px solid var(--on);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--scrim) 50%, transparent);
+}
+.rz.n::after, .rz.s::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--v1);
+  border: 1px solid var(--on);
+}
+.rz.w::after, .rz.e::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  height: 36px;
+  width: 4px;
+  border-radius: var(--r-pill);
+  background: var(--v1);
+  border: 1px solid var(--on);
+}
+
+/* ===== Popover nativo de diccionario (hover / mando) ===== */
+.ov-pop {
+  position: absolute;
+  z-index: 40;
+  width: 356px;
+  max-width: calc(100vw - 24px);
+  max-height: 360px;
+  border-radius: var(--r-m);
+  padding: 12px 14px;
+  background: var(--face-hi);
+  backdrop-filter: blur(20px) saturate(1.7);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  box-shadow: inset 0 1.5px 0 var(--hl), 0 0 0 1.5px color-mix(in srgb, var(--v1) 52%, var(--line)), var(--sh-3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ov-stage.couch .ov-pop {
+  width: 430px;
+  padding: 16px 18px;
+}
+.ov-pop-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ov-pop-term {
+  font-family: var(--jp);
+  font-size: 23px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.ov-stage.couch .ov-pop-term { font-size: 28px; }
+.ov-pop-read {
+  font-family: var(--jp);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--v1);
+}
+.ov-pop-tag {
+  font: 800 10.5px/1 var(--round);
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--v1) 16%, transparent);
+  color: var(--f1);
+}
+.ov-pop-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ov-pop-gloss {
+  margin: 0;
+  padding-left: 18px;
+  font: 500 13.5px/1.45 var(--round);
+  color: var(--ink);
+}
+.ov-stage.couch .ov-pop-gloss { font-size: 16px; }
+.ov-krow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ov-kchip {
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: var(--r-xs);
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+}
+.ov-kchip b {
+  font-family: var(--jp);
+  color: var(--ink);
+  margin-right: 4px;
+}
+.ov-pop-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.ov-pop-hint {
+  margin-left: auto;
+  font: 700 11px/1 var(--round);
+  color: var(--ink-3);
+}
+
+/* ===== Zona caliente derecha + Cajon lateral ===== */
+.ov-hot-edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.ov-edge-tab {
+  padding: 16px 6px 16px 9px;
+  border: 0;
+  border-radius: var(--r-m) 0 0 var(--r-m);
+  backdrop-filter: blur(16px) saturate(1.7);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7);
+  background: linear-gradient(180deg, var(--pill-top), var(--pill-bot));
+  box-shadow: inset 1px 1px 0 var(--hl), var(--sh-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font: 800 10.5px/1 var(--round);
+  cursor: pointer;
+  transition: transform var(--d-2) var(--e-bounce), opacity var(--d-2);
+}
+.ov-edge-tab .vert {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.08em;
+}
+.ov-hot-edge.hide {
+  pointer-events: none;
+}
+.ov-hot-edge.hide .ov-edge-tab {
+  opacity: 0;
+}
+
+.ov-drawer {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(430px, 38vw);
+  min-width: 330px;
+  z-index: 32;
+  border-radius: var(--r-l);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  backdrop-filter: blur(22px) saturate(1.7);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  background: var(--ov-drawer-bg);
+  box-shadow: inset 0 1.5px 0 var(--hl), 0 0 0 1px var(--line), var(--sh-3);
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--d-3) var(--e-soft), opacity var(--d-2) var(--e-soft);
+}
+.ov-drawer.open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.ov-dr-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  flex-wrap: wrap;
+}
+.ov-dr-title {
+  font: 800 var(--t-m)/1.15 var(--round);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+.ov-dr-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.ov-dr-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ov-dr-foot {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 11.5px/1 var(--round);
+  color: var(--ink-2);
+}
+.ov-dr-foot b { color: var(--ink); }
+
+.ov-card {
+  padding: 10px 12px;
+  border-radius: var(--r-s);
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ov-trans-btn {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 600 13px/1.4 var(--round);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.ov-trans-btn .blurred {
+  filter: blur(5px);
+  opacity: 0.55;
+  transition: filter var(--d-2), opacity var(--d-2);
+}
+.ov-trans-btn.shown .blurred {
+  filter: none;
+  opacity: 1;
+  color: var(--ink);
+}
+.ov-hist-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--glass-in);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-family: var(--jp);
+  font-size: 13.5px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.ov-hist-item.on {
+  box-shadow: inset 0 0 0 1.5px var(--f1);
+  background: var(--glass-chip);
+}
+.ov-hist-who {
+  display: block;
+  font: 800 11px/1.2 var(--round);
+  color: var(--ink-2);
+  margin-bottom: 2px;
+}
+
+.ov-toast {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  font: 800 var(--t-s)/1 var(--round);
+  background: var(--gf);
+  color: var(--on);
+  box-shadow: var(--sh-2);
+  pointer-events: none;
+}
+.ov-toast.bad {
+  background: var(--bad);
+}
+
+.ov-mini-anki {
+  background: var(--rd-anki) !important;
+  color: var(--on) !important;
+  box-shadow: none !important;
+}
+.ov-mini-lost {
+  background: var(--rd-gram) !important;
+  color: var(--on) !important;
+  box-shadow: none !important;
+}
+.ov-mini-star.on {
+  background: var(--rd-star-bg) !important;
+  color: var(--rd-star-ink) !important;
+  box-shadow: inset 0 0 0 1px var(--rd-star-ring) !important;
+}
