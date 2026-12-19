@@ -231,8 +231,9 @@ jobs:
       - name: Adjuntar el APK y publicar la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cp apk/app-debug.apk "visor-capturas-${TAG}.apk"
-          gh release upload "$TAG" "visor-capturas-${TAG}.apk" --clobber
-          gh release edit "$TAG" --draft=false
+          gh release upload "$TAG" "visor-capturas-${TAG}.apk" --repo "$GH_REPO" --clobber
+          gh release edit "$TAG" --repo "$GH_REPO" --draft=false
