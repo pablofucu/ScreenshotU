@@ -1,7 +1,9 @@
 name: Compilar para Windows
 
-# Genera el instalador (NSIS .exe y MSI) en un runner de Windows y lo deja como artefacto,
-# para poder compilar desde GitHub sin tener Rust ni Node instalados en local.
+# Genera el instalador (NSIS .exe y MSI) y el APK en paralelo en GitHub Actions.
+# Las pruebas de frontend, Rust y el APK corren a la vez que la compilación de Windows
+# para no duplicar tiempos de espera. La release se crea como borrador y solo se publica
+# cuando todos los jobs terminan en verde.
 on:
   workflow_dispatch:
     inputs:
@@ -16,7 +18,59 @@ permissions:
   contents: write
 
 jobs:
+  checks-frontend:
+    name: Frontend (check + Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias del frontend
+        run: npm ci
+
+      - name: Comprobar el frontend (svelte-check)
+        run: npm run check
+
+      - name: Pruebas de logica del frontend (Node)
+        run: node --test tests/outbox.test.ts tests/remoteclose.test.ts tests/settingsmeta.test.ts tests/achshelves.test.ts
+
+  tests-rust:
+    name: Pruebas Rust (debug)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+          shared-key: 'windows-tests'
+          save-if: true
+          cache-on-failure: true
+
+      - name: Preparar carpetas de recursos vacías para tauri-build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path `
+            "sidecar/visor-nexus/dist/win-x64", `
+            "sidecar/visor-magpie/dist/win-x64", `
+            "dist" | Out-Null
+
+      - name: Pruebas de visor-core y src-tauri
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          cargo test -p visor-core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --lib -- client stream apollo magpie
+
   build:
+    name: Compilar Windows (release)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,20 +102,41 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
+          shared-key: 'windows-release'
+          save-if: true
+          cache-on-failure: true
+
+      - name: Cache de sidecar VisorNexusEngine (dist)
+        id: nexus-cache
+        uses: actions/cache@v4
+        with:
+          path: sidecar/visor-nexus/dist/win-x64
+          key: ${{ runner.os }}-nexus-dist-${{ hashFiles('sidecar/visor-nexus/**', 'scripts/build-nexus-sidecar.ps1', '!sidecar/visor-nexus/**/bin/**', '!sidecar/visor-nexus/**/obj/**', '!sidecar/visor-nexus/dist/**') }}
 
       - uses: actions/setup-dotnet@v4
+        if: steps.nexus-cache.outputs.cache-hit != 'true'
         with:
           dotnet-version: '10.0.x'
 
       - name: Compilar sidecar VisorNexusEngine (.NET 10)
+        if: steps.nexus-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: pwsh -File scripts/build-nexus-sidecar.ps1 -Configuration Release
 
+      - name: Cache de sidecar VisorMagpie (dist)
+        id: magpie-cache
+        uses: actions/cache@v4
+        with:
+          path: sidecar/visor-magpie/dist/win-x64
+          key: ${{ runner.os }}-magpie-dist-${{ hashFiles('sidecar/visor-magpie/conanfile.txt', 'sidecar/visor-magpie/upstream.json', 'sidecar/visor-magpie/patches/**', 'sidecar/visor-magpie/VisorMagpie/**', 'sidecar/visor-magpie/NOTICE', 'scripts/build-magpie-sidecar.ps1') }}
+
       - uses: actions/setup-python@v5
+        if: steps.magpie-cache.outputs.cache-hit != 'true'
         with:
           python-version: '3.12'
 
       - name: Cache de paquetes Conan (VisorMagpie)
+        if: steps.magpie-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.conan2/p
@@ -70,6 +145,7 @@ jobs:
             ${{ runner.os }}-conan-
 
       - name: Compilar sidecar VisorMagpie (C++20 / Conan)
+        if: steps.magpie-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           python -m pip install --upgrade "conan>=2.0"
@@ -77,20 +153,6 @@ jobs:
 
       - name: Instalar dependencias del frontend
         run: npm ci
-
-      - name: Pruebas de la logica (visor-core)
-        working-directory: src-tauri
-        run: cargo test -p visor-core
-
-      - name: Pruebas de cliente, streaming y Magpie (src-tauri)
-        working-directory: src-tauri
-        run: cargo test --lib -- client stream apollo magpie
-
-      - name: Comprobar el frontend (svelte-check)
-        run: npm run check
-
-      - name: Pruebas de logica del frontend (Node)
-        run: node --test tests/outbox.test.ts tests/remoteclose.test.ts tests/settingsmeta.test.ts tests/achshelves.test.ts
 
       - name: Compilar la aplicacion
         uses: tauri-apps/tauri-action@v0
@@ -100,11 +162,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          # Con una etiqueta vX.Y.Z crea la release en GitHub con los instaladores y latest.json (lo que lee el actualizador).
+          # Con una etiqueta vX.Y.Z crea la release en borrador con los instaladores y latest.json;
+          # el job `publish` la publica solo cuando pasan también tests y APK.
           tagName: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name || '') }}
           releaseName: 'Visor de capturas __VERSION__'
           releaseBody: 'Novedades en CHANGELOG.md.'
-          releaseDraft: false
+          releaseDraft: true
           includeUpdaterJson: true
 
       - name: Subir instaladores
@@ -117,8 +180,8 @@ jobs:
           if-no-files-found: error
 
   apk:
+    name: Compilar APK (Android)
     # APK de la tablet (Capacitor, compilación debug firmada con la clave de depuración).
-    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -153,11 +216,23 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Adjuntar el APK a la release
-        if: ${{ inputs.tag != '' || startsWith(github.ref, 'refs/tags/') }}
+  publish:
+    name: Publicar release
+    if: ${{ inputs.tag != '' || startsWith(github.ref, 'refs/tags/') }}
+    needs: [checks-frontend, tests-rust, build, apk]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar APK
+        uses: actions/download-artifact@v4
+        with:
+          name: visor-capturas-apk
+          path: apk
+
+      - name: Adjuntar el APK y publicar la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "visor-capturas-${TAG}.apk"
+          cp apk/app-debug.apk "visor-capturas-${TAG}.apk"
           gh release upload "$TAG" "visor-capturas-${TAG}.apk" --clobber
+          gh release edit "$TAG" --draft=false
