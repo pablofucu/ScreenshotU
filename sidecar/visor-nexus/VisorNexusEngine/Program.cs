@@ -16,6 +16,11 @@ namespace VisorNexusEngine
         [STAThread]
         public static int Main(string[] args)
         {
+            if (args.Length > 0 && string.Equals(args[0], "--test-lightbar", StringComparison.OrdinalIgnoreCase))
+            {
+                return LightbarEffectsSelfTest.RunAll();
+            }
+
             // DS4Windows Nexus launches a dedicated child helper process of the same executable
             // to pace unified Bluetooth DualSense output reports (lightbar, adaptive triggers,
             // rumble, speaker, and Audio Haptics). Must be handled before normal sidecar startup.
@@ -251,7 +256,8 @@ namespace VisorNexusEngine
                     byte r = (byte)Math.Clamp(GetInt(req.Params, "r", 0), 0, 255);
                     byte g = (byte)Math.Clamp(GetInt(req.Params, "g", 0), 0, 255);
                     byte b = (byte)Math.Clamp(GetInt(req.Params, "b", 0), 0, 255);
-                    bool ok = host.OverrideLightbar(slot, r, g, b);
+                    int ttlMs = GetInt(req.Params, "ttlMs", 0);
+                    bool ok = host.OverrideLightbar(slot, r, g, b, ttlMs);
                     return new { ok };
                 }
 
@@ -273,6 +279,43 @@ namespace VisorNexusEngine
                     return host.SetLightbarConfig(cfg);
                 }
 
+                case "lightbar.resetConfig":
+                    return host.ResetLightbarConfig();
+
+                case "lightbar.setAtmos":
+                {
+                    string context = GetString(req.Params, "context", "home");
+                    byte r = (byte)Math.Clamp(GetInt(req.Params, "r", 0), 0, 255);
+                    byte g = (byte)Math.Clamp(GetInt(req.Params, "g", 168), 0, 255);
+                    byte b = (byte)Math.Clamp(GetInt(req.Params, "b", 255), 0, 255);
+                    return new { ok = host.SetLightbarAtmos(context, r, g, b) };
+                }
+
+                case "lightbar.setRuntimeState":
+                {
+                    var patch = req.Params.HasValue
+                        ? JsonSerializer.Deserialize<LightbarRuntimeStateDto>(req.Params.Value.GetRawText(), IpcJson.Options)
+                        : null;
+                    return new { ok = host.SetLightbarRuntimeState(patch) };
+                }
+
+                case "lightbar.getStatus":
+                    return host.GetLightbarStatus();
+
+                case "lightbar.identify":
+                {
+                    int slot = GetInt(req.Params, "slot", 0);
+                    return new { ok = host.IdentifyController(slot) };
+                }
+
+                case "lightbar.showPlayerLedMeter":
+                {
+                    int slot = GetInt(req.Params, "slot", 0);
+                    double level01 = req.Params.HasValue && req.Params.Value.TryGetProperty("level01", out var lv) && lv.TryGetDouble(out var d) ? d : 0.0;
+                    int durationMs = GetInt(req.Params, "durationMs", 1500);
+                    return new { ok = host.ShowPlayerLedMeter(slot, level01, durationMs) };
+                }
+
                 case "lightbar.flash":
                 {
                     string kind = GetString(req.Params, "kind", "capture");
@@ -282,7 +325,8 @@ namespace VisorNexusEngine
                     int durationMs = GetInt(req.Params, "durationMs", 0);
                     int pulses = GetInt(req.Params, "pulses", 0);
                     int slot = GetInt(req.Params, "slot", -1);
-                    return new { ok = host.FlashLightbar(kind, r, g, b, durationMs, pulses, slot) };
+                    bool bypassFilter = GetBool(req.Params, "bypassFilter", false);
+                    return new { ok = host.FlashLightbar(kind, r, g, b, durationMs, pulses, slot, bypassFilter) };
                 }
 
                 case "visor.windowState":

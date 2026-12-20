@@ -21,6 +21,9 @@ import {
   nexusLifecycleSelfTest,
   nexusLightbarConfig,
   nexusLightbarFlash,
+  nexusLightbarReset,
+  nexusLightbarSetAtmos,
+  nexusLightbarStatus,
   nexusLinkProfile,
   nexusNativeStatus,
   nexusNintendoCalibrate,
@@ -102,6 +105,7 @@ import {
   type NexusLifecycleEvent,
   type NexusHarmonySpread,
   type NexusLightbarConfig,
+  type NexusLightbarStatus,
   type NexusLightbarFlashFilter,
   type NexusLightbarMode,
   type NexusMuteLedMode,
@@ -219,6 +223,8 @@ export const LIGHTBAR_MODE_LABEL: Record<NexusLightbarMode, string> = {
   breathing: 'Respiración',
   rainbow: 'Arcoíris',
   reactive: 'Reactivo',
+  audio: 'Reactivo al audio',
+  input: 'Reactivo a gatillos',
   battery: 'Por batería',
   macro: 'Secuencia',
   passthru: 'Nativo del juego',
@@ -231,6 +237,8 @@ export const LIGHTBAR_MODE_DESC: Record<NexusLightbarMode, string> = {
   breathing: 'Pulso suave calibrado para brillos bajos',
   rainbow: 'Espectro cromático continuo de 360°',
   reactive: 'Pulsa con la vibración y el ritmo de la partida',
+  audio: 'Reacciona al audio del sistema',
+  input: 'Responde a la presión de los gatillos L2 y R2',
   battery: 'Verde a rojo · pulso al cargar',
   macro: 'Transición fluida entre los colores de tu secuencia',
   passthru: 'Cede el control LED directamente al juego',
@@ -530,7 +538,61 @@ export const nx = $state({
   profiles: [] as NexusProfileSummary[],
   slots: [] as NexusOutputSlot[],
   deviceOpts: null as NexusDeviceFamilyOptions | null,
-  lightbar: { mode: 'auto', context: 'home', r: 0, g: 168, b: 255, speed: 1, brightness: 100 } as NexusLightbarConfig,
+  lightbar: {
+    mode: 'harmony',
+    context: 'home',
+    r: 0,
+    g: 168,
+    b: 255,
+    speed: 1.0,
+    brightness: 100,
+    harmonySpread: 'balanced',
+    reactiveColorSource: 'atmos',
+    audioColorSource: 'atmos',
+    inputAccentRgb: { r: 255, g: 60, b: 30 },
+    macroSmooth: true,
+    macroSteps: [
+      { r: 0, g: 180, b: 255, durationMs: 900 },
+      { r: 168, g: 85, b: 247, durationMs: 900 },
+      { r: 250, g: 204, b: 21, durationMs: 900 },
+    ],
+    whiteWarmth: 0,
+    playerLedMode: 'profile',
+    playerLedBrightness: 'auto',
+    muteLedMode: 'visor',
+    homeLedMode: 'visor',
+    multiPadPolicy: 'sync',
+    photosensitiveSafe: false,
+    visorWindowOpen: true,
+    nightMode: {
+      enabled: false,
+      followWindowsNightLight: false,
+      startHour: 22,
+      endHour: 8,
+      maxBrightness: 25,
+      capFlashes: true,
+    },
+    flashes: {
+      captures: true,
+      achievements: true,
+      battery: true,
+      system: true,
+      recording: true,
+      allowOverPassthru: true,
+    },
+    syncOut: {
+      enabled: false,
+      openRgbEnabled: false,
+      openRgbHost: '127.0.0.1',
+      openRgbPort: 6742,
+      wledEnabled: false,
+      wledHost: '',
+      wledUdpPort: 21324,
+      dynamicLightingEnabled: false,
+    },
+  } as NexusLightbarConfig,
+  lightbarHydrated: false,
+  lightbarStatus: null as NexusLightbarStatus | null,
   quickSwitch: { swipeProfiles: true, whitelist: [], muteToggleEnabled: false, muteProfileA: 'Default', muteProfileB: 'Visor-Lectura' } as NexusQuickSwitchConfig,
   triggers: {
     slot: 0,
@@ -764,7 +826,10 @@ export async function refreshNexusDrivers(tryStartServer = false) {
     nx.drivers = drv;
     if (nat) nx.native = nat;
     if (ctrls) nx.controllers = ctrls;
-    if (lb) nx.lightbar = lb;
+    if (lb) {
+      nx.lightbar = lb;
+      nx.lightbarHydrated = true;
+    }
   } catch (e) {
     nx.lastError = e instanceof Error ? e.message : String(e);
   } finally {
@@ -1846,6 +1911,7 @@ export function toggleLightbarFlashFilter(key: keyof NexusLightbarFlashFilter) {
     achievements: true,
     battery: true,
     system: true,
+    recording: true,
     allowOverPassthru: true,
     ...(nx.lightbar?.flashes ?? {}),
   };
@@ -1901,25 +1967,42 @@ export function stepLightbarSpeed(dir: number) {
   void updateNexusLightbar({ speed: next });
 }
 
-export function resetNexusLightbar() {
+export async function resetNexusLightbar() {
   blip(660);
   nx.lightbarModeIdx = 0;
   nx.lightbarColorIdx = 4;
   nx.lightbarMacroIdx = 0;
-  void updateNexusLightbar({
-    mode: 'harmony',
-    r: 0,
-    g: 160,
-    b: 216,
-    brightness: 100,
-    speed: 1.0,
-    harmonySpread: 'balanced',
-    macroSmooth: true,
-    playerLedMode: 'profile',
-    muteLedMode: 'visor',
-    flashes: { captures: true, achievements: true, battery: true, system: true, allowOverPassthru: true },
-  });
-  toast('Barra de luz restablecida a Gama del juego', 1800);
+  if (!isTauriRuntime()) {
+    nx.lightbar = {
+      ...nx.lightbar,
+      mode: 'harmony',
+      r: 0,
+      g: 168,
+      b: 255,
+      brightness: 100,
+      speed: 1.0,
+      harmonySpread: 'balanced',
+      macroSmooth: true,
+      macroSteps: [
+        { r: 0, g: 180, b: 255, durationMs: 900 },
+        { r: 168, g: 85, b: 247, durationMs: 900 },
+        { r: 250, g: 204, b: 21, durationMs: 900 },
+      ],
+      playerLedMode: 'profile',
+      muteLedMode: 'visor',
+      flashes: { captures: true, achievements: true, battery: true, system: true, recording: true, allowOverPassthru: true },
+    };
+    toast('Barra de luz restablecida a Gama del juego', 1800);
+    return;
+  }
+  try {
+    nx.lightbar = await nexusLightbarReset();
+    nx.lightbarHydrated = true;
+    lastLightbarSyncKey = '';
+    toast('Barra de luz restablecida a Gama del juego', 1800);
+  } catch (e) {
+    toastErr('No se pudo restablecer la barra de luz', e);
+  }
 }
 
 export async function fireLightbarFlashPreset(idx: number) {
@@ -1944,8 +2027,13 @@ export function openLightbarPanel(tab: LightbarSectionTab | 'mode' = 'modes') {
   nx.lightbarOpen = true;
   blip(620);
   if (isTauriRuntime()) {
-    void nexusLightbarConfig().then((cfg) => {
+    void Promise.all([
+      nexusLightbarConfig(),
+      nexusLightbarStatus().catch(() => null),
+    ]).then(([cfg, st]) => {
       nx.lightbar = cfg;
+      nx.lightbarHydrated = true;
+      if (st) nx.lightbarStatus = st;
       const idx = LIGHTBAR_MAIN_MODES.indexOf((cfg.mode ?? 'harmony') as NexusLightbarMode);
       if (idx >= 0) nx.lightbarModeIdx = idx;
       nx.lightbarColorIdx = nearestSwatchIdx(cfg.r, cfg.g, cfg.b);
@@ -1965,23 +2053,19 @@ export function setLightbarTab(tab: LightbarSectionTab) {
   blip(560);
 }
 
-/** Sincroniza la barra de luz del DualSense con la atmósfera viva (`atmos.ts`) cuando el motor está activo. */
+/** Sincroniza el color atmosférico (`atmos.ts`) con el motor sin mutar `r,g,b` del usuario ni escribir en disco. */
 export function syncLightbarAtmos(context: 'home' | 'app', rgb: [number, number, number]) {
-  if (!isTauriRuntime() || !nx.engine?.engineRunning) {
+  if (!isTauriRuntime() || !nx.engine?.engineRunning || !nx.lightbarHydrated) {
     lastLightbarSyncKey = '';
     return;
   }
-  const mode = (nx.lightbar?.mode ?? 'harmony') as NexusLightbarMode;
-  if (mode !== 'auto' && mode !== 'harmony' && mode !== 'reactive') return;
   const r = Math.max(0, Math.min(255, Math.round(rgb[0])));
   const g = Math.max(0, Math.min(255, Math.round(rgb[1])));
   const b = Math.max(0, Math.min(255, Math.round(rgb[2])));
-  const key = `${mode}:${context}:${r},${g},${b}`;
+  const key = `${context}:${r},${g},${b}`;
   if (key === lastLightbarSyncKey) return;
   lastLightbarSyncKey = key;
-  const next: NexusLightbarConfig = { ...nx.lightbar, context, r, g, b };
-  nx.lightbar = next;
-  void nexusSetLightbarConfig(next).catch(() => {});
+  void nexusLightbarSetAtmos(context, r, g, b).catch(() => {});
 }
 
 export async function triggerNexusFlash(kind: string, opts?: { r?: number; g?: number; b?: number; durationMs?: number; pulses?: number }) {

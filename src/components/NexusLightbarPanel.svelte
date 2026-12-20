@@ -48,6 +48,7 @@
     achievements: true,
     battery: true,
     system: true,
+    recording: true,
     allowOverPassthru: true,
     ...(cfg?.flashes ?? {}),
   });

@@ -43,20 +43,97 @@ export type NexusLightbarMode =
   | 'breathing'
   | 'rainbow'
   | 'reactive'
+  | 'audio'
+  | 'input'
   | 'battery'
   | 'macro'
   | 'passthru';
 
 export type NexusHarmonySpread = 'subtle' | 'balanced' | 'wide';
+export type NexusLightbarColorSource = 'atmos' | 'custom';
 export type NexusPlayerLedMode = 'profile' | 'slot' | 'off';
-export type NexusMuteLedMode = 'visor' | 'native' | 'always_off';
+export type NexusPlayerLedBrightness = 'auto' | 'high' | 'medium' | 'low';
+export type NexusMuteLedMode = 'visor' | 'mic' | 'charging_pulse' | 'native' | 'always_off';
+export type NexusHomeLedMode = 'visor' | 'flashes_only' | 'breathing' | 'off';
+export type NexusMultiPadPolicy = 'sync' | 'wave' | 'per_player';
+
+export interface NexusLightbarRgb {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export interface NexusLightbarNightMode {
+  enabled: boolean;
+  followWindowsNightLight: boolean;
+  startHour: number;
+  endHour: number;
+  maxBrightness: number;
+  capFlashes: boolean;
+}
+
+export interface NexusLightbarSyncOut {
+  enabled: boolean;
+  openRgbEnabled: boolean;
+  openRgbHost: string;
+  openRgbPort: number;
+  wledEnabled: boolean;
+  wledHost: string;
+  wledUdpPort: number;
+  dynamicLightingEnabled: boolean;
+}
 
 export interface NexusLightbarFlashFilter {
   captures: boolean;
   achievements: boolean;
   battery: boolean;
   system: boolean;
+  recording: boolean;
   allowOverPassthru: boolean;
+}
+
+export interface NexusLightbarGameOverride {
+  mode: string;
+  r?: number;
+  g?: number;
+  b?: number;
+  allowFlashes?: boolean;
+}
+
+export interface NexusLightbarRuntimeState {
+  visorWindowOpen?: boolean;
+  quickMenuOpen?: boolean;
+  recordingActive?: boolean;
+  dndActive?: boolean;
+  activeGameId?: string;
+  clearActiveGame?: boolean;
+  gameOverride?: NexusLightbarGameOverride;
+}
+
+export interface NexusLightbarSlotCapabilities {
+  rgb: boolean;
+  playerLeds: boolean;
+  playerLedBrightness: boolean;
+  muteLed: boolean;
+  homeLed: boolean;
+}
+
+export interface NexusLightbarSlotStatus {
+  slot: number;
+  deviceType: 'dualsense' | 'dualsense_edge' | 'ds4' | 'ds3' | 'switch_pro' | 'joycon_l' | 'joycon_r' | 'switch2' | 'other' | string;
+  transport: 'usb' | 'bt' | string;
+  battery: number;
+  charging: boolean;
+  owner: 'visor' | 'passthru' | 'native' | 'dsx' | 'openrgb' | 'override' | string;
+  currentHex: string;
+  capabilities: NexusLightbarSlotCapabilities;
+}
+
+export interface NexusLightbarStatus {
+  dndActive: boolean;
+  nightModeActive: boolean;
+  activeGameId?: string | null;
+  slots: NexusLightbarSlotStatus[];
 }
 
 export interface NexusTriggerSide {
@@ -122,12 +199,22 @@ export interface NexusLightbarConfig {
   speed?: number;
   brightness?: number;
   harmonySpread?: NexusHarmonySpread | string;
+  reactiveColorSource?: NexusLightbarColorSource | string;
+  audioColorSource?: NexusLightbarColorSource | string;
+  inputAccentRgb?: NexusLightbarRgb;
   macroSmooth?: boolean;
-  playerLedMode?: NexusPlayerLedMode | string;
-  muteLedMode?: NexusMuteLedMode | string;
-  visorWindowOpen?: boolean;
-  flashes?: NexusLightbarFlashFilter;
   macroSteps?: NexusLightbarMacroStep[];
+  whiteWarmth?: number;
+  playerLedMode?: NexusPlayerLedMode | string;
+  playerLedBrightness?: NexusPlayerLedBrightness | string;
+  muteLedMode?: NexusMuteLedMode | string;
+  homeLedMode?: NexusHomeLedMode | string;
+  multiPadPolicy?: NexusMultiPadPolicy | string;
+  photosensitiveSafe?: boolean;
+  visorWindowOpen?: boolean;
+  nightMode?: NexusLightbarNightMode;
+  flashes?: NexusLightbarFlashFilter;
+  syncOut?: NexusLightbarSyncOut;
 }
 
 export interface NexusDeviceFamilyOptions {
@@ -440,13 +527,23 @@ export const nexusOskInjectText = (text: string) =>
 export const nexusOskInjectKey = (key: string) =>
   invoke<boolean>('nexus_osk_inject_key', { key });
 
-export const nexusLightbar = (slot: number, r: number, g: number, b: number) =>
-  invoke<boolean>('nexus_lightbar', { slot, r, g, b });
+export const nexusLightbar = (slot: number, r: number, g: number, b: number, ttlMs?: number) =>
+  invoke<boolean>('nexus_lightbar', { slot, r, g, b, ttlMs: ttlMs ?? null });
 export const nexusLightbarClear = (slot: number) =>
   invoke<boolean>('nexus_lightbar_clear', { slot });
 export const nexusLightbarConfig = () => invoke<NexusLightbarConfig>('nexus_lightbar_config');
 export const nexusSetLightbarConfig = (cfg: NexusLightbarConfig) =>
   invoke<NexusLightbarConfig>('nexus_set_lightbar_config', { cfg });
+export const nexusLightbarReset = () => invoke<NexusLightbarConfig>('nexus_lightbar_reset');
+export const nexusLightbarSetAtmos = (context: 'home' | 'app', r: number, g: number, b: number) =>
+  invoke<boolean>('nexus_lightbar_set_atmos', { context, r, g, b });
+export const nexusLightbarRuntime = (patch: NexusLightbarRuntimeState) =>
+  invoke<boolean>('nexus_lightbar_runtime', { patch });
+export const nexusLightbarStatus = () => invoke<NexusLightbarStatus>('nexus_lightbar_status');
+export const nexusLightbarIdentify = (slot: number) =>
+  invoke<boolean>('nexus_lightbar_identify', { slot });
+export const nexusLightbarMeter = (slot: number, level01: number, durationMs = 1500) =>
+  invoke<boolean>('nexus_lightbar_meter', { slot, level01, durationMs });
 export const nexusLightbarFlash = (opts: {
   kind: string;
   r?: number;
@@ -455,6 +552,7 @@ export const nexusLightbarFlash = (opts: {
   durationMs?: number;
   pulses?: number;
   slot?: number;
+  bypassFilter?: boolean;
 }) =>
   invoke<boolean>('nexus_lightbar_flash', {
     kind: opts.kind,
@@ -464,6 +562,7 @@ export const nexusLightbarFlash = (opts: {
     durationMs: opts.durationMs ?? null,
     pulses: opts.pulses ?? null,
     slot: opts.slot ?? null,
+    bypassFilter: opts.bypassFilter ?? null,
   });
 
 export const nexusHasPendingCheckpoint = () =>

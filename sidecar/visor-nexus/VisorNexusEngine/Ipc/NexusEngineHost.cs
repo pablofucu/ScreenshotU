@@ -1066,7 +1066,7 @@ namespace VisorNexusEngine.Ipc
                 return true;
             }
 
-            int clampedMs = Math.Clamp(durationMs, 50, 3000);
+            int clampedMs = Math.Clamp(durationMs, 15, 3000);
             _service.setRumble(heavy, light, slot);
             _ = Task.Run(async () =>
             {
@@ -1077,20 +1077,14 @@ namespace VisorNexusEngine.Ipc
             return true;
         }
 
-        public bool OverrideLightbar(int slot, byte r, byte g, byte b)
+        public bool OverrideLightbar(int slot, byte r, byte g, byte b, int ttlMs = 0)
         {
             if (_service == null) return false;
             if (slot < 0 || slot >= Global.LightbarSettingsInfo.Length) return false;
 
-            Global.LightbarSettingsInfo[slot].mode = LightbarMode.DS4Win;
-            Global.LightbarSettingsInfo[slot].ds4winSettings.m_CustomLed = new DS4Color(r, g, b);
-            Global.LightbarSettingsInfo[slot].ds4winSettings.useCustomLed = true;
-            if (_service.running && slot < _service.DS4Controllers.Length && _service.DS4Controllers[slot] is { IsRemoved: false, IsRemoving: false } dev)
-            {
-                DS4LightBar.updateLightBar(dev, slot);
-            }
+            bool ok = _lightbar != null && _lightbar.SetManualOverride(slot, r, g, b, ttlMs);
             EmitControllersSnapshot(force: true);
-            return true;
+            return ok;
         }
 
         public bool ClearLightbarOverride(int slot)
@@ -1098,20 +1092,39 @@ namespace VisorNexusEngine.Ipc
             if (_service == null) return false;
             if (slot < 0 || slot >= Global.LightbarSettingsInfo.Length) return false;
 
-            Global.LightbarSettingsInfo[slot].ds4winSettings.useCustomLed = false;
-            if (_service.running && slot < _service.DS4Controllers.Length && _service.DS4Controllers[slot] is { IsRemoved: false, IsRemoving: false } dev)
-            {
-                DS4LightBar.updateLightBar(dev, slot);
-            }
+            bool ok = _lightbar != null && _lightbar.ClearManualOverride(slot);
             EmitControllersSnapshot(force: true);
-            return true;
+            return ok;
         }
 
         public LightbarConfigDto GetLightbarConfig()
-            => _lightbar?.GetConfig() ?? new LightbarConfigDto();
+            => _lightbar?.GetConfig() ?? LightbarEffectsEngine.CreateDefaultConfig();
 
         public LightbarConfigDto SetLightbarConfig(LightbarConfigDto cfg)
-            => _lightbar?.SetConfig(cfg) ?? new LightbarConfigDto();
+            => _lightbar?.SetConfig(cfg) ?? LightbarEffectsEngine.CreateDefaultConfig();
+
+        public LightbarConfigDto ResetLightbarConfig()
+            => _lightbar?.ResetConfig() ?? LightbarEffectsEngine.CreateDefaultConfig();
+
+        public bool SetLightbarAtmos(string context, byte r, byte g, byte b)
+            => _lightbar?.SetAtmos(context, r, g, b) ?? false;
+
+        public bool SetLightbarRuntimeState(LightbarRuntimeStateDto patch)
+            => _lightbar?.SetRuntimeState(patch) ?? false;
+
+        public LightbarStatusDto GetLightbarStatus()
+            => _lightbar?.GetStatus() ?? new LightbarStatusDto();
+
+        public bool IdentifyController(int slot)
+        {
+            if (_lightbar == null) return false;
+            bool ok = _lightbar.TriggerFlash("identify", null, null, null, 0, 0, slot, bypassFilter: true);
+            try { Rumble(slot, 120, 140, 220); } catch { }
+            return ok;
+        }
+
+        public bool ShowPlayerLedMeter(int slot, double level01, int durationMs = 1500)
+            => _lightbar?.ShowPlayerLedMeter(slot, level01, durationMs) ?? false;
 
         public bool FlashLightbar(string kind, byte? r, byte? g, byte? b, int durationMs, int pulses, int slot = -1, bool bypassFilter = true)
             => _lightbar?.TriggerFlash(kind, r, g, b, durationMs, pulses, slot, bypassFilter) ?? false;
@@ -1359,6 +1372,10 @@ namespace VisorNexusEngine.Ipc
                 var dev = ctrls[slot];
                 if (dev == null || dev.IsRemoving || dev.IsRemoved)
                 {
+                    if (_slotSeen[slot])
+                    {
+                        _lightbar.OnSlotDisconnected(slot);
+                    }
                     _slotSeen[slot] = false;
                     _slotWasCharging[slot] = false;
                     _slotLowBatAlerted[slot] = false;

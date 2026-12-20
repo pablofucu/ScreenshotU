@@ -124,12 +124,41 @@ namespace VisorNexusEngine.Ipc
         public bool QuickCharge { get; set; } = false;
     }
 
+    public sealed class LightbarRgbDto
+    {
+        public byte R { get; set; }
+        public byte G { get; set; }
+        public byte B { get; set; }
+    }
+
     public sealed class LightbarMacroStepDto
     {
         public byte R { get; set; }
         public byte G { get; set; }
         public byte B { get; set; }
-        public int DurationMs { get; set; } = 800;
+        public int DurationMs { get; set; } = 900;
+    }
+
+    public sealed class LightbarNightModeDto
+    {
+        public bool Enabled { get; set; } = false;
+        public bool FollowWindowsNightLight { get; set; } = false;
+        public int StartHour { get; set; } = 22;
+        public int EndHour { get; set; } = 8;
+        public int MaxBrightness { get; set; } = 25;
+        public bool CapFlashes { get; set; } = true;
+    }
+
+    public sealed class LightbarSyncOutDto
+    {
+        public bool Enabled { get; set; } = false;
+        public bool OpenRgbEnabled { get; set; } = false;
+        public string OpenRgbHost { get; set; } = "127.0.0.1";
+        public int OpenRgbPort { get; set; } = 6742;
+        public bool WledEnabled { get; set; } = false;
+        public string WledHost { get; set; } = "";
+        public int WledUdpPort { get; set; } = 21324;
+        public bool DynamicLightingEnabled { get; set; } = false;
     }
 
     public sealed class LightbarFlashFilterDto
@@ -138,25 +167,92 @@ namespace VisorNexusEngine.Ipc
         public bool Achievements { get; set; } = true;
         public bool Battery { get; set; } = true;
         public bool System { get; set; } = true;
+        public bool Recording { get; set; } = true;
         public bool AllowOverPassthru { get; set; } = true;
+    }
+
+    public sealed class LightbarGameOverrideDto
+    {
+        public string Mode { get; set; } = "";
+        public byte? R { get; set; }
+        public byte? G { get; set; }
+        public byte? B { get; set; }
+        public bool? AllowFlashes { get; set; }
+    }
+
+    public sealed class LightbarRuntimeStateDto
+    {
+        public bool? VisorWindowOpen { get; set; }
+        public bool? QuickMenuOpen { get; set; }
+        public bool? RecordingActive { get; set; }
+        public bool? DndActive { get; set; }
+        public string ActiveGameId { get; set; }
+        public bool ClearActiveGame { get; set; }
+        public LightbarGameOverrideDto GameOverride { get; set; }
+    }
+
+    public sealed class LightbarSlotCapabilitiesDto
+    {
+        public bool Rgb { get; set; }
+        public bool PlayerLeds { get; set; }
+        public bool PlayerLedBrightness { get; set; }
+        public bool MuteLed { get; set; }
+        public bool HomeLed { get; set; }
+    }
+
+    public sealed class LightbarSlotStatusDto
+    {
+        public int Slot { get; set; }
+        public string DeviceType { get; set; } = "other";
+        public string Transport { get; set; } = "usb";
+        public int Battery { get; set; }
+        public bool Charging { get; set; }
+        public string Owner { get; set; } = "visor";
+        public string CurrentHex { get; set; } = "#000000";
+        public LightbarSlotCapabilitiesDto Capabilities { get; set; } = new();
+    }
+
+    public sealed class LightbarStatusDto
+    {
+        public bool DndActive { get; set; }
+        public bool NightModeActive { get; set; }
+        public string ActiveGameId { get; set; }
+        public List<LightbarSlotStatusDto> Slots { get; set; } = new();
     }
 
     public sealed class LightbarConfigDto
     {
-        public string Mode { get; set; } = "auto";
+        public string Mode { get; set; } = "harmony";
         public string Context { get; set; } = "home";
-        public byte R { get; set; }
+        public byte R { get; set; } = 0;
         public byte G { get; set; } = 168;
         public byte B { get; set; } = 255;
         public double Speed { get; set; } = 1.0;
         public int Brightness { get; set; } = 100;
         public string HarmonySpread { get; set; } = "balanced";
+        public string ReactiveColorSource { get; set; } = "atmos";
+        public string AudioColorSource { get; set; } = "atmos";
+        public LightbarRgbDto InputAccentRgb { get; set; } = new() { R = 255, G = 60, B = 30 };
         public bool MacroSmooth { get; set; } = true;
+        public List<LightbarMacroStepDto> MacroSteps { get; set; } = CreateDefaultMacroSteps();
+        public int WhiteWarmth { get; set; } = 0;
         public string PlayerLedMode { get; set; } = "profile";
+        public string PlayerLedBrightness { get; set; } = "auto";
         public string MuteLedMode { get; set; } = "visor";
+        public string HomeLedMode { get; set; } = "visor";
+        public string MultiPadPolicy { get; set; } = "sync";
+        public bool PhotosensitiveSafe { get; set; } = false;
         public bool VisorWindowOpen { get; set; } = true;
+        public LightbarNightModeDto NightMode { get; set; } = new();
         public LightbarFlashFilterDto Flashes { get; set; } = new();
-        public List<LightbarMacroStepDto> MacroSteps { get; set; } = new();
+        public LightbarSyncOutDto SyncOut { get; set; } = new();
+
+        public static List<LightbarMacroStepDto> CreateDefaultMacroSteps() => new()
+        {
+            new() { R = 0, G = 180, B = 255, DurationMs = 900 },
+            new() { R = 168, G = 85, B = 247, DurationMs = 900 },
+            new() { R = 250, G = 204, B = 21, DurationMs = 900 },
+        };
     }
 
     public sealed class QuickSwitchConfigDto

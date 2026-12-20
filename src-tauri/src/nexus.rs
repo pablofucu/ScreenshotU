@@ -136,29 +136,169 @@ pub struct NexusQuickSwitchConfig {
     pub mute_profile_b: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarRgb {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl Default for NexusLightbarRgb {
+    fn default() -> Self {
+        Self { r: 255, g: 60, b: 30 }
+    }
+}
+
+fn default_macro_duration_ms() -> i32 {
+    900
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NexusLightbarMacroStep {
     pub r: u8,
     pub g: u8,
     pub b: u8,
+    #[serde(default = "default_macro_duration_ms")]
     pub duration_ms: i32,
 }
 
 fn default_true() -> bool {
     true
 }
+fn default_mode_harmony() -> String {
+    "harmony".to_string()
+}
+fn default_context_home() -> String {
+    "home".to_string()
+}
+fn default_rgb_g() -> u8 {
+    168
+}
+fn default_rgb_b() -> u8 {
+    255
+}
+fn default_speed() -> f64 {
+    1.0
+}
+fn default_brightness() -> i32 {
+    100
+}
 fn default_harmony_spread() -> String {
     "balanced".to_string()
+}
+fn default_color_source_atmos() -> String {
+    "atmos".to_string()
 }
 fn default_player_led_mode() -> String {
     "profile".to_string()
 }
+fn default_player_led_brightness() -> String {
+    "auto".to_string()
+}
 fn default_mute_led_mode() -> String {
     "visor".to_string()
 }
+fn default_home_led_mode() -> String {
+    "visor".to_string()
+}
+fn default_multi_pad_policy() -> String {
+    "sync".to_string()
+}
+fn default_night_start_hour() -> i32 {
+    22
+}
+fn default_night_end_hour() -> i32 {
+    8
+}
+fn default_night_max_brightness() -> i32 {
+    25
+}
+fn default_openrgb_host() -> String {
+    "127.0.0.1".to_string()
+}
+fn default_openrgb_port() -> i32 {
+    6742
+}
+fn default_wled_port() -> i32 {
+    21324
+}
+fn default_macro_steps() -> Vec<NexusLightbarMacroStep> {
+    vec![
+        NexusLightbarMacroStep { r: 0, g: 180, b: 255, duration_ms: 900 },
+        NexusLightbarMacroStep { r: 168, g: 85, b: 247, duration_ms: 900 },
+        NexusLightbarMacroStep { r: 250, g: 204, b: 21, duration_ms: 900 },
+    ]
+}
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarNightMode {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub follow_windows_night_light: bool,
+    #[serde(default = "default_night_start_hour")]
+    pub start_hour: i32,
+    #[serde(default = "default_night_end_hour")]
+    pub end_hour: i32,
+    #[serde(default = "default_night_max_brightness")]
+    pub max_brightness: i32,
+    #[serde(default = "default_true")]
+    pub cap_flashes: bool,
+}
+
+impl Default for NexusLightbarNightMode {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            follow_windows_night_light: false,
+            start_hour: 22,
+            end_hour: 8,
+            max_brightness: 25,
+            cap_flashes: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarSyncOut {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub open_rgb_enabled: bool,
+    #[serde(default = "default_openrgb_host")]
+    pub open_rgb_host: String,
+    #[serde(default = "default_openrgb_port")]
+    pub open_rgb_port: i32,
+    #[serde(default)]
+    pub wled_enabled: bool,
+    #[serde(default)]
+    pub wled_host: String,
+    #[serde(default = "default_wled_port")]
+    pub wled_udp_port: i32,
+    #[serde(default)]
+    pub dynamic_lighting_enabled: bool,
+}
+
+impl Default for NexusLightbarSyncOut {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            open_rgb_enabled: false,
+            open_rgb_host: default_openrgb_host(),
+            open_rgb_port: 6742,
+            wled_enabled: false,
+            wled_host: String::new(),
+            wled_udp_port: 21324,
+            dynamic_lighting_enabled: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NexusLightbarFlashFilter {
     #[serde(default = "default_true")]
@@ -170,6 +310,8 @@ pub struct NexusLightbarFlashFilter {
     #[serde(default = "default_true")]
     pub system: bool,
     #[serde(default = "default_true")]
+    pub recording: bool,
+    #[serde(default = "default_true")]
     pub allow_over_passthru: bool,
 }
 
@@ -180,38 +322,176 @@ impl Default for NexusLightbarFlashFilter {
             achievements: true,
             battery: true,
             system: true,
+            recording: true,
             allow_over_passthru: true,
         }
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct NexusLightbarConfig {
+pub struct NexusLightbarGameOverride {
+    #[serde(default)]
     pub mode: String,
     #[serde(default)]
+    pub r: Option<u8>,
+    #[serde(default)]
+    pub g: Option<u8>,
+    #[serde(default)]
+    pub b: Option<u8>,
+    #[serde(default)]
+    pub allow_flashes: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarRuntimeState {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visor_window_open: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quick_menu_open: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recording_active: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dnd_active: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_game_id: Option<String>,
+    #[serde(default)]
+    pub clear_active_game: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_override: Option<NexusLightbarGameOverride>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarSlotCapabilities {
+    #[serde(default)]
+    pub rgb: bool,
+    #[serde(default)]
+    pub player_leds: bool,
+    #[serde(default)]
+    pub player_led_brightness: bool,
+    #[serde(default)]
+    pub mute_led: bool,
+    #[serde(default)]
+    pub home_led: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarSlotStatus {
+    pub slot: i32,
+    #[serde(default)]
+    pub device_type: String,
+    #[serde(default)]
+    pub transport: String,
+    #[serde(default)]
+    pub battery: i32,
+    #[serde(default)]
+    pub charging: bool,
+    #[serde(default)]
+    pub owner: String,
+    #[serde(default)]
+    pub current_hex: String,
+    #[serde(default)]
+    pub capabilities: NexusLightbarSlotCapabilities,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarStatus {
+    #[serde(default)]
+    pub dnd_active: bool,
+    #[serde(default)]
+    pub night_mode_active: bool,
+    #[serde(default)]
+    pub active_game_id: Option<String>,
+    #[serde(default)]
+    pub slots: Vec<NexusLightbarSlotStatus>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NexusLightbarConfig {
+    #[serde(default = "default_mode_harmony")]
+    pub mode: String,
+    #[serde(default = "default_context_home")]
     pub context: String,
+    #[serde(default)]
     pub r: u8,
+    #[serde(default = "default_rgb_g")]
     pub g: u8,
+    #[serde(default = "default_rgb_b")]
     pub b: u8,
-    #[serde(default)]
+    #[serde(default = "default_speed")]
     pub speed: f64,
-    #[serde(default)]
+    #[serde(default = "default_brightness")]
     pub brightness: i32,
     #[serde(default = "default_harmony_spread")]
     pub harmony_spread: String,
+    #[serde(default = "default_color_source_atmos")]
+    pub reactive_color_source: String,
+    #[serde(default = "default_color_source_atmos")]
+    pub audio_color_source: String,
+    #[serde(default)]
+    pub input_accent_rgb: NexusLightbarRgb,
     #[serde(default = "default_true")]
     pub macro_smooth: bool,
+    #[serde(default = "default_macro_steps")]
+    pub macro_steps: Vec<NexusLightbarMacroStep>,
+    #[serde(default)]
+    pub white_warmth: i32,
     #[serde(default = "default_player_led_mode")]
     pub player_led_mode: String,
+    #[serde(default = "default_player_led_brightness")]
+    pub player_led_brightness: String,
     #[serde(default = "default_mute_led_mode")]
     pub mute_led_mode: String,
+    #[serde(default = "default_home_led_mode")]
+    pub home_led_mode: String,
+    #[serde(default = "default_multi_pad_policy")]
+    pub multi_pad_policy: String,
+    #[serde(default)]
+    pub photosensitive_safe: bool,
     #[serde(default = "default_true")]
     pub visor_window_open: bool,
     #[serde(default)]
+    pub night_mode: NexusLightbarNightMode,
+    #[serde(default)]
     pub flashes: NexusLightbarFlashFilter,
     #[serde(default)]
-    pub macro_steps: Vec<NexusLightbarMacroStep>,
+    pub sync_out: NexusLightbarSyncOut,
+}
+
+impl Default for NexusLightbarConfig {
+    fn default() -> Self {
+        Self {
+            mode: default_mode_harmony(),
+            context: default_context_home(),
+            r: 0,
+            g: default_rgb_g(),
+            b: default_rgb_b(),
+            speed: default_speed(),
+            brightness: default_brightness(),
+            harmony_spread: default_harmony_spread(),
+            reactive_color_source: default_color_source_atmos(),
+            audio_color_source: default_color_source_atmos(),
+            input_accent_rgb: NexusLightbarRgb::default(),
+            macro_smooth: true,
+            macro_steps: default_macro_steps(),
+            white_warmth: 0,
+            player_led_mode: default_player_led_mode(),
+            player_led_brightness: default_player_led_brightness(),
+            mute_led_mode: default_mute_led_mode(),
+            home_led_mode: default_home_led_mode(),
+            multi_pad_policy: default_multi_pad_policy(),
+            photosensitive_safe: false,
+            visor_window_open: true,
+            night_mode: NexusLightbarNightMode::default(),
+            flashes: NexusLightbarFlashFilter::default(),
+            sync_out: NexusLightbarSyncOut::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1020,6 +1300,7 @@ fn ensure_running(
                 let _ = a.emit("nexus-visor-window-open", open);
                 spawn_visor_window_state_rpc(Arc::clone(&rpc), open);
             }
+            spawn_lightbar_config_sync_rpc(Arc::clone(&rpc), dd.clone());
             Ok((rpc, bp, dd))
         }
         Err(e) => {
@@ -1933,13 +2214,14 @@ pub fn nexus_lightbar(
     r: u8,
     g: u8,
     b: u8,
+    ttl_ms: Option<i32>,
 ) -> Result<bool, String> {
     let data_dir = nexus_data_dir(&state);
     let val = rpc_call(
         Some(&app),
         &data_dir,
         "lightbar.override",
-        Some(json!({ "slot": slot, "r": r, "g": g, "b": b })),
+        Some(json!({ "slot": slot, "r": r, "g": g, "b": b, "ttlMs": ttl_ms.unwrap_or(0) })),
     )?;
     Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
 }
@@ -2213,6 +2495,53 @@ pub fn nexus_osk_inject_key(
     }
 }
 
+fn lightbar_config_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("lightbar-config.json")
+}
+
+fn lightbar_game_overrides_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("lightbar-game-overrides.json")
+}
+
+pub fn load_persisted_lightbar_config(data_dir: &Path) -> NexusLightbarConfig {
+    let path = lightbar_config_path(data_dir);
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return NexusLightbarConfig::default();
+    };
+    serde_json::from_str::<NexusLightbarConfig>(&raw).unwrap_or_default()
+}
+
+pub fn save_persisted_lightbar_config(data_dir: &Path, cfg: &NexusLightbarConfig) {
+    let _ = std::fs::create_dir_all(data_dir);
+    let path = lightbar_config_path(data_dir);
+    let tmp = data_dir.join("lightbar-config.json.tmp");
+    if let Ok(json_str) = serde_json::to_string_pretty(cfg) {
+        if std::fs::write(&tmp, json_str).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+}
+
+fn load_game_lightbar_override(data_dir: &Path, game_id: &str) -> Option<NexusLightbarGameOverride> {
+    let path = lightbar_game_overrides_path(data_dir);
+    let raw = std::fs::read_to_string(&path).ok()?;
+    let map = serde_json::from_str::<std::collections::HashMap<String, NexusLightbarGameOverride>>(&raw).ok()?;
+    map.get(game_id).cloned()
+}
+
+fn spawn_lightbar_config_sync_rpc(rpc: Arc<Mutex<RpcChannel>>, data_dir: PathBuf) {
+    let _ = std::thread::Builder::new()
+        .name("nexus-lightbar-sync".into())
+        .spawn(move || {
+            let cfg = load_persisted_lightbar_config(&data_dir);
+            if let Ok(params) = serde_json::to_value(&cfg) {
+                if let Ok(mut ch) = rpc.lock() {
+                    let _ = ch.call("lightbar.setConfig", Some(params));
+                }
+            }
+        });
+}
+
 #[tauri::command]
 pub fn nexus_lightbar_config(
     app: AppHandle,
@@ -2230,9 +2559,117 @@ pub fn nexus_set_lightbar_config(
     cfg: NexusLightbarConfig,
 ) -> Result<NexusLightbarConfig, String> {
     let data_dir = nexus_data_dir(&state);
+    save_persisted_lightbar_config(&data_dir, &cfg);
     let params = serde_json::to_value(&cfg).map_err(|e| e.to_string())?;
     let val = rpc_call(Some(&app), &data_dir, "lightbar.setConfig", Some(params))?;
-    serde_json::from_value(val).map_err(|e| format!("Error aplicando luz Nexus: {e}"))
+    let applied: NexusLightbarConfig =
+        serde_json::from_value(val).map_err(|e| format!("Error aplicando luz Nexus: {e}"))?;
+    save_persisted_lightbar_config(&data_dir, &applied);
+    Ok(applied)
+}
+
+#[tauri::command]
+pub fn nexus_lightbar_reset(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<NexusLightbarConfig, String> {
+    let data_dir = nexus_data_dir(&state);
+    let val = rpc_call(Some(&app), &data_dir, "lightbar.resetConfig", Some(json!({})))?;
+    let applied: NexusLightbarConfig =
+        serde_json::from_value(val).map_err(|e| format!("Error restableciendo luz Nexus: {e}"))?;
+    save_persisted_lightbar_config(&data_dir, &applied);
+    Ok(applied)
+}
+
+#[tauri::command]
+pub fn nexus_lightbar_set_atmos(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    context: String,
+    r: u8,
+    g: u8,
+    b: u8,
+) -> Result<bool, String> {
+    if !is_sidecar_alive() {
+        return Ok(false);
+    }
+    let data_dir = nexus_data_dir(&state);
+    let val = rpc_call(
+        Some(&app),
+        &data_dir,
+        "lightbar.setAtmos",
+        Some(json!({ "context": context, "r": r, "g": g, "b": b })),
+    )?;
+    Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn nexus_lightbar_runtime(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    patch: NexusLightbarRuntimeState,
+) -> Result<bool, String> {
+    if !is_sidecar_alive() {
+        return Ok(false);
+    }
+    let data_dir = nexus_data_dir(&state);
+    let params = serde_json::to_value(&patch).map_err(|e| e.to_string())?;
+    let val = rpc_call(Some(&app), &data_dir, "lightbar.setRuntimeState", Some(params))?;
+    Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn nexus_lightbar_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<NexusLightbarStatus, String> {
+    if !is_sidecar_alive() {
+        return Ok(NexusLightbarStatus::default());
+    }
+    let data_dir = nexus_data_dir(&state);
+    let val = rpc_call(Some(&app), &data_dir, "lightbar.getStatus", Some(json!({})))?;
+    serde_json::from_value(val).map_err(|e| format!("Error leyendo estado de luz Nexus: {e}"))
+}
+
+#[tauri::command]
+pub fn nexus_lightbar_identify(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    slot: i32,
+) -> Result<bool, String> {
+    let data_dir = nexus_data_dir(&state);
+    let val = rpc_call(
+        Some(&app),
+        &data_dir,
+        "lightbar.identify",
+        Some(json!({ "slot": slot })),
+    )?;
+    Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn nexus_lightbar_meter(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    slot: i32,
+    level01: f64,
+    duration_ms: Option<i32>,
+) -> Result<bool, String> {
+    if !is_sidecar_alive() {
+        return Ok(false);
+    }
+    let data_dir = nexus_data_dir(&state);
+    let val = rpc_call(
+        Some(&app),
+        &data_dir,
+        "lightbar.showPlayerLedMeter",
+        Some(json!({
+            "slot": slot,
+            "level01": level01,
+            "durationMs": duration_ms.unwrap_or(1500),
+        })),
+    )?;
+    Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
 }
 
 #[tauri::command]
@@ -2246,6 +2683,7 @@ pub fn nexus_lightbar_flash(
     duration_ms: Option<i32>,
     pulses: Option<i32>,
     slot: Option<i32>,
+    bypass_filter: Option<bool>,
 ) -> Result<bool, String> {
     // No arranca el sidecar si está detenido (0 overhead cuando el motor está apagado).
     if !is_sidecar_alive() {
@@ -2264,6 +2702,7 @@ pub fn nexus_lightbar_flash(
             "durationMs": duration_ms.unwrap_or(0),
             "pulses": pulses.unwrap_or(0),
             "slot": slot.unwrap_or(-1),
+            "bypassFilter": bypass_filter.unwrap_or(true),
         })),
     )?;
     Ok(val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
@@ -2276,28 +2715,56 @@ pub fn is_sidecar_alive() -> bool {
 
 /// Dispara un destello en la barra de luz del DualSense si el motor Nexus está activo.
 /// No arranca el sidecar ni bloquea el hilo llamante (0 overhead cuando está detenido).
+pub fn is_sidecar_running() -> bool {
+    manager().lock().map(|g| g.running.is_some()).unwrap_or(false)
+}
+
+struct FlashJob {
+    app: AppHandle,
+    kind: &'static str,
+}
+
+static FLASH_WORKER: OnceLock<std::sync::mpsc::SyncSender<FlashJob>> = OnceLock::new();
+
+fn flash_worker_tx() -> &'static std::sync::mpsc::SyncSender<FlashJob> {
+    FLASH_WORKER.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<FlashJob>(32);
+        let _ = std::thread::Builder::new()
+            .name("nexus-lightbar-flash".into())
+            .spawn(move || {
+                while let Ok(job) = rx.recv() {
+                    if !is_sidecar_alive() {
+                        continue;
+                    }
+                    let Some(st) = job.app.try_state::<AppState>() else {
+                        continue;
+                    };
+                    let data_dir = nexus_data_dir(&st);
+                    let _ = rpc_call(
+                        Some(&job.app),
+                        &data_dir,
+                        "lightbar.flash",
+                        Some(json!({
+                            "kind": job.kind,
+                            "durationMs": 0,
+                            "pulses": 0,
+                            "slot": -1,
+                            "bypassFilter": false,
+                        })),
+                    );
+                }
+            });
+        tx
+    })
+}
+
 pub fn flash_if_running(app: &AppHandle, kind: &'static str) {
     if !is_sidecar_alive() {
         return;
     }
-    let app_clone = app.clone();
-    let kind_str = kind.to_string();
-    std::thread::spawn(move || {
-        let Some(st) = app_clone.try_state::<AppState>() else {
-            return;
-        };
-        let data_dir = nexus_data_dir(&st);
-        let _ = rpc_call(
-            Some(&app_clone),
-            &data_dir,
-            "lightbar.flash",
-            Some(json!({
-                "kind": kind_str,
-                "durationMs": 0,
-                "pulses": 0,
-                "slot": -1,
-            })),
-        );
+    let _ = flash_worker_tx().try_send(FlashJob {
+        app: app.clone(),
+        kind,
     });
 }
 
@@ -2622,6 +3089,7 @@ pub fn sync_visor_window_state(app: &AppHandle, open: bool) {
 /// Aplica el modo de mando configurado para `game` ANTES de lanzar el ejecutable:
 /// en Modo nativo directo libera HidHide y desenchufa VIIPER antes de que el juego abra dispositivos HID.
 pub fn before_game_launch(app: &AppHandle, game: &visor_core::games::Game) {
+    flash_if_running(app, "game_launch");
     let st = app.state::<AppState>();
     let (default_mode, pad_pref, data_dir, plat_name, plat_kind) = {
         let cfg = st.config.lock().unwrap();
@@ -2670,7 +3138,17 @@ pub fn before_game_launch(app: &AppHandle, game: &visor_core::games::Game) {
         guard.running.as_ref().map(|sc| Arc::clone(&sc.rpc))
     };
     let Some(rpc) = rpc else { return };
+    let game_override = load_game_lightbar_override(&data_dir, &game.id);
     if let Ok(mut ch) = rpc.lock() {
+        let rt_patch = NexusLightbarRuntimeState {
+            active_game_id: Some(game.id.clone()),
+            game_override,
+            ..Default::default()
+        };
+        if let Ok(rt_params) = serde_json::to_value(&rt_patch) {
+            let _ = ch.call("lightbar.setRuntimeState", Some(rt_params));
+        }
+
         let mut enter_params = json!({
             "gameId": game.id,
             "gameName": game.name,
@@ -2714,6 +3192,10 @@ pub fn on_game_exit(app: &AppHandle) {
     if let Some(rpc) = rpc {
         if let Ok(mut ch) = rpc.lock() {
             let _ = ch.call("native.exit", Some(json!({ "force": false })));
+            let _ = ch.call(
+                "lightbar.setRuntimeState",
+                Some(json!({ "clearActiveGame": true })),
+            );
         }
     } else if has_cp {
         let app2 = app.clone();
@@ -3795,5 +4277,60 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&tmp);
         assert!(exited, "Job Object did not terminate sidecar on close");
+    }
+
+    #[test]
+    fn lightbar_config_empty_json_matches_unified_defaults() {
+        let cfg: NexusLightbarConfig = serde_json::from_str("{}").expect("deserialize empty json");
+        assert_eq!(cfg.mode, "harmony");
+        assert_eq!(cfg.context, "home");
+        assert_eq!((cfg.r, cfg.g, cfg.b), (0, 168, 255));
+        assert!((cfg.speed - 1.0).abs() < f64::EPSILON);
+        assert_eq!(cfg.brightness, 100);
+        assert_eq!(cfg.harmony_spread, "balanced");
+        assert_eq!(cfg.reactive_color_source, "atmos");
+        assert_eq!(cfg.audio_color_source, "atmos");
+        assert_eq!(cfg.input_accent_rgb, NexusLightbarRgb { r: 255, g: 60, b: 30 });
+        assert!(cfg.macro_smooth);
+        assert_eq!(cfg.macro_steps.len(), 3);
+        assert_eq!(cfg.white_warmth, 0);
+        assert_eq!(cfg.player_led_mode, "profile");
+        assert_eq!(cfg.player_led_brightness, "auto");
+        assert_eq!(cfg.mute_led_mode, "visor");
+        assert_eq!(cfg.home_led_mode, "visor");
+        assert_eq!(cfg.multi_pad_policy, "sync");
+        assert!(!cfg.photosensitive_safe);
+        assert!(cfg.visor_window_open);
+        assert!(!cfg.night_mode.enabled);
+        assert_eq!(cfg.night_mode.max_brightness, 25);
+        assert!(cfg.flashes.recording);
+        assert!(cfg.flashes.allow_over_passthru);
+        assert!(!cfg.sync_out.enabled);
+        assert_eq!(cfg.sync_out.open_rgb_port, 6742);
+        assert_eq!(cfg.sync_out.wled_udp_port, 21324);
+        assert_eq!(cfg, NexusLightbarConfig::default());
+    }
+
+    #[test]
+    fn lightbar_config_persistence_roundtrip() {
+        let tmp = std::env::temp_dir().join(format!("visor-lightbar-persist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+
+        let mut cfg = NexusLightbarConfig::default();
+        cfg.mode = "solid".to_string();
+        cfg.r = 220;
+        cfg.g = 40;
+        cfg.b = 80;
+        cfg.brightness = 65;
+        cfg.white_warmth = 12;
+        cfg.photosensitive_safe = true;
+        cfg.night_mode.enabled = true;
+        cfg.night_mode.max_brightness = 20;
+
+        save_persisted_lightbar_config(&tmp, &cfg);
+        let loaded = load_persisted_lightbar_config(&tmp);
+        let _ = std::fs::remove_dir_all(&tmp);
+
+        assert_eq!(loaded, cfg);
     }
 }
