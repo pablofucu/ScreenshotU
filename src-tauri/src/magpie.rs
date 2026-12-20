@@ -347,6 +347,17 @@ fn start_sidecar_for_window(app: &AppHandle, game_id: &str, w: &GameWindow, targ
         return Ok(None);
     }
 
+    if is_running() {
+        // Si Magpie.exe externo quedo abierto de antes, intentamos cerrarlo sin pedir UAC para que no choque con el sidecar.
+        let _ = imp::try_close_external_magpie_non_elevated();
+        if imp::external_scaling_window_open() {
+            return Err(
+                "Magpie.exe externo ya está escalando y choca con VisorMagpie (sidecar): ciérralo desde la bandeja y quítalo del inicio de Windows"
+                    .into(),
+            );
+        }
+    }
+
     let res_dir = app.path().resource_dir().ok();
     let exe = find_sidecar_binary(res_dir.as_deref())
         .ok_or_else(|| "No se encuentra VisorMagpie.exe (compila el sidecar o usa el modo externo de respaldo)".to_string())?;
@@ -416,6 +427,8 @@ pub fn on_mode_changed(app: AppHandle, game_id: String) {
     }
     let pids = act.pids.lock().unwrap().clone();
     let Some(w) = find_game_window(&pids) else { return };
+    stop_if_running();
+    std::thread::sleep(Duration::from_millis(80));
     let target = if crate::stream::is_tablet_streaming() {
         magpie::Target::Tablet
     } else {
@@ -554,6 +567,22 @@ pub struct MagpieStatus {
     pub cunny: bool,
     /// Motor activo: `"sidecar"` o `"external"`.
     pub backend: String,
+    /// `true` cuando el modo es `sidecar` pero sigue abierto un `Magpie.exe` externo que puede chocar.
+    pub external_running: bool,
+}
+
+fn sidecar_error_message(code: &str, external_conflict: bool) -> String {
+    match code {
+        "ScalingFailedGeneral" if external_conflict => {
+            "Magpie: Magpie.exe externo está abierto y choca con VisorMagpie (ciérralo desde la bandeja)".into()
+        }
+        "ScalingFailedGeneral" => "Magpie: error de inicialización al escalar (revisa visor-magpie.log)".into(),
+        "CaptureFailed" => "Magpie: no se pudo capturar la ventana del juego".into(),
+        "InvalidSourceWindow" => "Magpie: ventana del juego no válida para escalar".into(),
+        "Maximized" => "Magpie: la ventana está maximizada o en pantalla completa".into(),
+        "CreateFenceFailed" => "Magpie: la GPU no soporta CreateFence".into(),
+        _ => format!("Magpie: {code}"),
+    }
 }
 
 pub fn status(configured: &str, backend: &str, resource_dir: Option<&Path>) -> MagpieStatus {
@@ -564,6 +593,7 @@ pub fn status(configured: &str, backend: &str, resource_dir: Option<&Path>) -> M
             exe: exe.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
             running: is_running(),
             backend: magpie::BACKEND_EXTERNAL.into(),
+            external_running: false,
         };
     }
     let exe = find_sidecar_binary(resource_dir);
@@ -572,6 +602,7 @@ pub fn status(configured: &str, backend: &str, resource_dir: Option<&Path>) -> M
         exe: exe.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
         running: sidecar_pid().is_some(),
         backend: magpie::BACKEND_SIDECAR.into(),
+        external_running: is_running(),
     }
 }
 
@@ -973,7 +1004,8 @@ mod imp {
                                 };
                                 if code != "LowIntegrityLevel" {
                                     if let Some(id) = game_id {
-                                        super::emit_status(&app_r, &id, format!("Magpie: {code}"), true);
+                                        let conflict = external_scaling_window_open() || super::is_running();
+                                        super::emit_status(&app_r, &id, super::sidecar_error_message(&code, conflict), true);
                                     }
                                 }
                             }
@@ -1112,6 +1144,43 @@ mod imp {
                 }
             }
         }
+    }
+
+    /// Comprueba si ya existe una ventana de escalado `Window_Magpie_*` perteneciente a un proceso ajeno al sidecar.
+    pub fn external_scaling_window_open() -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible};
+        let cls = wide("Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22");
+        let Ok(hwnd) = (unsafe { FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) }) else {
+            return false;
+        };
+        if hwnd.0.is_null() || unsafe { !IsWindowVisible(hwnd).as_bool() } {
+            return false;
+        }
+        let owner = pid_of(hwnd);
+        owner != 0 && Some(owner) != super::sidecar_pid()
+    }
+
+    /// Intenta cerrar `Magpie.exe` externo si no esta elevado (sin pedir UAC). Devuelve `true` si no queda ninguno.
+    pub fn try_close_external_magpie_non_elevated() -> bool {
+        let pids: Vec<u32> = magpie_pids().collect();
+        if pids.is_empty() {
+            return true;
+        }
+        let mut closed_any = false;
+        for pid in pids {
+            unsafe {
+                if let Ok(h) = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) {
+                    let _ = TerminateProcess(h, 0);
+                    let _ = WaitForSingleObject(h, 1500);
+                    let _ = CloseHandle(h);
+                    closed_any = true;
+                }
+            }
+        }
+        if closed_any {
+            std::thread::sleep(Duration::from_millis(120));
+        }
+        magpie_pids().next().is_none()
     }
 
     /// Lee `Magpie.DestLeft/Top/Right/Bottom` de una ventana activa de Magpie (respaldo externo o antes del evento IPC).
@@ -1395,6 +1464,12 @@ mod imp {
         Err("Magpie solo existe en Windows".into())
     }
     pub fn sidecar_set_exempt_hwnd(_: u64) {}
+    pub fn external_scaling_window_open() -> bool {
+        false
+    }
+    pub fn try_close_external_magpie_non_elevated() -> bool {
+        true
+    }
     pub fn read_magpie_window_rect() -> Option<(visor_core::jp::ScreenRect, visor_core::jp::ScreenRect)> {
         None
     }

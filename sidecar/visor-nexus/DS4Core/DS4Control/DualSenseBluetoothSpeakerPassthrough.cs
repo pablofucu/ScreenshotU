@@ -2647,15 +2647,25 @@ namespace DS4Windows
                         fadeInAfterCaptureUnderrun = false;
                     }
 
-                    speakerProcessor.Process(frame, FrameSamples);
-
-                    // The combined report carries firmware speaker volume.
-                    // Applying the profile gain to PCM too would attenuate the
-                    // stream twice.
-                    const float volume = 1.0f;
-                    for (int i = 0; i < frame.Length; i++)
+                    if (speakerVolume == 0)
                     {
-                        frame[i] = Math.Clamp(frame[i] * volume, -1.0f, 1.0f);
+                        // Silent Bluetooth 0x36 haptics carrier: keep the Opus
+                        // clock stream alive with pure digital silence so system
+                        // audio can never leak to the controller speaker or AUX.
+                        Array.Clear(frame, 0, frame.Length);
+                    }
+                    else
+                    {
+                        speakerProcessor.Process(frame, FrameSamples);
+
+                        // The combined report carries firmware speaker volume.
+                        // Applying the profile gain to PCM too would attenuate the
+                        // stream twice.
+                        const float volume = 1.0f;
+                        for (int i = 0; i < frame.Length; i++)
+                        {
+                            frame[i] = Math.Clamp(frame[i] * volume, -1.0f, 1.0f);
+                        }
                     }
 
                     int tailOffset = (FrameSamples - 1) * Channels;

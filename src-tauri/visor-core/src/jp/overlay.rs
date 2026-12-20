@@ -57,11 +57,11 @@ impl Default for OverlayRect {
     fn default() -> Self {
         Self {
             x: 8.0,
-            y: 70.0,
+            y: 68.0,
             w: 84.0,
-            h: 26.0,
-            opacity: 0.78,
-            font_size: 28,
+            h: 28.0,
+            opacity: 0.94,
+            font_size: 36,
             locked: false,
             hover_mode: HOVER_DIRECT.into(),
         }
@@ -72,11 +72,11 @@ impl OverlayRect {
     /// Clampa todos los valores a rangos seguros para que la caja nunca desaparezca fuera del area del juego.
     pub fn normalized(&self) -> Self {
         let w = clamp_finite(self.w, 10.0, 100.0, 84.0);
-        let h = clamp_finite(self.h, 8.0, 100.0, 26.0);
+        let h = clamp_finite(self.h, 8.0, 100.0, 28.0);
         let x = clamp_finite(self.x, 0.0, (100.0 - w).max(0.0), 8.0);
-        let y = clamp_finite(self.y, 0.0, (100.0 - h).max(0.0), 70.0);
-        let opacity = clamp_finite(self.opacity, 0.15, 0.98, 0.78);
-        let font_size = self.font_size.clamp(14, 64);
+        let y = clamp_finite(self.y, 0.0, (100.0 - h).max(0.0), 68.0);
+        let opacity = clamp_finite(self.opacity, 0.15, 1.0, 0.94);
+        let font_size = self.font_size.clamp(18, 80);
         Self {
             x: round2(x),
             y: round2(y),
@@ -241,6 +241,35 @@ pub fn overlay_box_in_monitor_logical(
         phys.height(),
     );
     physical_to_logical(rel, dpi_scale)
+}
+
+/// Convierte la posicion real del cursor del SO (atrapado dentro de `src` mientras Magpie captura el raton)
+/// a la posicion visual real en pantalla sobre `dest` (misma formula que `SrcToScaling` en `Magpie.Core`).
+pub fn map_magpie_cursor(
+    pt: (i32, i32),
+    src: ScreenRect,
+    dest: ScreenRect,
+    monitor: ScreenRect,
+    skip_border: bool,
+) -> (i32, i32) {
+    if !src.is_valid() || !dest.is_valid() {
+        return pt;
+    }
+    let map_axis = |v: i32, s_min: i32, s_max: i32, d_min: i32, d_max: i32, m_min: i32, m_max: i32| -> i32 {
+        if v >= s_max {
+            (if skip_border && monitor.is_valid() { m_max } else { d_max }) + (v - s_max)
+        } else if v < s_min {
+            (if skip_border && monitor.is_valid() { m_min } else { d_min }) + (v - s_min)
+        } else {
+            let s_span = (s_max - s_min - 1).max(1) as f64;
+            let d_span = (d_max - d_min - 1).max(1) as f64;
+            let pos = (v - s_min) as f64 / s_span;
+            d_min + (pos * d_span).round() as i32
+        }
+    };
+    let x = map_axis(pt.0, src.left, src.right, dest.left, dest.right, monitor.left, monitor.right);
+    let y = map_axis(pt.1, src.top, src.bottom, dest.top, dest.bottom, monitor.top, monitor.bottom);
+    (x, y)
 }
 
 /// Rectangulo logico del propio area del juego dentro de la ventana overlay (para mostrar guia al calibrar).
@@ -417,9 +446,30 @@ mod tests {
         assert_eq!(norm.x, 70.0); // clamped a 100 - w
         assert_eq!(norm.y, 0.0);
         assert_eq!(norm.h, 8.0);
-        assert_eq!(norm.opacity, 0.98);
-        assert_eq!(norm.font_size, 14);
+        assert_eq!(norm.opacity, 1.0);
+        assert_eq!(norm.font_size, 18);
         assert_eq!(norm.hover_mode, HOVER_DIRECT);
+    }
+
+    #[test]
+    fn maps_magpie_source_cursor_to_scaled_screen_coords() {
+        // Caso real en tele 4K: ventana fuente 1274x717 en (659, 446) escalada a 3840x2160.
+        let src = ScreenRect::new(659, 446, 1933, 1163);
+        let dest = ScreenRect::new(0, 0, 3840, 2160);
+        let mon = dest;
+        // Esquina superior izquierda y esquina inferior derecha del area fuente
+        assert_eq!(map_magpie_cursor((659, 446), src, dest, mon, true), (0, 0));
+        assert_eq!(map_magpie_cursor((1932, 1162), src, dest, mon, true), (3839, 2159));
+        // Punto al 80% vertical (sobre la caja de dialogo) -> ~1728 px en 4K
+        let y_src = 446 + ((716.0_f64 * 0.80).round() as i32);
+        let (_, y_vis) = map_magpie_cursor((1296, y_src), src, dest, mon, true);
+        assert!((y_vis - 1728).abs() <= 4, "y_vis={y_vis}");
+
+        // Caso 4:3 (1024x768) escalado con pilares laterales en 4K (480..3360)
+        let src43 = ScreenRect::from_size(100, 100, 1024, 768);
+        let dest43 = ScreenRect::new(480, 0, 3360, 2160);
+        assert_eq!(map_magpie_cursor((100, 100), src43, dest43, mon, true), (480, 0));
+        assert_eq!(map_magpie_cursor((1123, 867), src43, dest43, mon, true), (3359, 2159));
     }
 
     #[test]

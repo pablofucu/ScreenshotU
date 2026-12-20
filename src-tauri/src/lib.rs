@@ -29,6 +29,7 @@ mod nvapi;
 mod outputs;
 mod overlay;
 mod pad;
+mod pad_speaker;
 mod peek;
 mod perf;
 mod platform;
@@ -522,6 +523,21 @@ fn steam_manifest_meta(app_id: &str, steam_root: &Path) -> Option<(String, Strin
     None
 }
 
+/// Si `exe_path` pertenece a un juego oficial instalado en una libreria de Steam (con `appmanifest_*.acf`
+/// y sin `.ini` de emulador junto al ejecutable ni en la raiz del juego), devuelve `(app_id, name, install_dir)`.
+fn official_steam_for_exe(exe_path: &Path) -> Option<(String, Option<String>, String)> {
+    let steam_root = steam_root_path()?;
+    let app_id = visor_core::achievements::detect::find_official_steam_app_id_for_exe(exe_path, &steam_root)?;
+    let manifest = steam_manifest_meta(&app_id, &steam_root);
+    let name = manifest.as_ref().map(|(n, _)| n.clone()).filter(|n| !n.is_empty());
+    let install_dir = manifest
+        .map(|(_, d)| d)
+        .filter(|d| !d.is_empty())
+        .or_else(|| exe_path.parent().map(|d| d.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    Some((app_id, name, install_dir))
+}
+
 fn resolve_steam_entry(raw: &str) -> Result<(String, Option<String>, Option<String>), String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -613,9 +629,24 @@ fn add_game(state: State<'_, AppState>, game: NewGame) -> Result<AddReport, Stri
                 return Err("La ROM no existe".into());
             }
             entry.id = games::new_manual_id();
-            entry.exe = game.exe.clone();
-            entry.args = game.args.clone();
-            entry.rom = game.rom.clone();
+            if game.kind == "exe" {
+                if let Some((app_id, _manifest_name, install_dir)) = official_steam_for_exe(Path::new(&game.exe)) {
+                    entry.kind = "steam".into();
+                    entry.exe = app_id.clone();
+                    entry.args = game.args.clone();
+                    entry.workdir = install_dir;
+                    entry.rom = game.exe.clone();
+                    notes.push(format!("Detectado en Steam: se abrirá desde Steam (AppID {app_id})"));
+                } else {
+                    entry.exe = game.exe.clone();
+                    entry.args = game.args.clone();
+                    entry.rom = game.rom.clone();
+                }
+            } else {
+                entry.exe = game.exe.clone();
+                entry.args = game.args.clone();
+                entry.rom = game.rom.clone();
+            }
         }
         "steam" => {
             let (app_id, manifest_name, install_dir) = resolve_steam_entry(&game.exe)?;
@@ -1012,7 +1043,8 @@ fn set_game_paths(state: State<'_, AppState>, id: String, exe: Option<String>, w
 }
 
 /// Configura el lanzamiento de un juego YA presente en la biblioteca seleccionando su `.exe`:
-/// - `via_steam = false`: lanza directamente ese `.exe` (también sirve para juegos «solo capturas» o carpetas sin lanzador).
+/// - `via_steam = false`: detecta automaticamente Steam si el juego no estaba ya en modo Steam (asi añadir un `.exe`
+///   dentro de `steamapps/common` siempre funciona); si ya era Steam, respeta el cambio explicito a `.exe` directo.
 /// - `via_steam = true`: detecta automáticamente el AppID de Steam desde el `.exe` elegido (sin escribir IDs) y lanza con `steam://rungameid/`.
 #[tauri::command]
 fn set_game_launch(
@@ -1028,6 +1060,17 @@ fn set_game_launch(
     if !Path::new(&exe_trimmed).is_file() {
         return Err("El ejecutable elegido no existe".into());
     }
+    let list = state.db.with(dbd::manual_load).map_err(|e| e.to_string())?;
+    let existing = id.as_deref().and_then(|gid| list.iter().find(|g| g.id == gid).cloned());
+    if existing.as_ref().is_some_and(|g| g.kind == "emulator") {
+        return Err("No se puede sustituir un juego de emulador".into());
+    }
+    let force_direct = !via_steam && existing.as_ref().is_some_and(|g| g.kind == "steam");
+    let auto_steam = if !via_steam && !force_direct {
+        official_steam_for_exe(Path::new(&exe_trimmed))
+    } else {
+        None
+    };
     let (new_kind, new_exe, new_workdir, new_rom, msg) = if via_steam {
         let (app_id, _, install_dir) = resolve_steam_entry(&exe_trimmed)?;
         let dir = install_dir
@@ -1035,16 +1078,14 @@ fn set_game_launch(
             .unwrap_or_default();
         let label = format!("Lanzamiento por Steam activado (AppID {app_id})");
         ("steam".to_string(), app_id, dir, exe_trimmed.clone(), label)
+    } else if let Some((app_id, _, dir)) = auto_steam {
+        let label = format!("Detectado en Steam: se abrirá desde Steam (AppID {app_id})");
+        ("steam".to_string(), app_id, dir, exe_trimmed.clone(), label)
     } else {
         ("exe".to_string(), exe_trimmed.clone(), String::new(), String::new(), "Ejecutable actualizado".to_string())
     };
 
-    let list = state.db.with(dbd::manual_load).map_err(|e| e.to_string())?;
-    let existing = id.as_deref().and_then(|gid| list.iter().find(|g| g.id == gid).cloned());
     let updated = if let Some(mut g) = existing {
-        if g.kind == "emulator" {
-            return Err("No se puede sustituir un juego de emulador".into());
-        }
         let wd = if new_kind == "steam" { new_workdir } else { g.workdir.clone() };
         state
             .db
@@ -1790,8 +1831,9 @@ pub fn run() {
             client::client_copy_dest_info,
             client::client_copy_game,
             client::client_copy_cancel,
-            client::client_pull_save,
-            client::client_push_save,
+            client::client_sync_save,
+            client::client_sync_all_saves,
+            client::client_save_sync_status,
             client::client_local_saves_info,
             client::client_local_saves_add,
             client::client_local_saves_remove,
@@ -1842,6 +1884,9 @@ pub fn run() {
             sgdb::sgdb_local,
             sgdb::sgdb_clear,
             learn_pad,
+            pad::pad_haptic,
+            pad_speaker::pad_speaker_cue,
+            pad_speaker::pad_speaker_status,
             quickmenu::quickmenu_state,
             quickmenu::quickmenu_close,
             quickmenu::quickmenu_close_game,

@@ -2058,6 +2058,7 @@ export async function applySensationProfile(profileId: SensationProfileId) {
     processId: 0,
     gainPercent: preset.gainPercent,
     bassFocus: preset.bassFocus,
+    streamToSpeaker: false,
   };
   nx.triggers = { ...nx.triggers, slot, presetId: preset.triggerPreset, enabled: preset.triggerPreset !== 'native' };
   nx.haptics = nextHaptics;

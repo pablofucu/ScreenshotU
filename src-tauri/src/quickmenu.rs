@@ -479,6 +479,8 @@ fn open(app: &AppHandle) {
         log("open cancelado: sin PIDs activos");
         return;
     };
+    crate::pad::haptic_quickmenu(app, true);
+    crate::pad_speaker::play_if_enabled(app, "quickmenu_open");
     let (pause, scaled) = {
         let st = app.state::<AppState>();
         let c = st.config.lock().unwrap();
@@ -627,6 +629,8 @@ fn close(app: &AppHandle) {
     if !teardown(app) {
         return;
     }
+    crate::pad::haptic_quickmenu(app, false);
+    crate::pad_speaker::play_if_enabled(app, "quickmenu_close");
     let _ = app.emit_to(LABEL, "qm-close", ());
     let gen = GEN.load(Ordering::SeqCst);
     let app = app.clone();

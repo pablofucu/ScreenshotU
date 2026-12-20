@@ -86,6 +86,8 @@ pub struct OverlayCursorEvent {
     pub y: f64,
     pub shift: bool,
     pub inside_game: bool,
+    /// `true` cuando Magpie oculta el cursor del sistema y dibuja el suyo por debajo del overlay (en modo click-through).
+    pub software_cursor: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -254,15 +256,15 @@ fn start_watcher(app: AppHandle) {
     let spawned = std::thread::Builder::new()
         .name("reader-overlay-watch".into())
         .spawn(move || {
-            let mut last_pt: Option<(i32, i32, bool)> = None;
+            let mut last_pt: Option<(i32, i32, bool, bool)> = None;
             let mut ticks: u32 = 0;
 
             while VISIBLE.load(Ordering::SeqCst) {
-                std::thread::sleep(Duration::from_millis(30));
+                std::thread::sleep(Duration::from_millis(12));
                 ticks = ticks.wrapping_add(1);
 
-                // 1. Cursor + Shift + click-through dinamico
-                if let Some((px, py, shift)) = imp::cursor_and_shift() {
+                // 1. Cursor visual (mapeado via Magpie SrcToScaling cuando captura) + Shift + click-through dinamico
+                if let Some((px, py, shift, magpie_visible)) = imp::visual_cursor_and_shift(ticks % 25 == 0) {
                     let (mon, game_area, dpi, want_ct, allow_focus, prev_ct, prev_focus, restore_hwnd) = {
                         let mut st = state().lock().unwrap();
                         let over_hit = st.interactive_rects.iter().any(|r| r.contains_point(px, py));
@@ -297,7 +299,8 @@ fn start_watcher(app: AppHandle) {
                     }
 
                     if mon.contains_point(px, py) {
-                        let cur = (px, py, shift);
+                        let software_cursor = magpie_visible && want_ct;
+                        let cur = (px, py, shift, software_cursor);
                         if last_pt != Some(cur) {
                             last_pt = Some(cur);
                             let scale = dpi.max(0.5);
@@ -306,17 +309,18 @@ fn start_watcher(app: AppHandle) {
                                 y: ((py - mon.top) as f64 / scale * 100.0).round() / 100.0,
                                 shift,
                                 inside_game: game_area.contains_point(px, py),
+                                software_cursor,
                             };
                             let _ = app.emit_to(LABEL, "reader-overlay-cursor", ev);
                         }
                     }
                 }
 
-                // 2. Cada ~300 ms: sincroniza area escalada (VisorMagpie / ventana juego) y mantiene TOPMOST.
-                if ticks % 10 == 0 {
-                    let (pids, old_mon, old_game) = {
+                // 2. Cada ~300 ms: sincroniza area escalada (VisorMagpie / ventana juego), DPI y TOPMOST.
+                if ticks % 25 == 0 {
+                    let (pids, old_mon, old_game, old_dpi) = {
                         let st = state().lock().unwrap();
-                        (st.game_pids.clone(), st.monitor, st.game_area)
+                        (st.game_pids.clone(), st.monitor, st.game_area, st.dpi_scale)
                     };
                     let (mon, game_area, hwnd, dpi) = imp::detect_layout(&pids);
                     let changed = mon != old_mon || game_area != old_game;
@@ -331,18 +335,24 @@ fn start_watcher(app: AppHandle) {
                     }
                     let a = app.clone();
                     let _ = app.run_on_main_thread(move || {
+                        let mut need_emit = changed;
                         if let Some(w) = a.get_webview_window(LABEL) {
-                            if changed {
+                            let rect_mismatch = imp::window_rect(&w) != Some(mon);
+                            if changed || rect_mismatch {
                                 imp::place_and_show(&w, mon);
+                                need_emit = true;
                             } else {
                                 imp::keep_topmost(&w);
                             }
                             if let Some(real_dpi) = imp::window_dpi_scale(&w) {
                                 let mut st = state().lock().unwrap();
-                                st.dpi_scale = real_dpi;
+                                if (st.dpi_scale - real_dpi).abs() > 0.001 || (old_dpi - real_dpi).abs() > 0.001 {
+                                    st.dpi_scale = real_dpi;
+                                    need_emit = true;
+                                }
                             }
                         }
-                        if changed {
+                        if need_emit {
                             emit_layout(&a);
                         }
                     });
@@ -395,8 +405,8 @@ pub fn reader_overlay_set_interactive(app: AppHandle, payload: InteractivePayloa
                 abs.is_valid().then_some(abs)
             })
             .collect();
-        let over_now = imp::cursor_and_shift()
-            .is_some_and(|(px, py, _)| st.interactive_rects.iter().any(|r| r.contains_point(px, py)));
+        let over_now = imp::visual_cursor_and_shift(false)
+            .is_some_and(|(px, py, _, _)| st.interactive_rects.iter().any(|r| r.contains_point(px, py)));
         let want_ct = !(st.calibrating || st.allow_focus || over_now);
         st.click_through = want_ct;
         st.last_allow_focus = st.allow_focus;
@@ -496,7 +506,11 @@ pub fn reader_overlay_open_hook(app: AppHandle) -> Result<(), String> {
 
 #[cfg(windows)]
 mod imp {
+    use std::os::windows::ffi::OsStrExt;
+    use std::sync::atomic::{AtomicIsize, Ordering};
+    use visor_core::jp::overlay::map_magpie_cursor;
     use visor_core::jp::ScreenRect;
+    use windows::core::PCWSTR;
     use windows::Win32::Foundation::{HWND, POINT, RECT};
     use windows::Win32::Graphics::Gdi::{
         ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
@@ -505,14 +519,29 @@ mod imp {
     use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, IsWindow, SetForegroundWindow,
-        SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE,
-        WDA_NONE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, GetPropW, GetWindowLongPtrW, GetWindowRect,
+        IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos,
+        ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+        SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
+
+    static CACHED_MAGPIE_HWND: AtomicIsize = AtomicIsize::new(0);
+
+    fn wide(s: &str) -> Vec<u16> {
+        std::ffi::OsStr::new(s).encode_wide().chain(Some(0)).collect()
+    }
 
     pub fn window_hwnd_u64(w: &tauri::WebviewWindow) -> u64 {
         w.hwnd().map(|h| h.0 as usize as u64).unwrap_or(0)
+    }
+
+    pub fn window_rect(w: &tauri::WebviewWindow) -> Option<ScreenRect> {
+        let h = w.hwnd().ok()?;
+        let mut rc = RECT::default();
+        unsafe { GetWindowRect(HWND(h.0), &mut rc) }.ok()?;
+        let sr = ScreenRect::new(rc.left, rc.top, rc.right, rc.bottom);
+        sr.is_valid().then_some(sr)
     }
 
     pub fn window_dpi_scale(w: &tauri::WebviewWindow) -> Option<f64> {
@@ -560,6 +589,15 @@ mod imp {
                 ex |= WS_EX_NOACTIVATE.0 as isize;
             }
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
         }
         sync_affinity(hwnd);
     }
@@ -618,11 +656,68 @@ mod imp {
         }
     }
 
-    pub fn cursor_and_shift() -> Option<(i32, i32, bool)> {
+    fn find_magpie_hwnd(force_refresh: bool) -> Option<HWND> {
+        let cached = CACHED_MAGPIE_HWND.load(Ordering::Relaxed);
+        if !force_refresh && cached != 0 {
+            let h = HWND(cached as *mut std::ffi::c_void);
+            if unsafe { IsWindow(Some(h)).as_bool() && IsWindowVisible(h).as_bool() } {
+                return Some(h);
+            }
+            CACHED_MAGPIE_HWND.store(0, Ordering::Relaxed);
+        }
+        let cls = wide("Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22");
+        if let Ok(h) = unsafe { FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) } {
+            if !h.0.is_null() && unsafe { IsWindowVisible(h).as_bool() } {
+                CACHED_MAGPIE_HWND.store(h.0 as isize, Ordering::Relaxed);
+                return Some(h);
+            }
+        }
+        CACHED_MAGPIE_HWND.store(0, Ordering::Relaxed);
+        None
+    }
+
+    fn magpie_prop(hwnd: HWND, name: &str) -> i32 {
+        let w = wide(name);
+        unsafe { GetPropW(hwnd, PCWSTR(w.as_ptr())).0 as isize as i32 }
+    }
+
+    /// Devuelve `(vis_x, vis_y, shift, magpie_visible)`.
+    /// Cuando Magpie esta capturando el cursor (`WS_EX_TRANSPARENT` en su ventana de escalado), el cursor real del SO
+    /// queda atrapado dentro de `Magpie.Src*`: lo mapeamos con `map_magpie_cursor` a coordenadas visuales en pantalla.
+    pub fn visual_cursor_and_shift(refresh_magpie: bool) -> Option<(i32, i32, bool, bool)> {
         let mut pt = POINT::default();
         unsafe { GetCursorPos(&mut pt) }.ok()?;
         let shift = unsafe { (GetAsyncKeyState(VK_SHIFT.0 as i32) as u16) & 0x8000 != 0 };
-        Some((pt.x, pt.y, shift))
+        if let Some(mh) = find_magpie_hwnd(refresh_magpie) {
+            let ex = unsafe { GetWindowLongPtrW(mh, GWL_EXSTYLE) };
+            let capturing = (ex & WS_EX_TRANSPARENT.0 as isize) != 0;
+            if capturing {
+                let src = ScreenRect::new(
+                    magpie_prop(mh, "Magpie.SrcLeft"),
+                    magpie_prop(mh, "Magpie.SrcTop"),
+                    magpie_prop(mh, "Magpie.SrcRight"),
+                    magpie_prop(mh, "Magpie.SrcBottom"),
+                );
+                let dest = ScreenRect::new(
+                    magpie_prop(mh, "Magpie.DestLeft"),
+                    magpie_prop(mh, "Magpie.DestTop"),
+                    magpie_prop(mh, "Magpie.DestRight"),
+                    magpie_prop(mh, "Magpie.DestBottom"),
+                );
+                let mut wr = RECT::default();
+                let mon = if unsafe { GetWindowRect(mh, &mut wr) }.is_ok() {
+                    ScreenRect::new(wr.left, wr.top, wr.right, wr.bottom)
+                } else {
+                    dest
+                };
+                if src.is_valid() && dest.is_valid() {
+                    let (vx, vy) = map_magpie_cursor((pt.x, pt.y), src, dest, mon, true);
+                    return Some((vx, vy, shift, true));
+                }
+            }
+            return Some((pt.x, pt.y, shift, true));
+        }
+        Some((pt.x, pt.y, shift, false))
     }
 
     fn client_screen_rect(hwnd: HWND) -> Option<ScreenRect> {
@@ -687,13 +782,14 @@ mod imp {
 mod imp {
     use visor_core::jp::ScreenRect;
     pub fn window_hwnd_u64(_: &tauri::WebviewWindow) -> u64 { 0 }
+    pub fn window_rect(_: &tauri::WebviewWindow) -> Option<ScreenRect> { None }
     pub fn window_dpi_scale(_: &tauri::WebviewWindow) -> Option<f64> { Some(1.0) }
     pub fn apply_window_styles(_: &tauri::WebviewWindow, _: bool, _: bool) {}
     pub fn place_and_show(_: &tauri::WebviewWindow, _: ScreenRect) {}
     pub fn keep_topmost(_: &tauri::WebviewWindow) {}
     pub fn hide_quiet(_: &tauri::WebviewWindow) {}
     pub fn restore_focus(_: isize) {}
-    pub fn cursor_and_shift() -> Option<(i32, i32, bool)> { None }
+    pub fn visual_cursor_and_shift(_: bool) -> Option<(i32, i32, bool, bool)> { None }
     pub fn detect_layout(_: &[u32]) -> (ScreenRect, ScreenRect, isize, f64) {
         let r = ScreenRect::from_size(0, 0, 1920, 1080);
         (r, r, 0, 1.0)

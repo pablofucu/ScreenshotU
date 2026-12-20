@@ -26,6 +26,7 @@
   import {
     DEFAULT_OVERLAY_RECT,
     applyBoxResize,
+    computeOverlayUiScale,
     normalizeOverlayRect,
     pickFirstNewWord,
     placePopover,
@@ -140,7 +141,12 @@
   let drawerEl = $state<HTMLElement | undefined>();
   let drawerBodyEl = $state<HTMLElement | undefined>();
   let calibBannerEl = $state<HTMLElement | undefined>();
-  let lastMousePt: { x: number; y: number } | null = null;
+  let swCursor = $state<{ x: number; y: number; visible: boolean; onWord: boolean }>({
+    x: 0,
+    y: 0,
+    visible: false,
+    onWord: false,
+  });
   let toastMsg = $state<{ msg: string; bad: boolean } | null>(null);
   let toastTimer: number | undefined;
   let closePopTimer: number | undefined;
@@ -164,6 +170,8 @@
   const current = $derived((selId !== null && lines.find((l) => l.id === selId)) || latest);
   const cur = $derived<LineSt>((current && st[current.id]) || BLANK);
 
+  const uiScale = $derived(computeOverlayUiScale(gameLogical.h || viewH));
+
   const boxStyle = $derived.by(() => {
     const x = gameLogical.x + (gameLogical.w * ovRect.x) / 100;
     const y = gameLogical.y + (gameLogical.h * ovRect.y) / 100;
@@ -178,9 +186,16 @@
 
   const popPos = $derived.by(() => {
     if (!activeWord || !activeAnchor) return null;
-    const pw = couchMode ? 430 : 356;
-    const ph = Math.min(340, popEl?.offsetHeight || 250);
+    const pw = Math.min(viewW - 24, Math.round((couchMode ? 450 : 410) * uiScale));
+    const ph = Math.min(Math.round(420 * uiScale), popEl?.offsetHeight || Math.round(280 * uiScale));
     return placePopover(activeAnchor, pw, ph, viewW, viewH, 12);
+  });
+
+  // Sincroniza data-theme en #app para que los tokens oscuros de src/tokens.css (#app[data-theme=dark]) se apliquen de verdad.
+  $effect(() => {
+    if (typeof document !== 'undefined') {
+      document.getElementById('app')?.setAttribute('data-theme', theme);
+    }
   });
 
   const hlTok = $derived.by((): number | [number, number] => {
@@ -487,18 +502,8 @@
     return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
   }
 
-  function handleCursorMove(x: number, y: number, shift: boolean) {
+  function handleCursorMove(x: number, y: number, shift: boolean, softwareCursor = false) {
     if (dragState) return;
-    if (couchMode) {
-      if (!lastMousePt) {
-        lastMousePt = { x, y };
-      } else if (Math.hypot(x - lastMousePt.x, y - lastMousePt.y) >= 8) {
-        couchMode = false;
-        lastMousePt = { x, y };
-      }
-    } else {
-      lastMousePt = { x, y };
-    }
 
     // 1. Borde caliente derecho -> abrir / mantener cajon
     const nearRightEdge = x >= viewW - 22;
@@ -521,12 +526,20 @@
     const tRect = toolsEl?.getBoundingClientRect();
     toolsHot = rectContains(tRect, x, y, 10);
 
-    // Si estamos calibrando o con modal abierto, no abrimos hover de diccionario.
-    if (calibrating || modalOpen || boxHidden) return;
+    // 3. Cursor software sobre la caja cuando Magpie dibuja el cursor por debajo del overlay click-through.
+    const bRect = boxEl?.getBoundingClientRect();
+    const overBox = !boxHidden && rectContains(bRect, x, y, 4);
 
-    // 3. Si el cursor esta sobre el popover o en el puente entre palabra y popover, mantener abierto.
+    // Si estamos calibrando o con modal abierto, no abrimos hover de diccionario.
+    if (calibrating || modalOpen || boxHidden) {
+      swCursor = { x, y, visible: false, onWord: false };
+      return;
+    }
+
+    // 4. Si el cursor esta sobre el popover o en el puente entre palabra y popover, mantener abierto.
     const pRect = popEl?.getBoundingClientRect();
     if (activeWord && pRect && rectContains(pRect, x, y, 14)) {
+      swCursor = { x, y, visible: false, onWord: false };
       clearTimeout(closePopTimer);
       return;
     }
@@ -541,9 +554,16 @@
       }
     }
 
-    // 4. Detectar palabra bajo el cursor (funciona incluso con WS_EX_TRANSPARENT activo gracias al watcher Rust).
+    // 5. Detectar palabra bajo el cursor (funciona incluso con WS_EX_TRANSPARENT activo gracias al watcher Rust).
     const hitEls = document.elementsFromPoint(x, y);
     const wordEl = hitEls.find((el) => el instanceof HTMLElement && el.classList.contains('w') && el.dataset.i != null) as HTMLElement | undefined;
+
+    swCursor = {
+      x,
+      y,
+      visible: softwareCursor && overBox && !toolsHot,
+      onWord: !!wordEl,
+    };
 
     if (wordEl && wordEl.dataset.i != null) {
       if (ovRect.hoverMode === 'shift' && !shift) {
@@ -671,7 +691,6 @@
 
   function handlePadAction(action: string) {
     couchMode = true;
-    lastMousePt = null;
     if (action === 'advanceClose') {
       if (activeWord && !modalOpen) closePopoverImmediate();
       return;
@@ -755,6 +774,7 @@
 
   function onKeydown(e: KeyboardEvent) {
     if (modalOpen) return;
+    couchMode = false;
     if (e.key === 'Escape') {
       handlePadAction('close');
     } else if (e.key === 't' || e.key === 'T') {
@@ -803,9 +823,12 @@
         if (init.gameLogical?.w > 0 && init.gameLogical?.h > 0) {
           gameLogical = init.gameLogical;
         }
-        const u1 = await listen<{ x: number; y: number; shift: boolean }>('reader-overlay-cursor', (ev) => {
-          handleCursorMove(ev.payload.x, ev.payload.y, ev.payload.shift);
-        });
+        const u1 = await listen<{ x: number; y: number; shift: boolean; softwareCursor?: boolean }>(
+          'reader-overlay-cursor',
+          (ev) => {
+            handleCursorMove(ev.payload.x, ev.payload.y, ev.payload.shift, !!ev.payload.softwareCursor);
+          },
+        );
         const u2 = await listen<{ gameLogical: LogicalRect }>('reader-overlay-layout', (ev) => {
           if (ev.payload.gameLogical?.w > 0 && ev.payload.gameLogical?.h > 0) {
             gameLogical = ev.payload.gameLogical;
@@ -859,7 +882,7 @@
   onkeydown={onKeydown}
 />
 
-<div class="ov-stage" class:couch={couchMode} data-theme={theme}>
+<div class="ov-stage" class:couch={couchMode} data-theme={theme} style="--ov-s:{uiScale}">
   {#if calibrating}
     <div class="ov-game-guide" style={guideStyle} aria-hidden="true"></div>
     <div class="ov-calib-banner" bind:this={calibBannerEl}>
@@ -909,6 +932,22 @@
       {/if}
 
       <div class="ov-tools" bind:this={toolsEl}>
+        <button
+          type="button"
+          class="ov-btn"
+          title="Reducir tamaño de letra"
+          onclick={() => persistOverlayRect({ ...ovRect, fontSize: ovRect.fontSize - 4 }, true)}
+        >
+          A−
+        </button>
+        <button
+          type="button"
+          class="ov-btn"
+          title="Aumentar tamaño de letra"
+          onclick={() => persistOverlayRect({ ...ovRect, fontSize: ovRect.fontSize + 4 }, true)}
+        >
+          A+
+        </button>
         <button
           type="button"
           class="ov-btn"
@@ -964,8 +1003,8 @@
           <input
             type="range"
             min="0.15"
-            max="0.98"
-            step="0.02"
+            max="1"
+            step="0.01"
             value={ovRect.opacity}
             oninput={(e) => persistOverlayRect({ ...ovRect, opacity: Number((e.target as HTMLInputElement).value) })}
           />
@@ -974,8 +1013,8 @@
           Letra {ovRect.fontSize}px
           <input
             type="range"
-            min="14"
-            max="64"
+            min="18"
+            max="80"
             step="1"
             value={ovRect.fontSize}
             oninput={(e) => persistOverlayRect({ ...ovRect, fontSize: Number((e.target as HTMLInputElement).value) })}
@@ -1174,6 +1213,28 @@
     <div class="ov-dr-body" bind:this={drawerBodyEl}>
       {#if drawerTab === 'study'}
         <div class="ov-card">
+          <label class="ov-slider-row">
+            <span>Opacidad {Math.round(ovRect.opacity * 100)}%</span>
+            <input
+              type="range"
+              min="0.15"
+              max="1"
+              step="0.01"
+              value={ovRect.opacity}
+              oninput={(e) => persistOverlayRect({ ...ovRect, opacity: Number((e.target as HTMLInputElement).value) })}
+            />
+          </label>
+          <label class="ov-slider-row">
+            <span>Letra {ovRect.fontSize}px</span>
+            <input
+              type="range"
+              min="18"
+              max="80"
+              step="1"
+              value={ovRect.fontSize}
+              oninput={(e) => persistOverlayRect({ ...ovRect, fontSize: Number((e.target as HTMLInputElement).value) })}
+            />
+          </label>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button type="button" class="ov-btn" class:on={trShown} onclick={requestTranslate}>Traducción (T)</button>
             <button type="button" class="ov-btn ov-mini-lost" onclick={requestExplain}>Estoy perdido (E)</button>
@@ -1228,6 +1289,28 @@
               Calibrar caja
             </button>
           </div>
+          <label class="ov-slider-row">
+            <span>Opacidad {Math.round(ovRect.opacity * 100)}%</span>
+            <input
+              type="range"
+              min="0.15"
+              max="1"
+              step="0.01"
+              value={ovRect.opacity}
+              oninput={(e) => persistOverlayRect({ ...ovRect, opacity: Number((e.target as HTMLInputElement).value) })}
+            />
+          </label>
+          <label class="ov-slider-row">
+            <span>Letra {ovRect.fontSize}px</span>
+            <input
+              type="range"
+              min="18"
+              max="80"
+              step="1"
+              value={ovRect.fontSize}
+              oninput={(e) => persistOverlayRect({ ...ovRect, fontSize: Number((e.target as HTMLInputElement).value) })}
+            />
+          </label>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button
               type="button"
@@ -1290,7 +1373,7 @@
 
   <!-- Modales reutilizados (piden foco temporalmente y lo devuelven al juego al cerrar) -->
   {#if hOpen}
-    <HookPanel api={hookApi} onclose={() => (hOpen = false)} />
+    <HookPanel api={hookApi} {theme} onclose={() => (hOpen = false)} />
   {/if}
   {#if ankiFor && current}
     <AnkiModal
@@ -1327,5 +1410,23 @@
 
   {#if toastMsg}
     <div class="ov-toast" class:bad={toastMsg.bad}>{toastMsg.msg}</div>
+  {/if}
+
+  {#if swCursor.visible}
+    <svg
+      class="ov-sw-cursor"
+      class:on-word={swCursor.onWord}
+      style="transform:translate3d({swCursor.x.toFixed(1)}px,{swCursor.y.toFixed(1)}px,0)"
+      viewBox="0 0 28 28"
+      aria-hidden="true"
+    >
+      <path
+        d="M4 3 L4 22 L9.5 17 L13.5 24.5 L16.8 22.8 L12.8 15.4 L20.5 15.4 Z"
+        fill="#ffffff"
+        stroke="#0f1218"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+    </svg>
   {/if}
 </div>

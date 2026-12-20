@@ -3,7 +3,7 @@
   import { IS_TABLET, backend, decodeImg, thumbNow } from '../lib/backend';
   import { canCopyHere, installedHere, isClient } from '../lib/clientgames';
   import { clientMode } from '../lib/ipc';
-  import { clientSync, copying, copyPct, fmtSpeed, saveSync } from '../lib/clientsync.svelte';
+  import { clientSync, copying, copyPct, fmtSpeed, saveSync, saveSyncView } from '../lib/clientsync.svelte';
   import { ICON, stars } from '../lib/icons';
   import { fmtDur, nCapturas, z } from '../lib/format';
   import { DETAIL_SHOTS, canResume } from '../lib/controller.svelte';
@@ -124,8 +124,7 @@
   const here = $derived.by(() => { void clientSync.localVer; return installedHere(T); });
   const copyable = $derived(!IS_TABLET && canCopyHere(T));
   const copyingThis = $derived(!!T?.id && copying.id === T.id);
-  const confirmPull = $derived(!!T?.id && saveSync.confirmKind === 'pull' && saveSync.confirmId === T.id);
-  const confirmPush = $derived(!!T?.id && saveSync.confirmKind === 'push' && saveSync.confirmId === T.id);
+  const syncView = $derived(saveSyncView(T?.id, saveSync.nowMs));
   const via = $derived.by(() => {
     if (isClient()) return here ? 'En este equipo' : `Streaming · ${clientMode?.hostName ?? 'PC principal'}`;
     return T?.source === 'manual' ? 'Ejecutable propio' : `Con ${T?.launcher ?? 'lanzador'}`;
@@ -270,30 +269,18 @@
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div
           class="relpill cpsync pill fx"
-          class:f={app.focus === 'dsyncpull'}
-          class:warn={confirmPull}
-          data-k="dsyncpull"
-          data-act="dsyncpull"
+          class:f={app.focus === 'dsync'}
+          class:warn={syncView.pending}
+          class:ok={!syncView.pending && !!syncView.shortLabel && !saveSync.busy}
+          data-k="dsync"
+          data-act="dsync"
           role="button"
           tabindex="-1"
-          title="Traer la última partida guardada del PC principal a este equipo"
+          title={syncView.detail}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
-          <b>{saveSync.busy === 'pull' && saveSync.id === T.id ? 'Trayendo…' : confirmPull ? '¿Sobrescribir?' : 'Traer partida'}</b>
-        </div>
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div
-          class="relpill cpsync pill fx"
-          class:f={app.focus === 'dsyncpush'}
-          class:warn={confirmPush}
-          data-k="dsyncpush"
-          data-act="dsyncpush"
-          role="button"
-          tabindex="-1"
-          title="Subir la partida actual de este equipo al PC principal"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0l-4 4m4-4l4 4M4 19h16" /></svg>
-          <b>{saveSync.busy === 'push' && saveSync.id === T.id ? 'Subiendo…' : confirmPush ? '¿Sobrescribir?' : 'Subir partida'}</b>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5M3 21v-5h5" /></svg>
+          <b>{syncView.label}</b>
+          {#if !syncView.pending && syncView.shortLabel && saveSync.id !== T.id}<small>{syncView.shortLabel}</small>{/if}
         </div>
       {/if}
     {/if}
@@ -357,7 +344,7 @@
   {/if}
 
   <Hints list={[
-    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dreader' ? 'Cambiar modo lector' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsyncpull' ? 'Traer partida' : app.focus === 'dsyncpush' ? 'Subir partida' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
+    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dreader' ? 'Cambiar modo lector' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsync' ? 'Sincronizar partida' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
     ...(T.launchable && !playing && app.focus !== 'play' ? [['X', 'Jugar', 'x'] as [string, string, string]] : []),
     ['Start', 'Ajustes', 'menu'],
     ['B', 'Volver', 'b'],
@@ -377,6 +364,7 @@
   .cpcopy .cpfill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--acc) 45%,transparent);pointer-events:none;z-index:0}
   .cpcopy > :not(.cpfill){position:relative;z-index:1}
   .cpsync.warn{background:linear-gradient(180deg,color-mix(in srgb,var(--warn) 72%,#3c2a12),color-mix(in srgb,var(--warn) 50%,#241809))}
+  .cpsync.ok{background:linear-gradient(180deg,color-mix(in srgb,var(--ok) 48%,#1e3028),color-mix(in srgb,var(--ok) 32%,#14201b))}
   .rdpill.on{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 62%,#263248),color-mix(in srgb,var(--acc) 40%,#172030));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px -6px color-mix(in srgb,var(--acc) 55%,transparent)}
 
 

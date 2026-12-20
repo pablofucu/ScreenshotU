@@ -8,7 +8,7 @@ const put = (g: string, ids: string[]) => { for (const id of ids) GROUP[id] = g;
 // 1.1 General y apariencia
 put('Aspecto', ['theme', 'sub_vistas', 'sub_sgdb']);
 put('Pantalla', ['fullscreen', 'monitor', 'oncursor']);
-put('Audio e interfaz', ['sound', 'sub_audio', 'audioout']);
+put('Audio e interfaz', ['uihaptics', 'padspeaker', 'sound', 'sub_audio', 'audioout']);
 // Submenú: Vistas y galerías
 put('Vistas y galerías', ['view', 'collstyle', 'shotsview', 'shotsorder']);
 // Submenú: Grafismos (SteamGridDB)
@@ -101,7 +101,7 @@ export const groupOf = (id: string): string => GROUP[id] ?? (id.startsWith('gmap
 
 /** Icono (clave de `SET_ICON` en icons.ts) de cada fila. */
 const ICONS: Record<string, string> = {
-  sound: 'speaker', fullscreen: 'expand', monitor: 'monitor', oncursor: 'cursor',
+  uihaptics: 'rumble', padspeaker: 'speaker', sound: 'speaker', fullscreen: 'expand', monitor: 'monitor', oncursor: 'cursor',
   audioout: 'headphones', audiocombo: 'pad', audiohotkey: 'key',
   theme: 'sun', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
   sgdbkey: 'lock', sgdbauto: 'download', sgdbnow: 'reload', sgdbgame: 'image',
@@ -210,7 +210,7 @@ export type PreviewKind =
   | 'plain';
 const PREVIEW: Record<string, PreviewKind> = {
   // General
-  sound: 'sound', fullscreen: 'fullscreen', monitor: 'monitor', oncursor: 'oncursor',
+  uihaptics: 'rumble', padspeaker: 'sound', sound: 'sound', fullscreen: 'fullscreen', monitor: 'monitor', oncursor: 'oncursor',
   audioout: 'audio', audiocombo: 'pad', audiohotkey: 'keys',
   // Apariencia
   theme: 'theme', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',

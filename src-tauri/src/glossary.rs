@@ -85,6 +85,8 @@ pub fn update_line<R>(app: &AppHandle, line_id: u64, f: impl FnOnce(&mut Phrase)
     }
     if !existed {
         crate::novel::readstats::on_phrase_added(app, &game_id);
+        crate::pad::haptic_phrase_saved(app);
+        crate::pad_speaker::play_if_enabled(app, "phrase_saved");
     }
     Some((out, r))
 }

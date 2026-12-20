@@ -385,8 +385,10 @@ fn ds_buttons(b0: u8, b1: u8, b2: u8, lt: u8, rt: u8, has_mute: bool) -> u32 {
     if b0 & 0x80 != 0 { m |= XI_Y; }
     if b1 & 0x01 != 0 { m |= XI_LB; }
     if b1 & 0x02 != 0 { m |= XI_RB; }
-    if (b1 & 0x04 != 0) || lt >= TRIGGER_THRESHOLD { m |= XI_LT; }
-    if (b1 & 0x08 != 0) || rt >= TRIGGER_THRESHOLD { m |= XI_RT; }
+    // Solo valor analógico (igual que `pad_mask` en XInput): en DualSense los bits digitales L2/R2
+    // (0x04 / 0x08) se disparan con apenas rozar el gatillo y cambian de pestaña solos en los menús.
+    if lt >= TRIGGER_THRESHOLD { m |= XI_LT; }
+    if rt >= TRIGGER_THRESHOLD { m |= XI_RT; }
     if b1 & 0x10 != 0 { m |= XI_BACK; }
     if b1 & 0x20 != 0 { m |= XI_START; }
     if b1 & 0x40 != 0 { m |= XI_L3; }
@@ -936,6 +938,16 @@ mod tests {
         let rs = parse_dualsense_report(&bts).unwrap();
         assert_eq!(rs.conn, DualSenseConn::Bluetooth);
         assert_eq!(rs.buttons, XI_X | XI_LB | XI_GUIDE);
+
+        // Rozar L2/R2 en DualSense activa los bits digitales (0x04/0x08) con recorrido minimo: no debe disparar LT/RT.
+        let mut light = [0u8; 64];
+        light[0] = 0x01;
+        light[1] = 128; light[2] = 128; light[3] = 128; light[4] = 128;
+        light[5] = 12; light[6] = 20;
+        light[8] = 0x08;
+        light[9] = 0x04 | 0x08;
+        let rl = parse_dualsense_report(&light).unwrap();
+        assert_eq!(rl.buttons & (XI_LT | XI_RT), 0);
 
         // Bluetooth corto 0x01 rellenado a 78 bytes por Windows HID (`InputReportByteLength = 78`)
         let mut bt78 = [0u8; 78];

@@ -7,7 +7,7 @@ import { confirmTwice } from './confirm';
 import { ICON } from './icons';
 import { canResume, closeGamePanel, closeOverlay, cycleReaderMode, MAGPIE_ORDER, menuAct, pushOverlay, setMagpie, streamTitle } from './controller.svelte';
 import { canCopyHere, installedHere, isClient } from './clientgames';
-import { copying, openCopyModal, syncPullSave, syncPushSave } from './clientsync.svelte';
+import { copying, openCopyModal, syncGameSave } from './clientsync.svelte';
 import { fgGame, fgGameAct, fgGameRows, loadGameFg, type FgGameRow, type FgGameRowId } from './framegen.svelte';
 import { loadGamePad, padGame, padGameAct, padGameRows, type PadGameRow, type PadGameRowId } from './nexus.svelte';
 import type { Title } from './types';
@@ -76,7 +76,7 @@ export function launchSubItems(t: Title | undefined): MenuItem[] {
   }
   if (isClient() && !IS_TABLET && t.id && t.gameId) {
     if ((canCopyHere(t) && !installedHere(t)) || copying.id === t.id) items.push('copyhere');
-    if (installedHere(t)) items.push('streamplay', 'syncpull', 'syncpush');
+    if (installedHere(t)) items.push('streamplay', 'syncsave');
   }
   return items;
 }
@@ -267,10 +267,8 @@ function actMenuItem(item: MenuItem) {
   } else if (item === 'streamplay') {
     closeOverlay();
     void streamTitle(t);
-  } else if (item === 'syncpull') {
-    void syncPullSave(t.id!, t.name);
-  } else if (item === 'syncpush') {
-    void syncPushSave(t.id!, t.name);
+  } else if (item === 'syncsave') {
+    void syncGameSave(t.id!, t.name);
   } else if (item === 'closegame') {
     void closeGamePanel(g);
   } else if (item === 'remove') {

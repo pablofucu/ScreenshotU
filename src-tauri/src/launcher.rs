@@ -547,6 +547,9 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
         let end_ms = first_seen_ms + seconds as i64 * 1000;
         crate::saves::after_session(&app, &game, first_seen_ms, end_ms);
     }
+    if crate::client::is_paired(&app) {
+        crate::client::after_local_session(&app, &game);
+    }
     crate::achievements::sync_after_session(&app, &game);
     let _ = app.emit("game-exited", GameEvent { id: game.id, name: game.name, seconds });
 }

@@ -746,6 +746,7 @@ namespace VisorNexusEngine.Ipc
         {
             string profilesDir = Path.Combine(Global.appdatapath, "Profiles");
             Directory.CreateDirectory(profilesDir);
+            SanitizeLegacyDualSenseSpeakerOutput(profilesDir);
             string defaultXml = Path.Combine(profilesDir, "Default.xml");
             if (!File.Exists(defaultXml)) return;
 
@@ -812,6 +813,33 @@ namespace VisorNexusEngine.Ipc
                 {
                     AppLogger.LogToGui($"[Profiles] No se pudo inicializar Visor-Switch-Gyro.xml: {ex.Message}", true);
                 }
+            }
+        }
+
+        private static void SanitizeLegacyDualSenseSpeakerOutput(string profilesDir)
+        {
+            // Earlier builds set DualSense EnableSpeakerOutput=true automatically on first connect.
+            // With Alia5 VIIPER, that falls back to DefaultSystemAudio and plays PC music through the pad.
+            // Disable it whenever StreamAppAudioToController is false (user did not opt in to speaker audio).
+            try
+            {
+                foreach (string file in Directory.EnumerateFiles(profilesDir, "*.xml"))
+                {
+                    string content = File.ReadAllText(file);
+                    if (content.Contains("<EnableSpeakerOutput>true</EnableSpeakerOutput>", StringComparison.OrdinalIgnoreCase) &&
+                        content.Contains("<StreamAppAudioToController>false</StreamAppAudioToController>", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string updated = content.Replace(
+                            "<EnableSpeakerOutput>true</EnableSpeakerOutput>",
+                            "<EnableSpeakerOutput>false</EnableSpeakerOutput>",
+                            StringComparison.OrdinalIgnoreCase);
+                        File.WriteAllText(file, updated);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.LogToGui($"[Profiles] No se pudo limpiar EnableSpeakerOutput heredado: {ex.Message}", true);
             }
         }
 
@@ -919,6 +947,8 @@ namespace VisorNexusEngine.Ipc
             Global.TapSensitivity[scratch] = 0;
             Global.DoubleTap[scratch] = false;
             Global.ScrollSensitivity[scratch] = 0;
+            Global.DualSenseEnableSpeakerOutput[scratch] = false;
+            Global.DualSenseHeadsetOnlyAudio[scratch] = false;
 
             var tl = (Global.store.triggerLabSettings[scratch] ?? new TriggerLabProfileSettings()).Normalize();
             tl.Enabled = false;
@@ -1683,7 +1713,7 @@ namespace VisorNexusEngine.Ipc
                 Balance = ah.Balance,
                 BassFocus = ah.BassFocus.ToString(),
                 Response = ah.Response.ToString(),
-                StreamToSpeaker = ah.StreamAppAudioToController,
+                StreamToSpeaker = ah.StreamAppAudioToController || Global.DualSenseEnableSpeakerOutput[idx],
                 HeadsetOnly = ah.StreamAppAudioToHeadsetOnly,
                 RuntimeMessage = runtimeMsg
             };
@@ -1709,10 +1739,13 @@ namespace VisorNexusEngine.Ipc
             ah.StreamAppAudioToController = dto.StreamToSpeaker;
             ah.StreamAppAudioToHeadsetOnly = dto.HeadsetOnly;
             Global.store.audioHapticsSettings[idx] = ah;
+            Global.DualSenseEnableSpeakerOutput[idx] = dto.StreamToSpeaker;
+            Global.DualSenseHeadsetOnlyAudio[idx] = dto.StreamToSpeaker && dto.HeadsetOnly;
 
             if (_service != null && _service.running && idx < _service.DS4Controllers.Length && _service.DS4Controllers[idx] != null)
             {
                 try { _service.PreviewNexusAudio(idx, _service.DS4Controllers[idx], ah); } catch { }
+                try { _service.RefreshDualSenseAudioRouting(idx); } catch { }
             }
             PersistSlotProfile(idx, null);
             return GetAudioHaptics(idx);
@@ -2334,12 +2367,22 @@ namespace VisorNexusEngine.Ipc
                 if (preferredAudioEndpointId != null) ah.PreferredAudioEndpointId = preferredAudioEndpointId.Trim();
                 ah.Normalize();
                 Global.store.audioHapticsSettings[slot] = ah;
+                bool speakerChanged = false;
+                if (!ah.StreamAppAudioToController && slot < Global.DualSenseEnableSpeakerOutput.Length && Global.DualSenseEnableSpeakerOutput[slot])
+                {
+                    Global.DualSenseEnableSpeakerOutput[slot] = false;
+                    speakerChanged = true;
+                }
                 if (_service != null && _service.running && dev != null)
                 {
                     try { _service.PreviewNexusAudio(slot, dev, ah); }
                     catch (Exception ex)
                     {
                         AppLogger.LogToGui($"[AudioHaptics] Error aplicando override en slot {slot}: {ex.Message}", true);
+                    }
+                    if (speakerChanged)
+                    {
+                        try { _service.RefreshDualSenseAudioRouting(slot); } catch { }
                     }
                 }
             }

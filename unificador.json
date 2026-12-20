@@ -15218,7 +15218,7 @@
       "color": 5,
       "created": "2026-12-19T21:51:56+01:00",
       "by": "antigravity",
-      "next_id": 9,
+      "next_id": 10,
       "phases": [
         {
           "name": "Mando y botón Mute",
@@ -15295,10 +15295,10 @@
             }
           ],
           "review": {
-            "state": "waiting",
-            "text": "",
-            "by": "antigravity",
-            "at": "2026-12-19T21:54:25+01:00",
+            "state": "changes",
+            "text": "Modo una pantalla: subir opacidad real y arreglar tema oscuro, escalar letra y UI a tele/pantalla, mapear cursor de Magpie y evitar que quede debajo de la ventana, y gestionar choque con Magpie.exe externo",
+            "by": "persona",
+            "at": "2026-12-19T23:04:36+01:00",
             "seen": true
           }
         },
@@ -15433,13 +15433,390 @@
               "cat": "pruebas",
               "updated": "2026-12-19T21:59:23+01:00",
               "result": "VisorNexusEngine compilado y publicado (0 errores), cargo check limpio, cargo test -p visor-core (444 passed), npm run check (0 errores/0 avisos) y node --test (14/14 passed)"
+            },
+            {
+              "id": "MSP-9",
+              "title": "Arreglar opacidad, letra, cursor bajo Magpie y choque con Magpie externo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-19T23:05:05+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-19T23:10:20+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Corregidos los 4 fallos del modo una pantalla: tema oscuro real en #app y superficie opaca al 94-100% sin doble alpha; escala automatica de letra y UI para monitor/tele 4K con botones A-/A+ y sliders en el cajon; mapeo SrcToScaling del cursor bajo Magpie + cursor SVG sobre la caja y handoff al cursor real en controles/popover; deteccion y manejo de choque con Magpie.exe externo junto al sidecar. Comprobado con npm run check (0/0), node --test (5/5), cargo test -p visor-core (445 passed) y cargo check limpio."
+                }
+              ],
+              "cat": "codigo",
+              "by": "antigravity",
+              "updated": "2026-12-19T23:10:20+01:00",
+              "result": "Corregidos los 4 fallos del modo una pantalla: tema oscuro real en #app y superficie opaca al 94-100% sin doble alpha; escala automatica de letra y UI para monitor/tele 4K con botones A-/A+ y sliders en el cajon; mapeo SrcToScaling del cursor bajo Magpie + cursor SVG sobre la caja y handoff al cursor real en controles/popover; deteccion y manejo de choque con Magpie.exe externo junto al sidecar. Comprobado con npm run check (0/0), node --test (5/5), cargo test -p visor-core (445 passed) y cargo check limpio."
             }
           ],
           "review": {
             "state": "waiting",
             "text": "",
             "by": "antigravity",
-            "at": "2026-12-19T21:59:23+01:00",
+            "at": "2026-12-19T23:10:20+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "HYA",
+      "name": "Háptica y altavoz del mando",
+      "goal": "Vibración háptica en menús y eventos clave, y avisos puntuales exclusivos en el altavoz del mando sin sonar por la salida principal",
+      "icon": "🎮",
+      "color": 6,
+      "created": "2026-12-20T00:29:34+01:00",
+      "by": "ia",
+      "next_id": 7,
+      "phases": [
+        {
+          "name": "Motor y ajustes",
+          "icon": "",
+          "steps": [
+            {
+              "id": "HYA-1",
+              "title": "Patrones hápticos en Rust y módulo frontend",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T00:29:50+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T00:30:42+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Motor háptico con hilo único coaleador en pad.rs (XInput + DualSense Nexus) y módulo src/lib/haptics.ts"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-20T00:30:42+01:00",
+              "result": "Motor háptico con hilo único coaleador en pad.rs (XInput + DualSense Nexus) y módulo src/lib/haptics.ts"
+            },
+            {
+              "id": "HYA-2",
+              "title": "Salida exclusiva al altavoz del mando por WASAPI",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T00:30:43+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T00:31:39+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Salida WASAPI exclusiva al altavoz del mando en pad_speaker.rs (sin fallback a salida principal) y wrapper src/lib/padSpeaker.ts"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-20T00:31:39+01:00",
+              "result": "Salida WASAPI exclusiva al altavoz del mando en pad_speaker.rs (sin fallback a salida principal) y wrapper src/lib/padSpeaker.ts"
+            },
+            {
+              "id": "HYA-3",
+              "title": "Ajustes de háptica y altavoz del mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T00:31:40+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T00:32:42+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadidos uiHaptics y padSpeaker en config.rs, types.ts, store.svelte.ts, controller.svelte.ts, settingsmeta.ts y Settings.svelte con estado en vivo del altavoz USB"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-20T00:32:42+01:00",
+              "result": "Añadidos uiHaptics y padSpeaker en config.rs, types.ts, store.svelte.ts, controller.svelte.ts, settingsmeta.ts y Settings.svelte con estado en vivo del altavoz USB"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-20T00:32:42+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Integración en la app",
+          "icon": "",
+          "steps": [
+            {
+              "id": "HYA-4",
+              "title": "Conectar menús, capturas, grabaciones y juegos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T00:32:42+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T00:34:49+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Conectados menús (sound.ts), capturas (snap.rs), grabación de frases (audio.rs) y lanzamiento de juegos con háptica + altavoz del mando"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-20T00:34:49+01:00",
+              "result": "Conectados menús (sound.ts), capturas (snap.rs), grabación de frases (audio.rs) y lanzamiento de juegos con háptica + altavoz del mando"
+            },
+            {
+              "id": "HYA-5",
+              "title": "Conectar logros, racha, Quick Menu y perfiles",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T00:33:23+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T00:34:49+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Conectados logros (achpop.rs), glosario (glossary.rs), Quick Menu (quickmenu.rs), perfiles y batería (nexus.rs), racha diaria (readrings.svelte.ts), errores (toastErr) e importaciones/copias"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-20T00:34:49+01:00",
+              "result": "Conectados logros (achpop.rs), glosario (glossary.rs), Quick Menu (quickmenu.rs), perfiles y batería (nexus.rs), racha diaria (readrings.svelte.ts), errores (toastErr) e importaciones/copias"
+            },
+            {
+              "id": "HYA-6",
+              "title": "Verificar TypeScript, tests y compilación Rust",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T00:34:50+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T00:36:15+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Verificado: svelte-check 0 errores/0 avisos, cargo test -p visor-core 445/445 en verde y cargo check limpio"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-20T00:36:15+01:00",
+              "result": "Verificado: svelte-check 0 errores/0 avisos, cargo test -p visor-core 445/445 en verde y cargo check limpio"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-20T00:36:15+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "SAD",
+      "name": "Sincronización automática de partidas",
+      "goal": "Unificar Traer/Subir partida en una sincronización automática al conectar, descargar o cerrar el juego, mostrando el tiempo sin sincronizar cuando no se pueda conectar con la librería principal.",
+      "icon": "🔄",
+      "color": 7,
+      "created": "2026-12-20T01:01:58+01:00",
+      "by": "antigravity",
+      "next_id": 7,
+      "phases": [
+        {
+          "name": "Núcleo y estado",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SAD-1",
+              "title": "Estado local de sincronización de partidas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T01:02:36+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T01:03:15+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadido soporte ligero ?meta=1 y X-Visor-Save-Fingerprint en visor-core/remote.rs, fetch_save_latest_meta/download_save_latest_fp en remote_client.rs y función pura decide_sync con tests en saves/archive.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-20T01:03:15+01:00",
+              "result": "Añadido soporte ligero ?meta=1 y X-Visor-Save-Fingerprint en visor-core/remote.rs, fetch_save_latest_meta/download_save_latest_fp en remote_client.rs y función pura decide_sync con tests en saves/archive.rs"
+            },
+            {
+              "id": "SAD-2",
+              "title": "Sincronización unificada en visor-core y cliente",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T01:03:15+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T01:04:00+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Sustituidos client_pull_save y client_push_save por client_sync_save, client_sync_all_saves y client_save_sync_status con estado persistido en client-save-sync.json"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-20T01:04:00+01:00",
+              "result": "Sustituidos client_pull_save y client_push_save por client_sync_save, client_sync_all_saves y client_save_sync_status con estado persistido en client-save-sync.json"
+            },
+            {
+              "id": "SAD-3",
+              "title": "Sincronizar al conectar, descargar y cerrar juego",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T01:04:00+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T01:04:25+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Conectada la sincronización automática al arrancar/reconectar (spawn_sync), al terminar de descargar un juego (client_copy_game) y al cerrar un juego en cliente (launcher.rs -> client::after_local_session)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-20T01:04:25+01:00",
+              "result": "Conectada la sincronización automática al arrancar/reconectar (spawn_sync), al terminar de descargar un juego (client_copy_game) y al cerrar un juego en cliente (launcher.rs -> client::after_local_session)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-20T01:04:25+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz y comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SAD-4",
+              "title": "Unificar botones a Sincronizar partida con estado",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T01:04:25+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T01:05:29+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Unificados Detail, Saves, GameSettings, CopyModal, controller y gameset a un único botón/estado Sincronizar partida"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-20T01:05:29+01:00",
+              "result": "Unificados Detail, Saves, GameSettings, CopyModal, controller y gameset a un único botón/estado Sincronizar partida"
+            },
+            {
+              "id": "SAD-5",
+              "title": "Mostrar tiempo sin sincronizar en la interfaz",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T01:05:29+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T01:05:29+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Mostrado tiempo sin sincronizar en la pastilla de Detail, Saves, GameSettings, CopyModal, TopBar y Ajustes › Conexiones"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-20T01:05:29+01:00",
+              "result": "Mostrado tiempo sin sincronizar en la pastilla de Detail, Saves, GameSettings, CopyModal, TopBar y Ajustes › Conexiones"
+            },
+            {
+              "id": "SAD-6",
+              "title": "Pruebas unitarias y verificación",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-20T01:05:30+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-20T01:06:31+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "cargo test -p visor-core (27/27 ok), cargo check src-tauri (ok), npm run check (0 errores, 0 avisos) y node --test tests/savesync.test.ts (2/2 ok)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-20T01:06:31+01:00",
+              "result": "cargo test -p visor-core (27/27 ok), cargo check src-tauri (ok), npm run check (0 errores, 0 avisos) y node --test tests/savesync.test.ts (2/2 ok)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-20T01:06:31+01:00",
             "seen": true
           }
         }
@@ -17538,6 +17915,34 @@
       "by": "antigravity",
       "at": "2026-12-19T21:59:23+01:00",
       "ref": "MSP/Lectura JP una pantalla en tele"
+    },
+    {
+      "text": "🎮 Háptica y altavoz del mando: Motor y ajustes",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-20T00:32:42+01:00",
+      "ref": "HYA/Motor y ajustes"
+    },
+    {
+      "text": "🎮 Háptica y altavoz del mando: Integración en la app",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-20T00:36:15+01:00",
+      "ref": "HYA/Integración en la app"
+    },
+    {
+      "text": "🔄 Sincronización automática de partidas: Núcleo y estado",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-20T01:04:25+01:00",
+      "ref": "SAD/Núcleo y estado"
+    },
+    {
+      "text": "🔄 Sincronización automática de partidas: Interfaz y comprobación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-20T01:06:31+01:00",
+      "ref": "SAD/Interfaz y comprobación"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

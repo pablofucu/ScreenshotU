@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_OVERLAY_RECT,
   applyBoxResize,
+  computeOverlayUiScale,
   normalizeOverlayRect,
   pickFirstNewWord,
   placePopover,
@@ -91,4 +92,22 @@ test('stepWordInLine recorre las palabras hacia delante y atras en circulo', () 
   assert.equal(stepWordInLine(line, 2, 1)?.base, '中');
   assert.equal(stepWordInLine(line, 4, 1)?.base, '不思議');
   assert.equal(stepWordInLine(line, 0, -1)?.base, '中');
+});
+
+test('computeOverlayUiScale y normalizeOverlayRect aseguran legibilidad y opacidad completa en monitor y tele 4K', () => {
+  assert.equal(computeOverlayUiScale(720), 1);
+  assert.equal(computeOverlayUiScale(1080), 1.2);
+  assert.equal(computeOverlayUiScale(1440), 1.6);
+  assert.equal(computeOverlayUiScale(2160), 2.4);
+
+  assert.equal(DEFAULT_OVERLAY_RECT.opacity, 0.94);
+  assert.equal(DEFAULT_OVERLAY_RECT.fontSize, 36);
+
+  const solid = normalizeOverlayRect({ opacity: 1.0, fontSize: 96 });
+  assert.equal(solid.opacity, 1);
+  assert.equal(solid.fontSize, 80);
+
+  const min = normalizeOverlayRect({ opacity: 0.01, fontSize: 8 });
+  assert.equal(min.opacity, 0.15);
+  assert.equal(min.fontSize, 18);
 });

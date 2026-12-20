@@ -30,8 +30,13 @@
   import { endpoint } from '../lib/remote/config';
   import { lastSyncLabel, remoteStatus } from '../lib/remote/status.svelte';
   import { clientMode } from '../lib/ipc';
+  import { padSpeakerStatus } from '../lib/padSpeaker';
 
   const yn = (b: boolean) => (b ? 'Sí' : 'No');
+  let padSpeakerName = $state<string | null>(null);
+  $effect(() => {
+    void padSpeakerStatus().then((n) => { padSpeakerName = n; });
+  });
 
   /** Contenido de cada fila (etiqueta, valor y ayuda). Se evalúa al pintar: depende del estado vivo de la app. */
   type Row = { l: string; v: string; d: string };
@@ -46,7 +51,25 @@
     shotsview: () => ({ l: 'Cuadrícula de capturas', v: app.config.shotsView === 'days' ? 'Agrupada por días' : 'Continua', d: 'Agrupada por días pone una cabecera por día (con lo que jugaste ese día) y una línea de tiempo por meses; LT/RT saltan de día. Solo con orden por fecha. También se cambia con el botón View.' }),
     shotsorder: () => ({ l: 'Orden de las capturas', v: app.config.shotsOrder === 'oldest' ? 'Más antiguas primero' : 'Más recientes primero', d: 'Orden con el que se abre cualquier lista de capturas: la de un juego, una saga, las favoritas o las agrupadas por días. Si un juego tiene su propio orden (Y en su lista de capturas), ese manda en ese juego.' }),
     collstyle: () => ({ l: 'Estilo de las colecciones', v: app.config.collectionsStyle === 'multi' ? 'Multicolor armonizada' : 'Aurora', d: 'Cómo se ve la pestaña de cada colección. Aurora: la pestaña lleva el color de la colección y por dentro flotan manchas difuminadas con los colores de las portadas. Multicolor armonizada: un degradado con los colores de las portadas. En los dos, los colores se igualan en luz e intensidad para que combinen.' }),
-    sound: () => ({ l: 'Sonido de navegación', v: yn(app.config.sound), d: 'Pequeños sonidos al moverte por los menús y al confirmar.' }),
+    uihaptics: () => {
+      const m = app.config.uiHaptics ?? 'normal';
+      const v = m === 'off' ? 'Desactivada' : m === 'soft' ? 'Suave' : 'Normal';
+      return {
+        l: 'Vibración háptica en interfaz',
+        v,
+        d: 'Pulsos táctiles en el mando al moverte por menús, llegar a topes, confirmar, lanzar juegos, desbloquear logros o cambiar de perfil.',
+      };
+    },
+    padspeaker: () => {
+      const on = app.config.padSpeaker ?? true;
+      const extra = on ? (padSpeakerName ? 'USB detectado' : 'Sin altavoz · solo vibración') : '';
+      return {
+        l: 'Avisos por altavoz del mando',
+        v: extra ? `Sí · ${extra}` : yn(on),
+        d: 'Reproduce avisos puntuales (capturas, grabación de frases, logros, racha, cambio de perfil y menú rápido) solo por el altavoz integrado del mando (USB). Si estás por Bluetooth o sin altavoz en el mando, nunca suena por la salida principal y queda solo la vibración.',
+      };
+    },
+    sound: () => ({ l: 'Sonido de navegación', v: yn(app.config.sound), d: 'Pequeños sonidos al moverte por los menús y al confirmar en la salida principal.' }),
     fullscreen: () => ({ l: 'Pantalla completa (F11)', v: yn(app.fullscreen), d: 'La interfaz se diseña a 1280×720 y se escala para llenar la pantalla.' }),
     monitor: () => ({ l: 'Monitor del visor', v: app.monitorLabel || '…', d: 'Pulsa A o ‹ › para llevar el visor a otro monitor; se abre ahí la próxima vez. Los juegos se lanzan en el monitor donde esté el visor: si no es el principal de Windows, pasa a serlo mientras dura la partida (también para el escalado de Magpie) y al salir se restaura.' }),
     audioout: () => {
@@ -67,12 +90,15 @@
       const ext = app.config.magpieBackend === 'external';
       const s = app.magpieStatus;
       const cunny = !s?.exe ? '' : s.cunny ? ' Modelos CuNNy2 listos (recomendado para novelas visuales).' : ' Sin CuNNy2: usará Anime4K.';
+      const conflict = !ext && s?.externalRunning
+        ? ' Aviso: hay un Magpie.exe externo abierto en segundo plano y chocará con el sidecar; ciérralo desde la bandeja y quítalo del inicio de Windows.'
+        : '';
       return {
         l: 'Motor de escalado',
-        v: ext ? 'Externo · Magpie.exe' : 'Integrado · VisorMagpie',
+        v: ext ? 'Externo · Magpie.exe' : s?.externalRunning ? 'Integrado · Choque externo' : 'Integrado · VisorMagpie',
         d: ext
           ? 'Modo de respaldo: delega el escalado en un Magpie.exe externo, escribe su config.json y lo reinicia cuando cambia el perfil.' + cunny
-          : 'Por defecto: Visor escala el juego en vivo con el núcleo integrado de Magpie, sin reiniciar procesos ni tocar config.json (solo pide permiso si el juego corre elevado).' + cunny,
+          : 'Por defecto: Visor escala el juego en vivo con el núcleo integrado de Magpie, sin reiniciar procesos ni tocar config.json (solo pide permiso si el juego corre elevado).' + cunny + conflict,
       };
     },
     magpie: () => ({ l: 'Capturas de juegos escalados', v: app.config.captureMagpie === 'source' ? 'Imagen original' : 'Imagen escalada', d: 'Si Magpie está escalando el juego, guarda lo que ves (escalada) o la imagen original del juego, sin escalar. Si Magpie no deja capturar su ventana, se guarda la original.' }),

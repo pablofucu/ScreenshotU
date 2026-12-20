@@ -1408,17 +1408,36 @@ fn route_at_with_caller(inner: &Inner, req: &Req, now: Instant, pre_caller: Opti
         let Some(id) = req.query.get("id").filter(|i| !i.is_empty()) else {
             return Reply::error(400, "Falta el id del juego");
         };
+        let meta_only = req.query.get("meta").is_some_and(|v| v == "1" || v == "true");
         return match inner.provider.save_latest(&caller, id) {
-            Ok(Some(s)) => Reply {
-                status: 200,
-                headers: vec![
-                    ("Content-Type", "application/zip".into()),
-                    ("Cache-Control", "no-store".into()),
-                    ("X-Visor-Save-Created", s.created_ms.to_string()),
-                    ("X-Visor-Save-Files", s.files.to_string()),
-                ],
-                body: Body::File(s.zip),
-            },
+            Ok(Some(s)) => {
+                let fp = crate::saves::archive::fingerprint_of(&s.zip).unwrap_or_default();
+                if meta_only {
+                    return Reply::json(
+                        200,
+                        &serde_json::json!({
+                            "createdMs": s.created_ms,
+                            "files": s.files,
+                            "fingerprint": fp,
+                        }),
+                    )
+                    .with("Cache-Control", "no-store")
+                    .with("X-Visor-Save-Created", s.created_ms.to_string())
+                    .with("X-Visor-Save-Files", s.files.to_string())
+                    .with("X-Visor-Save-Fingerprint", fp);
+                }
+                Reply {
+                    status: 200,
+                    headers: vec![
+                        ("Content-Type", "application/zip".into()),
+                        ("Cache-Control", "no-store".into()),
+                        ("X-Visor-Save-Created", s.created_ms.to_string()),
+                        ("X-Visor-Save-Files", s.files.to_string()),
+                        ("X-Visor-Save-Fingerprint", fp),
+                    ],
+                    body: Body::File(s.zip),
+                }
+            }
             Ok(None) => Reply::error(404, "No hay partidas guardadas de este juego en el PC principal"),
             Err(e) => Reply::error(409, &format!("{e:#}")),
         };
@@ -1881,7 +1900,7 @@ const CORS: [(&str, &str); 4] = [
     ("Access-Control-Allow-Origin", "*"),
     ("Access-Control-Allow-Headers", "Authorization, If-None-Match, Content-Type, X-Visor-Api, X-Visor-Version"),
     ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
-    ("Access-Control-Expose-Headers", "ETag, X-Visor-Save-Created, X-Visor-Save-Files"),
+    ("Access-Control-Expose-Headers", "ETag, X-Visor-Save-Created, X-Visor-Save-Files, X-Visor-Save-Fingerprint"),
 ];
 
 /// Peticiones que pueden tardar (long-poll o ficheros grandes) y conviene sacar del pool principal de workers.

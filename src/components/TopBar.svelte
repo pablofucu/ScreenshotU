@@ -8,6 +8,7 @@
   import { pcView } from '../lib/devices.svelte';
   import { invoke, reprobeClientEndpoint } from '../lib/ipc';
   import { remoteStatus } from '../lib/remote/status.svelte';
+  import { refreshSaveSyncAll, saveSync, saveSyncSummary } from '../lib/clientsync.svelte';
   import LogoAnimado from './LogoAnimado.svelte';
   import { formatBatteryLabel, nx } from '../lib/nexus.svelte';
 
@@ -45,8 +46,10 @@
     const target = pcView.client && pcView.hostName ? pcView.hostName : 'el PC';
     try { await backend.suspendPc(); toast(`Suspendiendo ${target}…`, 3000); } catch (e) { toastErr(`No se pudo suspender ${target}`, e, 3000); }
   }
+  const syncSum = $derived(pcView.client ? saveSyncSummary(saveSync.nowMs) : { unsyncedCount: 0, oldestSinceMs: 0, oldestLabel: '' });
   async function reconnectHost() {
     const changed = await reprobeClientEndpoint(true);
+    if (remoteStatus.online) void refreshSaveSyncAll();
     const via = pcView.via === 'tailscale' ? 'Tailscale' : 'LAN';
     toast(remoteStatus.online ? `${pcView.hostName || 'PC principal'} · ${via}${changed ? ' (actualizado)' : ''}` : `Sin conexión con ${pcView.hostName || 'el PC principal'}`, 2800);
   }
@@ -117,9 +120,11 @@
   {/if}
   <div class="clock">
     {#if pcView.client}
-      <button type="button" class="netpill" class:off={!remoteStatus.online} title={remoteStatus.online ? `Conectado a ${pcView.hostName} (${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'} · ${pcView.hostAddr}). Clic para comprobar` : `Sin conexión con ${pcView.hostName}. Clic para reconectar`} onclick={reconnectHost}>
+      {@const baseTitle = remoteStatus.online ? `Conectado a ${pcView.hostName} (${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'} · ${pcView.hostAddr}). Clic para comprobar y sincronizar` : `Sin conexión con ${pcView.hostName}. Clic para reconectar`}
+      {@const unsyncTitle = syncSum.unsyncedCount > 0 ? ` · ${syncSum.unsyncedCount} ${syncSum.unsyncedCount === 1 ? 'partida' : 'partidas'} sin sincronizar${syncSum.oldestLabel ? ` desde hace ${syncSum.oldestLabel}` : ''}` : ''}
+      <button type="button" class="netpill" class:off={!remoteStatus.online || syncSum.unsyncedCount > 0} title="{baseTitle}{unsyncTitle}" onclick={reconnectHost}>
         <i aria-hidden="true"></i>
-        <span>{remoteStatus.online ? `${pcView.hostName || 'Host'} · ${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'}` : `Sin conexión · ${pcView.hostName || 'Host'}`}</span>
+        <span>{remoteStatus.online ? `${pcView.hostName || 'Host'} · ${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'}` : `Sin conexión · ${pcView.hostName || 'Host'}`}{syncSum.unsyncedCount > 0 ? ` · Sin sinc.${syncSum.oldestLabel ? ` ${syncSum.oldestLabel}` : ''}` : ''}</span>
       </button>
     {/if}
     {#if IS_TABLET || pcView.client}

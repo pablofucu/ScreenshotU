@@ -5,7 +5,7 @@
   import { app } from '../lib/store.svelte';
   import { IS_TABLET } from '../lib/backend';
   import { installedHere, isClient } from '../lib/clientgames';
-  import { clientSync, saveSync, syncPullSave, syncPushSave } from '../lib/clientsync.svelte';
+  import { clientSync, saveSync, saveSyncView, syncGameSave } from '../lib/clientsync.svelte';
   import { fmtBytes } from '../lib/controller.svelte';
   import { fmtHM } from '../lib/stats';
   import {
@@ -26,16 +26,10 @@
   /* ---------- el juego en la biblioteca: capturas y partidas jugadas ---------- */
   const title = $derived(info ? app.lib.platforms.flatMap((p) => p.titles).find((t) => t.gameId === info.gameId || t.id === info.gameId) : undefined);
   const canClientSync = $derived.by(() => { void clientSync.localVer; return isClient() && !IS_TABLET && !!title && installedHere(title); });
-  const pullArmed = $derived(!!title && saveSync.confirmKind === 'pull' && saveSync.confirmId === title.id);
-  const pushArmed = $derived(!!title && saveSync.confirmKind === 'push' && saveSync.confirmId === title.id);
-  async function doClientPull() {
+  const syncView = $derived(saveSyncView(title?.id, saveSync.nowMs));
+  async function doClientSync() {
     if (!title) return;
-    const ok = await syncPullSave(title.id, title.name);
-    if (ok) await reloadSaves();
-  }
-  async function doClientPush() {
-    if (!title) return;
-    const ok = await syncPushSave(title.id, title.name);
+    const ok = await syncGameSave(title.id, title.name);
     if (ok) await reloadSaves();
   }
   const DAY = 864e5;
@@ -200,13 +194,11 @@
       </div>
       {#if canClientSync}
         <div class="lbtns csync">
-          <button class="bt sm" class:pri={!pullArmed} class:dan={pullArmed} disabled={!!saveSync.busy} onclick={() => void doClientPull()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>{saveSync.busy === 'pull' ? 'Trayendo…' : pullArmed ? '¿Sobrescribir?' : 'Traer a este PC'}
-          </button>
-          <button class="bt sm" class:dan={pushArmed} disabled={!!saveSync.busy} onclick={() => void doClientPush()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0l-4 4m4-4l4 4M4 19h16" /></svg>{saveSync.busy === 'push' ? 'Subiendo…' : pushArmed ? '¿Sobrescribir?' : 'Subir al host'}
+          <button class="bt sm" class:pri={!syncView.pending} class:dan={syncView.conflict || saveSync.confirmId === title?.id} disabled={saveSync.busy} title={syncView.detail} onclick={() => void doClientSync()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5M3 21v-5h5" /></svg>{saveSync.busy && saveSync.id === title?.id ? 'Sincronizando…' : saveSync.confirmId === title?.id ? '¿Sobrescribir?' : 'Sincronizar partida'}
           </button>
         </div>
+        <div class="csync-msg" class:warn={syncView.pending}>{syncView.detail}</div>
       {/if}
     </div>
     <div class="lwrap">
@@ -371,7 +363,9 @@
   .stor .sub { font-size: var(--t-s); font-weight: 700; color: var(--ink-3); }
   .lbtns { display: flex; gap: 8px; margin-top: 10px; }
   .lbtns.csync { margin-top: 8px; }
-  .lbtns.csync .bt { flex: 1; padding: 0 10px; }
+  .lbtns.csync .bt { flex: 1; padding: 0 12px; }
+  .csync-msg { margin-top: 6px; font-size: var(--t-s); font-weight: 700; color: var(--ink-3); line-height: 1.3; }
+  .csync-msg.warn { color: var(--warn); }
   .cbadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-s); background: var(--ok); color: var(--on); font-size: var(--t-s); }
   .cbadge.sug { background: var(--warn); }
 

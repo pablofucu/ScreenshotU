@@ -7,11 +7,16 @@
   import tokensCss from '../tokens.css?inline';
   import type { HookApi } from '../hook/api';
 
-  let { api, onclose }: { api: HookApi | null; onclose: () => void } = $props();
+  let { api, onclose, theme = 'dark' }: { api: HookApi | null; onclose: () => void; theme?: 'light' | 'dark' } = $props();
 
   // `:root`/`html,body` de la ventana propia pasan al anfitrion del Shadow DOM. Los tokens van delante:
   // el `div#app` de dentro los recibe igual que en la ventana propia.
   const css = tokensCss + hookCss.replace(/:root\s*\{/g, ':host{').replace(/html,body\s*\{[^}]*\}/g, '');
+
+  let shadowAppEl: HTMLDivElement | null = null;
+  $effect(() => {
+    if (shadowAppEl) shadowAppEl.setAttribute('data-theme', theme);
+  });
 
   function shadow(host: HTMLElement) {
     const root = host.attachShadow({ mode: 'open' });
@@ -19,9 +24,16 @@
     style.textContent = css;
     const target = document.createElement('div');
     target.id = 'app';
+    target.setAttribute('data-theme', theme);
+    shadowAppEl = target;
     root.append(style, target);
     const app = mount(HookApp, { target, props: { api, onclose } });
-    return { destroy: () => void unmount(app) };
+    return {
+      destroy: () => {
+        shadowAppEl = null;
+        void unmount(app);
+      },
+    };
   }
 
   function onKey(e: KeyboardEvent) {

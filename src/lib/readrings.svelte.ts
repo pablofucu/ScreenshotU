@@ -6,6 +6,8 @@ import { onDestroy, onMount, tick } from 'svelte';
 import { app } from './store.svelte';
 import { GOAL_COL, goalHistOf, goalLit, goalMin, goalTrack, localDay, markGoalLit, type GoalKey, type GoalTrack } from './readgoals';
 import { blip } from './sound';
+import { haptic } from './haptics';
+import { playPadSpeaker } from './padSpeaker';
 
 export * from './readfmt';
 
@@ -101,6 +103,8 @@ export function createReadRings(o: ReadRingsOpts) {
       if (dead || !box.isConnected) return;
       num.getAnimations().forEach((a) => a.cancel());
       spec.enter(box, num);
+      haptic.goal();
+      playPadSpeaker('goal');
       blip(1320);
       timers.push(setTimeout(() => { if (!dead) blip(1760); }, 110));
     };

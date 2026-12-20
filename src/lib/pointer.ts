@@ -6,11 +6,17 @@
  * comprobación el ratón robaría el foco a las flechas / al mando. Cada pantalla crea la suya.
  */
 export function makeMoved() {
-  let last = '';
+  let lastX: number | null = null;
+  let lastY: number | null = null;
   return (e: MouseEvent): boolean => {
-    const xy = e.clientX + ',' + e.clientY;
-    if (xy === last) return false;
-    last = xy;
+    if (lastX === null || lastY === null) {
+      lastX = e.clientX;
+      lastY = e.clientY;
+      return false;
+    }
+    if (Math.hypot(e.clientX - lastX, e.clientY - lastY) < 4) return false;
+    lastX = e.clientX;
+    lastY = e.clientY;
     return true;
   };
 }

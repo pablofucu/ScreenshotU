@@ -72,3 +72,14 @@ export const fmtDayShort = (t: number) => {
   const s = `${WDAYS[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   return d.getUTCFullYear() === new Date(now).getUTCFullYear() ? s : `${s} ${String(d.getUTCFullYear()).slice(2)}`;
 };
+/** Duración transcurrida compacta (para «sin sincronizar»): «< 1 min», «12 min», «3 h», «2 d». */
+export const fmtElapsedShort = (sinceMs: number, nowMs = Date.now()) => {
+  if (!sinceMs || sinceMs <= 0) return '';
+  const diffMin = Math.max(0, Math.floor((nowMs - sinceMs) / 60000));
+  if (diffMin < 1) return '< 1 min';
+  if (diffMin < 60) return `${diffMin} min`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH} h`;
+  const diffD = Math.floor(diffH / 24);
+  return `${diffD} d`;
+};

@@ -259,7 +259,7 @@ export function rowHelp(r: SaveRow | undefined): string {
       return `${p.files} archivos de ${fmtAgo(p.createdMs).toLowerCase()} → ${to || 'el registro'}${p.gameId !== i.gameId ? ` · OJO: es de «${p.gameName}», otro juego` : ''}${p.localNewer ? ' · OJO: lo de aquí es más reciente' : ''}`;
     }
     case 'addfile': return 'Para juegos que guardan en un único archivo.';
-    case 'localdir': return 'Si este juego guarda en una ruta especial en este equipo cliente, indícala para sincronizar partidas en 1 clic.';
+    case 'localdir': return 'Si este juego guarda en una ruta especial en este equipo cliente, indícala para sincronizar partidas automáticamente.';
   }
 }
 

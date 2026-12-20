@@ -760,6 +760,9 @@ fn spawn_sidecar(
             evt_connected_t.store(true, Ordering::Release);
             let mut reader = BufReader::new(file);
             let mut line = String::new();
+            let mut prev_profile: Option<String> = None;
+            let mut profile_toggle: usize = 0;
+            let mut battery_warned = false;
             loop {
                 line.clear();
                 match reader.read_line(&mut line) {
@@ -784,6 +787,37 @@ fn spawn_sidecar(
                                 if let Ok(list) = serde_json::from_value::<Vec<NexusControllerInfo>>(
                                     evt.data.clone(),
                                 ) {
+                                    if let Some(first) = list.first() {
+                                        if let Some(ref handle) = app {
+                                            // Aviso puntual de batería baja (<= 15%, sin cargar), una vez por ciclo.
+                                            if !first.charging && first.battery > 0 && first.battery <= 15 {
+                                                if !battery_warned {
+                                                    battery_warned = true;
+                                                    crate::pad::haptic_battery_low(handle);
+                                                    crate::pad_speaker::play_if_enabled(handle, "battery_low");
+                                                }
+                                            } else if first.charging || first.battery > 20 {
+                                                battery_warned = false;
+                                            }
+                                            // Cambio de perfil activo en el mando principal.
+                                            if !first.active_profile.is_empty() {
+                                                if let Some(ref prev) = prev_profile {
+                                                    if prev != &first.active_profile {
+                                                        profile_toggle = (profile_toggle + 1) % 2;
+                                                        crate::pad::haptic_profile_switch(handle, profile_toggle);
+                                                        crate::pad_speaker::play_if_enabled(
+                                                            handle,
+                                                            if profile_toggle == 0 { "profile_a" } else { "profile_b" },
+                                                        );
+                                                    }
+                                                }
+                                                prev_profile = Some(first.active_profile.clone());
+                                            }
+                                        }
+                                    } else {
+                                        prev_profile = None;
+                                        battery_warned = false;
+                                    }
                                     if let Ok(mut st) = manager().lock() {
                                         st.cached_controllers = list;
                                     }

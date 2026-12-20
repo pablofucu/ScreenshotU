@@ -18,6 +18,9 @@ static GEN: AtomicU64 = AtomicU64::new(0);
 
 /// Muestra el logro `ach` (con `icon` ya como `data:`) sobre el monitor del juego en marcha.
 pub fn show(app: &AppHandle, ach: &Achievement) {
+    let rare = ach.rarity_tier >= 2 || ach.rarity_pct.map(|p| p <= 10.0).unwrap_or(false);
+    crate::pad::haptic_achievement(app, rare);
+    crate::pad_speaker::play_if_enabled(app, if rare { "achievement_rare" } else { "achievement" });
     let data = serde_json::json!({
         "name": ach.display_name,
         "desc": ach.description,

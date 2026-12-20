@@ -63,6 +63,10 @@ pub struct Config {
     /// Juegos fijados en "En marcha" de Mi lista (ids de titulo)
     pub pinned: Vec<String>,
     pub sound: bool,
+    /// Intensidad de la vibracion haptica en menus y avisos: "off" | "soft" | "normal".
+    pub ui_haptics: String,
+    /// Avisos puntuales (capturas, logros, racha, cambio de perfil…) por el altavoz del mando si esta por USB.
+    pub pad_speaker: bool,
     pub platforms: Vec<PlatformCfg>,
     /// Atajo global de captura ("" = desactivado). Ej.: "F12", "Ctrl+F12".
     pub capture_hotkey: String,
@@ -247,6 +251,8 @@ impl Default for Config {
             theme: "light".into(),
             pinned: Vec::new(),
             sound: false,
+            ui_haptics: "normal".into(),
+            pad_speaker: true,
             platforms: default_platforms(),
             capture_hotkey: "F12".into(),
             capture_combo: "back+rb".into(),

@@ -78,13 +78,30 @@ export async function removeLocal(id: string, force = false): Promise<void> {
 export const launchLocal = (id: string) => invoke('client_launch', { id });
 export const syncNow = () => invoke<number>('client_sync').catch(() => 0);
 
-/* Fase 3b / Ola 3: copiar un juego entero del PC principal a este equipo y sincronizar partidas en 1 clic. */
+/* Fase 3b / Ola 3: copiar un juego entero del PC principal a este equipo y sincronización unificada de partidas. */
 export interface CopyInfo { id: string; name: string; platform: string; folder: string; exe: string; total: number }
 export interface CopyDestInfo { dir: string; exists: boolean; freeBytes: number | null }
 export interface CopyProgress { done: number; total: number; filesDone: number; files: number }
 export interface CopyProgressEvent { id: string; progress: CopyProgress; speedBps?: number; etaSecs?: number | null }
+export interface SaveSyncEntry {
+  lastSyncedMs: number;
+  dirty: boolean;
+  dirtySinceMs: number;
+  lastAttemptMs: number;
+  status: 'pulled' | 'pushed' | 'up_to_date' | 'pending' | 'conflict' | 'error' | 'none' | '';
+  conflictSide: 'local_newer' | 'host_newer' | '';
+  lastError: string;
+  hostCreatedMs: number;
+  lastFingerprint: string;
+}
+export interface SaveSyncStore {
+  hostId: string;
+  lastGlobalSyncMs: number;
+  games: Record<string, SaveSyncEntry>;
+}
 export interface SaveSyncResult {
-  status: 'restored' | 'local_newer' | 'host_newer' | 'saved_only';
+  status: 'pulled' | 'pushed' | 'up_to_date' | 'none' | 'pending' | 'conflict';
+  conflictSide: 'local_newer' | 'host_newer' | '';
   files: number;
   registry: number;
   newestHostMs: number;
@@ -92,20 +109,23 @@ export interface SaveSyncResult {
   gameRunning?: boolean;
   hostName: string;
   message: string;
+  syncedMs: number;
+  dirtySinceMs: number;
 }
 export interface LocalSavesSummary { hasFiles: boolean; locs: number; files: number; modifiedMs: number }
 
 export const copyInfo = (id: string) => invoke<CopyInfo>('client_copy_info', { id });
 export const copyDestInfo = (dest?: string) => invoke<CopyDestInfo>('client_copy_dest_info', dest ? { dest } : {});
-/** Descarga el juego en `dest\<carpeta>` (reanuda lo que hubiera a medias) y lo apunta como instalado aquí. */
+/** Descarga el juego en `dest\<carpeta>` (reanuda lo que hubiera a medias), lo apunta aquí y copia su última partida si existe. */
 export async function copyGame(id: string, dest: string): Promise<string> {
   const r = await invoke<string>('client_copy_game', { id, dest });
   await refreshLocal();
   return r;
 }
 export const copyCancel = () => invoke('client_copy_cancel');
-export const pullSave = (id: string, force = false) => invoke<SaveSyncResult>('client_pull_save', { id, force });
-export const pushSave = (id: string, force = false) => invoke<SaveSyncResult>('client_push_save', { id, force });
+export const syncSave = (id: string, force = false) => invoke<SaveSyncResult>('client_sync_save', { id, force });
+export const syncAllSaves = () => invoke<SaveSyncResult[]>('client_sync_all_saves');
+export const getSaveSyncStatus = () => invoke<SaveSyncStore>('client_save_sync_status');
 export const localSavesInfo = (id: string) => invoke<LocalSavesSummary>('client_local_saves_info', { id });
 export const addLocalSavePath = (id: string, path: string) => invoke<void>('client_local_saves_add', { id, path });
 export const removeLocalSavePath = (id: string, path: string) => invoke<boolean>('client_local_saves_remove', { id, path });

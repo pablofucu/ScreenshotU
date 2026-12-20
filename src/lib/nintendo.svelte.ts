@@ -3,6 +3,8 @@
 import { IS_TAURI } from './backend';
 import { app } from './store.svelte';
 import { blip } from './sound';
+import { haptic } from './haptics';
+import { playPadSpeaker } from './padSpeaker';
 import { confirmTwice } from './confirm';
 import { patchConfig, popOverlay, pushOverlay, rescan, toast, toastErr } from './controller.svelte';
 import type { NxCandidate, NxChoice, NxDoubtItem, NxItem, NxLinkItem, NxNewGroup, NxPreview, NxReport } from './types';
@@ -212,6 +214,8 @@ async function applyImport() {
     const r = await call<NxReport>('nintendo_import_apply', { choices });
     const parts = [r.created.length && `${r.created.length} fichas nuevas`, r.linked && `${r.linked} enlazadas`, r.ignored && `${r.ignored} ignoradas`].filter(Boolean);
     toast(parts.length ? `Importado: ${parts.join(', ')}` : 'No se importó nada', 3600);
+    haptic.done();
+    playPadSpeaker('done');
     if (r.skipped.length) console.warn('[nintendo] saltados', r.skipped);
     nt.pending = null;
     // Solo si la importación sigue arriba: si no, se cerraría también el panel de debajo (Ajustes).

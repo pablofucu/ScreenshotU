@@ -1711,7 +1711,7 @@ namespace DS4Windows
             private void WriteUsbFrame(byte[] frame)
             {
                 WaveFormat format = usbProvider?.WaveFormat;
-                if (format == null)
+                if (format == null || format.Channels < 4)
                 {
                     return;
                 }

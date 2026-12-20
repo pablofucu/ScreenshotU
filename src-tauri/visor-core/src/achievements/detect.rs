@@ -222,8 +222,25 @@ pub fn steam_library_dirs(steam_root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Intenta resolver el AppID comparando `game_dir` con `steamapps/common/<installdir>` de Steam.
-pub fn find_app_id_from_steam_manifest(game_dir: &Path, steam_root: &Path) -> Option<String> {
+const STEAM_EMU_INIS: &[&str] = &[
+    "steam_emu.ini",
+    "rune.ini",
+    "codex.ini",
+    "tenoke.ini",
+    "flt.ini",
+    "smartsteamemu.ini",
+    "ali213.ini",
+    "configs.app.ini",
+    "onlinefix.ini",
+];
+
+fn dir_has_steam_emu_ini(dir: &Path) -> bool {
+    STEAM_EMU_INIS.iter().any(|ini| find_file_ci(dir, ini).is_some())
+}
+
+/// Resuelve el AppID y la carpeta de instalacion oficial (`steamapps/common/<installdir>`)
+/// si `game_dir` esta dentro de una libreria de Steam con su `appmanifest_<appid>.acf`.
+fn find_steam_manifest_entry(game_dir: &Path, steam_root: &Path) -> Option<(String, PathBuf)> {
     let g_str = game_dir.to_string_lossy().to_ascii_lowercase().replace('/', "\\");
     for lib in steam_library_dirs(steam_root) {
         let steamapps = lib.join("steamapps");
@@ -244,7 +261,7 @@ pub fn find_app_id_from_steam_manifest(game_dir: &Path, steam_root: &Path) -> Op
                 if let Ok(txt) = fs::read_to_string(e.path()) {
                     if let Some((aid, _, installdir)) = parse_appmanifest_meta(&txt) {
                         if installdir.eq_ignore_ascii_case(folder_name) {
-                            return Some(aid);
+                            return Some((aid, common.join(&installdir)));
                         }
                     }
                 }
@@ -254,24 +271,31 @@ pub fn find_app_id_from_steam_manifest(game_dir: &Path, steam_root: &Path) -> Op
     None
 }
 
+/// Intenta resolver el AppID comparando `game_dir` con `steamapps/common/<installdir>` de Steam.
+pub fn find_app_id_from_steam_manifest(game_dir: &Path, steam_root: &Path) -> Option<String> {
+    find_steam_manifest_entry(game_dir, steam_root).map(|(aid, _)| aid)
+}
+
+/// Devuelve el AppID oficial de Steam si `exe_path` esta dentro de una libreria de Steam
+/// con `appmanifest_<appid>.acf` y no tiene `.ini` de emulador junto al ejecutable ni en la raiz del juego.
+pub fn find_official_steam_app_id_for_exe(exe_path: &Path, steam_root: &Path) -> Option<String> {
+    let exe_dir = exe_path.parent()?;
+    if dir_has_steam_emu_ini(exe_dir) {
+        return None;
+    }
+    let (app_id, install_dir) = find_steam_manifest_entry(exe_dir, steam_root)?;
+    if install_dir != exe_dir && dir_has_steam_emu_ini(&install_dir) {
+        return None;
+    }
+    Some(app_id)
+}
+
 /// Localiza el AppID de un juego en disco (profundidad hasta 7, insensible a mayusculas y con soporte de INI/Steam).
 pub fn find_app_id_with_steam(
     game_dir: &Path,
     exe_path: Option<&Path>,
     steam_root: Option<&Path>,
 ) -> Option<String> {
-    const INI_NAMES: &[&str] = &[
-        "steam_emu.ini",
-        "rune.ini",
-        "codex.ini",
-        "tenoke.ini",
-        "flt.ini",
-        "smartsteamemu.ini",
-        "ali213.ini",
-        "configs.app.ini",
-        "onlinefix.ini",
-    ];
-
     // 1. Comprobaciones directas junto al ejecutable y la raiz del juego
     let mut direct_dirs: Vec<PathBuf> = Vec::new();
     if let Some(exe) = exe_path {
@@ -292,7 +316,7 @@ pub fn find_app_id_with_steam(
         }
     }
     for dir in &direct_dirs {
-        for &ini in INI_NAMES {
+        for &ini in STEAM_EMU_INIS {
             if let Some(f) = find_file_ci(dir, ini) {
                 if let Some(id) = read_appid_from_file(&f, true) {
                     return Some(id);
@@ -324,7 +348,7 @@ pub fn find_app_id_with_steam(
         }
         let fname = entry.file_name().to_string_lossy().to_ascii_lowercase();
         let is_txt = fname == "steam_appid.txt";
-        let is_ini = !is_txt && INI_NAMES.contains(&fname.as_str());
+        let is_ini = !is_txt && STEAM_EMU_INIS.contains(&fname.as_str());
         if !is_txt && !is_ini {
             continue;
         }

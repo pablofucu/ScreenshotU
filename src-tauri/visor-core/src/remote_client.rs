@@ -405,16 +405,47 @@ pub fn unpair(addr: &str, token: &str, version: &str) -> Result<()> {
     Ok(())
 }
 
-/// Descarga la ultima copia `.zip` de partidas de un juego en el host (`GET /api/v1/saves/latest?id=`).
-/// Devuelve `(created_ms, files)` desde las cabeceras de respuesta.
-pub fn download_save_latest(addr: &str, token: &str, version: &str, id: &str, dest: &std::path::Path) -> Result<(i64, usize)> {
-    let path = format!("/api/v1/saves/latest?id={}", urlenc(id));
-    let r = with_headers(agent_long().get(&url(addr, &path)), version)
+/// Metadatos de la ultima copia de partidas en el host (`GET /api/v1/saves/latest?id=&meta=1`).
+#[derive(Debug, Clone, Default)]
+pub struct SaveLatestMeta {
+    pub created_ms: i64,
+    pub files: usize,
+    pub fingerprint: String,
+    /// Si el host era antiguo y devolvio el `.zip` en vez de metadatos JSON, ya quedo descargado en `dest`.
+    pub downloaded: bool,
+}
+
+/// Consulta la ultima copia del host de forma ligera (sin bajar el `.zip` si el host soporta `?meta=1`).
+/// Devuelve `Ok(None)` si el host no tiene ninguna partida de ese juego (404).
+pub fn fetch_save_latest_meta(addr: &str, token: &str, version: &str, id: &str, dest_if_legacy: &std::path::Path) -> Result<Option<SaveLatestMeta>> {
+    let path = format!("/api/v1/saves/latest?id={}&meta=1", urlenc(id));
+    let r = match with_headers(agent_long().get(&url(addr, &path)), version)
         .set("Authorization", &format!("Bearer {token}"))
         .call()
-        .map_err(|e| http_err(addr, e))?;
+    {
+        Ok(r) => r,
+        Err(ureq::Error::Status(404, _)) => return Ok(None),
+        Err(e) => return Err(http_err(addr, e)),
+    };
     let created_ms = r.header("X-Visor-Save-Created").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
     let files = r.header("X-Visor-Save-Files").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let fingerprint = r.header("X-Visor-Save-Fingerprint").unwrap_or("").to_string();
+    let ctype = r.header("Content-Type").unwrap_or("").to_ascii_lowercase();
+    if ctype.contains("application/json") {
+        let v: serde_json::Value = r.into_json().context("metadatos de partidas del PC principal")?;
+        return Ok(Some(SaveLatestMeta {
+            created_ms: v["createdMs"].as_i64().unwrap_or(created_ms),
+            files: v["files"].as_u64().unwrap_or(files as u64) as usize,
+            fingerprint: v["fingerprint"].as_str().unwrap_or(&fingerprint).to_string(),
+            downloaded: false,
+        }));
+    }
+    // Host antiguo: devolvio directamente el .zip, asi que lo guardamos para aprovechar la transferencia.
+    save_zip_response(r, dest_if_legacy)?;
+    Ok(Some(SaveLatestMeta { created_ms, files, fingerprint, downloaded: true }))
+}
+
+fn save_zip_response(r: ureq::Response, dest: &std::path::Path) -> Result<()> {
     if let Some(p) = dest.parent() {
         std::fs::create_dir_all(p).context("creando carpeta temporal de partidas")?;
     }
@@ -428,7 +459,28 @@ pub fn download_save_latest(addr: &str, token: &str, version: &str, id: &str, de
         let _ = std::fs::remove_file(dest);
     }
     std::fs::rename(&part, dest).context("guardando copia descargada")?;
+    Ok(())
+}
+
+/// Descarga la ultima copia `.zip` de partidas de un juego en el host (`GET /api/v1/saves/latest?id=`).
+/// Devuelve `(created_ms, files)` desde las cabeceras de respuesta.
+pub fn download_save_latest(addr: &str, token: &str, version: &str, id: &str, dest: &std::path::Path) -> Result<(i64, usize)> {
+    let (created_ms, files, _) = download_save_latest_fp(addr, token, version, id, dest)?;
     Ok((created_ms, files))
+}
+
+/// Como `download_save_latest`, incluyendo la huella `X-Visor-Save-Fingerprint` cuando el host la envia.
+pub fn download_save_latest_fp(addr: &str, token: &str, version: &str, id: &str, dest: &std::path::Path) -> Result<(i64, usize, String)> {
+    let path = format!("/api/v1/saves/latest?id={}", urlenc(id));
+    let r = with_headers(agent_long().get(&url(addr, &path)), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| http_err(addr, e))?;
+    let created_ms = r.header("X-Visor-Save-Created").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+    let files = r.header("X-Visor-Save-Files").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let fp = r.header("X-Visor-Save-Fingerprint").unwrap_or("").to_string();
+    save_zip_response(r, dest)?;
+    Ok((created_ms, files, fp))
 }
 
 /// Sube una copia `.zip` de partidas al host (`POST /api/v1/saves/upload`) leyendo en streaming desde disco.

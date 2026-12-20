@@ -101,6 +101,8 @@ fn start(app: &AppHandle, line_id: Option<u64>) {
     };
     let started = Instant::now();
     *REC.lock().unwrap() = Some(Rec { stop: stop_flag.clone(), join, line_id: line });
+    crate::pad::haptic_rec(true);
+    crate::pad_speaker::play_if_enabled(app, "rec_start");
     rec_msg("recording", 0, line);
     crate::overlay::show("recording", 0);
     // Reloj: avisa cada segundo a la pagina y al indicador; para solo si se acaba el tiempo.
@@ -128,6 +130,8 @@ fn start(app: &AppHandle, line_id: Option<u64>) {
 
 fn stop(app: &AppHandle, r: Rec) {
     r.stop.store(true, Ordering::SeqCst);
+    crate::pad::haptic_rec(false);
+    crate::pad_speaker::play_if_enabled(app, "rec_stop");
     let app = app.clone();
     let _ = std::thread::Builder::new().name("rec-save".into()).spawn(move || {
         let line = r.line_id;

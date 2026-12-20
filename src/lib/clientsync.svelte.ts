@@ -1,13 +1,15 @@
-// Descarga local de juegos desde el PC principal y traspaso de partidas en 1 clic (Ola 3).
+// Descarga local de juegos desde el PC principal y sincronización unificada de partidas.
 import { app } from './store.svelte';
 import { blip } from './sound';
+import { haptic } from './haptics';
+import { playPadSpeaker } from './padSpeaker';
 import { closeOverlay, fmtBytes, pushOverlay, softRefresh, toast, toastErr } from './controller.svelte';
-import { fmtAgo } from './format';
+import { fmtAgo, fmtElapsedShort } from './format';
 import {
-  addLocalSavePath, copyCancel, copyDestInfo, copyGame, copyInfo, onLocalGamesChanged, pullSave, pushSave,
-  type CopyInfo, type CopyProgressEvent,
+  addLocalSavePath, copyCancel, copyDestInfo, copyGame, copyInfo, getSaveSyncStatus, onLocalGamesChanged, syncAllSaves, syncSave,
+  type CopyInfo, type CopyProgressEvent, type SaveSyncEntry, type SaveSyncStore,
 } from './clientgames';
-import { clientMode, listen } from './ipc';
+import { clientMode, listen, ready } from './ipc';
 
 export const clientSync = $state({
   /** Se incrementa cada vez que cambia el mapa de juegos instalados localmente (para reactividad Svelte). */
@@ -156,6 +158,8 @@ export async function startCopyFromModal() {
   try {
     await copyGame(id, dest);
     toast(`«${name}» instalado en este equipo`, 3200);
+    haptic.done();
+    playPadSpeaker('done');
     blip(1320);
     if (copyModal.id === id) {
       copyModal.done = true;
@@ -179,12 +183,16 @@ export async function startCopyFromModal() {
   }
 }
 
-export type CopyModalAction = 'start' | 'folder' | 'background' | 'cancel' | 'pullsave' | 'close';
+export type CopyModalAction = 'start' | 'folder' | 'background' | 'cancel' | 'syncsave' | 'close';
 
 export function copyModalActions(): CopyModalAction[] {
   if (copyModal.loading) return ['close'];
   if (copying.id === copyModal.id) return ['background', 'cancel'];
-  if (copyModal.done) return ['pullsave', 'close'];
+  if (copyModal.done) {
+    const e = saveSync.games[copyModal.id];
+    const needsRetry = !!e && (e.dirty || e.status === 'pending' || e.status === 'error' || e.status === 'conflict');
+    return needsRetry ? ['syncsave', 'close'] : ['close'];
+  }
   if (copyModal.error && !copyModal.info) return ['close'];
   return ['start', 'folder', 'close'];
 }
@@ -194,7 +202,7 @@ export function runCopyModalAction(act: CopyModalAction) {
   if (act === 'folder') { void pickCopyDest(); return; }
   if (act === 'background') { closeOverlay(); blip(520); return; }
   if (act === 'cancel') { cancelCopy(); return; }
-  if (act === 'pullsave') { void syncPullSave(copyModal.id, copyModal.name); return; }
+  if (act === 'syncsave') { void syncGameSave(copyModal.id, copyModal.name); return; }
   if (act === 'close') { closeOverlay(); blip(520); }
 }
 
@@ -217,25 +225,133 @@ export function copyModalCmd(c: string) {
   }
 }
 
-/* ---------- Traspaso de partidas en 1 clic (Ola 3 · M2) ---------- */
+/* ---------- Sincronización unificada de partidas ---------- */
 
 export const saveSync = $state({
-  busy: '' as '' | 'pull' | 'push',
+  busy: false,
   id: '',
-  confirmKind: '' as '' | 'pull' | 'push',
   confirmId: '',
+  confirmSide: '' as '' | 'local_newer' | 'host_newer',
   confirmMsg: '',
+  lastGlobalSyncMs: 0,
+  games: {} as Record<string, SaveSyncEntry>,
+  nowMs: Date.now(),
 });
 
+let statusInit = false;
+function applyStore(s: SaveSyncStore | null | undefined) {
+  if (!s) return;
+  saveSync.lastGlobalSyncMs = s.lastGlobalSyncMs ?? 0;
+  saveSync.games = s.games ?? {};
+}
+
+/** Carga el estado persistido de sincronización y escucha actualizaciones en vivo del núcleo. */
+export async function initSaveSyncStatus() {
+  if (statusInit) return;
+  statusInit = true;
+  await ready;
+  if (!clientMode) return;
+  setInterval(() => { saveSync.nowMs = Date.now(); }, 30_000);
+  try {
+    applyStore(await getSaveSyncStatus());
+  } catch (e) {
+    console.warn('client_save_sync_status', e);
+  }
+  try {
+    await listen<SaveSyncStore>('client-save-sync', (ev) => {
+      applyStore(ev.payload);
+      saveSync.nowMs = Date.now();
+    });
+  } catch (e) {
+    console.warn('listen client-save-sync', e);
+  }
+}
+void initSaveSyncStatus();
+
+export interface GameSyncView {
+  pending: boolean;
+  conflict: boolean;
+  sinceMs: number;
+  elapsed: string;
+  label: string;
+  shortLabel: string;
+  detail: string;
+}
+
+/** Resumen legible del estado de sincronización de un juego en la librería secundaria. */
+export function saveSyncView(id: string | undefined, nowMs = saveSync.nowMs): GameSyncView {
+  const host = clientMode?.hostName ?? 'PC principal';
+  if (!id) {
+    return { pending: false, conflict: false, sinceMs: 0, elapsed: '', label: 'Sincronizar', shortLabel: '', detail: `Sincroniza con ${host}` };
+  }
+  const e = saveSync.games[id];
+  if (saveSync.busy && saveSync.id === id) {
+    return { pending: false, conflict: false, sinceMs: 0, elapsed: '', label: 'Sincronizando…', shortLabel: '…', detail: `Sincronizando partida con ${host}…` };
+  }
+  if (saveSync.confirmId === id) {
+    return { pending: true, conflict: true, sinceMs: e?.dirtySinceMs || 0, elapsed: '', label: '¿Sobrescribir?', shortLabel: 'Conflicto', detail: saveSync.confirmMsg || 'Pulsa otra vez para resolver el conflicto' };
+  }
+  if (!e || e.status === 'none' || (!e.dirty && !e.lastSyncedMs && !e.lastError)) {
+    return { pending: false, conflict: false, sinceMs: 0, elapsed: '', label: 'Sincronizar', shortLabel: '', detail: `Sincronización automática con ${host}` };
+  }
+  if (e.dirty || e.status === 'pending' || e.status === 'conflict' || e.status === 'error') {
+    const sinceMs = e.dirtySinceMs || e.lastAttemptMs || e.lastSyncedMs;
+    const elapsed = sinceMs > 0 ? fmtElapsedShort(sinceMs, nowMs) : '';
+    const conflict = e.status === 'conflict';
+    const label = conflict
+      ? (elapsed ? `Conflicto · ${elapsed}` : 'Conflicto')
+      : (elapsed ? `Sin sincronizar · ${elapsed}` : 'Sin sincronizar');
+    const detail = e.lastError || (conflict ? `Hay cambios distintos en este equipo y en ${host}` : `Pendiente de sincronizar con ${host}`);
+    return { pending: true, conflict, sinceMs, elapsed, label, shortLabel: elapsed || 'Pendiente', detail };
+  }
+  const ago = e.lastSyncedMs > 0 ? fmtAgo(e.lastSyncedMs).toLowerCase() : '';
+  return {
+    pending: false,
+    conflict: false,
+    sinceMs: 0,
+    elapsed: '',
+    label: 'Sincronizada',
+    shortLabel: ago,
+    detail: ago ? `Sincronizada con ${host} (${ago})` : `Al día con ${host}`,
+  };
+}
+
+/** Resumen global para la barra superior y Ajustes › Conexiones. */
+export function saveSyncSummary(nowMs = saveSync.nowMs): { unsyncedCount: number; oldestSinceMs: number; oldestLabel: string } {
+  let count = 0;
+  let oldest = 0;
+  for (const e of Object.values(saveSync.games)) {
+    if (!e || (!e.dirty && e.status !== 'pending' && e.status !== 'conflict' && e.status !== 'error')) continue;
+    count++;
+    const since = e.dirtySinceMs || e.lastAttemptMs || e.lastSyncedMs;
+    if (since > 0 && (oldest === 0 || since < oldest)) oldest = since;
+  }
+  return {
+    unsyncedCount: count,
+    oldestSinceMs: oldest,
+    oldestLabel: oldest > 0 ? fmtElapsedShort(oldest, nowMs) : '',
+  };
+}
+
+/** Lanza la sincronización automática de todos los juegos instalados (p. ej. al reconectar). */
+export async function refreshSaveSyncAll(): Promise<void> {
+  if (!clientMode) return;
+  try {
+    await syncAllSaves();
+  } catch (e) {
+    console.warn('client_sync_all_saves', e);
+  }
+}
+
 let confirmTimer: ReturnType<typeof setTimeout> | undefined;
-function armSyncConfirm(kind: 'pull' | 'push', id: string, msg: string) {
-  saveSync.confirmKind = kind;
+function armSyncConfirm(side: 'local_newer' | 'host_newer', id: string, msg: string) {
+  saveSync.confirmSide = side;
   saveSync.confirmId = id;
   saveSync.confirmMsg = msg;
   clearTimeout(confirmTimer);
   confirmTimer = setTimeout(() => {
-    if (saveSync.confirmKind === kind && saveSync.confirmId === id) {
-      saveSync.confirmKind = '';
+    if (saveSync.confirmId === id) {
+      saveSync.confirmSide = '';
       saveSync.confirmId = '';
       saveSync.confirmMsg = '';
     }
@@ -243,7 +359,7 @@ function armSyncConfirm(kind: 'pull' | 'push', id: string, msg: string) {
 }
 
 function clearSyncConfirm() {
-  saveSync.confirmKind = '';
+  saveSync.confirmSide = '';
   saveSync.confirmId = '';
   saveSync.confirmMsg = '';
   clearTimeout(confirmTimer);
@@ -256,64 +372,37 @@ function fmtConflictDates(hostMs: number, localMs: number, hostName: string): st
   return parts.length ? ` (${parts.join(' · ')})` : '';
 }
 
-/** Trae la última partida del PC principal a este equipo (con confirmación si lo local es más reciente). */
-export async function syncPullSave(id: string, name: string): Promise<boolean> {
+/** Sincroniza de forma unificada la partida de un juego con el PC principal. */
+export async function syncGameSave(id: string, name: string): Promise<boolean> {
   if (saveSync.busy) return false;
-  const force = saveSync.confirmKind === 'pull' && saveSync.confirmId === id;
+  const force = saveSync.confirmId === id && !!saveSync.confirmSide;
   clearSyncConfirm();
-  saveSync.busy = 'pull';
+  saveSync.busy = true;
   saveSync.id = id;
   const host = clientMode?.hostName ?? 'PC principal';
-  toast(`Trayendo partida de «${name}» desde ${host}…`, 0);
+  toast(`Sincronizando partida de «${name}» con ${host}…`, 0);
   try {
-    const r = await pullSave(id, force);
-    if (r.status === 'local_newer') {
+    const r = await syncSave(id, force);
+    if (r.status === 'conflict') {
       const dates = fmtConflictDates(r.newestHostMs, r.newestLocalMs, host);
-      armSyncConfirm('pull', id, `${r.message}${dates}`);
-      toast(`${r.message}${dates}. Pulsa «Traer partida» otra vez para sobrescribir (se guarda copia previa).`, 6200);
+      const side = r.conflictSide || 'host_newer';
+      armSyncConfirm(side, id, `${r.message}${dates}`);
+      const hint = side === 'local_newer'
+        ? 'Pulsa «Sincronizar» otra vez para traer la del PC principal (se guarda copia previa).'
+        : 'Pulsa «Sincronizar» otra vez para enviar la de este equipo (se guarda copia previa).';
+      toast(`${r.message}${dates}. ${hint}`, 6400);
       blip(520);
       return false;
     }
-    toast(r.message || `Partida de «${name}» aplicada en este equipo (${r.files} archivos)`, 3400);
-    blip(1320);
-    return true;
+    toast(r.message || `Partida de «${name}» sincronizada`, r.gameRunning || r.status === 'pending' ? 4800 : 3200);
+    blip(r.status === 'pending' ? 520 : 1320);
+    return r.status !== 'pending';
   } catch (e) {
-    toastErr(`No se pudo traer la partida de «${name}»`, e, 4200);
+    toastErr(`No se pudo sincronizar la partida de «${name}»`, e, 4200);
     blip(220);
     return false;
   } finally {
-    saveSync.busy = '';
-    saveSync.id = '';
-  }
-}
-
-/** Sube la partida actual de este equipo al PC principal y la aplica allí (con confirmación si el host es más reciente). */
-export async function syncPushSave(id: string, name: string): Promise<boolean> {
-  if (saveSync.busy) return false;
-  const force = saveSync.confirmKind === 'push' && saveSync.confirmId === id;
-  clearSyncConfirm();
-  saveSync.busy = 'push';
-  saveSync.id = id;
-  const host = clientMode?.hostName ?? 'PC principal';
-  toast(`Subiendo partida de «${name}» a ${host}…`, 0);
-  try {
-    const r = await pushSave(id, force);
-    if (r.status === 'host_newer') {
-      const dates = fmtConflictDates(r.newestHostMs, r.newestLocalMs, host);
-      armSyncConfirm('push', id, `${r.message}${dates}`);
-      toast(`${r.message}${dates}. Pulsa «Subir partida» otra vez para aplicarla allí (se guarda copia previa).`, 6400);
-      blip(520);
-      return false;
-    }
-    toast(r.message, r.gameRunning ? 4800 : 3400);
-    blip(r.gameRunning ? 520 : 1320);
-    return true;
-  } catch (e) {
-    toastErr(`No se pudo subir la partida de «${name}»`, e, 4200);
-    blip(220);
-    return false;
-  } finally {
-    saveSync.busy = '';
+    saveSync.busy = false;
     saveSync.id = '';
   }
 }

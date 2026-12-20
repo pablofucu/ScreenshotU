@@ -441,6 +441,225 @@ impl Activity {
     }
 }
 
+/// Paso de un patrón háptico (motor izquierdo pesado 0..255, derecho ligero 0..255, duración y pausa previa en ms).
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HapticStep {
+    pub heavy: u8,
+    pub light: u8,
+    pub dur_ms: u32,
+    #[serde(default)]
+    pub delay_ms: u32,
+}
+
+#[cfg(windows)]
+mod haptics {
+    use super::{connected_mask, xinput, HapticStep};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{mpsc, OnceLock};
+    use std::time::{Duration, Instant};
+
+    static GEN: AtomicU64 = AtomicU64::new(0);
+    static TX: OnceLock<mpsc::Sender<(u64, Vec<HapticStep>)>> = OnceLock::new();
+
+    fn worker_tx() -> &'static mpsc::Sender<(u64, Vec<HapticStep>)> {
+        TX.get_or_init(|| {
+            let (tx, rx) = mpsc::channel::<(u64, Vec<HapticStep>)>();
+            let _ = std::thread::Builder::new().name("pad-haptics".into()).spawn(move || {
+                let mut cached_mask: u8 = 0;
+                let mut mask_at = Instant::now() - Duration::from_secs(10);
+                while let Ok((gen, steps)) = rx.recv() {
+                    if GEN.load(Ordering::SeqCst) != gen || steps.is_empty() {
+                        continue;
+                    }
+                    // Refresca la máscara XInput cada 1.5 s para evitar sondear puertos vacíos en cada movimiento.
+                    if mask_at.elapsed() >= Duration::from_millis(1500) {
+                        cached_mask = connected_mask();
+                        mask_at = Instant::now();
+                    }
+                    let xmask = cached_mask;
+                    let sleep_abortable = |ms: u32| -> bool {
+                        let deadline = Instant::now() + Duration::from_millis(ms as u64);
+                        while Instant::now() < deadline {
+                            if GEN.load(Ordering::SeqCst) != gen {
+                                return true;
+                            }
+                            let rem = deadline.saturating_duration_since(Instant::now());
+                            std::thread::sleep(rem.min(Duration::from_millis(8)));
+                        }
+                        GEN.load(Ordering::SeqCst) != gen
+                    };
+
+                    if xmask != 0 {
+                        let set_all = |h: u8, l: u8| {
+                            let lv = (h as u16) * 257;
+                            let rv = (l as u16) * 257;
+                            for i in 0..4u32 {
+                                if xmask & (1 << i) != 0 {
+                                    xinput::vibrate(i, lv, rv);
+                                }
+                            }
+                        };
+                        let mut aborted = false;
+                        for step in &steps {
+                            if step.delay_ms > 0 && sleep_abortable(step.delay_ms) {
+                                aborted = true;
+                                break;
+                            }
+                            let dur = step.dur_ms.clamp(8, 1200);
+                            set_all(step.heavy, step.light);
+                            if sleep_abortable(dur) {
+                                aborted = true;
+                                break;
+                            }
+                            set_all(0, 0);
+                        }
+                        if !aborted || GEN.load(Ordering::SeqCst) == gen {
+                            set_all(0, 0);
+                        }
+                    } else {
+                        // Sin XInput (p. ej. DualSense en modo nativo vía Nexus): vibración directa por sidecar.
+                        for step in &steps {
+                            if step.delay_ms > 0 && sleep_abortable(step.delay_ms) {
+                                break;
+                            }
+                            let dur = step.dur_ms.clamp(12, 1200);
+                            let _ = crate::nexus::rumble_first_dualsense(step.heavy, step.light, dur);
+                            if sleep_abortable(dur) {
+                                break;
+                            }
+                        }
+                    }
+                }
+            });
+            tx
+        })
+    }
+
+    pub fn play(steps: Vec<HapticStep>) {
+        if steps.is_empty() {
+            return;
+        }
+        let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        let _ = worker_tx().send((gen, steps));
+    }
+}
+
+/// Ejecuta un patrón háptico en el mando activo (coaleando pulsos rápidos de interfaz).
+pub fn haptic_pattern(steps: Vec<HapticStep>) {
+    #[cfg(windows)]
+    haptics::play(steps);
+    #[cfg(not(windows))]
+    let _ = steps;
+}
+
+/// Ejecuta un patrón háptico respetando el ajuste `ui_haptics` ("off" | "soft" | "normal").
+pub fn haptic_for_app(app: &AppHandle, steps: Vec<HapticStep>) {
+    use tauri::Manager;
+    let mode = app
+        .try_state::<crate::state::AppState>()
+        .and_then(|st| st.config.lock().ok().map(|c| c.ui_haptics.clone()))
+        .unwrap_or_else(|| "normal".to_string());
+    let scale: f32 = match mode.as_str() {
+        "off" => return,
+        "soft" => 0.55,
+        _ => 1.0,
+    };
+    let scaled = steps
+        .into_iter()
+        .map(|s| HapticStep {
+            heavy: ((s.heavy as f32) * scale).round().clamp(0.0, 255.0) as u8,
+            light: ((s.light as f32) * scale).round().clamp(0.0, 255.0) as u8,
+            dur_ms: s.dur_ms,
+            delay_ms: s.delay_ms,
+        })
+        .collect();
+    haptic_pattern(scaled);
+}
+
+/// Doble toque tipo obturador de cámara (usado al guardar una captura).
+pub fn haptic_shutter() {
+    haptic_pattern(vec![
+        HapticStep { heavy: 35, light: 135, dur_ms: 24, delay_ms: 0 },
+        HapticStep { heavy: 85, light: 155, dur_ms: 34, delay_ms: 45 },
+    ]);
+}
+
+/// Pulso háptico al iniciar o detener la grabación de audio de una frase.
+pub fn haptic_rec(started: bool) {
+    if started {
+        haptic_pattern(vec![HapticStep { heavy: 30, light: 120, dur_ms: 32, delay_ms: 0 }]);
+    } else {
+        haptic_pattern(vec![
+            HapticStep { heavy: 40, light: 80, dur_ms: 24, delay_ms: 0 },
+            HapticStep { heavy: 25, light: 60, dur_ms: 28, delay_ms: 45 },
+        ]);
+    }
+}
+
+/// Patrón háptico al desbloquear un logro (normal o raro/platino).
+pub fn haptic_achievement(app: &AppHandle, rare: bool) {
+    let steps = if rare {
+        vec![
+            HapticStep { heavy: 40, light: 110, dur_ms: 38, delay_ms: 0 },
+            HapticStep { heavy: 75, light: 150, dur_ms: 48, delay_ms: 55 },
+            HapticStep { heavy: 120, light: 195, dur_ms: 85, delay_ms: 65 },
+        ]
+    } else {
+        vec![
+            HapticStep { heavy: 35, light: 105, dur_ms: 36, delay_ms: 0 },
+            HapticStep { heavy: 70, light: 155, dur_ms: 58, delay_ms: 55 },
+        ]
+    };
+    haptic_for_app(app, steps);
+}
+
+/// Toque fino al guardar una frase nueva en el glosario.
+pub fn haptic_phrase_saved(app: &AppHandle) {
+    haptic_for_app(app, vec![HapticStep { heavy: 18, light: 110, dur_ms: 28, delay_ms: 0 }]);
+}
+
+/// Pulso al abrir o cerrar el menú rápido sobre el juego.
+pub fn haptic_quickmenu(app: &AppHandle, open: bool) {
+    let step = if open {
+        HapticStep { heavy: 48, light: 110, dur_ms: 34, delay_ms: 0 }
+    } else {
+        HapticStep { heavy: 28, light: 65, dur_ms: 24, delay_ms: 0 }
+    };
+    haptic_for_app(app, vec![step]);
+}
+
+/// 1..3 pulsos para distinguir el perfil elegido en cambio rápido sin mirar la pantalla.
+pub fn haptic_profile_switch(app: &AppHandle, index: usize) {
+    let count = (index + 1).clamp(1, 3);
+    let mut steps = Vec::with_capacity(count);
+    for i in 0..count {
+        steps.push(HapticStep {
+            heavy: 40,
+            light: 120,
+            dur_ms: 34,
+            delay_ms: if i == 0 { 0 } else { 65 },
+        });
+    }
+    haptic_for_app(app, steps);
+}
+
+/// Dos pulsos lentos de aviso cuando la batería del mando cae por debajo del umbral.
+pub fn haptic_battery_low(app: &AppHandle) {
+    haptic_for_app(
+        app,
+        vec![
+            HapticStep { heavy: 95, light: 25, dur_ms: 75, delay_ms: 0 },
+            HapticStep { heavy: 95, light: 25, dur_ms: 75, delay_ms: 140 },
+        ],
+    );
+}
+
+#[tauri::command]
+pub fn pad_haptic(steps: Vec<HapticStep>) {
+    haptic_pattern(steps);
+}
+
 /// Vibracion corta de confirmacion en los mandos de `pads` (bit `i` = puerto `i`). Solo el motor fino y ~0,1 s;
 /// despues los deja parados (si el juego estaba vibrando, lo vuelve a pedir en su siguiente efecto).
 #[cfg(windows)]
@@ -527,9 +746,21 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
         (XI_A, "a", false), (XI_B, "b", false), (XI_X, "x", false), (XI_Y, "y", false),
         (XI_LB, "lb", false), (XI_RB, "rb", false), (XI_LT, "lt", true), (XI_RT, "rt", true),
     ];
-    const STICK: i32 = 16000;
+    const STICK_ON: i32 = 20000;
+    const STICK_OFF: i32 = 11500;
+    const SNAPBACK_MS: Duration = Duration::from_millis(135);
     const REPEAT_FIRST: Duration = Duration::from_millis(350);
-    const REPEAT_NEXT: Duration = Duration::from_millis(90);
+    const REPEAT_NEXT: Duration = Duration::from_millis(95);
+
+    fn opp_dir(d: u32) -> u32 {
+        match d {
+            XI_UP => XI_DOWN,
+            XI_DOWN => XI_UP,
+            XI_LEFT => XI_RIGHT,
+            XI_RIGHT => XI_LEFT,
+            _ => 0,
+        }
+    }
 
     let spawned = std::thread::Builder::new().name("qm-pad".into()).spawn(move || {
         crate::quiet::keep_responsive();
@@ -538,6 +769,9 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
         let mut last_rescan = Instant::now();
         let mut ignore: Option<u32> = None;
         let mut prev = 0u32;
+        let mut stick_dir = 0u32;
+        let mut last_stick_dir = 0u32;
+        let mut stick_rel_at = Instant::now() - SNAPBACK_MS;
         let mut next = [Instant::now(); 12];
         while crate::quickmenu::is_current(gen) {
             std::thread::sleep(Duration::from_millis(16));
@@ -547,6 +781,9 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
             }
             let mut buttons = 0u32;
             let mut xinput_any = false;
+            let mut best_l = 0i64;
+            let mut slx = 0i32;
+            let mut sly = 0i32;
             for (i, c) in connected.iter_mut().enumerate() {
                 if !*c && !rescan {
                     continue;
@@ -556,12 +793,11 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
                         *c = true;
                         xinput_any = true;
                         buttons |= pad_mask(s[0] as u16, s[1] as u8, s[2] as u8);
-                        // El stick izquierdo hace de cruceta (solo eje dominante para evitar diagonales involuntarias).
-                        let (ax, ay) = (s[3].abs(), s[4].abs());
-                        if ax > STICK && ax * 4 >= ay * 5 {
-                            buttons |= if s[3] < 0 { XI_LEFT } else { XI_RIGHT };
-                        } else if ay > STICK && ay * 4 >= ax * 5 {
-                            buttons |= if s[4] < 0 { XI_DOWN } else { XI_UP };
+                        let ml = (s[3] as i64) * (s[3] as i64) + (s[4] as i64) * (s[4] as i64);
+                        if ml > best_l {
+                            best_l = ml;
+                            slx = s[3];
+                            sly = s[4];
                         }
                     }
                     None => *c = false,
@@ -571,14 +807,40 @@ pub fn menu_nav(app: AppHandle, gen: u64) {
             if !xinput_any {
                 if let Some(ds) = dualsense::snapshot() {
                     buttons |= ds.buttons;
-                    let (ax, ay) = (ds.lx.abs(), ds.ly.abs());
-                    if ax > STICK && ax * 4 >= ay * 5 {
-                        buttons |= if ds.lx < 0 { XI_LEFT } else { XI_RIGHT };
-                    } else if ay > STICK && ay * 4 >= ax * 5 {
-                        buttons |= if ds.ly < 0 { XI_DOWN } else { XI_UP };
-                    }
+                    slx = ds.lx;
+                    sly = ds.ly;
                 }
             }
+            // Stick izquierdo con histeresis y bloqueo de rebote (snapback) en la direccion opuesta.
+            let now_stick = Instant::now();
+            if stick_dir != 0 {
+                let kept = match stick_dir {
+                    XI_LEFT => slx < -STICK_OFF,
+                    XI_RIGHT => slx > STICK_OFF,
+                    XI_DOWN => sly < -STICK_OFF,
+                    XI_UP => sly > STICK_OFF,
+                    _ => false,
+                };
+                if !kept {
+                    last_stick_dir = stick_dir;
+                    stick_rel_at = now_stick;
+                    stick_dir = 0;
+                }
+            }
+            if stick_dir == 0 {
+                let (ax, ay) = (slx.abs(), sly.abs());
+                let cand = if ax >= STICK_ON && ax * 4 >= ay * 5 {
+                    if slx < 0 { XI_LEFT } else { XI_RIGHT }
+                } else if ay >= STICK_ON && ay * 4 >= ax * 5 {
+                    if sly < 0 { XI_DOWN } else { XI_UP }
+                } else {
+                    0
+                };
+                if cand != 0 && !(cand == opp_dir(last_stick_dir) && now_stick.duration_since(stick_rel_at) < SNAPBACK_MS) {
+                    stick_dir = cand;
+                }
+            }
+            buttons |= stick_dir;
             // Bloqueo ortogonal: si llegan vertical y horizontal a la vez (diagonal involuntaria en cruceta),
             // conserva el eje ya pulsado y descarta el perpendicular.
             let has_v = buttons & (XI_UP | XI_DOWN) != 0;
@@ -647,7 +909,10 @@ pub fn spawn(app: AppHandle) {
     use std::time::{Duration, Instant};
     use tauri::{Emitter, Manager};
     use crate::quickmenu::{self, Src};
-    use visor_core::capture::{combo_id, pad_mask, ComboDetector, ComboLearner, EdgeDetector, XI_MUTE};
+    use visor_core::capture::{combo_id, pad_mask, ComboDetector, ComboLearner, EdgeDetector, XI_LT, XI_MUTE, XI_RT};
+
+    const MAIN_TRIG_ON: u8 = 128;
+    const MAIN_TRIG_OFF: u8 = 55;
 
     dualsense::spawn();
     std::thread::spawn(move || {
@@ -664,6 +929,8 @@ pub fn spawn(app: AppHandle) {
         let mut last_rescan = Instant::now();
         let mut main_was_focused = false;
         let mut main_ignore: Option<u32> = None;
+        let mut main_lt = false;
+        let mut main_rt = false;
         let mut last_main: Option<MainPad> = None;
         let mut prev_ov_buttons = 0u32;
         loop {
@@ -692,7 +959,10 @@ pub fn spawn(app: AppHandle) {
                 if main_was_focused {
                     main_was_focused = false;
                     main_ignore = None;
-                    let mp = MainPad { connected: false, focused: false, buttons: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0 };
+                    main_lt = false;
+                    main_rt = false;
+                    let keep_conn = last_main.as_ref().map(|m| m.connected).unwrap_or(false);
+                    let mp = MainPad { connected: keep_conn, focused: false, buttons: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0 };
                     let _ = app.emit_to("main", "main-pad", &mp);
                     last_main = Some(mp);
                 }
@@ -707,6 +977,8 @@ pub fn spawn(app: AppHandle) {
                 last_rescan = Instant::now();
             }
             let mut buttons = 0u32;
+            let mut max_lt = 0u8;
+            let mut max_rt = 0u8;
             // Mandos que tienen pulsado algo de la combinacion (para vibrar solo el que captura).
             let mut pressing = 0u8;
             let mut lx = 0f32;
@@ -722,6 +994,8 @@ pub fn spawn(app: AppHandle) {
                 match reader.read_all(i as u32) {
                     Some(s) => {
                         *c = true;
+                        max_lt = max_lt.max(s[1] as u8);
+                        max_rt = max_rt.max(s[2] as u8);
                         let m = pad_mask(s[0] as u16, s[1] as u8, s[2] as u8);
                         buttons |= m;
                         if m & (mask | audio_mask | menu_mask) != 0 {
@@ -754,6 +1028,8 @@ pub fn spawn(app: AppHandle) {
             if !xinput_any {
                 if let Some(ds) = dualsense::snapshot() {
                     any = true;
+                    max_lt = max_lt.max(ds.lt);
+                    max_rt = max_rt.max(ds.rt);
                     buttons |= ds.buttons;
                     if ds.buttons & (mask | audio_mask | menu_mask) != 0 {
                         pressing |= BRIDGE_PAD_BIT;
@@ -780,12 +1056,21 @@ pub fn spawn(app: AppHandle) {
             }
 
             if main_focused {
+                // Histeresis de gatillos LT/RT en la UI para evitar rebotes al rozar el umbral.
+                if max_lt >= MAIN_TRIG_ON { main_lt = true; }
+                else if max_lt < MAIN_TRIG_OFF { main_lt = false; }
+                if max_rt >= MAIN_TRIG_ON { main_rt = true; }
+                else if max_rt < MAIN_TRIG_OFF { main_rt = false; }
+                let mut main_btns = buttons & !(XI_LT | XI_RT);
+                if main_lt { main_btns |= XI_LT; }
+                if main_rt { main_btns |= XI_RT; }
+
                 if !main_was_focused {
-                    main_ignore = Some(buttons);
+                    main_ignore = Some(main_btns);
                 }
-                let held = *main_ignore.get_or_insert(buttons) & buttons;
+                let held = *main_ignore.get_or_insert(main_btns) & main_btns;
                 main_ignore = Some(held);
-                let eff = buttons & !held;
+                let eff = main_btns & !held;
                 let mp = MainPad { connected: any, focused: true, buttons: eff, lx, ly, rx, ry };
                 if last_main.as_ref() != Some(&mp) {
                     let _ = app.emit_to("main", "main-pad", &mp);
@@ -793,6 +1078,8 @@ pub fn spawn(app: AppHandle) {
                 }
             } else {
                 main_ignore = None;
+                main_lt = false;
+                main_rt = false;
                 if main_was_focused {
                     let mp = MainPad { connected: any, focused: false, buttons: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0 };
                     let _ = app.emit_to("main", "main-pad", &mp);

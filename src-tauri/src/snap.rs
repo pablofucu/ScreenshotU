@@ -85,8 +85,12 @@ pub fn save_frozen(app: &AppHandle, g: platform::Grabbed) {
             let st = app.state::<AppState>();
             let cfg = st.config.lock().unwrap().clone();
             let active = st.active.lock().unwrap().clone();
-            if cfg.capture_sound {
+            let played_on_pad = crate::pad_speaker::play_if_enabled(&app, "shutter");
+            if cfg.capture_sound && !played_on_pad {
                 platform::play_shutter();
+            }
+            if cfg.capture_rumble {
+                crate::pad::haptic_shutter();
             }
             crate::nexus::flash_if_running(&app, "capture");
             save_grabbed(&app, &cfg, active, g, at)
@@ -141,12 +145,17 @@ fn run(app: &AppHandle, pads: u8) -> Result<Option<Saved>, String> {
     let g = platform::grab(&pids, cfg.capture_magpie != "source")?;
     eprintln!("captura {}x{} por {}", g.width, g.height, g.method);
     // Los avisos salen en cuanto se tiene la imagen; guardar el PNG puede tardar un poco mas.
-    if cfg.capture_sound {
+    let played_on_pad = crate::pad_speaker::play_if_enabled(app, "shutter");
+    if cfg.capture_sound && !played_on_pad {
         platform::play_shutter();
     }
     crate::nexus::flash_if_running(app, "capture");
     if cfg.capture_rumble {
-        crate::pad::rumble(pads);
+        if pads != 0 {
+            crate::pad::haptic_shutter();
+        } else {
+            crate::pad::rumble(pads);
+        }
     }
     // Con el menu sobre el juego abierto, la captura nueva entra en su rejilla.
     if cfg.capture_peek && !crate::quickmenu::is_open() {

@@ -7,6 +7,7 @@ import { openUsePc } from './usepc.svelte';
 import { openOsk } from './osk.svelte';
 import { clientMode, invoke, onEndpointChanged, ready, reprobeClientEndpoint } from './ipc';
 import { lastSyncLabel, remoteStatus } from './remote/status.svelte';
+import { saveSync, saveSyncSummary } from './clientsync.svelte';
 import type { ClientInfoOut } from './types';
 
 export type DevicesId = 'pcuse' | 'pcmode' | 'pcaddr' | 'pcstream' | 'pcmoon' | 'pcsync' | 'pcwake' | 'pcunpair';
@@ -122,12 +123,17 @@ export function devicesRow(id: DevicesId): { l: string; v: string; d: string } {
       };
     case 'pcmoon':
       return { l: 'Moonlight', v: i?.moonlightFound ? (i.moonlightPath ? 'Elegido' : 'Encontrado') : 'No encontrado', d: `Con él se juega aquí lo que se abre en el PC principal${i?.moonlightFound ? ` (${i.moonlightFound})` : ''}. Pulsa A para elegir Moonlight.exe; ‹ vuelve a buscarlo solo.` };
-    case 'pcsync':
+    case 'pcsync': {
+      const sum = saveSyncSummary(saveSync.nowMs);
+      const pendingTxt = sum.unsyncedCount > 0
+        ? `Sin sinc.${sum.oldestLabel ? ` ${sum.oldestLabel}` : ''}`
+        : '';
       return {
-        l: 'Sincronizar partidas locales',
-        v: dv.syncBusy ? 'Enviando…' : '',
-        d: 'Envía ahora al PC principal las horas jugadas, sesiones de lectura y frases guardadas de los juegos instalados en este equipo.',
+        l: 'Sincronizar partidas',
+        v: dv.syncBusy ? 'Sincronizando…' : pendingTxt,
+        d: `${sum.unsyncedCount > 0 ? `${sum.unsyncedCount} ${sum.unsyncedCount === 1 ? 'partida' : 'partidas'} sin sincronizar${sum.oldestLabel ? ` (desde hace ${sum.oldestLabel})` : ''}. ` : ''}Sincroniza ahora con el PC principal las partidas guardadas, horas jugadas, sesiones de lectura y frases de los juegos instalados aquí.`,
       };
+    }
     case 'pcwake':
       return { l: 'Encender el PC principal', v: '', d: 'Lo enciende por la red local (Wake-on-LAN) si está suspendido o apagado y su placa lo permite.' };
     case 'pcunpair':
@@ -191,8 +197,11 @@ export function devicesAct(id: DevicesId, dir: number) {
       if (dir !== 0 || dv.syncBusy) return;
       dv.syncBusy = true;
       blip(1320);
-      invoke<number>('client_sync')
-        .then((n) => toast(n > 0 ? `${n} ${n === 1 ? 'registro enviado' : 'registros enviados'} al PC principal` : 'Todo está al día', 3000))
+      Promise.all([
+        invoke<number>('client_sync'),
+        invoke<unknown[]>('client_sync_all_saves').catch(() => []),
+      ])
+        .then(([n]) => toast(n > 0 ? `${n} ${n === 1 ? 'registro enviado' : 'registros enviados'} al PC principal` : 'Sincronización al día', 3000))
         .catch((e) => toastErr('No se pudo sincronizar con el PC principal', e, 4200))
         .finally(() => { dv.syncBusy = false; });
       return;

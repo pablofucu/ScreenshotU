@@ -1577,4 +1577,45 @@ english = "Clash of Dragons"
             Some(("3375780".to_string(), "Trails in the Sky 1st Chapter".to_string()))
         );
     }
+
+    #[test]
+    fn official_steam_app_id_for_exe_detects_manifest_and_skips_emu() {
+        let tmp = tempfile::tempdir().unwrap();
+        let steam_root = tmp.path().join("Steam");
+        let steamapps = steam_root.join("steamapps");
+        let game_root = steamapps.join("common").join("Fate EXTRA Record Demo");
+        let nested = game_root.join("Record").join("Binaries").join("Win64");
+        let mod_root = steamapps.join("common").join("ModdedGame");
+        let mod_nested = mod_root.join("Binaries");
+        let external = tmp.path().join("Games").join("LocalGame");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::create_dir_all(&mod_nested).unwrap();
+        std::fs::create_dir_all(&external).unwrap();
+
+        std::fs::write(
+            steamapps.join("appmanifest_4379410.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"4379410\"\n\t\"name\"\t\t\"Fate/EXTRA Record DEMO ver.\"\n\t\"installdir\"\t\t\"Fate EXTRA Record Demo\"\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            steamapps.join("appmanifest_999999.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"999999\"\n\t\"name\"\t\t\"Modded\"\n\t\"installdir\"\t\t\"ModdedGame\"\n}\n",
+        )
+        .unwrap();
+
+        let root_exe = game_root.join("Record.exe");
+        let nested_exe = nested.join("Record-Win64-Shipping.exe");
+        let mod_exe = mod_nested.join("Game.exe");
+        let ext_exe = external.join("Game.exe");
+        std::fs::write(&root_exe, b"").unwrap();
+        std::fs::write(&nested_exe, b"").unwrap();
+        std::fs::write(&mod_exe, b"").unwrap();
+        std::fs::write(&ext_exe, b"").unwrap();
+        std::fs::write(mod_root.join("OnlineFix.ini"), b"[Main]\nRealAppId=480\n").unwrap();
+
+        assert_eq!(detect::find_official_steam_app_id_for_exe(&root_exe, &steam_root).as_deref(), Some("4379410"));
+        assert_eq!(detect::find_official_steam_app_id_for_exe(&nested_exe, &steam_root).as_deref(), Some("4379410"));
+        assert_eq!(detect::find_official_steam_app_id_for_exe(&mod_exe, &steam_root), None);
+        assert_eq!(detect::find_official_steam_app_id_for_exe(&ext_exe, &steam_root), None);
+    }
 }

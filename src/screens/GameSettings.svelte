@@ -12,6 +12,7 @@
   import { padGame, padGameRows, type PadGameRow, type PadGameRowId } from '../lib/nexus.svelte';
   import { platformCollections } from '../lib/coleccion.svelte';
   import { fmtRelease } from '../lib/release.svelte';
+  import { saveSync, saveSyncView } from '../lib/clientsync.svelte';
   import Hints from '../components/Hints.svelte';
   import MiniCover from '../components/MiniCover.svelte';
   import { makeMoved } from '../lib/pointer';
@@ -189,20 +190,16 @@
         kind: 'action',
         help: 'Usa Apollo y Moonlight para jugarlo desde el PC principal.',
       };
-      case 'syncpull': return {
-        l: 'Traer partida del PC principal',
-        s: 'Descarga y aplica aquí la última partida guardada en el host',
-        v: 'Traer',
-        kind: 'action',
-        help: 'Guarda una copia local de seguridad antes de restaurar y avisa si tu partida local es más reciente.',
-      };
-      case 'syncpush': return {
-        l: 'Subir partida al PC principal',
-        s: 'Envía la partida actual de este equipo al PC principal',
-        v: 'Subir',
-        kind: 'action',
-        help: 'Aplica tu progreso en el host con copia previa automática; avisa si la del host es más reciente.',
-      };
+      case 'syncsave': {
+        const sv = saveSyncView(t?.id, saveSync.nowMs);
+        return {
+          l: 'Sincronizar partidas',
+          s: sv.detail,
+          v: sv.pending ? sv.label : saveSync.busy && saveSync.id === t?.id ? 'Sincronizando…' : 'Sincronizar',
+          kind: 'action',
+          help: 'Se sincroniza automáticamente al conectar, descargar o cerrar el juego; pulsa A para forzar ahora.',
+        };
+      }
       case 'folder': return {
         l: 'Abrir carpeta de capturas',
         s: 'Muestra la carpeta del juego en el explorador',
@@ -375,8 +372,7 @@
       setdir: ICON.folder,
       copyhere: ICON.import,
       streamplay: ICON.play,
-      syncpull: ICON.import,
-      syncpush: ICON.move,
+      syncsave: ICON.reload,
       folder: ICON.folder,
       addshots: ICON.image,
       saves: ICON.import,

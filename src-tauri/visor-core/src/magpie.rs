@@ -40,6 +40,9 @@ pub struct SidecarStartOptions {
     pub windowed_mode: bool,
     pub adjust_cursor_speed: bool,
     pub disable_direct_flip: bool,
+    /// Interpolacion del cursor escalado (`"bilinear"` para evitar cursor serrado).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor_interpolation_mode: Option<String>,
     /// HWND de ventana overlay exenta de cortar el escalado al recibir foco (p. ej. overlay de lectura JP).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exempt_hwnd: Option<u64>,
@@ -168,6 +171,7 @@ impl Plan {
             windowed_mode: false,
             adjust_cursor_speed: true,
             disable_direct_flip: reader_overlay,
+            cursor_interpolation_mode: Some("bilinear".into()),
             exempt_hwnd: exempt_hwnd.filter(|&h| h != 0),
         })
     }
@@ -196,11 +200,30 @@ fn cunny_for(height: u32, target: Target) -> &'static str {
 pub const CUNNY_FILES: &[&str] = &["CuNNy-8x32-NVL", "CuNNy-4x16-NVL", "CuNNy-fast-NVL", "CuNNy-3x12-NVL"];
 
 fn lanczos_fit() -> Value {
-    json!({ "name": "Lanczos", "scalingType": 1, "scale": { "x": 1.0, "y": 1.0 } })
+    json!({
+        "name": "Lanczos",
+        "scalingType": 1,
+        "scale": { "x": 1.0, "y": 1.0 },
+        "parameters": { "ARStrength": 0.75 }
+    })
 }
 
-fn rcas() -> Value {
-    json!({ "name": "FSR\\FSR_RCAS", "parameters": { "sharpness": 0.45 } })
+fn ssim_downscale_fit() -> Value {
+    json!({
+        "name": "SSimDownscaler",
+        "scalingType": 1,
+        "scale": { "x": 1.0, "y": 1.0 },
+        "parameters": { "oversharp": 1.0 }
+    })
+}
+
+fn bicubic_half() -> Value {
+    json!({
+        "name": "Bicubic",
+        "scalingType": 0,
+        "scale": { "x": 0.5, "y": 0.5 },
+        "parameters": { "paramB": 0.33, "paramC": 0.33 }
+    })
 }
 
 /// Decide el escalado. `forced`: `Some(2|4)` para imponerlo; `None` = automatico segun el factor.
@@ -224,11 +247,33 @@ pub fn choose(native: (u32, u32), monitor: (u32, u32), forced: Option<u8>, has_c
     if scale == 4 {
         effects.push(json!({ "name": second }));
     }
-    effects.extend([lanczos_fit(), rcas()]);
+    // Ajuste final hasta el monitor sin dientes de sierra ni sobreenfoque:
+    // - 1:1 exacto tras CuNNy/Anime4K -> sin paso extra.
+    // - Reduccion > 2x (p. ej. 1080p forzado a 4x en 1440p) -> Bicubic Mitchell 0.5x + SSimDownscaler.
+    // - Reduccion <= 2x -> SSimDownscaler (nitido y sin aliasing, al contrario que Lanczos al reducir).
+    // - Ampliacion -> Lanczos con anti-ringing alto para lineas de novela visual.
+    let fit_suffix = if scale == 0 {
+        ""
+    } else {
+        let fit = factor / scale as f64;
+        if fit < 0.48 {
+            effects.push(bicubic_half());
+            effects.push(ssim_downscale_fit());
+            " · SSim2"
+        } else if fit < 0.998 {
+            effects.push(ssim_downscale_fit());
+            " · SSim"
+        } else if fit > 1.002 {
+            effects.push(lanczos_fit());
+            " · Lanczos"
+        } else {
+            ""
+        }
+    };
     let mode_name = match (scale, target) {
         (0, _) => String::new(),
-        (_, Target::Pc) => format!("{MODE_PREFIX}{scale}x · {model}"),
-        (_, Target::Tablet) => format!("{MODE_PREFIX}Tablet · {scale}x · {model}"),
+        (_, Target::Pc) => format!("{MODE_PREFIX}{scale}x · {model}{fit_suffix}"),
+        (_, Target::Tablet) => format!("{MODE_PREFIX}Tablet · {scale}x · {model}{fit_suffix}"),
     };
     Plan { factor, scale, model, mode_name, effects: Value::Array(effects) }
 }
@@ -479,7 +524,7 @@ mod tests {
         let tab = choose((1920, 1080), mon, None, true, Target::Tablet);
         assert_eq!(pc.model, "CuNNy 4x16");
         assert_eq!(tab.model, "CuNNy 8x32");
-        assert_eq!(tab.mode_name, "Visor · Tablet · 2x · CuNNy 8x32");
+        assert_eq!(tab.mode_name, "Visor · Tablet · 2x · CuNNy 8x32 · SSim");
         assert_ne!(pc.mode_name, tab.mode_name);
         assert_eq!(choose((1280, 720), mon, None, true, Target::Tablet).model, "CuNNy 8x32");
     }
@@ -487,21 +532,40 @@ mod tests {
     #[test]
     fn decision_table_follows_native_resolution() {
         let mon = (2560, 1440);
+        // 720p -> 1440p: 2x exacto 1:1, solo CuNNy sin pasos extra ni RCAS.
         let p = choose((1280, 720), mon, None, true, Target::Pc);
         assert_eq!((p.scale, p.model.as_str()), (2, "CuNNy 8x32"));
         assert!((p.factor - 2.0).abs() < 1e-9);
         assert_eq!(p.mode_name, "Visor · 2x · CuNNy 8x32");
-        assert_eq!(p.effects.as_array().unwrap().len(), 3);
-        // 800x600 en 1440p = 2,4: sobremuestreo 4x con dos pasos.
+        let names: Vec<&str> = p.effects.as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["CuNNy2\\CuNNy-8x32-NVL"]);
+        // 1274x717 -> 1440p: 2x queda ligeramente por debajo -> Lanczos Fit con anti-ringing.
+        let p = choose((1274, 717), mon, None, true, Target::Pc);
+        let names: Vec<&str> = p.effects.as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["CuNNy2\\CuNNy-8x32-NVL", "Lanczos"]);
+        assert_eq!(p.effects[1]["parameters"]["ARStrength"], 0.75);
+        // 800x600 en 1440p = 2,4: sobremuestreo 4x (3200x2400 -> 1440p) baja con SSimDownscaler.
         let p = choose((800, 600), mon, None, true, Target::Pc);
         assert_eq!(p.scale, 4);
         let names: Vec<&str> = p.effects.as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["CuNNy2\\CuNNy-8x32-NVL", "CuNNy2\\CuNNy-3x12-NVL", "Lanczos", "FSR\\FSR_RCAS"]);
-        // 1080p: modelo mas ligero; 1440p: ya es nativa.
-        assert_eq!(choose((1920, 1080), mon, None, true, Target::Pc).model, "CuNNy 4x16");
+        assert_eq!(names, ["CuNNy2\\CuNNy-8x32-NVL", "CuNNy2\\CuNNy-3x12-NVL", "SSimDownscaler"]);
+        // 1080p -> 1440p en 2x (3840x2160 -> 2560x1440, reduccion 1.5x): SSimDownscaler.
+        let p = choose((1920, 1080), mon, None, true, Target::Pc);
+        assert_eq!(p.model, "CuNNy 4x16");
+        let names: Vec<&str> = p.effects.as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["CuNNy2\\CuNNy-4x16-NVL", "SSimDownscaler"]);
+        // 1080p forzado a 4x en 1440p (7680x4320 -> 2560x1440, reduccion 3x): Bicubic 0.5x + SSimDownscaler.
+        let p = choose((1920, 1080), mon, Some(4), true, Target::Pc);
+        assert_eq!(p.scale, 4);
+        let names: Vec<&str> = p.effects.as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["CuNNy2\\CuNNy-4x16-NVL", "CuNNy2\\CuNNy-3x12-NVL", "Bicubic", "SSimDownscaler"]);
+        assert_eq!(p.mode_name, "Visor · 4x · CuNNy 4x16 · SSim2");
+        // 1440p en 1440p: ya es nativa.
         assert_eq!(choose((2560, 1440), mon, None, true, Target::Pc).scale, 0);
-        // En un monitor 4K una 720p pasa a 4x; forzar manda sobre la tabla.
-        assert_eq!(choose((1280, 720), (3840, 2160), None, true, Target::Pc).scale, 4);
+        // En un monitor 4K una 720p pasa a 4x (5120x2880 -> 3840x2160 con SSim); forzar manda sobre la tabla.
+        let p4k = choose((1280, 720), (3840, 2160), None, true, Target::Pc);
+        assert_eq!(p4k.scale, 4);
+        assert_eq!(p4k.effects.as_array().unwrap().last().unwrap()["name"], "SSimDownscaler");
         assert_eq!(choose((1280, 720), mon, Some(4), true, Target::Pc).scale, 4);
         assert_eq!(choose((2560, 1440), mon, Some(2), true, Target::Pc).scale, 2);
         // Sin CuNNy2, Anime4K.
@@ -608,12 +672,14 @@ mod tests {
         let native_plan = choose((2560, 1440), (2560, 1440), None, true, Target::Pc);
         assert!(native_plan.to_sidecar_options().is_none());
 
-        let plan = choose((1280, 720), (2560, 1440), None, true, Target::Pc);
+        let plan = choose((1920, 1080), (2560, 1440), None, true, Target::Pc);
         let opts = plan.to_sidecar_options().expect("plan 2x debe producir opciones");
-        assert_eq!(opts.effects.len(), 3);
-        assert_eq!(opts.effects[0].name, "CuNNy2\\CuNNy-8x32-NVL");
+        assert_eq!(opts.effects.len(), 2);
+        assert_eq!(opts.effects[0].name, "CuNNy2\\CuNNy-4x16-NVL");
+        assert_eq!(opts.effects[1].name, "SSimDownscaler");
         assert_eq!(opts.effects[1].scaling_type, Some(1));
-        assert_eq!(opts.effects[2].parameters.as_ref().and_then(|m| m.get("sharpness")).copied(), Some(0.45));
+        assert_eq!(opts.effects[1].parameters.as_ref().and_then(|m| m.get("oversharp")).copied(), Some(1.0));
+        assert_eq!(opts.cursor_interpolation_mode.as_deref(), Some("bilinear"));
 
         let cmd = SidecarCommand::Start {
             gen: 7,
@@ -624,6 +690,7 @@ mod tests {
         let raw = serde_json::to_string(&cmd).unwrap();
         assert!(raw.contains("\"cmd\":\"start\""));
         assert!(raw.contains("\"captureMethod\":\"graphicsCapture\""));
+        assert!(raw.contains("\"cursorInterpolationMode\":\"bilinear\""));
         let decoded: SidecarCommand = serde_json::from_str(&raw).unwrap();
         assert_eq!(decoded, cmd);
 

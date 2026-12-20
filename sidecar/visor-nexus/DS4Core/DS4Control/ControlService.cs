@@ -4398,7 +4398,7 @@ namespace DS4Windows
                     // hardware volume guarantees that no speaker or AUX audio
                     // leaks from the disabled UI setting.
                     dualSenseAudioPassthrough.Start(ind, dualsense,
-                        speakerTransportState.TransportVolume,
+                        speakerEnabled ? speakerTransportState.TransportVolume : (byte)0,
                         (DualSenseSpeakerCompression)Global.DualSenseSpeakerCompression[ind],
                         Global.DualSenseSpeakerBassBoost[ind],
                         speakerCaptureEndpointId,
@@ -4505,7 +4505,10 @@ namespace DS4Windows
             var audio = Global.store.audioHapticsSettings[index];
             if (!NexusFeedbackPolicy.ApplyDefaults(device is InputDevices.DualSenseDevice,
                     audio, Global.store.triggerLabSettings[index])) return;
-            Global.DualSenseEnableSpeakerOutput[index] = true;
+            // Do NOT enable controller speaker audio by default: without a virtual
+            // DualSense speaker endpoint (Alia5 VIIPER), enabling speaker output
+            // falls back to DefaultSystemAudio and plays PC music through the pad.
+            Global.DualSenseEnableSpeakerOutput[index] = false;
             Global.DualSenseHapticPowerLevel[index] = 0;
             Global.store.enableOutputDataToDS4[index] = true;
             string name = Global.ProfilePath[index];
@@ -4541,6 +4544,15 @@ namespace DS4Windows
                 GetPlayStationFeatureOutputType(index), DualSenseAudioSpeakerEndpointId[index],
                 output?.DirectSpeakerUsbipPort ?? -1);
             return true;
+        }
+
+        internal void RefreshDualSenseAudioRouting(int index)
+        {
+            if (!running || (uint)index >= (uint)DS4Controllers.Length) return;
+            var device = DS4Controllers[index];
+            if (device == null || device.IsRemoved || device.IsRemoving) return;
+            if (!TryCaptureProfileActionTarget(index, device, out var target)) return;
+            QueueProfileColdOptions(index, target, 0, launchProgram: false);
         }
 
         internal IDisposable TestNexusRumble(int index, out string message, DS4Device expectedDevice = null)

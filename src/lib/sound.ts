@@ -1,5 +1,7 @@
 import { app } from './store.svelte';
 import { moveTone, panFor } from './juice';
+import { haptic } from './haptics';
+import { playPadSpeaker } from './padSpeaker';
 
 let ac: AudioContext | undefined;
 let noiseBuf: AudioBuffer | undefined;
@@ -103,9 +105,10 @@ function run(pan: number, fn: (c: AudioContext, dest: AudioNode) => void) {
   }
 }
 
-/** Vocabulario sonoro sintético estilo Wii U (cristal, dirección y estéreo). */
+/** Vocabulario sonoro sintético estilo Wii U (cristal, dirección y estéreo) + háptica en el mando. */
 export const sfx = {
   move(dx = 0, dy = 0, normX = 0.5) {
+    haptic.move();
     const now = performance.now();
     streak = now - lastMove < 210 ? Math.min(6, streak + 1) : 0;
     lastMove = now;
@@ -116,6 +119,7 @@ export const sfx = {
     });
   },
   confirm(normX = 0.5) {
+    haptic.confirm();
     run(panFor(0, normX), (c, d) => {
       tone(c, d, { type: 'triangle', f0: 659, f1: 698, dur: 0.052, gain: 0.08 });
       tone(c, d, { type: 'sine', f0: 988, delay: 0.036, dur: 0.095, gain: 0.085 });
@@ -123,12 +127,14 @@ export const sfx = {
     });
   },
   back() {
+    haptic.back();
     run(0, (c, d) => {
       tone(c, d, { type: 'sine', f0: 600, f1: 405, dur: 0.085, gain: 0.08 });
       tone(c, d, { type: 'triangle', f0: 440, f1: 310, dur: 0.07, gain: 0.025 });
     });
   },
   tab(dir = 1) {
+    haptic.tab();
     const p = Math.sign(dir) * 0.22;
     run(p, (c, d) => {
       whoosh(c, d, { dur: 0.042, f0: dir >= 0 ? 900 : 1700, f1: dir >= 0 ? 1700 : 900, q: 2.4, gain: 0.035 });
@@ -136,6 +142,7 @@ export const sfx = {
     });
   },
   page(dir = 1) {
+    haptic.page();
     const p = Math.sign(dir) * 0.25;
     run(p, (c, d) => {
       whoosh(c, d, { dur: 0.048, f0: dir >= 0 ? 700 : 1350, f1: dir >= 0 ? 1350 : 700, q: 2.2, gain: 0.04 });
@@ -143,12 +150,14 @@ export const sfx = {
     });
   },
   bump(dir = 0) {
+    haptic.bump();
     run(Math.sign(dir) * 0.2, (c, d) => {
       tone(c, d, { type: 'triangle', f0: 155, f1: 82, dur: 0.072, gain: 0.11 });
       tone(c, d, { type: 'sine', f0: 110, f1: 72, dur: 0.065, gain: 0.06 });
     });
   },
   fav(on = true) {
+    haptic.fav(on);
     run(0, (c, d) => {
       if (on) {
         tone(c, d, { type: 'sine', f0: 880, dur: 0.065, gain: 0.07 });
@@ -161,6 +170,8 @@ export const sfx = {
     });
   },
   play() {
+    haptic.play();
+    playPadSpeaker('play');
     run(0, (c, d) => {
       const notes = [523, 659, 784, 1046];
       notes.forEach((f, i) => {
@@ -169,6 +180,7 @@ export const sfx = {
     });
   },
   modal(open = true) {
+    haptic.modal(open);
     modalAt = performance.now();
     run(0, (c, d) => {
       if (open) {
@@ -180,6 +192,7 @@ export const sfx = {
     });
   },
   tick(normX = 0.5, pitch = 1) {
+    haptic.tick();
     const f = Math.round(920 * Math.max(0.5, Math.min(2, pitch)));
     run(panFor(0, normX), (c, d) => {
       tone(c, d, { type: 'sine', f0: f, dur: 0.026, gain: 0.05 });
@@ -189,7 +202,6 @@ export const sfx = {
 
 /** Clic de navegacion sintetico (compatible con llamadas legadas por frecuencia). */
 export function blip(f: number) {
-  if (!app.config.sound) return;
   if ((f >= 1181 || f <= 560) && performance.now() - modalAt < 25) return;
   if (f <= 260) sfx.bump();
   else if (f <= 560) sfx.back();

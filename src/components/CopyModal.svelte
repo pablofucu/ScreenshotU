@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Modal nativo de descarga de un juego desde el PC principal (Ola 3):
+  // Modal nativo de descarga de un juego desde el PC principal:
   // enseña tamaño, carpeta destino recordada, espacio libre, progreso en vivo (MB/s y ETA),
-  // cancelar con reanudación y botón directo para traer la última partida al terminar.
+  // cancelar con reanudación y resultado de la sincronización automática de la partida al terminar.
   import { clientMode } from '../lib/ipc';
   import { closeOverlay, fmtBytes } from '../lib/controller.svelte';
   import {
-    copying, copyModal, copyModalActions, copyPct, fmtEta, fmtSpeed, runCopyModalAction, saveSync,
+    copying, copyModal, copyModalActions, copyPct, fmtEta, fmtSpeed, runCopyModalAction, saveSync, saveSyncView,
     type CopyModalAction,
   } from '../lib/clientsync.svelte';
   import Hints from './Hints.svelte';
@@ -18,6 +18,8 @@
   const acts = $derived(copyModalActions());
   const needBytes = $derived((copyModal.info?.total ?? 0) + 128 * 1024 * 1024);
   const lowSpace = $derived(copyModal.freeBytes !== null && copyModal.info !== null && copyModal.freeBytes < needBytes);
+  const doneSync = $derived(copyModal.done ? saveSyncView(copyModal.id, saveSync.nowMs) : null);
+  const doneEntry = $derived(copyModal.done ? saveSync.games[copyModal.id] : undefined);
 
   function label(a: CopyModalAction): string {
     switch (a) {
@@ -25,7 +27,7 @@
       case 'folder': return copyModal.dest ? 'Cambiar carpeta…' : 'Elegir carpeta…';
       case 'background': return 'Seguir navegando';
       case 'cancel': return 'Cancelar descarga';
-      case 'pullsave': return saveSync.busy === 'pull' ? 'Trayendo partida…' : 'Traer última partida del PC principal';
+      case 'syncsave': return saveSync.busy && saveSync.id === copyModal.id ? 'Sincronizando…' : 'Reintentar sincronización';
       case 'close': return 'Cerrar';
     }
   }
@@ -68,8 +70,16 @@
         </div>
       {:else if copyModal.done}
         <div class="cpbox ok">
-          <p class="cpmsg"><b>«{copyModal.name}»</b> ya está listo para jugarse en local en este equipo (sin streaming). Tus horas y capturas se sincronizarán solas con {hostName}.</p>
-          <p class="cpnote">¿Quieres traer también tu última partida guardada desde {hostName}?</p>
+          <p class="cpmsg"><b>«{copyModal.name}»</b> ya está listo para jugarse en local en este equipo (sin streaming). Tus partidas, horas y capturas se sincronizarán solas con {hostName}.</p>
+          {#if doneSync?.pending}
+            <p class="cpnote warn">{doneSync.label} · {doneSync.detail}</p>
+          {:else if doneEntry?.status === 'pulled'}
+            <p class="cpnote">Partida copiada directamente desde {hostName}.</p>
+          {:else if doneEntry?.status === 'none'}
+            <p class="cpnote">No había ninguna partida previa guardada en {hostName}.</p>
+          {:else if doneSync?.detail}
+            <p class="cpnote">{doneSync.detail}</p>
+          {/if}
         </div>
       {:else if copyModal.error && !copyModal.info}
         <div class="cpbox err">
@@ -106,10 +116,10 @@
           <button
             type="button"
             class="cpbtn"
-            class:pri={act === 'start' || act === 'pullsave' || act === 'background'}
+            class:pri={act === 'start' || act === 'syncsave' || act === 'background'}
             class:dan={act === 'cancel'}
             class:f={copyModal.row === i}
-            disabled={act === 'pullsave' && !!saveSync.busy}
+            disabled={act === 'syncsave' && saveSync.busy}
             onmousemove={() => { if (copyModal.row !== i) copyModal.row = i; }}
             onclick={() => { copyModal.row = i; runCopyModalAction(act); }}
           >{label(act)}</button>
@@ -137,6 +147,7 @@
   .cpbox.err { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 50%, var(--line)); }
   .cpmsg { margin: 0; font-size: var(--t-m); font-weight: 700; color: var(--ink-2); line-height: 1.45; }
   .cpnote { margin: 0; font-size: var(--t-s); font-weight: 600; color: var(--ink-3); line-height: 1.4; }
+  .cpnote.warn { color: var(--warn); }
   .cperr { margin: 0; font-size: var(--t-s); font-weight: 800; color: var(--bad); line-height: 1.35; }
 
   .cpgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

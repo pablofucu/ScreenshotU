@@ -84,7 +84,11 @@ async function detect() {
   // Con varias direcciones del PC principal (casa y Tailscale) puede cambiar la que contesta.
   setInterval(() => { void refreshEp(false); }, 60_000);
   if (typeof window !== 'undefined') {
-    window.addEventListener('online', () => { void refreshEp(true); });
+    window.addEventListener('online', () => {
+      void refreshEp(true).then(() => {
+        void core.invoke('client_sync_all_saves').catch(() => {});
+      });
+    });
   }
   let streamApp = '';
   let localPlayingId: string | null = null;

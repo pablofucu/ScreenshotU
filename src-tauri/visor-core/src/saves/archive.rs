@@ -1008,4 +1008,233 @@ mod tests {
         assert_eq!(remap(&man, &[]), vec![None]);
         assert_eq!(remap(&man, &[(r"hkey_current_user/software/estudio/juego".into(), LocKind::Registry)]), vec![Some(String::new())]);
     }
+
+    #[test]
+    fn decide_sync_handles_all_triggers() {
+        let base = SyncStateInput {
+            trigger: SyncTrigger::OnConnect,
+            local_exists: false,
+            host_exists: false,
+            local_dirty: false,
+            same_fingerprint: false,
+            local_newest_ms: 0,
+            host_newest_ms: 0,
+            host_created_ms: 0,
+            last_host_created_ms: 0,
+        };
+
+        // Sin partidas en ningun sitio.
+        assert_eq!(decide_sync(base), SyncAction::Noop);
+        // Misma huella -> al dia.
+        assert_eq!(decide_sync(SyncStateInput { local_exists: true, host_exists: true, same_fingerprint: true, ..base }), SyncAction::MarkSynced);
+        // Descarga fresca o conexion sin copia local -> traer del host.
+        assert_eq!(decide_sync(SyncStateInput { trigger: SyncTrigger::OnDownload, host_exists: true, ..base }), SyncAction::Pull);
+        assert_eq!(decide_sync(SyncStateInput { trigger: SyncTrigger::OnConnect, host_exists: true, ..base }), SyncAction::Pull);
+        // Al acabar de jugar con host vacio -> subir.
+        assert_eq!(decide_sync(SyncStateInput { trigger: SyncTrigger::AfterSession, local_exists: true, local_dirty: true, ..base }), SyncAction::Push);
+        // Al acabar de jugar con copia previa en host mas vieja -> subir.
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::AfterSession,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: true,
+                local_newest_ms: 10_000,
+                host_newest_ms: 5_000,
+                ..base
+            }),
+            SyncAction::Push
+        );
+        // Al acabar de jugar si el host tiene una mas nueva -> conflicto (no pisa sin confirmar).
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::AfterSession,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: true,
+                local_newest_ms: 5_000,
+                host_newest_ms: 12_000,
+                ..base
+            }),
+            SyncAction::ConflictHostNewer
+        );
+        // Al reconectar con cambios locales pendientes y host sin cambios nuevos -> subir.
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::OnConnect,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: true,
+                local_newest_ms: 10_000,
+                host_newest_ms: 8_000,
+                host_created_ms: 100,
+                last_host_created_ms: 100,
+                ..base
+            }),
+            SyncAction::Push
+        );
+        // Al conectar sin pendientes y host mas nuevo -> traer directamente.
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::OnConnect,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: false,
+                local_newest_ms: 5_000,
+                host_newest_ms: 15_000,
+                ..base
+            }),
+            SyncAction::Pull
+        );
+        // Al conectar sin pendientes y local mas nuevo (jugado fuera del visor) -> conflicto.
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::OnConnect,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: false,
+                local_newest_ms: 15_000,
+                host_newest_ms: 5_000,
+                ..base
+            }),
+            SyncAction::ConflictLocalNewer
+        );
+        // Manual: sube si local es mas nuevo, baja si host es mas nuevo, conflicto si dirty y host mas nuevo.
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::Manual,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: false,
+                local_newest_ms: 20_000,
+                host_newest_ms: 5_000,
+                ..base
+            }),
+            SyncAction::Push
+        );
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::Manual,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: false,
+                local_newest_ms: 5_000,
+                host_newest_ms: 20_000,
+                ..base
+            }),
+            SyncAction::Pull
+        );
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::Manual,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: true,
+                local_newest_ms: 5_000,
+                host_newest_ms: 20_000,
+                ..base
+            }),
+            SyncAction::ConflictHostNewer
+        );
+    }
+}
+
+/// Momento que dispara una sincronizacion automatica o manual de partidas entre cliente y host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncTrigger {
+    OnDownload,
+    OnConnect,
+    AfterSession,
+    Manual,
+}
+
+/// Datos que deciden si toca bajar, subir, marcar al dia o avisar de conflicto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SyncStateInput {
+    pub trigger: SyncTrigger,
+    pub local_exists: bool,
+    pub host_exists: bool,
+    pub local_dirty: bool,
+    pub same_fingerprint: bool,
+    pub local_newest_ms: i64,
+    pub host_newest_ms: i64,
+    pub host_created_ms: i64,
+    pub last_host_created_ms: i64,
+}
+
+/// Accion elegida por la sincronizacion unificada de partidas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncAction {
+    Noop,
+    MarkSynced,
+    Pull,
+    Push,
+    ConflictLocalNewer,
+    ConflictHostNewer,
+}
+
+/// Decide la direccion de sincronizacion con margen de 2 s (precision de fechas en `.zip`).
+pub fn decide_sync(i: SyncStateInput) -> SyncAction {
+    const SLACK_MS: i64 = 2000;
+    if !i.host_exists && !i.local_exists {
+        return SyncAction::Noop;
+    }
+    if i.same_fingerprint {
+        return SyncAction::MarkSynced;
+    }
+    if i.host_exists && !i.local_exists {
+        return SyncAction::Pull;
+    }
+    if !i.host_exists && i.local_exists {
+        return if i.local_dirty || matches!(i.trigger, SyncTrigger::AfterSession | SyncTrigger::Manual) {
+            SyncAction::Push
+        } else {
+            SyncAction::Noop
+        };
+    }
+    let host_newer = i.host_newest_ms > 0 && i.local_newest_ms > 0 && i.host_newest_ms > i.local_newest_ms + SLACK_MS;
+    let local_newer = i.local_newest_ms > 0 && i.host_newest_ms > 0 && i.local_newest_ms > i.host_newest_ms + SLACK_MS;
+    match i.trigger {
+        SyncTrigger::AfterSession => {
+            if host_newer {
+                SyncAction::ConflictHostNewer
+            } else {
+                SyncAction::Push
+            }
+        }
+        SyncTrigger::OnDownload => {
+            if i.local_dirty {
+                if host_newer { SyncAction::ConflictHostNewer } else { SyncAction::Push }
+            } else if local_newer {
+                SyncAction::ConflictLocalNewer
+            } else {
+                SyncAction::Pull
+            }
+        }
+        SyncTrigger::OnConnect => {
+            if i.local_dirty {
+                let host_changed = i.last_host_created_ms > 0 && i.host_created_ms > i.last_host_created_ms;
+                if host_changed && host_newer { SyncAction::ConflictHostNewer } else { SyncAction::Push }
+            } else if host_newer {
+                SyncAction::Pull
+            } else if local_newer {
+                SyncAction::ConflictLocalNewer
+            } else if i.last_host_created_ms > 0 && i.host_created_ms > i.last_host_created_ms {
+                SyncAction::Pull
+            } else {
+                SyncAction::MarkSynced
+            }
+        }
+        SyncTrigger::Manual => {
+            if i.local_dirty {
+                if host_newer { SyncAction::ConflictHostNewer } else { SyncAction::Push }
+            } else if host_newer {
+                SyncAction::Pull
+            } else if local_newer {
+                SyncAction::Push
+            } else {
+                SyncAction::MarkSynced
+            }
+        }
+    }
 }

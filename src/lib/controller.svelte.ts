@@ -6,9 +6,12 @@ import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_L
 import { backend, initBackend, IS_TABLET } from './backend';
 import { SPACE_IDS, orderedPlatforms, firstHomePlat } from './sections';
 import { canCopyHere, installedHere, isClient, launchLocal, removeLocal, syncNow } from './clientgames';
-import { copyModalCmd, copying, openCopyModal, syncPullSave, syncPushSave } from './clientsync.svelte';
+import { copyModalCmd, copying, openCopyModal, syncGameSave } from './clientsync.svelte';
 import { clearServer } from './remote/config';
 import { blip, sfx } from './sound';
+import { haptic } from './haptics';
+import { playPadSpeaker } from './padSpeaker';
+export { haptic };
 import { confirmTwice } from './confirm';
 import type { BackendEvent, Config, Library, MagpieMode, Shot, Title, TitlesTab } from './types';
 import { fmtDur } from './format';
@@ -44,6 +47,7 @@ import { listenSaves, openSaves, refreshSavesStatus, savesCmd, scanLibrarySavesF
 import { libraryCmd, loadLibraryInfo, openLibrary } from './library.svelte';
 import { addCollCmd, collCmd, collFirst, openCollShots, collFormCmd, collKey, collTab, collValid, loadCollections, openAddColl, openCollForm, pickerCmd, resetColl, setCollFocus } from './coleccion.svelte';
 import { makeMoved } from './pointer';
+import { createStickFilter, isRustManagedPad, repeatDelay, repeatInterval } from './padfilter';
 import { openRelease, rel, releaseCmd } from './release.svelte';
 import { achState, achievementsCmd, loadGameAchievements, onRarityUpdated, openAchievementsModal } from './achievements.svelte';
 import { autoListConsole, buildBoard, checkStalled, listCmd, listFirst, listHas, listReveal, listTab, onLaunched, togglePin, openStatusBar, resetList, stalledCmd, statusBarCmd } from './milista.svelte';
@@ -84,6 +88,8 @@ export function toast(msg: string, ms = 1600) {
 /** Error en llano: la acción que falló y la causa si se entiende; el error completo, a la consola. */
 export function toastErr(action: string, e: unknown, ms = 3600) {
   console.error(action, e);
+  haptic.error();
+  playPadSpeaker('error');
   toast(errMessage(action, e), ms);
 }
 export function hideToast() {
@@ -155,7 +161,7 @@ function validKey(view: View, key: string | undefined): string | undefined {
     if (key === 'drel') return !t.members ? key : undefined;
     if (key === 'dreader') return !t.members && !IS_TABLET && !isClient() && app.platform?.id === 'jvn' ? key : undefined;
     if (key === 'dcopy') return isClient() && !IS_TABLET && !t.members && (!installedHere(t) && canCopyHere(t) || copying.id === t.id) ? key : undefined;
-    if (key === 'dsyncpull' || key === 'dsyncpush') return isClient() && !IS_TABLET && !t.members && installedHere(t) ? key : undefined;
+    if (key === 'dsync') return isClient() && !IS_TABLET && !t.members && installedHere(t) ? key : undefined;
     if (/^ds\d+$/.test(key)) return n < Math.min(DETAIL_SHOTS, t.shots.length) ? key : undefined;
     if (key === 'dall') return t.shots.length ? key : undefined;
     // Los paneles de horas se enfocan si hay partidas o días de consola (Switch); el de la semana sale con lanzador o con consola.
@@ -276,7 +282,9 @@ export function setFocus(k: string, mouse = false) {
 function pos(e: HTMLElement, root: HTMLElement) {
   const eb = e.getBoundingClientRect();
   const rb = root.getBoundingClientRect();
-  return { x: (eb.left + eb.right) / 2 - rb.left, y: (eb.top + eb.bottom) / 2 - rb.top };
+  // Normaliza a coordenadas lógicas del lienzo 1280×720 para que el escalado 1080p/1440p/4K no infle el `translate: 0 -5px` del foco.
+  const sc = rb.width > 0 ? rb.width / 1280 : 1;
+  return { x: ((eb.left + eb.right) / 2 - rb.left) / sc, y: ((eb.top + eb.bottom) / 2 - rb.top) / sc };
 }
 
 /** Estadísticas con chips (Semana, Terminados, Panorama): desplaza la zona para que el chip enfocado se vea; si entra en una sección, se ve también su título. */
@@ -326,23 +334,6 @@ function focusNormX(el?: Element | null): number {
   return Math.max(0, Math.min(1, ((tb.left + tb.right) / 2 - sb.left) / sb.width));
 }
 
-/** Vocabulario háptico breve para hitos de navegación, sin saturar el movimiento normal. */
-export const haptic = {
-  confirm: () => rumbleUi(22, 0.08, 0.18),
-  play: () => rumbleUi(36, 0.14, 0.28),
-  tab: () => rumbleUi(14, 0.14, 0),
-  step: () => rumbleUi(12, 0.10, 0),
-  bump: () => rumbleUi(22, 0.18, 0),
-  fav: (on: boolean) => {
-    if (on) {
-      rumbleUi(18, 0.18, 0.06);
-      setTimeout(() => rumbleUi(28, 0.24, 0.10), 65);
-    } else {
-      rumbleUi(16, 0.12, 0);
-    }
-  },
-};
-
 export function bump(e: Element | null | undefined, dx: number, dy: number) {
   if (!e) return;
   try {
@@ -387,22 +378,53 @@ export function move(dx: number, dy: number) {
     if (all[0]) setFocus(all[0].dataset.k!);
     return;
   }
+  // Cuadrícula de «Todos» en Títulos: navegación exacta por columnas/filas (evita que la elevación del foco o el salto de página desvíen abajo/arriba a los lados).
+  if (app.view === 'titles' && app.config.titlesView === 'grid' && onAllTab() && cur.classList.contains('tcov')) {
+    const lastPos = app.tview.length - (IS_TABLET ? 1 : 0);
+    if (lastPos >= 0) {
+      const curPos = viewPos(app.t);
+      if (dy) {
+        const cols = titlesGrid().cols;
+        const target = curPos + dy * cols;
+        if (target >= 0 && target <= lastPos) {
+          setFocus('tit' + atPos(target));
+          sfx.move(0, dy, focusNormX());
+          return;
+        }
+        if (dy > 0 && Math.floor(curPos / cols) < Math.floor(lastPos / cols)) {
+          setFocus('tit' + atPos(lastPos));
+          sfx.move(0, dy, focusNormX());
+          return;
+        }
+        bump(cur, 0, dy);
+        return;
+      }
+      if (dx) {
+        const np = curPos + dx;
+        if (np >= 0 && np <= lastPos) {
+          setFocus('tit' + atPos(np));
+          sfx.move(dx, 0, focusNormX());
+          return;
+        }
+        bump(cur, dx, 0);
+        return;
+      }
+    }
+  }
   const c = pos(cur, root);
   let best: HTMLElement | null = null, bs = 1e9;
   for (const e of all) {
     if (e === cur) continue;
     const p = pos(e, root), vx = p.x - c.x, vy = p.y - c.y;
     const prim = dx ? vx * dx : vy * dy;
-    if (prim <= 6) continue;
-    const s = prim + Math.abs(dx ? vy : vx) * 2.4;
+    const perp = Math.abs(dx ? vy : vx);
+    // Margen > 12 px lógicos para que el `translate: 0 -5px` de `.glass.f` nunca confunda un vecino horizontal con una fila inferior.
+    if (prim <= 12) continue;
+    if (dy && prim < 24 && perp > prim * 2) continue;
+    const s = prim + perp * 2.4;
     if (s < bs) { bs = s; best = e; }
   }
   if (best) { setFocus(best.dataset.k!); sfx.move(dx, dy, focusNormX(best)); return; }
-  // Cuadrícula de juegos: al final de una fila, izquierda/derecha siguen con el juego anterior/siguiente.
-  if (dx && app.view === 'titles' && app.config.titlesView === 'grid' && onAllTab()) {
-    const np = viewPos(app.t) + dx;
-    if (np >= 0 && np <= app.tview.length - (IS_TABLET ? 1 : 0)) { setFocus('tit' + atPos(np)); sfx.move(dx, dy, focusNormX()); return; }
-  }
   bump(cur, dx, dy);
 }
 
@@ -893,13 +915,9 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
     const t = app.platform?.titles[app.t];
     if (t?.id) void openCopyModal(t.id, t.name);
     return;
-  } else if (a === 'dsyncpull') {
+  } else if (a === 'dsync') {
     const t = app.platform?.titles[app.t];
-    if (t?.id) void syncPullSave(t.id, t.name);
-    return;
-  } else if (a === 'dsyncpush') {
-    const t = app.platform?.titles[app.t];
-    if (t?.id) void syncPushSave(t.id, t.name);
+    if (t?.id) void syncGameSave(t.id, t.name);
     return;
   } else if (a === 'dshot') {
     // La fila de la ficha es siempre «más recientes primero»; el visor sigue el orden de la lista.
@@ -1980,7 +1998,7 @@ export type SubmenuId =
   | 'sub_conn_devs' | 'sub_conn_net' | 'sub_conn_apollo' | 'sub_nintendo';
 
 export type SettingId =
-  | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
+  | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'uihaptics' | 'padspeaker' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
   | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpiebackend' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'minimize' | 'quit'
   | 'sgdbkey' | 'sgdbauto' | 'sgdbnow' | 'sgdbgame'
   | 'ntaccount' | 'ntmin' | 'ntimport'
@@ -2085,8 +2103,8 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
     h1: 19, h2: 36,
     get rows(): SettingId[] {
       return IS_TABLET
-        ? ['theme', 'sub_vistas', 'sub_sgdb', 'sound', 'audioout']
-        : ['theme', 'sub_vistas', 'sub_sgdb', 'fullscreen', 'monitor', 'oncursor', 'sound', 'sub_audio'];
+        ? ['theme', 'sub_vistas', 'sub_sgdb', 'uihaptics', 'sound', 'audioout']
+        : ['theme', 'sub_vistas', 'sub_sgdb', 'fullscreen', 'monitor', 'oncursor', 'uihaptics', 'padspeaker', 'sound', 'sub_audio'];
     },
   },
   {
@@ -2173,7 +2191,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
   }]),
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'uihaptics', 'padspeaker', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || NEXUS_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
 /** Secciones visibles de Ajustes. */
 export const settingSections = () => SETTING_SECTIONS;
@@ -2420,6 +2438,19 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'shotsview') toggleShotsView();
   else if (id === 'shotsorder') { void patchConfig({ shotsOrder: app.config.shotsOrder === 'oldest' ? 'recent' : 'oldest' }); blip(1320); }
   else if (id === 'collstyle') { void patchConfig({ collectionsStyle: app.config.collectionsStyle === 'aurora' ? 'multi' : 'aurora' }); blip(1320); }
+  else if (id === 'uihaptics') {
+    const order = ['off', 'soft', 'normal'] as const;
+    const cur = order.indexOf(app.config.uiHaptics ?? 'normal');
+    const next = order[(cur + (dir < 0 ? order.length - 1 : 1)) % order.length];
+    void patchConfig({ uiHaptics: next });
+    if (next !== 'off') haptic.preview();
+  }
+  else if (id === 'padspeaker') {
+    const next = !(app.config.padSpeaker ?? true);
+    void patchConfig({ padSpeaker: next });
+    haptic.confirm();
+    if (next) playPadSpeaker('test', true);
+  }
   else if (id === 'sound') { void patchConfig({ sound: !app.config.sound }); blip(1320); }
   else if (id === 'fullscreen') void toggleFullscreen();
   else if (id === 'monitor') { void refreshMonitor(dir || 1); blip(880); }
@@ -3226,33 +3257,16 @@ function startTouch() {
 /* ---------- mando ---------- */
 const held: Record<string, { t0: number; last: number }> = {};
 const REPEAT = ['up', 'down', 'left', 'right', 'lb', 'rb', 'lt', 'rt'];
-/** Repetición al mantener pulsado: espera 300 ms, repite cada 85 ms y acelera hasta 30 ms tras ~2 s más. */
-const repeatEvery = (heldMs: number) => Math.max(30, 85 - Math.max(0, heldMs - 300) / 36);
 
 const PAD_KEYS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'up', 'down', 'left', 'right'] as const;
 
 /** Histéresis de gatillos LT / RT para evitar pulsaciones fantasma por desgaste mecánico. */
 const triggerState = { lt: false, rt: false };
-/** Estado XInput enviado desde Rust (`pad.rs`) para que el mando funcione sin depender de WebView2. */
+/** Filtros de stick con histéresis y bloqueo de rebote (snapback) independientes para WebView2 y Rust. */
+const webStick = createStickFilter();
+const rustStick = createStickFilter();
+/** Estado XInput / DualSense enviado desde Rust (`pad.rs`) para que el mando funcione sin depender de WebView2. */
 const rustPad = { connected: false, focused: false, buttons: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
-const isXInputId = (id: string) => /xinput/i.test(id);
-/** Mandos Sony/DualSense ya gestionados por `pad.rs` (evita doble lectura o ejes crudos BT 0x31 en WebView2). */
-const isRustManagedPad = (g: Gamepad) =>
-  isXInputId(g.id) || /054c|dualsense|wireless controller/i.test(g.id) || g.mapping !== 'standard';
-
-/** Convierte ejes de stick a dirección digital con bloqueo de eje dominante (evita disparos laterales al mover arriba/abajo). */
-function stickDirs(x: number, y: number, active: boolean): { up: boolean; down: boolean; left: boolean; right: boolean } {
-  if (!active) return { up: false, down: false, left: false, right: false };
-  const ax = Math.abs(x), ay = Math.abs(y);
-  const vert = ay > 0.55 && ay >= ax * 1.25;
-  const horiz = ax > 0.55 && ax >= ay * 1.25;
-  return {
-    up: vert && y < 0,
-    down: vert && y > 0,
-    left: horiz && x < 0,
-    right: horiz && x > 0,
-  };
-}
 
 function onMainPad(e: { connected: boolean; focused: boolean; buttons: number; lx: number; ly: number; rx: number; ry: number }) {
   rustPad.connected = e.connected;
@@ -3266,14 +3280,18 @@ function onMainPad(e: { connected: boolean; focused: boolean; buttons: number; l
 }
 
 /** Estado combinado de todos los mandos conectados: vale cualquiera, aunque se desconecte uno o entre otro. */
-function padState(pads: Gamepad[]): Record<string, boolean> {
+function padState(pads: Gamepad[], now: number): Record<string, boolean> {
   const st: Record<string, boolean> = {};
   let maxLtVal = 0, maxRtVal = 0;
+  let webLx = 0, webLy = 0;
   for (const p of pads) {
     const vLt = p.buttons[6]?.value ?? (p.buttons[6]?.pressed ? 1 : 0);
     const vRt = p.buttons[7]?.value ?? (p.buttons[7]?.pressed ? 1 : 0);
     if (vLt > maxLtVal) maxLtVal = vLt;
     if (vRt > maxRtVal) maxRtVal = vRt;
+    const ax = p.axes || [];
+    const x = ax[0] ?? 0, y = ax[1] ?? 0;
+    if (x * x + y * y > webLx * webLx + webLy * webLy) { webLx = x; webLy = y; }
   }
   // Histéresis: se activa al superar 0.50 y se desarma solo al bajar de 0.20
   if (maxLtVal >= 0.50) triggerState.lt = true;
@@ -3286,23 +3304,23 @@ function padState(pads: Gamepad[]): Record<string, boolean> {
   // por lo que las direcciones digitales de cruceta quedan reservadas a los botones físicos (12-15).
   const inViewerZoom = app.view === 'viewer' && app.vz.k > 1 && !app.overlay && !app.osk.open && !app.learn && !app.audioMenu;
 
+  const wsd = webStick.update(webLx, webLy, pads.length > 0 && !inViewerZoom, now);
   for (const p of pads) {
-    const B = (i: number) => !!p.buttons[i]?.pressed, ax = p.axes || [];
-    const sd = stickDirs(ax[0] ?? 0, ax[1] ?? 0, !inViewerZoom);
+    const B = (i: number) => !!p.buttons[i]?.pressed;
     const s: Record<string, boolean> = {
       a: B(0), b: B(1), x: B(2), y: B(3), lb: B(4), rb: B(5),
       lt: triggerState.lt, rt: triggerState.rt,
       view: B(8), menu: B(9),
-      up: B(12) || sd.up,
-      down: B(13) || sd.down,
-      left: B(14) || sd.left,
-      right: B(15) || sd.right,
+      up: B(12) || wsd.up,
+      down: B(13) || wsd.down,
+      left: B(14) || wsd.left,
+      right: B(15) || wsd.right,
     };
     for (const k of PAD_KEYS) st[k] = st[k] || s[k];
   }
   if (rustPad.connected && rustPad.focused) {
     const b = rustPad.buttons;
-    const sd = stickDirs(rustPad.lx, rustPad.ly, !inViewerZoom);
+    const sd = rustStick.update(rustPad.lx, rustPad.ly, !inViewerZoom, now);
     const s: Record<string, boolean> = {
       a: (b & 0x1000) !== 0, b: (b & 0x2000) !== 0, x: (b & 0x4000) !== 0, y: (b & 0x8000) !== 0,
       lb: (b & 0x0100) !== 0, rb: (b & 0x0200) !== 0,
@@ -3314,6 +3332,8 @@ function padState(pads: Gamepad[]): Record<string, boolean> {
       right: (b & 0x0008) !== 0 || sd.right,
     };
     for (const k of PAD_KEYS) st[k] = st[k] || s[k];
+  } else {
+    rustStick.reset();
   }
   // Bloqueo ortogonal para cruceta/stick en menús: si llegan vertical y horizontal a la vez (diagonal involuntaria
   // al pulsar rápido abajo/arriba o izq/der), se conserva el eje ya activo y se descarta el perpendicular.
@@ -3384,7 +3404,7 @@ function poll(t: number) {
     if (raw) {
       for (let i = 0; i < raw.length; i++) {
         const g = raw[i];
-        if (g && g.connected && !(rustPad.connected && isRustManagedPad(g)) && g.mapping === 'standard') pads.push(g);
+        if (g && g.connected && !(rustPad.connected && isRustManagedPad(g.id, g.mapping)) && g.mapping === 'standard') pads.push(g);
       }
     }
   } catch { pads = []; }
@@ -3395,9 +3415,11 @@ function poll(t: number) {
     for (const k in held) delete held[k];
     triggerState.lt = false;
     triggerState.rt = false;
+    webStick.reset();
+    rustStick.reset();
     return;
   }
-  const st = padState(pads);
+  const st = padState(pads, t);
   // Visor: el stick derecho acerca (arriba) o aleja (abajo) de forma continua.
   if (app.view === 'viewer' && !app.overlay && !app.osk.open && !app.learn && !app.audioMenu) {
     const ay = rightStickY(pads);
@@ -3413,11 +3435,13 @@ function poll(t: number) {
     if (!ay) stickZ = 0;
     else if (!stickZ || t - stickZ > 480) { const first = !stickZ; stickZ = t; zoomTitles(-Math.sign(ay), first); }
   } else stickZ = 0;
+  const inMenu = !!(app.overlay || app.audioMenu || app.osk.open);
+  const delay = repeatDelay(inMenu);
   for (const k of PAD_KEYS) {
     if (st[k]) {
       try {
         if (!held[k]) { held[k] = { t0: t, last: t }; cmd(k); }
-        else if (REPEAT.includes(k) && t - held[k].t0 > 300 && t - held[k].last > repeatEvery(t - held[k].t0)) { held[k].last = t; cmd(k); }
+        else if (REPEAT.includes(k) && t - held[k].t0 > delay && t - held[k].last > repeatInterval(t - held[k].t0, inMenu)) { held[k].last = t; cmd(k); }
       } catch (e) { console.error(e); }
     } else delete held[k];
   }
@@ -3440,6 +3464,8 @@ export function startGamepad() {
     for (const k in held) delete held[k];
     triggerState.lt = false;
     triggerState.rt = false;
+    webStick.reset();
+    rustStick.reset();
   });
   // Al volver a la ventana se reescanea: así una portada nueva o cambiada a mano actualiza su acento automático.
   // Al volver a la ventana se reescanea, pero como mucho una vez por minuto (la biblioteca puede tener miles de capturas en disco duro).

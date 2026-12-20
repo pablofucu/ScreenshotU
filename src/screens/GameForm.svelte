@@ -55,7 +55,7 @@
       <p class="fhint">
         {#if app.form.kind === 'emu'}En los argumentos, <b>{'{rom}'}</b> se sustituye por la ruta del juego.
         {:else if app.form.kind === 'captures'}Crea la carpeta Plataforma/Nombre para poder añadir capturas; no hay botón Jugar.
-        {:else}El nombre decide la carpeta de capturas (Plataforma/Nombre).{/if}
+        {:else}El nombre decide la carpeta de capturas (Plataforma/Nombre). Si el .exe es de Steam, se lanzará desde Steam automáticamente.{/if}
         <br />Los grafismos se <b>copian</b> a la carpeta del juego; los originales no se tocan.
       </p>
     </div>

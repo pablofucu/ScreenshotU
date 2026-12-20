@@ -21,6 +21,8 @@ export const DEFAULT_CONFIG: Config = {
   accentMode: 'art',
   accentFixed: 4,
   sound: false,
+  uiHaptics: 'normal',
+  padSpeaker: true,
   platforms: [
     { id: 'pc', name: 'Juegos PC', folder: 'PC', accent: 4, icon: 'pc' },
     { id: 'switch', name: 'Juegos Switch', folder: 'Switch', accent: 0, icon: 'switch' },
@@ -106,7 +108,7 @@ export const DEFAULT_CONFIG: Config = {
 
 export type MenuItem =
   | 'folder' | 'reload' | 'remove' | 'hide' | 'unhide' | 'addshots' | 'accent'
-  | 'select' | 'unselect' | 'selall' | 'move' | 'reveal' | 'addcoll' | 'sgdb' | 'magpie' | 'framegen' | 'padmode' | 'phrases' | 'status' | 'release' | 'saves' | 'category' | 'delshot' | 'delsel' | 'setexe' | 'setsteam' | 'setdir' | 'copyhere' | 'streamplay' | 'syncpull' | 'syncpush' | `cat:${string}`
+  | 'select' | 'unselect' | 'selall' | 'move' | 'reveal' | 'addcoll' | 'sgdb' | 'magpie' | 'framegen' | 'padmode' | 'phrases' | 'status' | 'release' | 'saves' | 'category' | 'delshot' | 'delsel' | 'setexe' | 'setsteam' | 'setdir' | 'copyhere' | 'streamplay' | 'syncsave' | `cat:${string}`
   /* Menú de Start de la lista de juegos (y «Salida de audio», también en el de capturas). */
   | 'filter' | `flt:${string}` | 'order' | 'tsize' | 'audio' | 'settings' | 'gstats' | 'play' | 'closegame' | 'listopts' | 'copy' | 'pin' | 'collshots' | 'colledit';
 export type Overlay = '' | 'settings' | 'menu' | 'form' | 'add' | 'gdir' | 'hidden' | 'moveto' | 'accent' | 'collform' | 'picker' | 'addcoll' | 'sgdb' | 'sgdbtitles' | 'phrases' | 'saves' | 'library' | 'status' | 'release' | 'stalled' | 'achievements' | 'gameset' | 'ntimport' | 'search' | 'copy';

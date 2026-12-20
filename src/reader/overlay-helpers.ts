@@ -6,11 +6,11 @@ export type ResizeHandle = 'move' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' |
 
 export const DEFAULT_OVERLAY_RECT: OverlayRect = {
   x: 8,
-  y: 70,
+  y: 68,
   w: 84,
-  h: 26,
-  opacity: 0.78,
-  fontSize: 28,
+  h: 28,
+  opacity: 0.94,
+  fontSize: 36,
   locked: false,
   hoverMode: 'direct',
 };
@@ -18,14 +18,20 @@ export const DEFAULT_OVERLAY_RECT: OverlayRect = {
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+/** Escala visual del overlay segun la altura logica del area del juego (legible en monitor y en tele 4K). */
+export function computeOverlayUiScale(gameLogicalHeight: number): number {
+  if (!Number.isFinite(gameLogicalHeight) || gameLogicalHeight <= 0) return 1;
+  return round2(clamp(gameLogicalHeight / 900, 1.0, 2.4));
+}
+
 export function normalizeOverlayRect(raw: Partial<OverlayRect> | null | undefined): OverlayRect {
   const b = { ...DEFAULT_OVERLAY_RECT, ...(raw ?? {}) };
   const w = clamp(Number.isFinite(b.w) ? b.w : 84, 10, 100);
-  const h = clamp(Number.isFinite(b.h) ? b.h : 26, 8, 100);
+  const h = clamp(Number.isFinite(b.h) ? b.h : 28, 8, 100);
   const x = clamp(Number.isFinite(b.x) ? b.x : 8, 0, Math.max(0, 100 - w));
-  const y = clamp(Number.isFinite(b.y) ? b.y : 70, 0, Math.max(0, 100 - h));
-  const opacity = clamp(Number.isFinite(b.opacity) ? b.opacity : 0.78, 0.15, 0.98);
-  const fontSize = Math.round(clamp(Number.isFinite(b.fontSize) ? b.fontSize : 28, 14, 64));
+  const y = clamp(Number.isFinite(b.y) ? b.y : 68, 0, Math.max(0, 100 - h));
+  const opacity = clamp(Number.isFinite(b.opacity) ? b.opacity : 0.94, 0.15, 1.0);
+  const fontSize = Math.round(clamp(Number.isFinite(b.fontSize) ? b.fontSize : 36, 18, 80));
   const hoverMode = b.hoverMode === 'shift' ? 'shift' : 'direct';
   return {
     x: round2(x),
