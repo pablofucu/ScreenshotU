@@ -168,7 +168,7 @@ export interface NexusAudioHaptics {
   leftStrengthPercent: number;
   rightStrengthPercent: number;
   balance: number;
-  bassFocus: 'Low' | 'Balanced' | 'Deep' | string;
+  bassFocus: 'Low' | 'Balanced' | 'Punchy' | 'Wide' | 'Deep' | string;
   response: string;
   streamToSpeaker: boolean;
   headsetOnly: boolean;

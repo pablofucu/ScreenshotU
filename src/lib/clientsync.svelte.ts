@@ -6,8 +6,8 @@ import { playPadSpeaker } from './padSpeaker';
 import { closeOverlay, fmtBytes, pushOverlay, softRefresh, toast, toastErr } from './controller.svelte';
 import { fmtAgo, fmtElapsedShort } from './format';
 import {
-  addLocalSavePath, copyCancel, copyDestInfo, copyGame, copyInfo, getSaveSyncStatus, onLocalGamesChanged, syncAllSaves, syncSave,
-  type CopyInfo, type CopyProgressEvent, type SaveSyncEntry, type SaveSyncStore,
+  addLocalSavePath, copyCancel, copyDestInfo, copyGame, copyInfo, getSaveSyncStatus, launchLocal, onLocalGamesChanged, syncAllSaves, syncSave,
+  type ConflictReason, type CopyInfo, type CopyProgressEvent, type SaveSyncEntry, type SaveSyncStore, type SyncResolution,
 } from './clientgames';
 import { clientMode, listen, ready } from './ipc';
 
@@ -231,7 +231,7 @@ export const saveSync = $state({
   busy: false,
   id: '',
   confirmId: '',
-  confirmSide: '' as '' | 'local_newer' | 'host_newer',
+  confirmSide: '' as ConflictReason,
   confirmMsg: '',
   lastGlobalSyncMs: 0,
   games: {} as Record<string, SaveSyncEntry>,
@@ -243,6 +243,69 @@ function applyStore(s: SaveSyncStore | null | undefined) {
   if (!s) return;
   saveSync.lastGlobalSyncMs = s.lastGlobalSyncMs ?? 0;
   saveSync.games = s.games ?? {};
+}
+
+export const conflictModal = $state({
+  open: false,
+  id: '',
+  name: '',
+  fromLaunch: false,
+  reason: '' as ConflictReason,
+  hostMs: 0,
+  localMs: 0,
+  files: 0,
+  message: '',
+  hostName: 'PC principal',
+});
+
+export function openConflictModal(opts: {
+  id: string;
+  name: string;
+  fromLaunch?: boolean;
+  reason?: ConflictReason;
+  hostMs?: number;
+  localMs?: number;
+  files?: number;
+  message?: string;
+}) {
+  Object.assign(conflictModal, {
+    open: true,
+    id: opts.id,
+    name: opts.name,
+    fromLaunch: !!opts.fromLaunch,
+    reason: opts.reason ?? 'diverged',
+    hostMs: opts.hostMs ?? 0,
+    localMs: opts.localMs ?? 0,
+    files: opts.files ?? 0,
+    message: opts.message ?? 'Hay cambios distintos en este PC y en el PC principal.',
+    hostName: clientMode?.hostName ?? 'PC principal',
+  });
+}
+
+export function closeConflictModal() {
+  conflictModal.open = false;
+}
+
+export async function pickConflictResolution(resolution: SyncResolution): Promise<boolean> {
+  const { id, name, fromLaunch } = conflictModal;
+  if (!id) return false;
+  closeConflictModal();
+  const ok = await resolveGameSaveConflict(id, name, resolution);
+  if (ok && fromLaunch) {
+    try { await launchLocal(id, true); } catch (e) { toastErr(`No se pudo iniciar «${name}»`, e, 3600); }
+  }
+  return ok;
+}
+
+export async function playAnywayWithoutSync(): Promise<void> {
+  const { id, name } = conflictModal;
+  closeConflictModal();
+  if (!id) return;
+  try {
+    await launchLocal(id, true);
+  } catch (e) {
+    toastErr(`No se pudo iniciar «${name}»`, e, 3600);
+  }
 }
 
 /** Carga el estado persistido de sincronización y escucha actualizaciones en vivo del núcleo. */
@@ -264,6 +327,18 @@ export async function initSaveSyncStatus() {
     });
   } catch (e) {
     console.warn('listen client-save-sync', e);
+  }
+  try {
+    await listen<{ id: string; phase: string; message: string }>('saves-sync-progress', (ev) => {
+      const { phase, message } = ev.payload;
+      if (phase === 'checking' || phase === 'pulling') {
+        if (message) toast(message, 0);
+      } else if (phase === 'done' && message) {
+        toast(message, 2800);
+      }
+    });
+  } catch (e) {
+    console.warn('listen saves-sync-progress', e);
   }
 }
 void initSaveSyncStatus();
@@ -344,7 +419,7 @@ export async function refreshSaveSyncAll(): Promise<void> {
 }
 
 let confirmTimer: ReturnType<typeof setTimeout> | undefined;
-function armSyncConfirm(side: 'local_newer' | 'host_newer', id: string, msg: string) {
+function armSyncConfirm(side: ConflictReason, id: string, msg: string) {
   saveSync.confirmSide = side;
   saveSync.confirmId = id;
   saveSync.confirmMsg = msg;
@@ -373,24 +448,30 @@ function fmtConflictDates(hostMs: number, localMs: number, hostName: string): st
 }
 
 /** Sincroniza de forma unificada la partida de un juego con el PC principal. */
-export async function syncGameSave(id: string, name: string): Promise<boolean> {
+export async function syncGameSave(id: string, name: string, resolution?: SyncResolution): Promise<boolean> {
   if (saveSync.busy) return false;
-  const force = saveSync.confirmId === id && !!saveSync.confirmSide;
+  const force = !resolution && saveSync.confirmId === id && !!saveSync.confirmSide && saveSync.confirmSide !== 'diverged';
   clearSyncConfirm();
   saveSync.busy = true;
   saveSync.id = id;
   const host = clientMode?.hostName ?? 'PC principal';
   toast(`Sincronizando partida de «${name}» con ${host}…`, 0);
   try {
-    const r = await syncSave(id, force);
+    const r = resolution ? await syncSave(id, resolution) : await syncSave(id, force);
     if (r.status === 'conflict') {
       const dates = fmtConflictDates(r.newestHostMs, r.newestLocalMs, host);
-      const side = r.conflictSide || 'host_newer';
+      const side: ConflictReason = r.conflictReason || r.conflictSide || 'diverged';
       armSyncConfirm(side, id, `${r.message}${dates}`);
-      const hint = side === 'local_newer'
-        ? 'Pulsa «Sincronizar» otra vez para traer la del PC principal (se guarda copia previa).'
-        : 'Pulsa «Sincronizar» otra vez para enviar la de este equipo (se guarda copia previa).';
-      toast(`${r.message}${dates}. ${hint}`, 6400);
+      openConflictModal({
+        id,
+        name,
+        reason: side,
+        hostMs: r.newestHostMs,
+        localMs: r.newestLocalMs,
+        files: r.files,
+        message: r.message,
+      });
+      toast(`${r.message}${dates}`, 4200);
       blip(520);
       return false;
     }
@@ -405,6 +486,11 @@ export async function syncGameSave(id: string, name: string): Promise<boolean> {
     saveSync.busy = false;
     saveSync.id = '';
   }
+}
+
+/** Resuelve explícitamente un conflicto de sincronización eligiendo dirección o conservando ambas copias. */
+export function resolveGameSaveConflict(id: string, name: string, resolution: SyncResolution): Promise<boolean> {
+  return syncGameSave(id, name, resolution);
 }
 
 /** Permite añadir manualmente una carpeta local de partidas para un juego instalado en el PC cliente. */

@@ -291,6 +291,10 @@ namespace DS4Windows
             private ProcessLoopbackWaveCapture processCapture;
             private Thread writerThread;
             private AudioHapticsProcessor processor;
+            private NativeHapticsDsp nativeDsp;
+            private float[] nativeStereoScratch = Array.Empty<float>();
+            private readonly byte[] nativePacketScratch = new byte[16 * NativeHapticsDsp.PacketBytes];
+            private readonly int[] nativeActionScratch = new int[16];
             private WaveFormat captureFormat;
             private MMDevice captureEndpoint;
             private MMDevice usbOutputEndpoint;
@@ -967,6 +971,7 @@ namespace DS4Windows
                     if (captureFormat != null)
                         Volatile.Write(ref processor,
                             new AudioHapticsProcessor(nextSettings, captureFormat.SampleRate));
+                    nativeDsp?.UpdateSettings(nextSettings);
                 }
             }
 
@@ -1254,6 +1259,16 @@ namespace DS4Windows
                     channels >= 4 && activeSettings.Mode ==
                         AudioHapticsMode.Mix;
 
+                if (dualSense != null && !preserveCapturedNativeHaptics)
+                {
+                    nativeDsp ??= NativeHapticsDsp.TryCreate(activeSettings);
+                    if (nativeDsp != null)
+                    {
+                        ProcessPcmNative(buffer, byteCount, format, channels, bytesPerSample, frameBytes, frameCount, activeSettings);
+                        return;
+                    }
+                }
+
                 float blockInput = 0, blockOutput = 0;
                 for (int frame = 0; frame < frameCount; frame++)
                 {
@@ -1296,6 +1311,64 @@ namespace DS4Windows
                 Volatile.Write(ref meterAt, Environment.TickCount64);
             }
 
+            private void ProcessPcmNative(byte[] buffer, int byteCount,
+                WaveFormat format, int channels, int bytesPerSample,
+                int frameBytes, int frameCount,
+                AudioHapticsProfileSettings activeSettings)
+            {
+                int needed = frameCount * 2;
+                if (nativeStereoScratch.Length < needed)
+                {
+                    nativeStereoScratch = new float[needed];
+                }
+
+                float blockInput = 0f;
+                for (int frame = 0; frame < frameCount; frame++)
+                {
+                    int offset = frame * frameBytes;
+                    float left = ReadSample(buffer, byteCount, offset, format);
+                    float right = channels > 1 ? ReadSample(buffer, byteCount,
+                        offset + bytesPerSample, format) : left;
+                    nativeStereoScratch[frame * 2] = left;
+                    nativeStereoScratch[frame * 2 + 1] = right;
+                    blockInput = Math.Max(blockInput, Math.Max(Math.Abs(left), Math.Abs(right)));
+                }
+
+                if (dualSense != null && activeSettings.Mode == AudioHapticsMode.Mix)
+                {
+                    nativeDsp.SetRumble(dualSense.LeftHeavySlowRumble, dualSense.RightLightFastRumble);
+                }
+                else
+                {
+                    nativeDsp.SetRumble(0, 0);
+                }
+
+                int produced = nativeDsp.PushStereo(
+                    format.SampleRate,
+                    nativeStereoScratch,
+                    frameCount,
+                    nativePacketScratch,
+                    nativeActionScratch);
+
+                float blockOutput = 0f;
+                for (int p = 0; p < produced; p++)
+                {
+                    int action = nativeActionScratch[p];
+                    if (action == NativeHapticsDsp.ActionIdle)
+                    {
+                        continue;
+                    }
+                    Buffer.BlockCopy(nativePacketScratch, p * NativeHapticsDsp.PacketBytes, captureFrame, 0, FrameBytes);
+                    int mag = MaximumSignedMagnitude(captureFrame);
+                    blockOutput = Math.Max(blockOutput, mag / 127.0f);
+                    EnqueueCapturedFrame();
+                }
+
+                Volatile.Write(ref inputPeak, blockInput);
+                Volatile.Write(ref outputPeak, blockOutput);
+                Volatile.Write(ref meterAt, Environment.TickCount64);
+            }
+
             private void PushHapticSample(float left, float right)
             {
                 captureFrame[captureFramePosition++] =
@@ -1307,6 +1380,12 @@ namespace DS4Windows
                     return;
                 }
 
+                EnqueueCapturedFrame();
+                captureFramePosition = 0;
+            }
+
+            private void EnqueueCapturedFrame()
+            {
                 lock (frameLock)
                 {
                     long capturedAt = Stopwatch.GetTimestamp();
@@ -1336,7 +1415,6 @@ namespace DS4Windows
                     UpdateMaximum(ref maximumCapturedMagnitude,
                         maximumMagnitude);
                 }
-                captureFramePosition = 0;
             }
 
             private void WriterLoop()
@@ -1850,6 +1928,8 @@ namespace DS4Windows
                         stoppedCaptureSource = null;
                         stoppedCaptureException = null;
                         ResetCapturedFramesNoLock();
+                        nativeDsp?.Dispose();
+                        nativeDsp = null;
                     }
                 });
                 stopped.Set();

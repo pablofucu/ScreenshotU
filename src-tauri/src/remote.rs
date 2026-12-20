@@ -197,6 +197,13 @@ impl Provider for AppProvider {
         crate::saves::host_latest_zip(&self.app.state::<AppState>(), id).map_err(|e| anyhow::anyhow!(e))
     }
 
+    fn saves_summary(&self, caller: &Caller, ids: Option<&[String]>) -> anyhow::Result<std::collections::BTreeMap<String, visor_core::remote::SaveSummaryItem>> {
+        if caller.device_id.is_empty() || caller.kind != "pc" {
+            anyhow::bail!("Solo un PC emparejado puede consultar el resumen de partidas");
+        }
+        crate::saves::host_saves_summary(&self.app.state::<AppState>(), ids).map_err(|e| anyhow::anyhow!(e))
+    }
+
     fn save_upload(&self, caller: &Caller, id: &str, bytes: &[u8], restore: bool, force: bool) -> anyhow::Result<serde_json::Value> {
         if caller.device_id.is_empty() || caller.kind != "pc" {
             anyhow::bail!("Solo un PC emparejado puede subir partidas");

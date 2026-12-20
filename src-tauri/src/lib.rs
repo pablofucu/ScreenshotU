@@ -29,6 +29,7 @@ mod nvapi;
 mod outputs;
 mod overlay;
 mod pad;
+mod bt_haptics;
 mod pad_speaker;
 mod peek;
 mod perf;
@@ -56,7 +57,7 @@ mod voice;
 
 use state::AppState;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -478,7 +479,7 @@ fn open_folder(state: State<'_, AppState>, path: String) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn steam_root_path() -> Option<PathBuf> {
+pub(crate) fn steam_root_path() -> Option<PathBuf> {
     use windows::core::w;
     use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
     let mut buf = [0u16; 1024];
@@ -503,7 +504,7 @@ fn steam_root_path() -> Option<PathBuf> {
 }
 
 #[cfg(not(windows))]
-fn steam_root_path() -> Option<PathBuf> {
+pub(crate) fn steam_root_path() -> Option<PathBuf> {
     None
 }
 
@@ -636,6 +637,7 @@ fn add_game(state: State<'_, AppState>, game: NewGame) -> Result<AddReport, Stri
                     entry.args = game.args.clone();
                     entry.workdir = install_dir;
                     entry.rom = game.exe.clone();
+                    launcher::ensure_steam_app_ready_if_closed(&app_id);
                     notes.push(format!("Detectado en Steam: se abrirá desde Steam (AppID {app_id})"));
                 } else {
                     entry.exe = game.exe.clone();
@@ -659,9 +661,10 @@ fn add_game(state: State<'_, AppState>, game: NewGame) -> Result<AddReport, Stri
             }
             entry.id = games::new_manual_id();
             entry.name = name.clone();
-            entry.exe = app_id;
+            entry.exe = app_id.clone();
             entry.args = game.args.clone();
             entry.workdir = install_dir.unwrap_or_else(|| game.rom.trim().to_string());
+            launcher::ensure_steam_app_ready_if_closed(&app_id);
         }
         _ => {
             if name.is_empty() {
@@ -1086,6 +1089,9 @@ fn set_game_launch(
     };
 
     let updated = if let Some(mut g) = existing {
+        if new_kind == "steam" {
+            launcher::ensure_steam_app_ready_if_closed(&new_exe);
+        }
         let wd = if new_kind == "steam" { new_workdir } else { g.workdir.clone() };
         state
             .db
@@ -1112,6 +1118,9 @@ fn set_game_launch(
             folder: (!folder.trim().is_empty()).then(|| folder.trim().to_string()),
             workdir: new_workdir,
         };
+        if entry.kind == "steam" {
+            launcher::ensure_steam_app_ready_if_closed(&entry.exe);
+        }
         state.db.with(|c| dbd::manual_add(c, &entry)).map_err(|e| e.to_string())?;
         entry
     };
@@ -1268,8 +1277,11 @@ fn hotkey_suspend(app: AppHandle, state: State<'_, AppState>, suspend: bool) -> 
     }
 }
 
+static MOVING_MONITOR: AtomicBool = AtomicBool::new(false);
+
 /// Lleva la ventana del visor (a pantalla completa si lo estaba) a un monitor.
 pub(crate) fn move_window_to(w: &tauri::WebviewWindow, m: &display::Monitor) {
+    MOVING_MONITOR.store(true, Ordering::SeqCst);
     let full = w.is_fullscreen().unwrap_or(false);
     if full {
         let _ = w.set_fullscreen(false);
@@ -1278,6 +1290,8 @@ pub(crate) fn move_window_to(w: &tauri::WebviewWindow, m: &display::Monitor) {
     if full {
         let _ = w.set_fullscreen(true);
     }
+    let _ = w.set_focus();
+    MOVING_MONITOR.store(false, Ordering::SeqCst);
 }
 
 /// Texto del monitor donde esta el visor para Ajustes («1 de 2 · 2560×1440 · principal»).
@@ -1303,6 +1317,8 @@ fn next_monitor(app: AppHandle, state: State<'_, AppState>, dir: i32) -> String 
         let m = &mons[((i + dir) % n + n) as usize % mons.len()];
         move_window_to(&w, m);
         display::save_window_monitor(&state.config_dir, &m.device);
+        let open = !tray::is_hidden() && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
+        nexus::force_sync_visor_window_state(&app, open);
     }
     window_monitor(app)
 }
@@ -1697,8 +1713,10 @@ pub fn run() {
                 // Minimizar o restaurar desde la barra de tareas, Win+D o botones del sistema:
                 // sincroniza el LED de Mute y el modo raton del mando al instante.
                 tauri::WindowEvent::Resized(_) => {
-                    let open = !tray::is_hidden() && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
-                    nexus::sync_visor_window_state(w.app_handle(), open);
+                    if !MOVING_MONITOR.load(Ordering::SeqCst) {
+                        let open = !tray::is_hidden() && w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
+                        nexus::sync_visor_window_state(w.app_handle(), open);
+                    }
                 }
                 // Cerrar "main" (Alt+F4, barra de tareas...) no sale de la app por si sola: hay otras
                 // ventanas (overlay, menu rapido...) que la mantendrian viva sin icono visible. Se decide
@@ -1791,6 +1809,9 @@ pub fn run() {
             saves::saves_import_preview,
             saves::saves_import,
             saves::saves_open_dir,
+            saves::saves_emulator_templates,
+            saves::saves_verify,
+            saves::saves_audit_pc,
             saves::saves_status,
             saves::saves_update_manifest,
             remote::remote_info,
@@ -1885,6 +1906,10 @@ pub fn run() {
             sgdb::sgdb_clear,
             learn_pad,
             pad::pad_haptic,
+            bt_haptics::bt_haptics_start,
+            bt_haptics::bt_haptics_stop,
+            bt_haptics::bt_haptics_status,
+            bt_haptics::bt_haptics_test_pattern,
             pad_speaker::pad_speaker_cue,
             pad_speaker::pad_speaker_status,
             quickmenu::quickmenu_state,
@@ -2050,14 +2075,20 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error al ejecutar la aplicacion")
         .run(|app, ev| {
-            if let tauri::RunEvent::Exit = ev {
-                reader::overlay::destroy(app);
-                magpie::shutdown();
-                nexus::shutdown();
-                quickmenu::resume_on_exit(app);
-                if let Some(st) = app.try_state::<AppState>() {
-                    stream::restore_cursor(&st.config_dir);
+            match ev {
+                tauri::RunEvent::ExitRequested { .. } => {
+                    saves::wait_for_active_save_jobs(std::time::Duration::from_secs(8));
                 }
+                tauri::RunEvent::Exit => {
+                    reader::overlay::destroy(app);
+                    magpie::shutdown();
+                    nexus::shutdown();
+                    quickmenu::resume_on_exit(app);
+                    if let Some(st) = app.try_state::<AppState>() {
+                        stream::restore_cursor(&st.config_dir);
+                    }
+                }
+                _ => {}
             }
         });
 }

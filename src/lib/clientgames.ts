@@ -75,7 +75,7 @@ export async function removeLocal(id: string, force = false): Promise<void> {
   notifyLocal();
 }
 
-export const launchLocal = (id: string) => invoke('client_launch', { id });
+export const launchLocal = (id: string, skipSync = false) => invoke('client_launch', { id, skipSync });
 export const syncNow = () => invoke<number>('client_sync').catch(() => 0);
 
 /* Fase 3b / Ola 3: copiar un juego entero del PC principal a este equipo y sincronización unificada de partidas. */
@@ -83,16 +83,23 @@ export interface CopyInfo { id: string; name: string; platform: string; folder: 
 export interface CopyDestInfo { dir: string; exists: boolean; freeBytes: number | null }
 export interface CopyProgress { done: number; total: number; filesDone: number; files: number }
 export interface CopyProgressEvent { id: string; progress: CopyProgress; speedBps?: number; etaSecs?: number | null }
+export type SyncResolution = 'push' | 'pull' | 'keep_both' | 'keep_both_pull' | 'keep_both_push';
+export type ConflictReason = 'local_newer' | 'host_newer' | 'diverged' | '';
+
 export interface SaveSyncEntry {
   lastSyncedMs: number;
   dirty: boolean;
   dirtySinceMs: number;
   lastAttemptMs: number;
   status: 'pulled' | 'pushed' | 'up_to_date' | 'pending' | 'conflict' | 'error' | 'none' | '';
-  conflictSide: 'local_newer' | 'host_newer' | '';
+  conflictSide: ConflictReason;
+  conflictReason?: ConflictReason;
   lastError: string;
   hostCreatedMs: number;
   lastFingerprint: string;
+  baseContentFp?: string;
+  hostContentFp?: string;
+  localContentFp?: string;
 }
 export interface SaveSyncStore {
   hostId: string;
@@ -101,7 +108,8 @@ export interface SaveSyncStore {
 }
 export interface SaveSyncResult {
   status: 'pulled' | 'pushed' | 'up_to_date' | 'none' | 'pending' | 'conflict';
-  conflictSide: 'local_newer' | 'host_newer' | '';
+  conflictSide: ConflictReason;
+  conflictReason?: ConflictReason;
   files: number;
   registry: number;
   newestHostMs: number;
@@ -123,7 +131,12 @@ export async function copyGame(id: string, dest: string): Promise<string> {
   return r;
 }
 export const copyCancel = () => invoke('client_copy_cancel');
-export const syncSave = (id: string, force = false) => invoke<SaveSyncResult>('client_sync_save', { id, force });
+export const syncSave = (id: string, forceOrResolution: boolean | SyncResolution = false) => {
+  if (typeof forceOrResolution === 'string') {
+    return invoke<SaveSyncResult>('client_sync_save', { id, resolution: forceOrResolution });
+  }
+  return invoke<SaveSyncResult>('client_sync_save', { id, force: forceOrResolution });
+};
 export const syncAllSaves = () => invoke<SaveSyncResult[]>('client_sync_all_saves');
 export const getSaveSyncStatus = () => invoke<SaveSyncStore>('client_save_sync_status');
 export const localSavesInfo = (id: string) => invoke<LocalSavesSummary>('client_local_saves_info', { id });

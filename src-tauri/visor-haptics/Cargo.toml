@@ -1,0 +1,9 @@
+[package]
+name = "visor-haptics"
+version = "0.1.0"
+edition = "2021"
+description = "Motor DSP Audio-a-Haptica HD para DualSense por Bluetooth (C ABI + crate Rust)"
+
+[lib]
+name = "visor_haptics"
+crate-type = ["rlib", "cdylib"]

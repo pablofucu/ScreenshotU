@@ -93,6 +93,44 @@ pub fn expand(pattern: &str, limit: usize) -> Vec<PathBuf> {
     cur
 }
 
+/// Comprueba si una ruta relativa (`a/b/c.log`) casa con un patron glob (`*.log`, `CrashDumps/**`, `**/cache/**`).
+pub fn match_rel_path(pattern: &str, rel: &str) -> bool {
+    let pat = pattern.trim().replace('\\', "/");
+    let pat = pat.trim_start_matches('/');
+    if pat.is_empty() {
+        return false;
+    }
+    let rel_norm = rel.replace('\\', "/");
+    let rel_norm = rel_norm.trim_start_matches('/');
+    // Si el patron no tiene '/', casa tanto contra la ruta completa como contra el nombre del archivo.
+    if !pat.contains('/') {
+        let fname = rel_norm.rsplit('/').next().unwrap_or(rel_norm);
+        return wild_match(pat, fname) || wild_match(pat, rel_norm);
+    }
+    let p_segs: Vec<&str> = pat.split('/').filter(|s| !s.is_empty()).collect();
+    let r_segs: Vec<&str> = rel_norm.split('/').filter(|s| !s.is_empty()).collect();
+    fn rec(p: &[&str], r: &[&str]) -> bool {
+        if p.is_empty() {
+            return r.is_empty();
+        }
+        if p[0] == "**" {
+            // `**` casa con 0 o mas segmentos.
+            if rec(&p[1..], r) {
+                return true;
+            }
+            if !r.is_empty() && rec(p, &r[1..]) {
+                return true;
+            }
+            return false;
+        }
+        if r.is_empty() {
+            return false;
+        }
+        wild_match(p[0], r[0]) && rec(&p[1..], &r[1..])
+    }
+    rec(&p_segs, &r_segs)
+}
+
 /// `path` esta dentro de `dir` o es el mismo (sin mayusculas, `/` o `\`).
 pub fn inside_or_same(path: &Path, dir: &Path) -> bool {
     let n = |p: &Path| {

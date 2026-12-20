@@ -2378,6 +2378,7 @@ namespace VisorNexusEngine.Ipc
             bool applyHaptics = hapticsEnabled.HasValue || hapticsGain.HasValue || preferredAudioEndpointId != null;
             if (applyHaptics && slot >= 0 && slot < Global.store.audioHapticsSettings.Length)
             {
+                bool prevEnabled = Global.store.audioHapticsSettings[slot]?.Enabled == true;
                 var ah = (Global.store.audioHapticsSettings[slot] ?? new AudioHapticsProfileSettings()).Clone();
                 if (hapticsEnabled.HasValue) ah.Enabled = hapticsEnabled.Value;
                 if (hapticsGain.HasValue) ah.GainPercent = Math.Clamp(hapticsGain.Value, AudioHapticsProfileSettings.MinimumGainPercent, AudioHapticsProfileSettings.MaximumGainPercent);
@@ -2397,7 +2398,7 @@ namespace VisorNexusEngine.Ipc
                     {
                         AppLogger.LogToGui($"[AudioHaptics] Error aplicando override en slot {slot}: {ex.Message}", true);
                     }
-                    if (speakerChanged)
+                    if (speakerChanged || ah.Enabled != prevEnabled)
                     {
                         try { _service.RefreshDualSenseAudioRouting(slot); } catch { }
                     }

@@ -129,6 +129,16 @@
     oncursor: () => ({ l: 'Abrir en el monitor del cursor', v: yn(app.config.openOnCursor), d: 'Al arrancar, el visor se abre en el monitor donde está el cursor (normalmente el del icono que pulsaste). Si está en No, se abre en el último monitor usado.' }),
     autobackup: () => ({ l: 'Copia automática', v: yn(app.config.autoBackup), d: 'Al arrancar, si la última copia automática tiene 7 días o más, guarda la base de datos en la carpeta «Copias de la base» de la biblioteca (visor-AAAA-MM-DD.db) y conserva las 5 últimas.' }),
     savesauto: () => ({ l: 'Copiar partidas al cerrar el juego', v: yn(app.config.savesAuto), d: 'Al cerrar un juego lanzado desde el visor, guarda en un .zip sus partidas si cambiaron desde la última copia. Se conservan las 10 últimas automáticas de cada juego; las manuales no se borran. Las ubicaciones de cada juego se revisan en su ficha (Y › Partidas guardadas).' }),
+    playtime_suspend: () => ({
+      l: 'Descontar suspensión y reposo',
+      v: yn(app.config.playtimeIgnoreSuspend),
+      d: 'Si el PC, portátil o tablet entra en suspensión o hibernación con un juego abierto, el tiempo dormido no se suma como horas jugadas y la sesión se divide al reanudar. Se aplica a la siguiente partida.',
+    }),
+    playtime_idle: () => ({
+      l: 'Pausar tras inactividad',
+      v: app.config.playtimeIdleMinutes > 0 ? `${app.config.playtimeIdleMinutes} min` : 'No pausar',
+      d: 'Deja de contar horas si no hay entrada de teclado, ratón o mando durante el tiempo indicado (útil en portátil y tablet al dejar el juego abierto). Se aplica a la siguiente partida.',
+    }),
     inputmouse: () => ({ l: 'Contar ratón en las estadísticas', v: yn(app.config.inputMouse), d: 'Durante las partidas lanzadas desde el visor cuenta clics, muescas de rueda y distancia del cursor, solo con el juego delante. Se ve en Estadísticas de juego › Periféricos. Se aplica a la siguiente partida.' }),
     inputkeys: () => ({ l: 'Contar teclado en las estadísticas', v: yn(app.config.inputKeys), d: 'Cuenta cuántas teclas se pulsan, nunca cuáles, y solo con el juego delante. Algunos antivirus pueden avisar porque lee el teclado en segundo plano; por eso está desactivado de serie. Se aplica a la siguiente partida.' }),
     ludusavi: () => ({ l: 'Base de partidas de Ludusavi', v: ludusaviLabel(), d: 'Base libre de PCGamingWiki y Ludusavi con dónde guarda sus partidas cada juego. Pulsa A para descargarla o actualizarla (unos 18 MB). Para novelas visuales y juegos que no aparecen se usan además reglas por motor (Ren’Py, RPG Maker, KiriKiri, Unity, Unreal…).' }),
@@ -185,9 +195,9 @@
       return { l: 'Metas diarias', v: `${n} ${n === 1 ? 'activa' : 'activas'}`, d: 'Fija objetivos diarios de tiempo de juego o lectura por categoría.' };
     },
     sub_input: () => ({
-      l: 'Estadísticas de entrada',
-      v: app.config.inputMouse && app.config.inputKeys ? 'Ratón y teclado' : app.config.inputMouse ? 'Solo ratón' : app.config.inputKeys ? 'Solo teclado' : 'Desactivadas',
-      d: 'Registra el uso de ratón y teclado durante tus partidas lanzadas desde Visor.',
+      l: 'Tiempo jugado y entrada',
+      v: app.config.playtimeIdleMinutes > 0 ? `Pausa ${app.config.playtimeIdleMinutes} min` : app.config.playtimeIgnoreSuspend ? 'Sin suspensión' : 'Sin límite',
+      d: 'Evita contar horas con el dispositivo suspendido o inactivo, y elige si se registran los contadores de ratón y teclado.',
     }),
     sub_saves: () => ({
       l: 'Partidas guardadas (Ludusavi)',

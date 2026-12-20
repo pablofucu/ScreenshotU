@@ -3,7 +3,7 @@
 //!
 //! Dentro del .zip: `copia.json` (juego, fecha, tipo, huella y ubicaciones), los archivos de la ubicacion `i`
 //! bajo `e<i>/` (relativos a su carpeta fija, el «ancla») y las claves del registro como `e<i>.reg`.
-use super::{glob, literal_prefix, registry, LocKind, MATCH_CAP};
+use super::{glob, literal_prefix, registry, strip_verbatim, LocKind, SaveEnv, MATCH_CAP};
 use crate::backup::safe_rel;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,19 @@ pub const COPY_JSON: &str = "copia.json";
 pub const META_FILE: &str = "copias.json";
 /// Copias automaticas que se conservan por juego (las manuales, las fijadas y las previas a restaurar no se borran solas).
 pub const KEEP_AUTO: usize = 10;
+/// Limite de tamano de `copia.json` al leer un `.zip` (8 MB).
+const MAX_MANIFEST_BYTES: u64 = 8 * 1024 * 1024;
+/// Limite maximo total descomprimido al restaurar una copia (2 GB) para frenar zip bombs.
+pub const MAX_RESTORE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// Limite maximo de entradas al restaurar una copia.
+pub const MAX_RESTORE_ENTRIES: usize = 50_000;
+
+struct TempDirGuard(PathBuf);
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -44,13 +57,32 @@ impl CopyKind {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyFileMeta {
+    pub size: u64,
+    pub mtime_ms: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct CopyEntry {
     /// Ubicacion tal y como se detecto (puede tener comodines).
     pub path: String,
     pub kind: LocKind,
     /// Carpeta a la que son relativos sus archivos en el .zip.
     pub anchor: String,
+    /// `Some(true)` si la ubicacion es una carpeta, `Some(false)` si es archivo o patron de archivos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_dir: Option<bool>,
+    /// Clave logica independiente del equipo (p. ej. `<base>/save`, `<steamUserdata>/<appid>/remote`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logical_key: Option<String>,
+    /// Etiquetas de Ludusavi/motor (`save`, `config`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -65,6 +97,15 @@ pub struct CopyManifest {
     pub entries: Vec<CopyEntry>,
     pub files: usize,
     pub bytes: u64,
+    /// Huella basada unicamente en nombres y contenido SHA-256 (inmune a mtime/DOS/zonas horarias).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_fingerprint: Option<String>,
+    /// Metadatos exactos en UTC y SHA-256 por cada entrada del `.zip`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub file_meta: BTreeMap<String, CopyFileMeta>,
+    /// Metodo de compresion usado (`"deflate"` | `"zstd"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compression: Option<String>,
 }
 
 /// Una copia en disco, para la lista.
@@ -153,8 +194,17 @@ struct Item {
     mtime: i64,
 }
 
+/// Opciones adicionales al crear una copia (exclusiones glob, compresion Zstd y metadatos de entorno para `logical_key`).
+#[derive(Default)]
+pub struct CopyOptions<'a> {
+    pub exclusions: &'a [String],
+    pub zstd: bool,
+    pub env: Option<&'a SaveEnv>,
+    pub game_dir: Option<&'a Path>,
+}
+
 /// Archivos de las ubicaciones y entradas para `copia.json`. Las claves de registro se exportan a `tmp`.
-fn collect(locs: &[(String, LocKind)], tmp: &Path) -> Result<(Vec<CopyEntry>, Vec<Item>)> {
+fn collect(locs: &[(String, LocKind)], tmp: &Path, opts: &CopyOptions<'_>) -> Result<(Vec<CopyEntry>, Vec<Item>)> {
     let mut entries = Vec::new();
     let mut items = Vec::new();
     for (path, kind) in locs {
@@ -168,25 +218,62 @@ fn collect(locs: &[(String, LocKind)], tmp: &Path) -> Result<(Vec<CopyEntry>, Ve
                 registry::export(path, &f)?;
                 let md = fs::metadata(&f)?;
                 items.push(Item { abs: f, zip_name: format!("e{i}.reg"), size: md.len(), mtime: 0 });
-                entries.push(CopyEntry { path: path.clone(), kind: *kind, anchor: String::new() });
+                entries.push(CopyEntry {
+                    path: path.clone(),
+                    kind: *kind,
+                    anchor: String::new(),
+                    is_dir: None,
+                    logical_key: None,
+                    tags: Vec::new(),
+                });
             }
             LocKind::Path => {
-                let matches = glob::expand(path, MATCH_CAP);
+                let clean_path = strip_verbatim(Path::new(path)).to_string_lossy().into_owned();
+                let matches = glob::expand(&clean_path, MATCH_CAP);
                 if matches.is_empty() {
                     continue;
                 }
-                let anchor = anchor_of(path, Path::new(path).is_dir());
+                let has_magic = glob::has_magic(&clean_path);
+                let is_dir_flag = !has_magic && Path::new(&clean_path).is_dir();
+                let anchor = strip_verbatim(&anchor_of(&clean_path, is_dir_flag));
                 let before = items.len();
                 for m in matches {
-                    for e in WalkDir::new(&m).into_iter().flatten().filter(|e| e.file_type().is_file()) {
+                    if fs::symlink_metadata(&m).map(|md| md.file_type().is_symlink()).unwrap_or(false) {
+                        continue;
+                    }
+                    let m_clean = strip_verbatim(&m);
+                    for e in WalkDir::new(&m_clean)
+                        .follow_links(false)
+                        .into_iter()
+                        .flatten()
+                        .filter(|e| !e.file_type().is_symlink() && e.file_type().is_file())
+                    {
                         let Ok(rel) = e.path().strip_prefix(&anchor) else { continue };
-                        let md = e.metadata()?;
                         let rel = rel.to_string_lossy().replace('\\', "/");
-                        items.push(Item { abs: e.path().to_path_buf(), zip_name: format!("e{i}/{rel}"), size: md.len(), mtime: crate::scan::mtime_ms(&md) });
+                        if super::is_excluded_rel(&rel, opts.exclusions) {
+                            continue;
+                        }
+                        let md = e.metadata()?;
+                        items.push(Item {
+                            abs: e.path().to_path_buf(),
+                            zip_name: format!("e{i}/{rel}"),
+                            size: md.len(),
+                            mtime: crate::scan::mtime_ms(&md),
+                        });
                     }
                 }
                 if items.len() > before {
-                    entries.push(CopyEntry { path: path.clone(), kind: *kind, anchor: anchor.to_string_lossy().into_owned() });
+                    let logical_key = opts
+                        .env
+                        .and_then(|e| super::logical_key_for(&anchor.to_string_lossy(), e, opts.game_dir));
+                    entries.push(CopyEntry {
+                        path: clean_path,
+                        kind: *kind,
+                        anchor: anchor.to_string_lossy().into_owned(),
+                        is_dir: Some(is_dir_flag),
+                        logical_key,
+                        tags: Vec::new(),
+                    });
                 }
             }
         }
@@ -243,16 +330,93 @@ fn fingerprint(items: &[Item]) -> Result<String> {
     Ok(format!("{:x}", h.finalize()))
 }
 
-fn read_manifest(zip: &Path) -> Result<CopyManifest> {
+fn sha256_file_hex(p: &Path) -> Result<String> {
+    let mut f = File::open(p)?;
+    let mut h = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(format!("{:x}", h.finalize()))
+}
+
+pub fn read_manifest(zip: &Path) -> Result<CopyManifest> {
     let mut z = zip::ZipArchive::new(File::open(zip).with_context(|| format!("abriendo {}", zip.display()))?).context("no es un .zip valido")?;
-    let mut s = String::new();
-    z.by_name(COPY_JSON).context("no es una copia de partidas del visor")?.read_to_string(&mut s)?;
-    serde_json::from_str(&s).context("copia.json no se entiende")
+    let entry = z.by_name(COPY_JSON).context("no es una copia de partidas del visor")?;
+    let mut buf = Vec::new();
+    entry.take(MAX_MANIFEST_BYTES + 1).read_to_end(&mut buf)?;
+    if buf.len() as u64 > MAX_MANIFEST_BYTES {
+        bail!("copia.json supera el límite permitido ({MAX_MANIFEST_BYTES} bytes)");
+    }
+    serde_json::from_slice(&buf).context("copia.json no se entiende")
 }
 
 /// Huella (`fingerprint`) guardada en `copia.json`, si el `.zip` es una copia valida del visor.
 pub fn fingerprint_of(zip: &Path) -> Option<String> {
     read_manifest(zip).ok().map(|m| m.fingerprint)
+}
+
+/// Huella por contenido (`contentFingerprint`) guardada en `copia.json`, si existe.
+pub fn content_fingerprint_of(zip: &Path) -> Option<String> {
+    read_manifest(zip).ok().and_then(|m| m.content_fingerprint)
+}
+
+/// Devuelve `(fingerprint, content_fingerprint)` de un `.zip` en una sola lectura.
+pub fn manifest_fingerprints(zip: &Path) -> Option<(String, Option<String>)> {
+    read_manifest(zip).ok().map(|m| (m.fingerprint, m.content_fingerprint))
+}
+
+/// Calcula la huella de contenido actual en disco de unas ubicaciones (sin escribir `.zip`).
+pub fn current_content_fingerprint(locs: &[(String, LocKind)], tmp_root: &Path) -> Result<Option<String>> {
+    current_content_fingerprint_with_exclusions(locs, tmp_root, &[])
+}
+
+/// Como `current_content_fingerprint`, aplicando filtros de exclusion glob.
+pub fn current_content_fingerprint_with_exclusions(
+    locs: &[(String, LocKind)],
+    tmp_root: &Path,
+    exclusions: &[String],
+) -> Result<Option<String>> {
+    let tmp = tmp_root.join(format!(".tmp-fp-{}-{}", std::process::id(), TMP_SEQ.fetch_add(1, Ordering::Relaxed)));
+    fs::create_dir_all(&tmp)?;
+    let _guard = TempDirGuard(tmp.clone());
+    let opts = CopyOptions { exclusions, zstd: false, env: None, game_dir: None };
+    let (_, items) = collect(locs, &tmp, &opts)?;
+    if items.is_empty() {
+        return Ok(None);
+    }
+    let mut ch = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    for it in &items {
+        let zname = it.zip_name.replace('\\', "/");
+        if zname.ends_with(".reg") && !zname.contains('/') {
+            let raw = fs::read(&it.abs)?;
+            let norm = registry::normalize_reg_bytes(&raw);
+            ch.update(zname.as_bytes());
+            ch.update(&norm);
+        } else {
+            let mut f = File::open(&it.abs)?;
+            let mut fh = Sha256::new();
+            let mut written = 0u64;
+            loop {
+                let n = f.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                fh.update(&buf[..n]);
+                written += n as u64;
+            }
+            let digest = fh.finalize();
+            ch.update(zname.as_bytes());
+            ch.update(written.to_le_bytes());
+            ch.update(digest);
+        }
+    }
+    Ok(Some(format!("{:x}", ch.finalize())))
 }
 
 /// Copias de la carpeta, la mas reciente primero.
@@ -286,36 +450,36 @@ pub struct CopyReq<'a> {
     pub skip_if_same: bool,
 }
 
-/// Crea la copia. `Ok(None)` si no hay nada que copiar o (con `skip_if_same`) nada cambio desde la ultima.
+/// Crea la copia (con compresion Zstd nivel 3 por defecto). `Ok(None)` si no hay nada que copiar o (con `skip_if_same`) nada cambio.
 pub fn create(req: &CopyReq) -> Result<Option<SaveCopy>> {
+    create_with_options(req, &CopyOptions { exclusions: &[], zstd: true, env: None, game_dir: None })
+}
+
+/// Crea la copia con opciones explicitas (exclusiones glob, Zstd/Deflate y entorno para `logical_key`).
+pub fn create_with_options(req: &CopyReq, copy_opts: &CopyOptions<'_>) -> Result<Option<SaveCopy>> {
     fs::create_dir_all(req.dir).with_context(|| format!("creando {}", req.dir.display()))?;
     let tmp = req.dir.join(format!(".tmp-{}-{}", std::process::id(), req.now_ms));
     fs::create_dir_all(&tmp)?;
-    let r = create_in(req, &tmp);
+    let r = create_in(req, &tmp, copy_opts);
     let _ = fs::remove_dir_all(&tmp);
     r
 }
 
-fn create_in(req: &CopyReq, tmp: &Path) -> Result<Option<SaveCopy>> {
-    let (entries, items) = collect(req.locs, tmp)?;
+fn create_in(req: &CopyReq, tmp: &Path, copy_opts: &CopyOptions<'_>) -> Result<Option<SaveCopy>> {
+    let (entries, items) = collect(req.locs, tmp, copy_opts)?;
     if items.is_empty() {
         return Ok(None);
     }
     let fp = fingerprint(&items)?;
-    if req.skip_if_same && list(req.dir).first().and_then(|c| read_manifest(Path::new(&c.file)).ok()).map(|m| m.fingerprint == fp).unwrap_or(false) {
+    if req.skip_if_same
+        && list(req.dir)
+            .first()
+            .and_then(|c| read_manifest(Path::new(&c.file)).ok())
+            .map(|m| m.fingerprint == fp)
+            .unwrap_or(false)
+    {
         return Ok(None);
     }
-    let man = CopyManifest {
-        version: 1,
-        game_id: req.game_id.into(),
-        game_name: req.game_name.into(),
-        created_ms: req.now_ms,
-        kind: req.kind,
-        fingerprint: fp,
-        entries,
-        files: items.iter().filter(|i| i.zip_name.contains('/')).count(),
-        bytes: items.iter().map(|i| i.size).sum(),
-    };
     let mut name = format!("{}-{}.zip", req.stamp, req.kind.suffix());
     let mut n = 2;
     while req.dir.join(&name).exists() {
@@ -324,36 +488,168 @@ fn create_in(req: &CopyReq, tmp: &Path) -> Result<Option<SaveCopy>> {
     }
     let dest = req.dir.join(&name);
     let part = req.dir.join(format!("{name}.part"));
-    let r = (|| -> Result<()> {
+    let files_count = items.iter().filter(|i| i.zip_name.contains('/')).count();
+    let total_bytes: u64 = items.iter().map(|i| i.size).sum();
+    let r = (|| -> Result<CopyManifest> {
         let mut z = zip::ZipWriter::new(File::create(&part)?);
-        let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(true);
-        z.start_file(COPY_JSON, opts)?;
-        z.write_all(&serde_json::to_vec_pretty(&man)?)?;
+        let (method, comp_label) = if copy_opts.zstd {
+            (zip::CompressionMethod::Zstd, "zstd")
+        } else {
+            (zip::CompressionMethod::Deflated, "deflate")
+        };
+        let mut opts = zip::write::SimpleFileOptions::default()
+            .compression_method(method)
+            .large_file(true);
+        if copy_opts.zstd {
+            opts = opts.compression_level(Some(3));
+        }
+        let mut content_hasher = Sha256::new();
+        let mut file_meta: BTreeMap<String, CopyFileMeta> = BTreeMap::new();
+        let mut buf = [0u8; 64 * 1024];
         for it in &items {
-            // La fecha del archivo original queda en el .zip (para compararla al restaurar).
+            let zname = it.zip_name.replace('\\', "/");
+            // La fecha del archivo original queda en el .zip (para compararla al restaurar en clientes antiguos).
             let o = match zip_time(it.mtime) {
                 Some(t) => opts.last_modified_time(t),
                 None => opts,
             };
-            z.start_file(it.zip_name.as_str(), o)?;
-            let mut f = File::open(&it.abs).with_context(|| format!("no se pudo leer {} (¿el juego sigue abierto?)", it.abs.display()))?;
-            io::copy(&mut f, &mut z)?;
+            z.start_file(zname.as_str(), o)?;
+            if zname.ends_with(".reg") && !zname.contains('/') {
+                let raw = fs::read(&it.abs).with_context(|| format!("no se pudo leer {}", it.abs.display()))?;
+                z.write_all(&raw)?;
+                let norm = registry::normalize_reg_bytes(&raw);
+                let digest = Sha256::digest(&norm);
+                content_hasher.update(zname.as_bytes());
+                content_hasher.update(&norm);
+                file_meta.insert(
+                    zname,
+                    CopyFileMeta {
+                        size: raw.len() as u64,
+                        mtime_ms: it.mtime,
+                        sha256: Some(format!("{digest:x}")),
+                    },
+                );
+            } else {
+                let mut f = File::open(&it.abs).with_context(|| format!("no se pudo leer {} (¿el juego sigue abierto?)", it.abs.display()))?;
+                let mut fh = Sha256::new();
+                let mut written = 0u64;
+                loop {
+                    let k = f.read(&mut buf)?;
+                    if k == 0 {
+                        break;
+                    }
+                    z.write_all(&buf[..k])?;
+                    fh.update(&buf[..k]);
+                    written += k as u64;
+                }
+                let digest = fh.finalize();
+                content_hasher.update(zname.as_bytes());
+                content_hasher.update(written.to_le_bytes());
+                content_hasher.update(digest);
+                file_meta.insert(
+                    zname,
+                    CopyFileMeta {
+                        size: written,
+                        mtime_ms: it.mtime,
+                        sha256: Some(format!("{digest:x}")),
+                    },
+                );
+            }
         }
-        z.finish()?;
+        let man = CopyManifest {
+            version: 1,
+            game_id: req.game_id.into(),
+            game_name: req.game_name.into(),
+            created_ms: req.now_ms,
+            kind: req.kind,
+            fingerprint: fp,
+            entries,
+            files: files_count,
+            bytes: total_bytes,
+            content_fingerprint: Some(format!("{:x}", content_hasher.finalize())),
+            file_meta,
+            compression: Some(comp_label.into()),
+        };
+        z.start_file(COPY_JSON, opts)?;
+        z.write_all(&serde_json::to_vec_pretty(&man)?)?;
+        let mut out_file = z.finish()?;
+        out_file.flush()?;
+        drop(out_file);
         fs::rename(&part, &dest)?;
-        Ok(())
+        Ok(man)
     })();
-    if let Err(e) = r {
-        let _ = fs::remove_file(&part);
-        return Err(e);
-    }
+    let man = match r {
+        Ok(m) => m,
+        Err(e) => {
+            let _ = fs::remove_file(&part);
+            return Err(e);
+        }
+    };
     let size = fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
-    Ok(Some(SaveCopy { file: dest.to_string_lossy().into_owned(), created_ms: man.created_ms, kind: man.kind, size, files: man.files, note: String::new(), pinned: false }))
+    Ok(Some(SaveCopy {
+        file: dest.to_string_lossy().into_owned(),
+        created_ms: man.created_ms,
+        kind: man.kind,
+        size,
+        files: man.files,
+        note: String::new(),
+        pinned: false,
+    }))
 }
 
 /// Borra las copias automaticas mas antiguas por encima de `keep` (las fijadas no cuentan ni se borran). Devuelve cuantas borro.
 pub fn prune(dir: &Path, keep: usize) -> usize {
     list(dir).into_iter().filter(|c| c.kind == CopyKind::Auto && !c.pinned).skip(keep).filter(|c| fs::remove_file(&c.file).is_ok()).count()
+}
+
+/// Borra las copias `Antes` no fijadas mas antiguas por encima de `keep`. Devuelve cuantas borro.
+pub fn prune_antes(dir: &Path, keep: usize) -> usize {
+    list(dir).into_iter().filter(|c| c.kind == CopyKind::Antes && !c.pinned).skip(keep).filter(|c| fs::remove_file(&c.file).is_ok()).count()
+}
+
+/// Exporta una copia `.zip` garantizando compresion `Deflate` (compatible con el Explorador de Windows).
+pub fn export_deflate(src_zip: &Path, dest_zip: &Path) -> Result<()> {
+    let man = read_manifest(src_zip)?;
+    if man.compression.as_deref() != Some("zstd") {
+        fs::copy(src_zip, dest_zip)?;
+        return Ok(());
+    }
+    let mut zin = zip::ZipArchive::new(File::open(src_zip)?)?;
+    let part = dest_zip.with_extension("zip.part");
+    let res = (|| -> Result<()> {
+        let mut zout = zip::ZipWriter::new(File::create(&part)?);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated)
+            .large_file(true);
+        for k in 0..zin.len() {
+            let mut f = zin.by_index(k)?;
+            if f.is_dir() {
+                continue;
+            }
+            let name = f.name().to_string();
+            let o = match f.last_modified() {
+                Some(t) => opts.last_modified_time(t),
+                None => opts,
+            };
+            zout.start_file(name.as_str(), o)?;
+            if name == COPY_JSON {
+                let mut m2 = man.clone();
+                m2.compression = Some("deflate".into());
+                zout.write_all(&serde_json::to_vec_pretty(&m2)?)?;
+            } else {
+                io::copy(&mut f, &mut zout)?;
+            }
+        }
+        let mut f = zout.finish()?;
+        f.flush()?;
+        drop(f);
+        fs::rename(&part, dest_zip)?;
+        Ok(())
+    })();
+    if res.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    res
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -365,22 +661,164 @@ pub struct RestoreReport {
     pub before: Option<SaveCopy>,
 }
 
+/// Comprueba que ni `anchor` ni ningun componente intermedio de `anchor/rel` existente en disco sea symlink/junction.
+fn check_no_symlink_components(anchor: &Path, rel: &Path) -> Result<()> {
+    if let Ok(md) = fs::symlink_metadata(anchor) {
+        if md.file_type().is_symlink() {
+            bail!("la carpeta destino es un enlace simbólico: {}", anchor.display());
+        }
+    }
+    let mut cur = anchor.to_path_buf();
+    for comp in rel.components() {
+        cur.push(comp);
+        if let Ok(md) = fs::symlink_metadata(&cur) {
+            if md.file_type().is_symlink() {
+                bail!("ruta destino atraviesa un enlace simbólico: {}", cur.display());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Copia desde `r` a `w` respetando el presupuesto `remaining` de bytes descomprimidos (proteccion contra zip bombs).
+fn copy_limited(r: &mut impl Read, w: &mut impl Write, remaining: &mut u64) -> Result<u64> {
+    let mut buf = [0u8; 64 * 1024];
+    let mut written = 0u64;
+    loop {
+        let cap = (*remaining + 1).min(buf.len() as u64) as usize;
+        if cap == 0 {
+            bail!("la copia supera el límite de tamaño descomprimido permitido");
+        }
+        let n = r.read(&mut buf[..cap])?;
+        if n == 0 {
+            break;
+        }
+        if n as u64 > *remaining {
+            bail!("la copia supera el límite de tamaño descomprimido permitido");
+        }
+        w.write_all(&buf[..n])?;
+        *remaining -= n as u64;
+        written += n as u64;
+    }
+    Ok(written)
+}
+
+/// Raices genericas del sistema/usuario donde nunca se deben borrar archivos sobrantes automaticamente.
+const UNSAFE_CLEAN_NAMES: &[&str] = &[
+    "users", "documents", "my games", "saved games", "roaming", "local", "locallow",
+    "appdata", "programdata", "userdata", "common", "steamapps", "public", "desktop",
+];
+
+/// Devuelve `true` solo si es seguro limpiar archivos residuales dentro de `anchor` (no es raiz compartida).
+pub fn is_safe_clean_anchor(anchor: &Path, env: Option<&SaveEnv>) -> bool {
+    let clean = strip_verbatim(anchor);
+    if !clean.is_absolute() || clean.parent().is_none() {
+        return false;
+    }
+    let key = super::path_key(&clean.to_string_lossy());
+    if key.is_empty() {
+        return false;
+    }
+    if let Some(name) = clean.file_name().and_then(|n| n.to_str()) {
+        let low = name.to_ascii_lowercase();
+        if UNSAFE_CLEAN_NAMES.contains(&low.as_str()) {
+            return false;
+        }
+    }
+    if let Some(e) = env {
+        let mut forbidden: Vec<PathBuf> = vec![
+            e.home.clone(),
+            e.documents.clone(),
+            e.appdata.clone(),
+            e.local_appdata.clone(),
+            e.local_low.clone(),
+            e.public.clone(),
+            e.public_documents.clone(),
+            e.saved_games.clone(),
+            e.documents.join("My Games"),
+            e.program_data.clone(),
+            e.win_dir.clone(),
+        ];
+        if let Some(st) = e.steam.as_ref() {
+            forbidden.push(st.clone());
+            forbidden.push(st.join("userdata"));
+            forbidden.push(st.join("steamapps"));
+            forbidden.push(st.join("steamapps").join("common"));
+        }
+        for f in forbidden {
+            if !f.as_os_str().is_empty() && super::path_key(&f.to_string_lossy()) == key {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Si se restaura una base SQLite (`*.db`, `*.sqlite`, `*.sqlite3`), elimina sidecars (`-wal`, `-shm`, `-journal`)
+/// que no vinieran en la copia para evitar corrupcion WAL.
+fn clean_sqlite_sidecars(dest: &Path, restored_set: &HashSet<String>) {
+    let Some(ext) = dest.extension().and_then(|e| e.to_str()) else { return };
+    if !(ext.eq_ignore_ascii_case("db") || ext.eq_ignore_ascii_case("sqlite") || ext.eq_ignore_ascii_case("sqlite3")) {
+        return;
+    }
+    let base = dest.to_string_lossy();
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let sidecar = PathBuf::from(format!("{base}{suffix}"));
+        if sidecar.is_file() && !restored_set.contains(&super::path_key(&sidecar.to_string_lossy())) {
+            let _ = fs::remove_file(&sidecar);
+        }
+    }
+}
+
 /// Restaura `zip` en sus ubicaciones originales: primero guarda en `dir` una copia de lo que hay ahora y despues
 /// sobrescribe (los archivos que no estan en la copia no se borran).
 pub fn restore(zip: &Path, dir: &Path, now_ms: i64, stamp: &str) -> Result<RestoreReport> {
-    restore_some(zip, dir, now_ms, stamp, None, None)
+    restore_some(zip, dir, now_ms, stamp, None, None, false, None, true)
+}
+
+/// Como `restore`, permitiendo limpiar archivos nuevos no presentes en la copia (`clean_new`) en anclas seguras.
+pub fn restore_with_options(
+    zip: &Path,
+    dir: &Path,
+    now_ms: i64,
+    stamp: &str,
+    clean_new: bool,
+    env: Option<&SaveEnv>,
+) -> Result<RestoreReport> {
+    restore_some(zip, dir, now_ms, stamp, None, None, clean_new, env, true)
 }
 
 /// Como `restore`, pero solo un archivo de la copia (`only` = su nombre en el .zip, como `e0/slot1.sav`). Tambien
 /// se guarda antes lo que hay.
 pub fn restore_one(zip: &Path, dir: &Path, now_ms: i64, stamp: &str, only: &str) -> Result<RestoreReport> {
-    restore_some(zip, dir, now_ms, stamp, Some(only), None)
+    restore_some(zip, dir, now_ms, stamp, Some(only), None, false, None, true)
 }
 
 /// Ubicaciones de aqui y, para cada ubicacion de la copia, la carpeta de aqui donde va (None = no se restaura).
 type Remap<'a> = (&'a [(String, LocKind)], &'a [Option<String>]);
 
-fn restore_some(zip: &Path, dir: &Path, now_ms: i64, stamp: &str, only: Option<&str>, remap: Option<Remap>) -> Result<RestoreReport> {
+struct StagedFile {
+    entry_idx: usize,
+    staged: PathBuf,
+    dest: PathBuf,
+}
+
+struct StagedReg {
+    staged: PathBuf,
+    expected_key: String,
+}
+
+fn restore_some(
+    zip: &Path,
+    dir: &Path,
+    now_ms: i64,
+    stamp: &str,
+    only: Option<&str>,
+    remap: Option<Remap>,
+    clean_new: bool,
+    env: Option<&SaveEnv>,
+    allow_rollback: bool,
+) -> Result<RestoreReport> {
     let man = read_manifest(zip)?;
     let (locs, anchors): (Vec<(String, LocKind)>, Vec<Option<String>>) = match remap {
         Some((l, a)) => {
@@ -403,7 +841,10 @@ fn restore_some(zip: &Path, dir: &Path, now_ms: i64, stamp: &str, only: Option<&
             }
             (backup_locs, a.to_vec())
         }
-        None => (man.entries.iter().map(|e| (e.path.clone(), e.kind)).collect(), man.entries.iter().map(|e| Some(e.anchor.clone())).collect()),
+        None => (
+            man.entries.iter().map(|e| (e.path.clone(), e.kind)).collect(),
+            man.entries.iter().map(|e| Some(e.anchor.clone())).collect(),
+        ),
     };
     for (e, a) in man.entries.iter().zip(&anchors) {
         if let (LocKind::Path, Some(a)) = (e.kind, a) {
@@ -412,57 +853,164 @@ fn restore_some(zip: &Path, dir: &Path, now_ms: i64, stamp: &str, only: Option<&
             }
         }
     }
-    let before = create(&CopyReq { dir, game_id: &man.game_id, game_name: &man.game_name, locs: &locs, kind: CopyKind::Antes, now_ms, stamp, skip_if_same: false })?;
+
     let mut z = zip::ZipArchive::new(File::open(zip)?)?;
-    let tmp = dir.join(format!(".tmp-restaurar-{}-{now_ms}-{}", std::process::id(), TMP_SEQ.fetch_add(1, Ordering::Relaxed)));
-    let mut rep = RestoreReport { files: 0, registry: 0, before };
+    if z.len() > MAX_RESTORE_ENTRIES {
+        bail!("la copia contiene demasiadas entradas ({} > {MAX_RESTORE_ENTRIES})", z.len());
+    }
     if let Some(o) = only {
         if z.by_name(o).is_err() {
             bail!("ese archivo no está en la copia");
         }
     }
-    let r = (|| -> Result<()> {
-        for k in 0..z.len() {
-            let mut f = z.by_index(k)?;
-            if f.is_dir() {
+
+    // Paso 1 y 2: Validar todas las entradas y extraerlas primero a staging con limite real de bytes.
+    fs::create_dir_all(dir)?;
+    let stage = dir.join(format!(
+        ".restore-stage-{}-{now_ms}-{}",
+        std::process::id(),
+        TMP_SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&stage)?;
+    let _stage_guard = TempDirGuard(stage.clone());
+
+    let mut remaining = MAX_RESTORE_BYTES;
+    let mut staged_files: Vec<StagedFile> = Vec::new();
+    let mut staged_regs: Vec<StagedReg> = Vec::new();
+    let mut restored_keys: HashSet<String> = HashSet::new();
+
+    for k in 0..z.len() {
+        let mut f = z.by_index(k)?;
+        if f.is_dir() {
+            continue;
+        }
+        let name = f.name().to_string();
+        if name == COPY_JSON || only.map(|o| o != name).unwrap_or(false) {
+            continue;
+        }
+        let (head, rest) = name.split_once('/').unwrap_or((name.as_str(), ""));
+        if rest.is_empty() {
+            let Some(i) = head.strip_prefix('e').and_then(|s| s.strip_suffix(".reg")).and_then(|s| s.parse::<usize>().ok()) else {
+                continue;
+            };
+            let Some(entry) = man.entries.get(i).filter(|e| e.kind == LocKind::Registry) else {
+                continue;
+            };
+            if anchors.get(i).and_then(|a| a.as_ref()).is_none() {
                 continue;
             }
-            let name = f.name().to_string();
-            if name == COPY_JSON || only.map(|o| o != name).unwrap_or(false) {
-                continue;
-            }
-            let (head, rest) = name.split_once('/').unwrap_or((name.as_str(), ""));
-            if rest.is_empty() {
-                // Clave del registro: e<i>.reg
-                let Some(i) = head.strip_prefix('e').and_then(|s| s.strip_suffix(".reg")).and_then(|s| s.parse::<usize>().ok()) else { continue };
-                if man.entries.get(i).map(|e| e.kind) != Some(LocKind::Registry) {
-                    continue;
-                }
-                fs::create_dir_all(&tmp)?;
-                let p = tmp.join(format!("e{i}.reg"));
-                io::copy(&mut f, &mut File::create(&p)?)?;
-                registry::import(&p)?;
-                rep.registry += 1;
-                continue;
-            }
-            let Some(i) = head.strip_prefix('e').and_then(|s| s.parse::<usize>().ok()) else { continue };
-            if man.entries.get(i).map(|e| e.kind) != Some(LocKind::Path) {
-                continue;
-            }
-            let Some(anchor) = anchors.get(i).cloned().flatten() else { continue };
-            let Some(rel) = safe_rel(rest) else { bail!("la copia tiene una ruta no valida: {name}") };
-            let dest = Path::new(&anchor).join(rel);
-            if let Some(p) = dest.parent() {
+            let p = stage.join(format!("e{i}.reg"));
+            let mut out = File::create(&p)?;
+            copy_limited(&mut f, &mut out, &mut remaining)?;
+            drop(out);
+            let reg_bytes = fs::read(&p)?;
+            registry::validate_reg_file(&reg_bytes, &entry.path)?;
+            staged_regs.push(StagedReg { staged: p, expected_key: entry.path.clone() });
+            continue;
+        }
+        let Some(i) = head.strip_prefix('e').and_then(|s| s.parse::<usize>().ok()) else {
+            continue;
+        };
+        if man.entries.get(i).map(|e| e.kind) != Some(LocKind::Path) {
+            continue;
+        }
+        let Some(anchor) = anchors.get(i).cloned().flatten() else {
+            continue;
+        };
+        let Some(rel) = safe_rel(rest) else {
+            bail!("la copia tiene una ruta no valida: {name}");
+        };
+        let anchor_path = strip_verbatim(Path::new(&anchor));
+        check_no_symlink_components(&anchor_path, &rel)?;
+        let dest = anchor_path.join(&rel);
+        let staged = stage.join(format!("e{i}")).join(&rel);
+        if let Some(parent) = staged.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut out = File::create(&staged)?;
+        copy_limited(&mut f, &mut out, &mut remaining)?;
+        restored_keys.insert(super::path_key(&dest.to_string_lossy()));
+        staged_files.push(StagedFile { entry_idx: i, staged, dest });
+    }
+
+    // Paso 3: Crear copia Antes justo antes de tocar cualquier destino (si no es un rollback).
+    let before = if allow_rollback {
+        create(&CopyReq {
+            dir,
+            game_id: &man.game_id,
+            game_name: &man.game_name,
+            locs: &locs,
+            kind: CopyKind::Antes,
+            now_ms,
+            stamp,
+            skip_if_same: false,
+        })?
+    } else {
+        None
+    };
+
+    // Paso 4: Aplicar desde staging al destino. Si falla, hacer rollback desde `Antes`.
+    let mut rep = RestoreReport { files: 0, registry: 0, before };
+    let apply_res: Result<()> = (|| {
+        for sf in &staged_files {
+            if let Some(p) = sf.dest.parent() {
                 fs::create_dir_all(p).with_context(|| format!("creando {}", p.display()))?;
             }
-            let mut out = File::create(&dest).with_context(|| format!("no se pudo escribir {} (¿el juego sigue abierto?)", dest.display()))?;
-            io::copy(&mut f, &mut out)?;
+            if let Ok(md) = fs::symlink_metadata(&sf.dest) {
+                if md.file_type().is_symlink() {
+                    bail!("destino es un enlace simbólico: {}", sf.dest.display());
+                }
+            }
+            fs::copy(&sf.staged, &sf.dest)
+                .with_context(|| format!("no se pudo escribir {} (¿el juego sigue abierto?)", sf.dest.display()))?;
+            clean_sqlite_sidecars(&sf.dest, &restored_keys);
             rep.files += 1;
+        }
+        for sr in &staged_regs {
+            registry::import_validated(&sr.staged, &sr.expected_key)?;
+            rep.registry += 1;
+        }
+        // Limpieza opcional de archivos residuales (newNow) solo en carpetas dedicadas y seguras.
+        if clean_new && only.is_none() {
+            let touched_entries: HashSet<usize> = staged_files.iter().map(|sf| sf.entry_idx).collect();
+            for (i, e) in man.entries.iter().enumerate() {
+                if e.kind != LocKind::Path || !touched_entries.contains(&i) {
+                    continue;
+                }
+                if e.is_dir != Some(true) || glob::has_magic(&e.path) {
+                    continue;
+                }
+                let Some(anchor) = anchors.get(i).and_then(|a| a.as_deref()) else { continue };
+                let anchor_path = strip_verbatim(Path::new(anchor));
+                if !is_safe_clean_anchor(&anchor_path, env) || !anchor_path.is_dir() {
+                    continue;
+                }
+                for w in WalkDir::new(&anchor_path)
+                    .follow_links(false)
+                    .into_iter()
+                    .flatten()
+                    .filter(|w| !w.file_type().is_symlink() && w.file_type().is_file())
+                {
+                    let key = super::path_key(&w.path().to_string_lossy());
+                    if !restored_keys.contains(&key) {
+                        let _ = fs::remove_file(w.path());
+                    }
+                }
+            }
         }
         Ok(())
     })();
-    let _ = fs::remove_dir_all(&tmp);
-    r.map(|_| rep)
+
+    if let Err(err) = apply_res {
+        if allow_rollback {
+            if let Some(ref before_copy) = rep.before {
+                let _ = restore_some(Path::new(&before_copy.file), dir, now_ms, stamp, None, None, false, env, false);
+            }
+        }
+        return Err(err);
+    }
+
+    Ok(rep)
 }
 
 /* ---------------------------- Copias de otro equipo ---------------------------- */
@@ -549,17 +1097,16 @@ fn pattern_tail(p: &str) -> String {
 }
 
 /// Carpeta de aqui para cada ubicacion de la copia (`Some("")` en las del registro que tambien esten en `here`).
-fn remap(man: &CopyManifest, here: &[(String, LocKind)]) -> Vec<Option<String>> {
+fn remap(man: &CopyManifest, here: &[(String, LocKind)], env: Option<&SaveEnv>, game_dir: Option<&Path>) -> Vec<Option<String>> {
     let here_regs: HashSet<String> = here.iter().filter(|(_, k)| *k == LocKind::Registry).map(|(p, _)| reg_key(p)).collect();
-    let cands: Vec<(usize, Vec<String>, String, String)> = here
+    let here_paths: Vec<(usize, String, String)> = here
         .iter()
         .enumerate()
         .filter(|(_, (_, k))| *k == LocKind::Path)
         .map(|(i, (p, _))| {
-            // Si aun no existe (el juego no se ha abierto aqui), evita tratar `Game v1.2` como archivo.
-            let is_dir = is_likely_dir(p);
-            let a = anchor_of(p, is_dir).to_string_lossy().into_owned();
-            (i, parts(&a), a, pattern_tail(p))
+            let clean = strip_verbatim(Path::new(p)).to_string_lossy().into_owned();
+            let tail = pattern_tail(&clean);
+            (i, clean, tail)
         })
         .collect();
     let mut used = HashSet::new();
@@ -568,15 +1115,36 @@ fn remap(man: &CopyManifest, here: &[(String, LocKind)]) -> Vec<Option<String>> 
         .map(|e| match e.kind {
             LocKind::Registry => here_regs.contains(&reg_key(&e.path)).then(String::new),
             LocKind::Path => {
-                let src = parts(&e.anchor);
+                let src = parts(&strip_verbatim(Path::new(&e.anchor)).to_string_lossy());
                 let e_has_magic = glob::has_magic(&e.path);
                 let e_tail = pattern_tail(&e.path);
-                let best = cands
+                let e_lkey = e.logical_key.as_deref().map(|s| s.to_ascii_lowercase());
+                let best = here_paths
                     .iter()
-                    .filter(|(i, _, _, _)| !used.contains(i))
-                    .filter_map(|(i, p, a, h_tail)| {
-                        let n = common_tail(&src, p);
-                        let valid_tail = if src == *p || n >= 2 {
+                    .filter(|(i, _, _)| !used.contains(i))
+                    .filter_map(|(i, hp, h_tail)| {
+                        // Si la copia sabe que la entrada es un archivo (`is_dir == Some(false)` sin glob) y el
+                        // candidato local tiene el mismo nombre (p. ej. `persistent` sin extension que aun no existe),
+                        // tratar el candidato como archivo y no como directorio.
+                        let cand_is_dir = match e.is_dir {
+                            Some(false) if !e_has_magic && !glob::has_magic(hp) && !Path::new(hp).is_dir() && !e_tail.is_empty() && e_tail == *h_tail => {
+                                false
+                            }
+                            Some(b) if !e_has_magic && !glob::has_magic(hp) && !Path::new(hp).exists() => b,
+                            _ => is_likely_dir(hp),
+                        };
+                        let a = anchor_of(hp, cand_is_dir).to_string_lossy().into_owned();
+                        // Prioridad alta: coincidencia exacta de `logical_key` (ej. `<base>/save` o `<steamUserdata>/<appid>/remote`).
+                        if let (Some(ref want_lk), Some(ev)) = (&e_lkey, env) {
+                            if let Some(cand_lk) = super::logical_key_for(&a, ev, game_dir) {
+                                if cand_lk.eq_ignore_ascii_case(want_lk) {
+                                    return Some((1000, *i, a));
+                                }
+                            }
+                        }
+                        let p = parts(&a);
+                        let n = common_tail(&src, &p);
+                        let valid_tail = if src == p || n >= 2 {
                             true
                         } else if n == 1 {
                             src.last().is_some_and(|last| !GENERIC_TAIL_DIRS.contains(&last.as_str()))
@@ -584,7 +1152,7 @@ fn remap(man: &CopyManifest, here: &[(String, LocKind)]) -> Vec<Option<String>> 
                             false
                         };
                         if valid_tail {
-                            return Some((n * 10 + usize::from(src == *p), *i, a));
+                            return Some((n * 10 + usize::from(src == p), *i, a));
                         }
                         // Archivos sueltos con comodin en la raiz del juego (p. ej. `Save*.rvdata2`).
                         if e_has_magic && !e_tail.is_empty() && e_tail == *h_tail {
@@ -596,7 +1164,7 @@ fn remap(man: &CopyManifest, here: &[(String, LocKind)]) -> Vec<Option<String>> 
                 match best {
                     Some((_, i, a)) => {
                         used.insert(i);
-                        Some(a.clone())
+                        Some(a)
                     }
                     None => None,
                 }
@@ -614,9 +1182,22 @@ fn entry_loc(name: &str) -> Option<(usize, &str)> {
 
 /// Lo que haria importar `zip` aqui, con las ubicaciones de este juego en este equipo (`here`).
 pub fn plan_import(zip: &Path, here: &[(String, LocKind)]) -> Result<ImportPlan> {
+    plan_import_with_env(zip, here, None, None)
+}
+
+/// Como `plan_import`, usando `env` y `game_dir` para resolver coincidencias por `logical_key`.
+pub fn plan_import_with_env(
+    zip: &Path,
+    here: &[(String, LocKind)],
+    env: Option<&SaveEnv>,
+    game_dir: Option<&Path>,
+) -> Result<ImportPlan> {
     let man = read_manifest(zip)?;
-    let anchors = remap(&man, here);
+    let anchors = remap(&man, here, env, game_dir);
     let mut z = zip::ZipArchive::new(File::open(zip)?)?;
+    if z.len() > MAX_RESTORE_ENTRIES {
+        bail!("la copia contiene demasiadas entradas ({} > {MAX_RESTORE_ENTRIES})", z.len());
+    }
     let mut counts = vec![0usize; man.entries.len()];
     let (mut newest_copy, mut newest_local) = (0i64, 0i64);
     for k in 0..z.len() {
@@ -624,14 +1205,32 @@ pub fn plan_import(zip: &Path, here: &[(String, LocKind)]) -> Result<ImportPlan>
         if f.is_dir() || f.name() == COPY_JSON {
             continue;
         }
-        let Some((i, rest)) = entry_loc(f.name()).filter(|(i, _)| *i < counts.len()) else { continue };
+        let zname = f.name().to_string();
+        let Some((i, rest)) = entry_loc(&zname).filter(|(i, _)| *i < counts.len()) else { continue };
         counts[i] += 1;
-        newest_copy = newest_copy.max(entry_ms(f.last_modified()));
-        // Lo mas reciente de aqui: solo los archivos que la copia sobrescribiria.
+        let meta = man.file_meta.get(&zname);
+        let copy_ms = meta
+            .map(|m| m.mtime_ms)
+            .filter(|&ms| ms > 0)
+            .unwrap_or_else(|| entry_ms(f.last_modified()));
+        newest_copy = newest_copy.max(copy_ms);
+        // Lo mas reciente de aqui: solo los archivos que la copia sobrescribiria y cuyo contenido difiera.
         if let (Some(Some(a)), Some(rel)) = (anchors.get(i), safe_rel(rest)) {
             if !a.is_empty() {
-                if let Ok(md) = fs::metadata(Path::new(a).join(rel)) {
-                    newest_local = newest_local.max(crate::scan::mtime_ms(&md));
+                let local_path = Path::new(a).join(rel);
+                if let Ok(md) = fs::metadata(&local_path) {
+                    let same_sha = meta
+                        .and_then(|m| {
+                            if md.len() == m.size {
+                                m.sha256.as_deref()
+                            } else {
+                                None
+                            }
+                        })
+                        .is_some_and(|expected| sha256_file_hex(&local_path).ok().as_deref() == Some(expected));
+                    if !same_sha {
+                        newest_local = newest_local.max(crate::scan::mtime_ms(&md));
+                    }
                 }
             }
         }
@@ -657,7 +1256,7 @@ pub fn plan_import(zip: &Path, here: &[(String, LocKind)]) -> Result<ImportPlan>
         locs,
         newest_copy_ms: newest_copy,
         newest_local_ms: newest_local,
-        // Dos segundos de margen: el .zip guarda las fechas con esa precision.
+        // Dos segundos de margen para copias antiguas con fechas DOS.
         local_newer: newest_copy > 0 && newest_local > newest_copy + 2000,
         files,
     })
@@ -665,12 +1264,39 @@ pub fn plan_import(zip: &Path, here: &[(String, LocKind)]) -> Result<ImportPlan>
 
 /// Restaura aqui una copia de otro equipo: antes guarda en `dir` lo que hay en las ubicaciones de aqui.
 pub fn restore_import(zip: &Path, dir: &Path, here: &[(String, LocKind)], now_ms: i64, stamp: &str) -> Result<RestoreReport> {
+    restore_import_with_options(zip, dir, here, now_ms, stamp, true, None)
+}
+
+/// Como `restore_import`, con control explicito de limpieza de archivos nuevos y entorno conocido.
+pub fn restore_import_with_options(
+    zip: &Path,
+    dir: &Path,
+    here: &[(String, LocKind)],
+    now_ms: i64,
+    stamp: &str,
+    clean_new: bool,
+    env: Option<&SaveEnv>,
+) -> Result<RestoreReport> {
+    restore_import_with_env(zip, dir, here, now_ms, stamp, clean_new, env, None)
+}
+
+/// Como `restore_import_with_options`, pasando ademas `game_dir` para emparejar por `logical_key`.
+pub fn restore_import_with_env(
+    zip: &Path,
+    dir: &Path,
+    here: &[(String, LocKind)],
+    now_ms: i64,
+    stamp: &str,
+    clean_new: bool,
+    env: Option<&SaveEnv>,
+    game_dir: Option<&Path>,
+) -> Result<RestoreReport> {
     let man = read_manifest(zip)?;
-    let anchors = remap(&man, here);
+    let anchors = remap(&man, here, env, game_dir);
     if !anchors.iter().any(Option::is_some) {
         bail!("ninguna ubicacion de la copia casa con las de este juego en este equipo");
     }
-    restore_some(zip, dir, now_ms, stamp, None, Some((here, &anchors)))
+    restore_some(zip, dir, now_ms, stamp, None, Some((here, &anchors)), clean_new, env, true)
 }
 
 /// Estado de un archivo de la copia frente a lo que hay ahora.
@@ -746,13 +1372,27 @@ fn same_content(a: &mut impl Read, p: &Path) -> bool {
 }
 
 /// Archivos que hay ahora en una ubicacion de la copia: (ruta relativa al ancla, tamano, fecha).
-fn current_files(e: &CopyEntry) -> Vec<(String, u64, i64)> {
+fn current_files(e: &CopyEntry, exclusions: &[String]) -> Vec<(String, u64, i64)> {
     let mut out = Vec::new();
+    let anchor = strip_verbatim(Path::new(&e.anchor));
     for m in glob::expand(&e.path, MATCH_CAP) {
-        for w in WalkDir::new(&m).into_iter().flatten().filter(|w| w.file_type().is_file()) {
-            let Ok(rel) = w.path().strip_prefix(&e.anchor) else { continue };
+        if fs::symlink_metadata(&m).map(|md| md.file_type().is_symlink()).unwrap_or(false) {
+            continue;
+        }
+        let m_clean = strip_verbatim(&m);
+        for w in WalkDir::new(&m_clean)
+            .follow_links(false)
+            .into_iter()
+            .flatten()
+            .filter(|w| !w.file_type().is_symlink() && w.file_type().is_file())
+        {
+            let Ok(rel) = w.path().strip_prefix(&anchor) else { continue };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            if super::is_excluded_rel(&rel, exclusions) {
+                continue;
+            }
             let Ok(md) = w.metadata() else { continue };
-            out.push((rel.to_string_lossy().replace('\\', "/"), md.len(), crate::scan::mtime_ms(&md)));
+            out.push((rel, md.len(), crate::scan::mtime_ms(&md)));
         }
     }
     out
@@ -760,8 +1400,16 @@ fn current_files(e: &CopyEntry) -> Vec<(String, u64, i64)> {
 
 /// Compara los archivos de una copia con los de ahora: tamano y, si coincide, contenido.
 pub fn compare(zip: &Path) -> Result<CopyFiles> {
+    compare_with_exclusions(zip, &[])
+}
+
+/// Como `compare`, omitiendo archivos locales que coincidan con `exclusions`.
+pub fn compare_with_exclusions(zip: &Path, exclusions: &[String]) -> Result<CopyFiles> {
     let man = read_manifest(zip)?;
     let mut z = zip::ZipArchive::new(File::open(zip)?)?;
+    if z.len() > MAX_RESTORE_ENTRIES {
+        bail!("la copia contiene demasiadas entradas ({} > {MAX_RESTORE_ENTRIES})", z.len());
+    }
     let tmp = zip.parent().unwrap_or(Path::new(".")).join(format!(".tmp-comparar-{}-{}", std::process::id(), TMP_SEQ.fetch_add(1, Ordering::Relaxed)));
     let mut files: Vec<CopyFile> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
@@ -773,7 +1421,12 @@ pub fn compare(zip: &Path) -> Result<CopyFiles> {
             }
             let entry = f.name().to_string();
             let (head, rest) = entry.split_once('/').unwrap_or((entry.as_str(), ""));
-            let (size, copy_ms) = (f.size(), entry_ms(f.last_modified()));
+            let meta = man.file_meta.get(&entry);
+            let size = meta.map(|m| m.size).unwrap_or_else(|| f.size());
+            let copy_ms = meta
+                .map(|m| m.mtime_ms)
+                .filter(|&ms| ms > 0)
+                .unwrap_or_else(|| entry_ms(f.last_modified()));
             if rest.is_empty() {
                 // Clave del registro: se exporta la de ahora y se compara el texto.
                 let Some(i) = head.strip_prefix('e').and_then(|s| s.strip_suffix(".reg")).and_then(|s| s.parse::<usize>().ok()) else { continue };
@@ -799,7 +1452,14 @@ pub fn compare(zip: &Path) -> Result<CopyFiles> {
             let p = Path::new(&e.anchor).join(rel);
             let (state, now_size, now_ms) = match fs::metadata(&p) {
                 Ok(md) if md.is_file() => {
-                    let st = if md.len() == size && same_content(&mut f, &p) { FileState::Same } else { FileState::Changed };
+                    let is_same = if md.len() != size {
+                        false
+                    } else if let Some(expected_sha) = meta.and_then(|m| m.sha256.as_deref()) {
+                        sha256_file_hex(&p).ok().as_deref() == Some(expected_sha)
+                    } else {
+                        same_content(&mut f, &p)
+                    };
+                    let st = if is_same { FileState::Same } else { FileState::Changed };
                     (st, md.len(), crate::scan::mtime_ms(&md))
                 }
                 _ => (FileState::OnlyCopy, 0, 0),
@@ -814,7 +1474,7 @@ pub fn compare(zip: &Path) -> Result<CopyFiles> {
     r?;
     // Lo que hay ahora en esas ubicaciones y la copia no tiene.
     for (i, e) in man.entries.iter().enumerate().filter(|(_, e)| e.kind == LocKind::Path) {
-        for (rel, sz, ms) in current_files(e) {
+        for (rel, sz, ms) in current_files(e, exclusions) {
             let entry = format!("e{i}/{rel}");
             if !seen.contains(&entry) {
                 files.push(CopyFile { entry, loc: i, name: rel, size: 0, copy_ms: 0, now_size: sz, now_ms: ms, state: FileState::NewNow, registry: false });
@@ -1001,12 +1661,22 @@ mod tests {
             created_ms: 1,
             kind: CopyKind::Manual,
             fingerprint: "fp".into(),
-            entries: vec![CopyEntry { path: r"HKEY_CURRENT_USER\Software\Estudio\Juego".into(), kind: LocKind::Registry, anchor: String::new() }],
+            entries: vec![CopyEntry {
+                path: r"HKEY_CURRENT_USER\Software\Estudio\Juego".into(),
+                kind: LocKind::Registry,
+                anchor: String::new(),
+                is_dir: None,
+                logical_key: None,
+                tags: Vec::new(),
+            }],
             files: 0,
             bytes: 0,
+            content_fingerprint: None,
+            file_meta: BTreeMap::new(),
+            compression: None,
         };
-        assert_eq!(remap(&man, &[]), vec![None]);
-        assert_eq!(remap(&man, &[(r"hkey_current_user/software/estudio/juego".into(), LocKind::Registry)]), vec![Some(String::new())]);
+        assert_eq!(remap(&man, &[], None, None), vec![None]);
+        assert_eq!(remap(&man, &[(r"hkey_current_user/software/estudio/juego".into(), LocKind::Registry)], None, None), vec![Some(String::new())]);
     }
 
     #[test]
@@ -1137,6 +1807,401 @@ mod tests {
             SyncAction::ConflictHostNewer
         );
     }
+
+    #[test]
+    fn content_fingerprint_ignores_mtime_and_dos_rounding() {
+        let d = tempfile::tempdir().unwrap();
+        let a = d.path().join("a/save");
+        let b = d.path().join("b/save");
+        put(&a.join("slot1.sav"), "mismo-contenido-exacto");
+        put(&b.join("slot1.sav"), "mismo-contenido-exacto");
+        // Modificamos la fecha de b en +1 hora y 3 segundos para diferenciar mtime y redondeo DOS.
+        let f = File::options().write(true).open(b.join("slot1.sav")).unwrap();
+        f.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3603)).unwrap();
+        drop(f);
+
+        let out_a = d.path().join("out_a");
+        let out_b = d.path().join("out_b");
+        let c_a = create(&req(&out_a, &[(a.to_string_lossy().into_owned(), LocKind::Path)], CopyKind::Manual, 1000, "a", false))
+            .unwrap()
+            .unwrap();
+        let c_b = create(&req(&out_b, &[(b.to_string_lossy().into_owned(), LocKind::Path)], CopyKind::Manual, 2000, "b", false))
+            .unwrap()
+            .unwrap();
+
+        let man_a = read_manifest(Path::new(&c_a.file)).unwrap();
+        let man_b = read_manifest(Path::new(&c_b.file)).unwrap();
+        assert_ne!(man_a.fingerprint, man_b.fingerprint, "huella legacy depende de mtime");
+        assert!(man_a.content_fingerprint.is_some());
+        assert_eq!(man_a.content_fingerprint, man_b.content_fingerprint, "content_fingerprint debe ignorar mtime");
+
+        // En plan_import, si el contenido coincide exactamente por SHA-256, local_newer es false aunque mtime local sea mayor.
+        let plan = plan_import(Path::new(&c_a.file), &[(b.to_string_lossy().into_owned(), LocKind::Path)]).unwrap();
+        assert!(!plan.local_newer, "archivo identico por SHA-256 no debe marcarse como local_newer");
+    }
+
+    #[test]
+    fn decide_sync_3way_clock_skew_and_split_brain() {
+        // Reloj del host +1 hora adelantado, pero cliente jugo tras la ultima sync (local != base, host == base) -> Push.
+        assert_eq!(
+            decide_sync_3way(SyncState3Way {
+                trigger: SyncTrigger::AfterSession,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: true,
+                base_fp: Some("fp-base"),
+                local_fp: Some("fp-cliente-nuevo"),
+                host_fp: Some("fp-base"),
+                local_newest_ms: 100_000,
+                host_newest_ms: 3_700_000, // +1 hora adelantado
+                host_created_ms: 3_700_000,
+                last_host_created_ms: 3_700_000,
+            }),
+            SyncAction::Push
+        );
+
+        // OnConnect con local_dirty=true y ambos cambiaron (host != base, local != host) -> SIEMPRE ConflictDiverged,
+        // aunque el reloj local sea mayor que el del host.
+        assert_eq!(
+            decide_sync_3way(SyncState3Way {
+                trigger: SyncTrigger::OnConnect,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: true,
+                base_fp: Some("fp-base"),
+                local_fp: Some("fp-local"),
+                host_fp: Some("fp-host"),
+                local_newest_ms: 9_000_000,
+                host_newest_ms: 1_000_000,
+                host_created_ms: 1_000_000,
+                last_host_created_ms: 500_000,
+            }),
+            SyncAction::ConflictDiverged
+        );
+
+        // Fallback legacy en OnConnect con local_dirty=true y host_changed sin host_newer -> conflicto, nunca Push.
+        assert_eq!(
+            decide_sync(SyncStateInput {
+                trigger: SyncTrigger::OnConnect,
+                local_exists: true,
+                host_exists: true,
+                local_dirty: true,
+                same_fingerprint: false,
+                local_newest_ms: 50_000,
+                host_newest_ms: 40_000,
+                host_created_ms: 200,
+                last_host_created_ms: 100,
+            }),
+            SyncAction::ConflictDiverged
+        );
+    }
+
+    #[test]
+    fn restore_is_dir_false_for_extensionless_file() {
+        let d = tempfile::tempdir().unwrap();
+        let src_dir = d.path().join("pcA/RenPy/MiNovela");
+        let src_file = src_dir.join("persistent");
+        put(&src_file, "estado-persistente");
+
+        let out_a = d.path().join("outA");
+        let c = create(&req(&out_a, &[(src_file.to_string_lossy().into_owned(), LocKind::Path)], CopyKind::Manual, 1000, "a", false))
+            .unwrap()
+            .unwrap();
+        let man = read_manifest(Path::new(&c.file)).unwrap();
+        assert_eq!(man.entries[0].is_dir, Some(false));
+
+        // En el PC destino, `persistent` aun no existe en disco.
+        let dst_file = d.path().join("pcB/RenPy/MiNovela/persistent");
+        let here = vec![(dst_file.to_string_lossy().into_owned(), LocKind::Path)];
+        let out_b = d.path().join("outB");
+        let rep = restore_import(Path::new(&c.file), &out_b, &here, 2000, "b").unwrap();
+        assert_eq!(rep.files, 1);
+        assert!(dst_file.is_file(), "persistent debe restaurarse como archivo, no como carpeta");
+        assert_eq!(fs::read_to_string(&dst_file).unwrap(), "estado-persistente");
+    }
+
+    #[test]
+    fn restore_cleans_new_now_and_sqlite_wal_safely() {
+        let d = tempfile::tempdir().unwrap();
+        let env = SaveEnv {
+            home: d.path().join("Users/yo"),
+            appdata: d.path().join("Users/yo/AppData/Roaming"),
+            local_appdata: d.path().join("Users/yo/AppData/Local"),
+            local_low: d.path().join("Users/yo/AppData/LocalLow"),
+            documents: d.path().join("Users/yo/Documents"),
+            saved_games: d.path().join("Users/yo/Saved Games"),
+            public: d.path().join("Users/Public"),
+            public_documents: d.path().join("Users/Public/Documents"),
+            program_data: d.path().join("ProgramData"),
+            win_dir: d.path().join("Windows"),
+            user_name: "yo".into(),
+            steam: None,
+        };
+        let game_save = env.appdata.join("MiEstudio/MiJuego");
+        put(&game_save.join("world.db"), "sqlite-v1");
+        put(&game_save.join("slot1.sav"), "v1");
+
+        let out = d.path().join("copias");
+        let c = create(&req(&out, &[(game_save.to_string_lossy().into_owned(), LocKind::Path)], CopyKind::Manual, 1000, "c1", false))
+            .unwrap()
+            .unwrap();
+
+        // Despues de la copia aparecen un archivo nuevo y un sidecar WAL de SQLite.
+        put(&game_save.join("slot3.sav"), "nuevo");
+        put(&game_save.join("world.db-wal"), "wal-sucio");
+        put(&game_save.join("world.db-shm"), "shm-sucio");
+
+        restore_with_options(Path::new(&c.file), &out, 2000, "c2", true, Some(&env)).unwrap();
+        assert!(!game_save.join("slot3.sav").exists(), "slot3.sav debe limpiarse en carpeta dedicada");
+        assert!(!game_save.join("world.db-wal").exists(), "world.db-wal debe eliminarse al restaurar world.db");
+        assert!(!game_save.join("world.db-shm").exists(), "world.db-shm debe eliminarse al restaurar world.db");
+        assert_eq!(fs::read_to_string(game_save.join("world.db")).unwrap(), "sqlite-v1");
+
+        // En una raiz generica como Documents, is_safe_clean_anchor es false y NO borra archivos ajenos.
+        assert!(!is_safe_clean_anchor(&env.documents, Some(&env)));
+        put(&env.documents.join("slot_doc.sav"), "doc1");
+        let c_doc = create(&req(&out, &[(env.documents.to_string_lossy().into_owned(), LocKind::Path)], CopyKind::Manual, 3000, "c3", false))
+            .unwrap()
+            .unwrap();
+        put(&env.documents.join("carta_personal.txt"), "no-borrar");
+        restore_with_options(Path::new(&c_doc.file), &out, 4000, "c4", true, Some(&env)).unwrap();
+        assert!(env.documents.join("carta_personal.txt").is_file(), "nunca debe borrar archivos en Documents");
+    }
+
+    #[test]
+    fn restore_reg_validation_blocks_escape_and_cleans_key() {
+        let valid_utf8 = b"Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Estudio\\Juego]\r\n\"Vol\"=dword:00000001\r\n[HKEY_CURRENT_USER\\Software\\Estudio\\Juego\\Sub]\r\n\"A\"=\"B\"\r\n";
+        assert!(registry::validate_reg_file(valid_utf8, r"HKEY_CURRENT_USER\Software\Estudio\Juego").is_ok());
+
+        // UTF-16 LE con BOM valido.
+        let txt = "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Estudio\\Juego]\r\n\"A\"=\"1\"\r\n";
+        let mut utf16 = vec![0xFFu8, 0xFEu8];
+        for u in txt.encode_utf16() {
+            utf16.extend_from_slice(&u.to_le_bytes());
+        }
+        assert!(registry::validate_reg_file(&utf16, r"HKCU\Software\Estudio\Juego").is_ok());
+
+        // Rechaza intento de escape hacia Run.
+        let evil_run = b"Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Estudio\\Juego]\r\n\"A\"=\"1\"\r\n[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run]\r\n\"Evil\"=\"calc.exe\"\r\n";
+        assert!(registry::validate_reg_file(evil_run, r"HKEY_CURRENT_USER\Software\Estudio\Juego").is_err());
+
+        // Rechaza otra clave hermana ajena.
+        let sibling = b"Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\OtroEstudio\\Otro]\r\n\"A\"=\"1\"\r\n";
+        assert!(registry::validate_reg_file(sibling, r"HKEY_CURRENT_USER\Software\Estudio\Juego").is_err());
+
+        // Rechaza expected_key restringida.
+        assert!(registry::validate_reg_file(evil_run, r"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run").is_err());
+    }
+
+    #[test]
+    fn zip_bomb_and_symlink_protection() {
+        // copy_limited rechaza datos que exceden el presupuesto real descomprimido.
+        let data = vec![b'A'; 1024];
+        let mut out = Vec::new();
+        let mut rem = 512u64;
+        assert!(copy_limited(&mut data.as_slice(), &mut out, &mut rem).is_err());
+
+        // Dentro del limite funciona y descuenta correctamente.
+        let mut out2 = Vec::new();
+        let mut rem2 = 2048u64;
+        assert_eq!(copy_limited(&mut data.as_slice(), &mut out2, &mut rem2).unwrap(), 1024);
+        assert_eq!(rem2, 1024);
+
+        // read_manifest rechaza copia.json que supere MAX_MANIFEST_BYTES.
+        let d = tempfile::tempdir().unwrap();
+        let zpath = d.path().join("huge_manifest.zip");
+        {
+            let mut z = zip::ZipWriter::new(File::create(&zpath).unwrap());
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            z.start_file(COPY_JSON, opts).unwrap();
+            // 9 MB de espacios + JSON invalido (se comprime a pocos KB pero supera 8 MB al descomprimir).
+            let chunk = vec![b' '; 1024 * 1024];
+            for _ in 0..9 {
+                z.write_all(&chunk).unwrap();
+            }
+            z.finish().unwrap();
+        }
+        assert!(read_manifest(&zpath).is_err());
+    }
+
+    #[test]
+    fn glob_exclusions_omitted_in_measure_and_copy_and_zstd_export() {
+        let d = tempfile::tempdir().unwrap();
+        let save = d.path().join("juego/saves");
+        put(&save.join("slot1.sav"), "partida-real");
+        put(&save.join("Player.log"), "ruido-de-log");
+        put(&save.join("CrashDumps/crash01.dmp"), "volcado");
+
+        let excl = vec!["*.log".to_string(), "CrashDumps/**".to_string()];
+        let measured = super::super::measure_with_exclusions(
+            save.to_string_lossy().into_owned(),
+            LocKind::Path,
+            super::super::Origin::Manual,
+            "Manual".into(),
+            &excl,
+        );
+        assert_eq!(measured.files, 1, "measure debe omitir *.log y CrashDumps/**");
+
+        let out = d.path().join("copias");
+        let locs = vec![(save.to_string_lossy().into_owned(), LocKind::Path)];
+        let c = create_with_options(
+            &req(&out, &locs, CopyKind::Manual, 1000, "z1", false),
+            &CopyOptions { exclusions: &excl, zstd: true, env: None, game_dir: None },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(c.files, 1, "la copia debe incluir solo slot1.sav");
+        let man = read_manifest(Path::new(&c.file)).unwrap();
+        assert_eq!(man.compression.as_deref(), Some("zstd"));
+
+        // compare_with_exclusions tampoco marca los excluidos como NewNow.
+        let cmp = compare_with_exclusions(Path::new(&c.file), &excl).unwrap();
+        assert_eq!(cmp.files.len(), 1);
+        assert_eq!(cmp.files[0].state, FileState::Same);
+
+        // export_deflate reempaqueta de zstd a deflate para compatibilidad con el Explorador de Windows.
+        let exported = d.path().join("exportado.zip");
+        export_deflate(Path::new(&c.file), &exported).unwrap();
+        let man_exp = read_manifest(&exported).unwrap();
+        assert_eq!(man_exp.compression.as_deref(), Some("deflate"));
+    }
+
+    #[test]
+    fn remap_prefers_logical_key_over_generic_tail() {
+        let d = tempfile::tempdir().unwrap();
+        let env_a = SaveEnv {
+            home: d.path().join("pcA/Users/ana"),
+            appdata: d.path().join("pcA/Users/ana/AppData/Roaming"),
+            local_appdata: d.path().join("pcA/Users/ana/AppData/Local"),
+            local_low: d.path().join("pcA/Users/ana/AppData/LocalLow"),
+            documents: d.path().join("pcA/Users/ana/Documents"),
+            saved_games: d.path().join("pcA/Users/ana/Saved Games"),
+            public: d.path().join("pcA/Users/Public"),
+            public_documents: d.path().join("pcA/Users/Public/Documents"),
+            program_data: d.path().join("pcA/ProgramData"),
+            win_dir: d.path().join("pcA/Windows"),
+            user_name: "ana".into(),
+            steam: None,
+        };
+        let env_b = SaveEnv {
+            home: d.path().join("pcB/Users/luis"),
+            appdata: d.path().join("pcB/Users/luis/AppData/Roaming"),
+            local_appdata: d.path().join("pcB/Users/luis/AppData/Local"),
+            local_low: d.path().join("pcB/Users/luis/AppData/LocalLow"),
+            documents: d.path().join("pcB/Users/luis/Documents"),
+            saved_games: d.path().join("pcB/Users/luis/Saved Games"),
+            public: d.path().join("pcB/Users/Public"),
+            public_documents: d.path().join("pcB/Users/Public/Documents"),
+            program_data: d.path().join("pcB/ProgramData"),
+            win_dir: d.path().join("pcB/Windows"),
+            user_name: "luis".into(),
+            steam: None,
+        };
+        let gd_a = d.path().join("pcA/CarpetaA");
+        let gd_b = d.path().join("pcB/OtraCarpetaB");
+        put(&gd_a.join("save/slot1.sav"), "hola");
+        let out_a = d.path().join("outA");
+        let locs_a = vec![(gd_a.join("save").to_string_lossy().into_owned(), LocKind::Path)];
+        let c = create_with_options(
+            &req(&out_a, &locs_a, CopyKind::Manual, 1000, "lk", false),
+            &CopyOptions { exclusions: &[], zstd: true, env: Some(&env_a), game_dir: Some(&gd_a) },
+        )
+        .unwrap()
+        .unwrap();
+        let man = read_manifest(Path::new(&c.file)).unwrap();
+        assert_eq!(man.entries[0].logical_key.as_deref(), Some("<base>/save"));
+
+        // Sin logical_key, `CarpetaA/save` y `OtraCarpetaB/save` solo comparten `/save` (generico -> None).
+        let here_b = vec![(gd_b.join("save").to_string_lossy().into_owned(), LocKind::Path)];
+        let plan_with_env = plan_import_with_env(Path::new(&c.file), &here_b, Some(&env_b), Some(&gd_b)).unwrap();
+        assert_eq!(plan_with_env.files, 1);
+        assert!(plan_with_env.locs[0].mapped);
+    }
+
+    #[test]
+    fn verify_dir_detects_ok_and_corrupt_zips() {
+        let d = tempfile::tempdir().unwrap();
+        let save = d.path().join("juego/saves");
+        put(&save.join("slot1.sav"), "integridad-ok");
+        let out = d.path().join("copias");
+        let locs = vec![(save.to_string_lossy().into_owned(), LocKind::Path)];
+        create(&req(&out, &locs, CopyKind::Manual, 1000, "ok", false)).unwrap().unwrap();
+        fs::write(out.join("roto.zip"), b"no-es-un-zip-valido").unwrap();
+
+        let rep = verify_dir(&out);
+        assert_eq!(rep.checked, 2);
+        assert_eq!(rep.ok, 1);
+        assert_eq!(rep.corrupt.len(), 1);
+        assert!(rep.corrupt[0].file.ends_with("roto.zip"));
+    }
+}
+
+/// Archivo `.zip` corrupto detectado por `verify_dir`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifyCorrupt {
+    pub file: String,
+    pub error: String,
+}
+
+/// Resultado de verificar integridad CRC32/Zstd y `copia.json` de copias en disco.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifyReport {
+    pub checked: usize,
+    pub ok: usize,
+    pub corrupt: Vec<VerifyCorrupt>,
+    pub total_bytes: u64,
+}
+
+/// Abre un `.zip` de partidas, valida `copia.json` y descomprime cada entrada verificando CRC32 / flujo Zstd/Deflate.
+pub fn verify_zip(zip: &Path) -> Result<()> {
+    let _man = read_manifest(zip)?;
+    let mut z = zip::ZipArchive::new(File::open(zip)?)?;
+    if z.len() > MAX_RESTORE_ENTRIES {
+        bail!("demasiadas entradas ({})", z.len());
+    }
+    let mut buf = [0u8; 64 * 1024];
+    for k in 0..z.len() {
+        let mut f = z.by_index(k)?;
+        if f.is_dir() {
+            continue;
+        }
+        loop {
+            let n = f.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Verifica todos los `.zip` de una carpeta de juego o de toda la raiz de copias (hasta 2 niveles).
+pub fn verify_dir(dir: &Path) -> VerifyReport {
+    let mut rep = VerifyReport::default();
+    if !dir.is_dir() {
+        return rep;
+    }
+    for e in WalkDir::new(dir).max_depth(2).follow_links(false).into_iter().flatten() {
+        if !e.file_type().is_file() {
+            continue;
+        }
+        let p = e.path();
+        if !p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) {
+            continue;
+        }
+        rep.checked += 1;
+        rep.total_bytes = rep.total_bytes.saturating_add(e.metadata().map(|m| m.len()).unwrap_or(0));
+        match verify_zip(p) {
+            Ok(()) => rep.ok += 1,
+            Err(err) => rep.corrupt.push(VerifyCorrupt {
+                file: p.to_string_lossy().into_owned(),
+                error: format!("{err:#}"),
+            }),
+        }
+    }
+    rep
 }
 
 /// Momento que dispara una sincronizacion automatica o manual de partidas entre cliente y host.
@@ -1144,6 +2209,7 @@ mod tests {
 pub enum SyncTrigger {
     OnDownload,
     OnConnect,
+    PreLaunch,
     AfterSession,
     Manual,
 }
@@ -1162,6 +2228,22 @@ pub struct SyncStateInput {
     pub last_host_created_ms: i64,
 }
 
+/// Entrada completa para la maquina de estados 3-way basada en huellas de contenido (SHA-256).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SyncState3Way<'a> {
+    pub trigger: SyncTrigger,
+    pub local_exists: bool,
+    pub host_exists: bool,
+    pub local_dirty: bool,
+    pub base_fp: Option<&'a str>,
+    pub local_fp: Option<&'a str>,
+    pub host_fp: Option<&'a str>,
+    pub local_newest_ms: i64,
+    pub host_newest_ms: i64,
+    pub host_created_ms: i64,
+    pub last_host_created_ms: i64,
+}
+
 /// Accion elegida por la sincronizacion unificada de partidas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncAction {
@@ -1171,6 +2253,67 @@ pub enum SyncAction {
     Push,
     ConflictLocalNewer,
     ConflictHostNewer,
+    ConflictDiverged,
+}
+
+/// Maquina de estados 3-way: aplica causalidad por huellas de contenido antes que relojes.
+/// Si falta `base_fp` o alguna huella de contenido (copias antiguas), cae al criterio legacy corregido.
+pub fn decide_sync_3way(i: SyncState3Way<'_>) -> SyncAction {
+    fn clean_fp(o: Option<&str>) -> Option<&str> {
+        o.map(str::trim).filter(|s| !s.is_empty())
+    }
+    let base_fp = clean_fp(i.base_fp);
+    let local_fp = clean_fp(i.local_fp);
+    let host_fp = clean_fp(i.host_fp);
+
+    if !i.host_exists && !i.local_exists {
+        return SyncAction::Noop;
+    }
+    if i.local_exists && i.host_exists {
+        if let (Some(l), Some(h)) = (local_fp, host_fp) {
+            if l == h {
+                return SyncAction::MarkSynced;
+            }
+        }
+    }
+    if i.host_exists && !i.local_exists {
+        return SyncAction::Pull;
+    }
+    if !i.host_exists && i.local_exists {
+        return if i.local_dirty || matches!(i.trigger, SyncTrigger::AfterSession | SyncTrigger::Manual) {
+            SyncAction::Push
+        } else {
+            SyncAction::Noop
+        };
+    }
+
+    // Ambos existen y difieren (o alguna huella no esta disponible).
+    if let (Some(b), Some(l), Some(h)) = (base_fp, local_fp, host_fp) {
+        if l == b && h == b {
+            return SyncAction::MarkSynced;
+        }
+        if l == b && h != b {
+            return if i.local_dirty { SyncAction::ConflictDiverged } else { SyncAction::Pull };
+        }
+        if l != b && h == b {
+            return SyncAction::Push;
+        }
+        // Ambos cambiaron respecto a la base comun: conflicto siempre, sin pisar nunca automaticamente.
+        return SyncAction::ConflictDiverged;
+    }
+
+    // Fallback legacy cuando no hay base comun o copias antiguas sin content_fingerprint.
+    decide_sync(SyncStateInput {
+        trigger: i.trigger,
+        local_exists: i.local_exists,
+        host_exists: i.host_exists,
+        local_dirty: i.local_dirty,
+        same_fingerprint: matches!((local_fp, host_fp), (Some(l), Some(h)) if l == h),
+        local_newest_ms: i.local_newest_ms,
+        host_newest_ms: i.host_newest_ms,
+        host_created_ms: i.host_created_ms,
+        last_host_created_ms: i.last_host_created_ms,
+    })
 }
 
 /// Decide la direccion de sincronizacion con margen de 2 s (precision de fechas en `.zip`).
@@ -1211,10 +2354,14 @@ pub fn decide_sync(i: SyncStateInput) -> SyncAction {
                 SyncAction::Pull
             }
         }
-        SyncTrigger::OnConnect => {
+        SyncTrigger::OnConnect | SyncTrigger::PreLaunch => {
             if i.local_dirty {
                 let host_changed = i.last_host_created_ms > 0 && i.host_created_ms > i.last_host_created_ms;
-                if host_changed && host_newer { SyncAction::ConflictHostNewer } else { SyncAction::Push }
+                if host_changed {
+                    if host_newer { SyncAction::ConflictHostNewer } else { SyncAction::ConflictDiverged }
+                } else {
+                    SyncAction::Push
+                }
             } else if host_newer {
                 SyncAction::Pull
             } else if local_newer {

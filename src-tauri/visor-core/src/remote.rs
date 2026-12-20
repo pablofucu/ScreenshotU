@@ -11,7 +11,7 @@ use crate::thumbs;
 use anyhow::{anyhow, Context, Result};
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
@@ -197,6 +197,18 @@ pub struct SaveLatest {
     pub files: usize,
 }
 
+/// Resumen ligero de la ultima copia archivada de un juego (`GET`/`POST /api/v1/saves/summary`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveSummaryItem {
+    pub exists: bool,
+    pub created_ms: i64,
+    pub files: usize,
+    pub bytes: u64,
+    pub fingerprint: String,
+    pub content_fingerprint: String,
+}
+
 /// Fuente de los datos (la app de escritorio, o el ejemplo `serve` sin interfaz).
 pub trait Provider: Send + Sync + 'static {
     /// Nombre del equipo que se muestra en el movil.
@@ -269,6 +281,10 @@ pub trait Provider: Send + Sync + 'static {
     /// Ultima copia `.zip` de las partidas de un juego en el host (`GET /saves/latest?id=`).
     fn save_latest(&self, _caller: &Caller, _id: &str) -> Result<Option<SaveLatest>> {
         anyhow::bail!("Este equipo no sincroniza partidas")
+    }
+    /// Resumen en lote de la ultima copia archivada de cada juego (`GET`/`POST /saves/summary`).
+    fn saves_summary(&self, _caller: &Caller, _ids: Option<&[String]>) -> Result<std::collections::BTreeMap<String, SaveSummaryItem>> {
+        Ok(std::collections::BTreeMap::new())
     }
     /// Recibe un `.zip` de partidas desde un PC cliente (`POST /saves/upload?id=&restore=&force=`).
     fn save_upload(&self, _caller: &Caller, _id: &str, _bytes: &[u8], _restore: bool, _force: bool) -> Result<serde_json::Value> {
@@ -1268,6 +1284,7 @@ fn route_at_with_caller(inner: &Inner, req: &Req, now: Instant, pre_caller: Opti
         "/api/v1/capture" => "capture",
         "/api/v1/overlay" => "overlay",
         "/api/v1/saves/upload" => "saves_upload",
+        "/api/v1/saves/summary" => "saves_summary",
         "/api/v1/shots/upload" => "shots_upload",
         _ if post => return Reply::error(405, "Método no permitido"),
         "/api/v1/pair/wait" => "pair_wait",
@@ -1404,6 +1421,23 @@ fn route_at_with_caller(inner: &Inner, req: &Req, now: Instant, pre_caller: Opti
         }
         return r;
     }
+    if ep == "saves_summary" {
+        if caller.device_id.is_empty() || caller.kind != "pc" {
+            return Reply::error(403, "Solo un PC emparejado puede consultar el resumen de partidas");
+        }
+        let ids: Option<Vec<String>> = if req.body.is_empty() {
+            None
+        } else {
+            serde_json::from_slice::<serde_json::Value>(&req.body)
+                .ok()
+                .and_then(|v| v.get("ids")?.as_array().cloned())
+                .map(|arr| arr.into_iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        };
+        return match inner.provider.saves_summary(&caller, ids.as_deref()) {
+            Ok(map) => Reply::json(200, &map).with("Cache-Control", "no-store"),
+            Err(e) => Reply::error(409, &format!("{e:#}")),
+        };
+    }
     if ep == "saves_latest" {
         let Some(id) = req.query.get("id").filter(|i| !i.is_empty()) else {
             return Reply::error(400, "Falta el id del juego");
@@ -1411,30 +1445,40 @@ fn route_at_with_caller(inner: &Inner, req: &Req, now: Instant, pre_caller: Opti
         let meta_only = req.query.get("meta").is_some_and(|v| v == "1" || v == "true");
         return match inner.provider.save_latest(&caller, id) {
             Ok(Some(s)) => {
-                let fp = crate::saves::archive::fingerprint_of(&s.zip).unwrap_or_default();
+                let (fp, cfp_opt) = crate::saves::archive::manifest_fingerprints(&s.zip).unwrap_or_default();
+                let cfp = cfp_opt.unwrap_or_default();
                 if meta_only {
-                    return Reply::json(
+                    let mut r = Reply::json(
                         200,
                         &serde_json::json!({
                             "createdMs": s.created_ms,
                             "files": s.files,
                             "fingerprint": fp,
+                            "contentFingerprint": cfp,
                         }),
                     )
                     .with("Cache-Control", "no-store")
                     .with("X-Visor-Save-Created", s.created_ms.to_string())
                     .with("X-Visor-Save-Files", s.files.to_string())
                     .with("X-Visor-Save-Fingerprint", fp);
+                    if !cfp.is_empty() {
+                        r = r.with("X-Visor-Save-Content-Fingerprint", cfp);
+                    }
+                    return r;
+                }
+                let mut headers = vec![
+                    ("Content-Type", "application/zip".into()),
+                    ("Cache-Control", "no-store".into()),
+                    ("X-Visor-Save-Created", s.created_ms.to_string()),
+                    ("X-Visor-Save-Files", s.files.to_string()),
+                    ("X-Visor-Save-Fingerprint", fp),
+                ];
+                if !cfp.is_empty() {
+                    headers.push(("X-Visor-Save-Content-Fingerprint", cfp));
                 }
                 Reply {
                     status: 200,
-                    headers: vec![
-                        ("Content-Type", "application/zip".into()),
-                        ("Cache-Control", "no-store".into()),
-                        ("X-Visor-Save-Created", s.created_ms.to_string()),
-                        ("X-Visor-Save-Files", s.files.to_string()),
-                        ("X-Visor-Save-Fingerprint", fp),
-                    ],
+                    headers,
                     body: Body::File(s.zip),
                 }
             }

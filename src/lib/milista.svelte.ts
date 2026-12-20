@@ -4,7 +4,7 @@ import { app, lastUse, LIST_COLOR, STATUS_LABEL, STATUS_ORDER, type ListShelf } 
 import { backend } from './backend';
 import { blip, sfx } from './sound';
 import { openAddColl } from './coleccion.svelte';
-import { bump, closeOverlay, haptic, openTitle, patchConfig, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, setTitlesTab, toast, toastErr } from './controller.svelte';
+import { bump, closeOverlay, openTitle, patchConfig, playTitle, popOverlay, pushOverlay, searchTitles, setFocus, setTitlesTab, toast, toastErr } from './controller.svelte';
 import { fmtShort, nGames } from './format';
 import type { GameStatus, Title } from './types';
 import { consoleListPicks } from './consolelist.ts';
@@ -220,8 +220,6 @@ function boardMove(dx: number, dy: number) {
     if (ddy < bdy - 1 || (Math.abs(ddy - bdy) <= 1 && ddx < bdx)) { bdy = ddy; bdx = ddx; best = Number(k); }
   }
   if (best === undefined) { bump(document.querySelector('#screen .fx.f'), dx, dy); return; }
-  const nextBand = boardAt(best, bands);
-  if (nextBand && nextBand.b !== at.b) haptic.step();
   setFocus('tit' + best);
   sfx.move(0, dy, 0.5);
 }
@@ -312,7 +310,6 @@ function listMove(dx: number, dy: number) {
     bump(document.querySelector('#screen .fx.f'), dx, dy);
     return;
   }
-  if (s !== at.s) haptic.step();
   setFocus('tit' + sh[s].items[i]);
   sfx.move(dx, dy, 0.5);
 }
@@ -328,7 +325,6 @@ function listShift(d: number) {
     if (ni === b.i) { bump(document.querySelector('#screen .fx.f'), d, 0); return; }
     setFocus('tit' + items[ni].ti);
     sfx.page(d);
-    haptic.tab();
     return;
   }
   const at = place();
@@ -339,7 +335,6 @@ function listShift(d: number) {
   if (ni === at.i) { bump(document.querySelector('#screen .fx.f'), d, 0); return; }
   setFocus('tit' + shelf.items[ni]);
   sfx.page(d);
-  haptic.tab();
 }
 
 /** Mando y teclado en «Mi lista». Devuelve true si el botón se ha atendido aquí. */

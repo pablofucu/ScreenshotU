@@ -9,7 +9,7 @@ import { canCopyHere, installedHere, isClient, launchLocal, removeLocal, syncNow
 import { copyModalCmd, copying, openCopyModal, syncGameSave } from './clientsync.svelte';
 import { clearServer } from './remote/config';
 import { blip, sfx } from './sound';
-import { haptic } from './haptics';
+import { haptic, notePadInput, notePointerOrKeyInput } from './haptics';
 import { playPadSpeaker } from './padSpeaker';
 export { haptic };
 import { confirmTwice } from './confirm';
@@ -232,6 +232,7 @@ function defaultKey(view: View): string {
 
 /** `mouse`: el foco viene del ratón; no se desplaza la cuadrícula para no mover el contenido bajo el cursor. */
 export function setFocus(k: string, mouse = false) {
+  if (mouse) notePointerOrKeyInput();
   app.focus = k;
   app.fk[app.view] = k;
   if (app.view === 'home') {
@@ -262,11 +263,6 @@ export function setFocus(k: string, mouse = false) {
     app.s = i;
     if (mouse) return;
     const L = curLayout();
-    if (daysOn() && L.heads.length && prevS !== i) {
-      const h0 = L.heads.findIndex((h) => h.first <= prevS && prevS < h.first + h.n);
-      const h1 = L.heads.findIndex((h) => h.first <= i && i < h.first + h.n);
-      if (h0 !== h1 && h1 >= 0) haptic.step();
-    }
     if (L.y[i] === undefined) return;
     // En la vista por días, la cabecera del día también tiene que verse en su primera fila.
     const head = L.days ? L.heads.find((h) => h.first <= i && i < h.first + h.n) : undefined;
@@ -345,7 +341,6 @@ export function bump(e: Element | null | undefined, dx: number, dy: number) {
     /* sin animaciones web */
   }
   sfx.bump(dx);
-  haptic.bump();
 }
 
 export function move(dx: number, dy: number) {
@@ -644,7 +639,6 @@ export async function playTitle(t: Title) {
     if (!app.playing) app.playing = { id: t.gameId, since: Date.now() };
     onLaunched(t);
     sfx.play();
-    haptic.play();
     toast(backend.isTauri ? `Iniciando ${t.name}…` : `Jugar: ${t.name} (simulado en el navegador)`, 2400);
   } catch (e) {
     toastErr('No se pudo iniciar el juego', e, 3600);
@@ -664,7 +658,6 @@ export async function streamTitle(t: Title) {
     if (!app.playing) app.playing = { id: t.gameId, since: Date.now() };
     onLaunched(t);
     sfx.play();
-    haptic.play();
     toast(`Iniciando ${t.name} en streaming…`, 2400);
   } catch (e) {
     toastErr('No se pudo iniciar el streaming', e, 3600);
@@ -973,7 +966,6 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
     return;
   }
   sfx.confirm(focusNormX(el));
-  haptic.confirm();
 }
 
 /** «Seguir jugando»: abre la ficha del juego en su plataforma (B vuelve a Inicio). */
@@ -1039,7 +1031,6 @@ function streakSwitch(d: number) {
   app.perKey++;
   app.streakKey = keys[i];
   sfx.tab(d);
-  haptic.tab();
 }
 
 /** Datos que el menú sobre el juego no puede sacar por sí mismo: se quedan en el núcleo para toda la partida. Solo
@@ -1176,7 +1167,6 @@ function yearShift(d: number) {
   app.yearSel = app.years[i];
   app.yearCard = 0; app.yearDir = d > 0 ? 1 : -1;
   sfx.tab(d);
-  haptic.tab();
 }
 
 /** Pestañas de Mi actividad (LT/RT). «Tu año jugando» va aparte, con Y. */
@@ -1234,7 +1224,6 @@ export function setStatsTab(t: typeof app.statsTab, dir?: number) {
   delete app.fk.stats;
   setFocus(defaultKey('stats'));
   sfx.tab(d);
-  haptic.tab();
 }
 
 /** LB/RB: en el nivel Categoría, otro periodo; en el nivel Juego, otra escala de «Cómo lo has jugado». */
@@ -1360,7 +1349,6 @@ function cycleStatsCat(d: number) {
   if (i < 0 || i >= cats.length) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
   setStatsCat(cats[i]);
   sfx.page(d);
-  haptic.tab();
 }
 
 /** LB/RB: en Mi actividad, la categoría; en la evolución, la escala. */
@@ -1376,7 +1364,6 @@ function statsKind(d: number) {
     setFocus(defaultKey('evo'));
   } else { statsShift(d); return; }
   sfx.page(d);
-  haptic.tab();
 }
 /** Periodo anterior/siguiente de la pestaña de Mi actividad. */
 function statsShift(d: number) {
@@ -1388,13 +1375,13 @@ function statsShift(d: number) {
     const ok = d < 0 ? app.firstActivity > 0 && cur.getTime() > app.firstActivity : app.weekOff < 0;
     if (!ok) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
     app.perDir = d >= 0 ? 1 : -1; app.perKey++;
-    app.weekOff += d; setFocus(app.focus === 'per' ? 'per' : defaultKey('stats')); sfx.page(d); haptic.tab(); return;
+    app.weekOff += d; setFocus(app.focus === 'per' ? 'per' : defaultKey('stats')); sfx.page(d); return;
   }
   if (app.statsTab === 'fin') {
     const ys = app.finYearsNav, i = ys.indexOf(app.finYear) + d;
     if (i < 0 || i >= ys.length) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
     app.perDir = d >= 0 ? 1 : -1; app.perKey++;
-    app.finYear = ys[i]; setFocus(app.focus === 'per' ? 'per' : defaultKey('stats')); sfx.page(d); haptic.tab(); return;
+    app.finYear = ys[i]; setFocus(app.focus === 'per' ? 'per' : defaultKey('stats')); sfx.page(d); return;
   }
   if (app.statsTab === 'days') {
     const ys = daysYears(), i = ys.indexOf(app.daysYear) + d;
@@ -1403,7 +1390,7 @@ function statsShift(d: number) {
     app.perDir = d >= 0 ? 1 : -1; app.perKey++;
     app.daysYear = ys[i];
     if (app.focus !== 'per') setFocus('dy' + (k >= 0 ? Math.min(k, daysLast()) : daysDefault()));
-    sfx.page(d); haptic.tab(); return;
+    sfx.page(d); return;
   }
 }
 
@@ -1503,7 +1490,6 @@ function setAchHubTab(tab: 'games' | 'recent' | 'rarest') {
   delete app.fk.achievements;
   setFocus(defaultKey('achievements'));
   sfx.tab(1);
-  haptic.tab();
 }
 
 export function back() {
@@ -1615,12 +1601,11 @@ export function page(d: number) {
     setFocus(app.cur.shots.length ? 'shot0' : '');
     toast(f < 0 ? 'Todos los juegos' : members[f].name);
     sfx.page(d);
-    haptic.tab();
     return;
   }
   if (app.view === 'shots') {
     const n = app.cur.shots.length;
-    if (n) { setFocus('shot' + Math.max(0, Math.min(n - 1, app.s + d * 12))); sfx.page(d); haptic.tab(); }
+    if (n) { setFocus('shot' + Math.max(0, Math.min(n - 1, app.s + d * 12))); sfx.page(d); }
     return;
   }
   move(d, 0);
@@ -1638,7 +1623,7 @@ function titlesPage(d: number) {
     bump(screenEl()?.querySelector('.fx.f'), d, 0);
     return;
   }
-  setFocus('tit' + atPos(np)); sfx.page(d); haptic.tab();
+  setFocus('tit' + atPos(np)); sfx.page(d);
 }
 
 /** LT/RT: lo secundario de cada pantalla (categoría en Mi actividad y en el nivel Categoría, página en el Catálogo,
@@ -1655,7 +1640,6 @@ export function trigger(d: number) {
     if (nk < 0 || nk >= heads.length) { bump(screenEl()?.querySelector('.fx.f'), d, 0); return; }
     setFocus('shot' + heads[nk].first);
     sfx.page(d);
-    haptic.tab();
     return;
   }
   bump(screenEl()?.querySelector('.fx.f'), d, 0);
@@ -1686,7 +1670,6 @@ export function cycleTitleOrder() {
   if (p.titles.length) setFocus('tit' + (app.tview.includes(keep) ? keep : atPos(0)));
   toast('Orden: ' + TITLE_ORDER_LABEL[next]);
   sfx.tab(1);
-  haptic.tab();
 }
 
 /** Filtro de la pestaña «Todos» (Start › Filtrar). Se conserva el juego enfocado si sigue visible. */
@@ -1698,7 +1681,6 @@ export function setTitleFilter(f: TitleFilter) {
   const label = TITLE_FILTERS.find(([k]) => k === app.titleFilter)?.[1] ?? '';
   toast(app.titleFilter === 'all' ? 'Sin filtro' : app.tview.length ? `${label}: ${app.tview.length}` : `${label}: ningún juego`);
   sfx.tab(1);
-  haptic.tab();
 }
 
 /** Un juego se ha quitado, ocultado o cambiado de categoría: vuelve a donde se abrió la ficha (Inicio, Logros o su lista). */
@@ -1791,7 +1773,6 @@ export function setTitlesTab(tab: TitlesTab, dir?: number) {
     setFocus(validKey('titles', 'tit' + app.t) ?? defaultKey('titles'));
   }
   sfx.tab(d);
-  haptic.tab();
 }
 
 /** Y en la lista de juegos: siempre busca en el Catálogo (desde Mi lista o Colecciones pasa antes a esa pestaña). */
@@ -1842,7 +1823,6 @@ export function toggleFav() {
   void backend.setFavorite(shot.path, on);
   toast(on ? 'Añadida a favoritas' : 'Quitada de favoritas');
   sfx.fav(on);
-  haptic.fav(on);
   clearTimeout(favBurstT);
   if (on) {
     app.favBurst = { path: shot.path, n: app.favBurst.n + 1 };
@@ -2004,7 +1984,7 @@ export type SettingId =
   | 'ntaccount' | 'ntmin' | 'ntimport'
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
   | 'backup' | 'backupmedia' | 'restore' | 'autobackup'
-  | 'savesauto' | 'ludusavi' | 'savesscan' | 'inputmouse' | 'inputkeys' | 'update'
+  | 'savesauto' | 'ludusavi' | 'savesscan' | 'playtime_suspend' | 'playtime_idle' | 'inputmouse' | 'inputkeys' | 'update'
   | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
   | 'tabpc' | 'tabstate' | 'tabdisc'
   | SubmenuId
@@ -2016,7 +1996,7 @@ export const SUBMENU_TITLE: Record<SubmenuId, string> = {
   sub_audio: 'Audio del sistema',
   sub_milista: 'Mi lista',
   sub_goals: 'Metas diarias',
-  sub_input: 'Estadísticas de entrada',
+  sub_input: 'Tiempo jugado y entrada',
   sub_saves: 'Partidas guardadas (Ludusavi)',
   sub_backup: 'Copias de seguridad del visor',
   sub_qm_shortcuts: 'Atajos de apertura',
@@ -2053,7 +2033,7 @@ export function submenuRows(id: SubmenuId): SettingId[] {
     case 'sub_audio': return ['audioout', 'audiocombo', 'audiohotkey'];
     case 'sub_milista': return app.config.listStalled ? ['listautoplay', 'liststalled', 'liststalleddays', 'liststalledact'] : ['listautoplay', 'liststalled'];
     case 'sub_goals': return ['goalvn', 'goaljvn', 'goalpc', 'goalswitch'];
-    case 'sub_input': return ['inputmouse', 'inputkeys'];
+    case 'sub_input': return ['playtime_suspend', 'playtime_idle', 'inputmouse', 'inputkeys'];
     case 'sub_saves': return ['savesauto', 'ludusavi', 'savesscan'];
     case 'sub_backup': return ['autobackup', 'backupmedia', 'backup', 'restore'];
     case 'sub_qm_shortcuts': return ['qmpad', 'qmkey', 'qmmouse'];
@@ -2191,7 +2171,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
   }]),
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'uihaptics', 'padspeaker', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'uihaptics', 'padspeaker', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'playtime_suspend', 'playtime_idle', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || NEXUS_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
 /** Secciones visibles de Ajustes. */
 export const settingSections = () => SETTING_SECTIONS;
@@ -2498,6 +2478,13 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'backupmedia') { app.backupMedia = !app.backupMedia; blip(1320); }
   else if (id === 'restore' && dir === 0) void restoreBackup();
   else if (id === 'autobackup') { void patchConfig({ autoBackup: !app.config.autoBackup }); blip(1320); }
+  else if (id === 'playtime_suspend') { void patchConfig({ playtimeIgnoreSuspend: !app.config.playtimeIgnoreSuspend }); blip(1320); }
+  else if (id === 'playtime_idle') {
+    const opts = [0, 30, 45, 60, 90, 120];
+    const cur = opts.includes(app.config.playtimeIdleMinutes) ? app.config.playtimeIdleMinutes : 30;
+    void patchConfig({ playtimeIdleMinutes: cycleIn(opts, cur, dir || 1) });
+    blip(880);
+  }
   else if (id === 'inputmouse') { void patchConfig({ inputMouse: !app.config.inputMouse }); blip(1320); }
   else if (id === 'inputkeys') { void patchConfig({ inputKeys: !app.config.inputKeys }); blip(1320); }
   else if (id === 'savesauto') { void patchConfig({ savesAuto: !app.config.savesAuto }); blip(1320); }
@@ -2863,7 +2850,6 @@ export function cmd(c: string) {
     app.finYear = ny;
     setFocus(defaultKey('stats'));
     sfx.page(app.perDir);
-    haptic.tab();
     return;
   }
   if (c.startsWith('pshift:')) { statsShift(+c.slice(7)); return; }
@@ -2961,6 +2947,7 @@ const KEYS: Record<string, string> = {
 };
 
 export function onKeyDown(e: KeyboardEvent) {
+  notePointerOrKeyInput();
   if (learnKeydown(e)) return;
   if (e.key === 'F11') { e.preventDefault(); void toggleFullscreen(); return; }
   if (oskKeydown(e)) return;
@@ -3136,12 +3123,12 @@ function onWheel(e: WheelEvent) {
 
 export function startMouse() {
   // En fase de captura: al asignar el botón del ratón, ese clic no debe hacer nada más.
-  for (const t of ['mousedown', 'mouseup', 'auxclick'] as const) window.addEventListener(t, (e) => { learnMouse(e); }, true);
+  for (const t of ['mousedown', 'mouseup', 'auxclick'] as const) window.addEventListener(t, (e) => { notePointerOrKeyInput(); learnMouse(e); }, true);
   window.addEventListener('contextmenu', onContextMenu);
   window.addEventListener('mouseup', onMouseButton);
   window.addEventListener('mousedown', onMouseButton);
   window.addEventListener('auxclick', (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(); });
-  window.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('wheel', (e) => { notePointerOrKeyInput(); onWheel(e); }, { passive: false });
   if (IS_TABLET) startTouch();
 }
 
@@ -3433,12 +3420,13 @@ function poll(t: number) {
   if (app.view === 'titles' && !app.overlay && !app.osk.open && !app.learn && !app.audioMenu) {
     const ay = rightStickY(pads);
     if (!ay) stickZ = 0;
-    else if (!stickZ || t - stickZ > 480) { const first = !stickZ; stickZ = t; zoomTitles(-Math.sign(ay), first); }
+    else if (!stickZ || t - stickZ > 480) { notePadInput(); const first = !stickZ; stickZ = t; zoomTitles(-Math.sign(ay), first); }
   } else stickZ = 0;
   const inMenu = !!(app.overlay || app.audioMenu || app.osk.open);
   const delay = repeatDelay(inMenu);
   for (const k of PAD_KEYS) {
     if (st[k]) {
+      notePadInput();
       try {
         if (!held[k]) { held[k] = { t0: t, last: t }; cmd(k); }
         else if (REPEAT.includes(k) && t - held[k].t0 > delay && t - held[k].last > repeatInterval(t - held[k].t0, inMenu)) { held[k].last = t; cmd(k); }

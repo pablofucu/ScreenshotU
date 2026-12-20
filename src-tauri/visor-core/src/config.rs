@@ -141,6 +141,18 @@ pub struct Config {
     pub saves_auto: bool,
     /// Carpeta de las copias de partidas ("" = `<config>/partidas`).
     pub saves_dir: String,
+    /// Copias automaticas a conservar por juego (por defecto 10).
+    pub saves_keep_auto: u32,
+    /// Copias previas a restaurar (`Antes`) a conservar por juego (por defecto 5).
+    pub saves_keep_antes: u32,
+    /// Tamano maximo en MB para auto-backup sin confirmacion (0 = sin limite; por defecto 250).
+    pub saves_max_auto_mb: u32,
+    /// Incluir entradas etiquetadas como `config` al sincronizar partidas entre PCs (por defecto true).
+    pub saves_sync_config: bool,
+    /// Comprobar y bajar partidas mas nuevas del PC principal antes de lanzar un juego (por defecto true).
+    pub saves_prelaunch_sync: bool,
+    /// Intervalo en minutos para checkpoints automaticos durante la partida (0 = desactivado).
+    pub saves_session_checkpoints_min: u32,
     /// Meta diaria de lectura (minutos) de las novelas visuales y de las japonesas (anillos de Inicio).
     pub goal_vn: u32,
     pub goal_jvn: u32,
@@ -188,6 +200,10 @@ pub struct Config {
     pub input_mouse: bool,
     /// Lo mismo con las pulsaciones de teclado. Solo se cuentan, nunca se guarda que tecla; desactivado por defecto.
     pub input_keys: bool,
+    /// No contar el tiempo jugado cuando el dispositivo esta suspendido o en reposo.
+    pub playtime_ignore_suspend: bool,
+    /// Minutos sin entrada antes de dejar de contar tiempo jugado (0 = no pausar; minimo 30 si esta activo).
+    pub playtime_idle_minutes: u32,
     /// Modo partida: aparta programas de fondo, detiene Wallpaper Engine y da prioridad al juego.
     #[serde(default)]
     pub game_mode: crate::game_mode::GameModeConfig,
@@ -292,6 +308,12 @@ impl Default for Config {
             auto_backup: true,
             saves_auto: true,
             saves_dir: String::new(),
+            saves_keep_auto: 10,
+            saves_keep_antes: 5,
+            saves_max_auto_mb: 250,
+            saves_sync_config: true,
+            saves_prelaunch_sync: true,
+            saves_session_checkpoints_min: 0,
             goal_vn: 60,
             goal_jvn: 30,
             goal_pc: 60,
@@ -316,6 +338,8 @@ impl Default for Config {
             list_auto_play: true,
             input_mouse: true,
             input_keys: false,
+            playtime_ignore_suspend: true,
+            playtime_idle_minutes: 30,
             game_mode: crate::game_mode::GameModeConfig::default(),
             lossless_exe: String::new(),
             presentmon_exe: String::new(),
@@ -366,6 +390,9 @@ impl Config {
             c.motion_style = "cristal".into();
         }
         c.list_stalled_days = c.list_stalled_days.clamp(7, 180);
+        if c.playtime_idle_minutes > 0 {
+            c.playtime_idle_minutes = c.playtime_idle_minutes.clamp(30, 120);
+        }
         if !["ask", "pending", "dropped"].contains(&c.list_stalled_action.as_str()) {
             c.list_stalled_action = "ask".into();
         }

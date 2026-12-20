@@ -67,6 +67,8 @@ jobs:
         run: |
           cargo test -p visor-core
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test -p visor-haptics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --lib -- client stream apollo magpie
 
   build:
@@ -111,7 +113,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: sidecar/visor-nexus/dist/win-x64
-          key: ${{ runner.os }}-nexus-dist-${{ hashFiles('sidecar/visor-nexus/**', 'scripts/build-nexus-sidecar.ps1', '!sidecar/visor-nexus/**/bin/**', '!sidecar/visor-nexus/**/obj/**', '!sidecar/visor-nexus/dist/**') }}
+          key: ${{ runner.os }}-nexus-dist-${{ hashFiles('sidecar/visor-nexus/**', 'src-tauri/visor-haptics/**', 'scripts/build-nexus-sidecar.ps1', '!sidecar/visor-nexus/**/bin/**', '!sidecar/visor-nexus/**/obj/**', '!sidecar/visor-nexus/dist/**') }}
 
       - uses: actions/setup-dotnet@v4
         if: steps.nexus-cache.outputs.cache-hit != 'true'

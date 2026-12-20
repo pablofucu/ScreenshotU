@@ -475,6 +475,129 @@ pub fn mark_started(st: &mut Stats, id: &str, now_ms: i64) {
 /// se amplia la anterior y el hueco cuenta como tiempo jugado (reinicios del juego, cortes del vigilante...).
 pub const MERGE_GAP_MS: i64 = 120_000;
 
+/// Salto maximo (ms) entre dos lecturas del vigilante antes de considerar que el equipo estuvo suspendido.
+pub const SUSPEND_GAP_MS: i64 = 15_000;
+
+/// Tramo continuo de una partida que si cuenta como tiempo jugado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionSegment {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub active_ms: i64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct OpenSegment {
+    start_ms: i64,
+    end_ms: i64,
+    active_ms: i64,
+}
+
+/// Acumula tramos de una partida abierta descartando saltos por suspension y pausas por inactividad larga.
+#[derive(Debug, Clone)]
+pub struct SessionTracker {
+    ignore_suspend: bool,
+    idle_cutoff_ms: u64,
+    last_wall_ms: i64,
+    open: Option<OpenSegment>,
+    closed: Vec<SessionSegment>,
+}
+
+impl SessionTracker {
+    pub fn new(start_ms: i64, ignore_suspend: bool, idle_cutoff_ms: u64) -> Self {
+        Self {
+            ignore_suspend,
+            idle_cutoff_ms,
+            last_wall_ms: start_ms,
+            open: Some(OpenSegment { start_ms, end_ms: start_ms, active_ms: 0 }),
+            closed: Vec::new(),
+        }
+    }
+
+    fn is_gap(&self, now_ms: i64, mono_dt_ms: i64) -> bool {
+        if !self.ignore_suspend {
+            return false;
+        }
+        let wall_dt = now_ms - self.last_wall_ms;
+        mono_dt_ms > SUSPEND_GAP_MS || wall_dt > SUSPEND_GAP_MS || wall_dt < 0
+    }
+
+    fn is_idle(&self, idle_ms: Option<u64>) -> bool {
+        self.idle_cutoff_ms > 0 && idle_ms.map(|ms| ms >= self.idle_cutoff_ms).unwrap_or(false)
+    }
+
+    fn close_open(&mut self, end_ms: i64) {
+        if let Some(seg) = self.open.take() {
+            let end = end_ms.clamp(seg.start_ms, seg.end_ms.max(seg.start_ms));
+            if end - seg.start_ms >= 1000 {
+                let active = seg.active_ms.clamp(0, end - seg.start_ms);
+                self.closed.push(SessionSegment { start_ms: seg.start_ms, end_ms: end, active_ms: active });
+            }
+        }
+    }
+
+    /// Avanza el reloj de la sesion con el instante actual, el salto monotono desde la lectura anterior,
+    /// el tiempo sin entrada (si se conoce) y si este tramo cuenta como interactivo.
+    pub fn tick(&mut self, now_ms: i64, mono_dt_ms: i64, idle_ms: Option<u64>, interactive: bool) {
+        if self.is_gap(now_ms, mono_dt_ms) {
+            if let Some(seg) = self.open {
+                self.close_open(seg.end_ms);
+            }
+            self.last_wall_ms = now_ms;
+            return;
+        }
+        if self.is_idle(idle_ms) {
+            if let Some(seg) = self.open {
+                let idle = idle_ms.unwrap_or(0) as i64;
+                let cut_end = (now_ms - idle).clamp(seg.start_ms, seg.end_ms.max(seg.start_ms));
+                self.close_open(cut_end);
+            }
+            self.last_wall_ms = now_ms;
+            return;
+        }
+        match self.open.as_mut() {
+            Some(seg) => {
+                if now_ms > seg.end_ms {
+                    seg.end_ms = now_ms;
+                }
+                if interactive && mono_dt_ms > 0 {
+                    seg.active_ms += mono_dt_ms;
+                }
+            }
+            None => {
+                self.open = Some(OpenSegment {
+                    start_ms: now_ms,
+                    end_ms: now_ms,
+                    active_ms: 0,
+                });
+            }
+        }
+        self.last_wall_ms = now_ms;
+    }
+
+    /// Cierra la sesion y devuelve los tramos validos (de al menos 1 s) en orden cronologico.
+    pub fn finish(mut self, now_ms: i64, mono_dt_ms: i64, idle_ms: Option<u64>) -> Vec<SessionSegment> {
+        if self.is_gap(now_ms, mono_dt_ms) {
+            if let Some(seg) = self.open {
+                self.close_open(seg.end_ms);
+            }
+        } else if self.is_idle(idle_ms) {
+            if let Some(seg) = self.open {
+                let idle = idle_ms.unwrap_or(0) as i64;
+                let cut_end = (now_ms - idle).clamp(seg.start_ms, seg.end_ms.max(seg.start_ms));
+                self.close_open(cut_end);
+            }
+        } else if let Some(seg) = self.open.as_mut() {
+            if now_ms > seg.end_ms {
+                seg.end_ms = now_ms;
+            }
+            let end = seg.end_ms;
+            self.close_open(end);
+        }
+        self.closed
+    }
+}
+
 /// Registra una partida terminada: suma su duracion al total y la anade a la lista. Si empieza menos de
 /// `MERGE_GAP_MS` despues del fin de la ultima de ese juego (o dentro de ella), la amplia en vez de crear otra.
 pub fn add_session(st: &mut Stats, id: &str, start_ms: i64, end_ms: i64) {
@@ -748,5 +871,66 @@ mod tests {
         assert_eq!(g.launch.command(), None);
         assert_eq!(g.install_dir.as_deref(), Some("C:\\Steam\\steamapps\\common\\ELDEN RING"));
         assert_eq!(g.launcher_label().as_deref(), Some("Steam"));
+    }
+
+    #[test]
+    fn session_tracker_splits_suspend_and_idle() {
+        // 1) Juego normal: un solo tramo continuo.
+        let mut tr = SessionTracker::new(10_000, true, 600_000);
+        for s in 1..=60 {
+            tr.tick(10_000 + s * 1000, 1000, Some(100), true);
+        }
+        let segs = tr.finish(70_000, 0, Some(100));
+        assert_eq!(segs, vec![SessionSegment { start_ms: 10_000, end_ms: 70_000, active_ms: 60_000 }]);
+
+        // 2) Suspension con salto de reloj de pared aunque el monotono se haya pausado.
+        let mut tr = SessionTracker::new(0, true, 600_000);
+        tr.tick(1_000, 1_000, Some(0), true);
+        tr.tick(30_000, 1_000, Some(0), true); // salto > 15s en pared
+        tr.tick(31_000, 1_000, Some(0), true); // reanuda
+        tr.tick(41_000, 10_000, Some(0), true);
+        // Al entrar en 30_000 cierra el primer tramo en 1_000; el siguiente empieza en 31_000.
+        let segs = tr.finish(41_000, 0, Some(0));
+        assert_eq!(
+            segs,
+            vec![
+                SessionSegment { start_ms: 0, end_ms: 1_000, active_ms: 1_000 },
+                SessionSegment { start_ms: 31_000, end_ms: 41_000, active_ms: 10_000 },
+            ]
+        );
+
+        // 3) Inactividad larga (corte 10 min): cierra en la ultima entrada y reabre al volver.
+        let mut tr = SessionTracker::new(0, true, 600_000);
+        for t in (1_000..=10_000).step_by(1_000) {
+            tr.tick(t, 1_000, Some(0), true);
+        }
+        // Sin entrada durante 600 s en ticks de 1 s:
+        for i in 1..=600 {
+            let t = 10_000 + i * 1_000;
+            tr.tick(t, 1_000, Some((i * 1_000) as u64), false);
+        }
+        // Vuelve a pulsar en t=611_000 y juega 10 s:
+        tr.tick(611_000, 1_000, Some(0), true);
+        tr.tick(621_000, 10_000, Some(0), true);
+        let segs = tr.finish(621_000, 0, Some(0));
+        assert_eq!(
+            segs,
+            vec![
+                SessionSegment { start_ms: 0, end_ms: 10_000, active_ms: 10_000 },
+                SessionSegment { start_ms: 611_000, end_ms: 621_000, active_ms: 10_000 },
+            ]
+        );
+
+        // 4) Inactividad desactivada (0): no corta por AFK pero si por suspension.
+        let mut tr = SessionTracker::new(0, true, 0);
+        tr.tick(5_000, 5_000, Some(999_999_999), false);
+        let segs = tr.finish(5_000, 0, Some(999_999_999));
+        assert_eq!(segs, vec![SessionSegment { start_ms: 0, end_ms: 5_000, active_ms: 0 }]);
+
+        // 5) Suspension desactivada: el salto de pared si cuenta.
+        let mut tr = SessionTracker::new(0, false, 0);
+        tr.tick(60_000, 60_000, Some(0), true);
+        let segs = tr.finish(60_000, 0, Some(0));
+        assert_eq!(segs, vec![SessionSegment { start_ms: 0, end_ms: 60_000, active_ms: 60_000 }]);
     }
 }

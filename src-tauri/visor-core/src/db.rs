@@ -300,6 +300,8 @@ pub const MIGRATIONS: &[&str] = &[
     crate::achievements::CLEANUP_MIGRATION_SQL,
     // 26: Sugerencias de partidas guardadas detectadas por actividad de sesion y rutas ignoradas globalmente (DAD-5).
     crate::saves::activity::SCHEMA,
+    // 27: Filtros de exclusion glob por juego o globales para partidas guardadas (MDP-8).
+    crate::saves::EXCLUSIONS_SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -1137,12 +1139,38 @@ mod tests {
                 size: 4096,
                 modified_ms: 1000,
                 detected_ms: 2000,
+                kind: "path".into(),
             };
             assert_eq!(crate::saves::activity::suggestions_save(c, "manual:layton", &[item.clone()]).unwrap(), 1);
             assert_eq!(crate::saves::activity::suggestions_load(c, "manual:layton").unwrap().len(), 1);
             crate::saves::activity::suggestion_dismiss(c, "manual:layton", &item.path, true, 3000).unwrap();
             assert!(crate::saves::activity::suggestions_load(c, "manual:layton").unwrap().is_empty());
             assert_eq!(crate::saves::activity::ignored_for_game(c, "manual:otro").unwrap().len(), 1);
+        });
+    }
+
+    #[test]
+    fn migration_27_creates_save_exclusions_table() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..26]).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            crate::saves::exclusion_add(c, crate::saves::GLOBAL_EXCLUSION_GAME, "*.log").unwrap();
+            crate::saves::exclusion_add(c, "manual:g1", "CrashDumps/**").unwrap();
+            let list = crate::saves::exclusions_load(c, "manual:g1").unwrap();
+            assert!(list.contains(&"*.log".to_string()));
+            assert!(list.contains(&"CrashDumps/**".to_string()));
+            assert!(crate::saves::exclusion_remove(c, "manual:g1", "CrashDumps/**").unwrap());
+            let list2 = crate::saves::exclusions_load(c, "manual:g1").unwrap();
+            assert_eq!(list2, vec!["*.log".to_string()]);
         });
     }
 }

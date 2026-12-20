@@ -214,14 +214,23 @@
               </select>
             </label>
             <label class="nxm-field">
-              <span class="nxm-field-lbl"><span>Enfoque graves</span></span>
+              <span class="nxm-field-lbl"><span>Perfil táctil HD</span></span>
               <select class="nxm-select" value={ah.bassFocus} onchange={(e) => void saveAudioHaptics({ ...ah, bassFocus: (e.target as HTMLSelectElement).value as typeof ah.bassFocus })}>
-                <option value="Low">Suave</option>
                 <option value="Balanced">Equilibrado</option>
-                <option value="Deep">Profundo</option>
+                <option value="Punchy">Acción / Shooter</option>
+                <option value="Wide">Carreras / Texturas</option>
+                <option value="Deep">Cinematográfico / Suave</option>
+                <option value="Low">Suave (clásico)</option>
               </select>
             </label>
           </div>
+          <label class="nxm-field">
+            <span class="nxm-field-lbl"><span>Vibración normal del juego</span></span>
+            <select class="nxm-select" value={ah.mode} onchange={(e) => void saveAudioHaptics({ ...ah, mode: (e.target as HTMLSelectElement).value as typeof ah.mode })}>
+              <option value="Mix">Mezcla (Rumble del juego + Audio-a-Háptica)</option>
+              <option value="Replace">Solo Audio-a-Háptica</option>
+            </select>
+          </label>
           <div class="nxm-set-row">
             <div class="nxm-set-txt">
               <b>Audio al altavoz / AUX del mando</b>

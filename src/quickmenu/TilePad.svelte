@@ -1,7 +1,12 @@
 <script lang="ts">
   // Baldosa y hoja de mando: lista mandos XInput y el DualSense por puente HID/Nexus
   // (Modo nativo directo / PlayStation sin XInput) + modo activo de partida y prueba de vibración.
-  import type { QuickMenuPadSummary } from '../lib/nexus';
+  import {
+    nexusHapticsGet,
+    nexusHapticsSet,
+    type NexusAudioHaptics,
+    type QuickMenuPadSummary,
+  } from '../lib/nexus';
 
   let {
     pads = 0,
@@ -21,6 +26,49 @@
   const connected = $derived(ports.filter((p) => (pads & (1 << p)) !== 0));
   const nexusCtrls = $derived(padNexus?.controllers ?? []);
   const primaryNx = $derived(nexusCtrls[0] ?? null);
+  let ah = $state<NexusAudioHaptics | null>(null);
+  let ahBusy = $state(false);
+
+  const hapticsProfiles: { id: string; label: string }[] = [
+    { id: 'Balanced', label: 'Equilibrado' },
+    { id: 'Punchy', label: 'Acción' },
+    { id: 'Wide', label: 'Carreras' },
+    { id: 'Deep', label: 'Cine' },
+  ];
+
+  $effect(() => {
+    if (view !== 'sheet' || !padNexus?.sidecarRunning || !primaryNx?.isDualSense) {
+      return;
+    }
+    const slot = primaryNx.slot;
+    let alive = true;
+    void nexusHapticsGet(slot)
+      .then((res) => { if (alive) ah = res; })
+      .catch(() => {});
+    return () => { alive = false; };
+  });
+
+  async function patchHaptics(patch: Partial<NexusAudioHaptics>) {
+    if (!ah || ahBusy) return;
+    ahBusy = true;
+    const next: NexusAudioHaptics = { ...ah, ...patch };
+    try {
+      ah = await nexusHapticsSet(next);
+    } catch {
+      ah = next;
+    } finally {
+      ahBusy = false;
+    }
+  }
+
+  function nextProfile(cur: string): string {
+    const idx = hapticsProfiles.findIndex((p) => p.id === cur);
+    return hapticsProfiles[(idx + 1) % hapticsProfiles.length].id;
+  }
+
+  function profileLabel(cur: string): string {
+    return hapticsProfiles.find((p) => p.id === cur)?.label ?? 'Equilibrado';
+  }
   const dsBridge = $derived((!!padNexus?.dualSenseConnected || nexusCtrls.length > 0) && connected.length === 0);
   const hasNexusVirtualXInput = $derived(
     nexusCtrls.some((c) => /x360|xbox/i.test(c.outputType || '')),
@@ -305,6 +353,57 @@
           </div>
         {/if}
       {/each}
+    {/if}
+
+    {#if ah && primaryNx?.isDualSense && padNexus?.sidecarRunning}
+      <div class="padcard">
+        <div class="padinfo">
+          <div class="padhead">
+            <b class="big2">Audio-a-Háptica HD</b>
+            <span class="pad-chip" data-tone={ah.enabled ? 'ok' : ''}>{ah.enabled ? 'Activo' : 'Apagado'}</span>
+          </div>
+          <div class="pad-meta">
+            <span class="pad-chip">{ah.mode === 'Mix' ? 'Mezcla + Rumble' : 'Solo audio'}</span>
+            <span class="pad-chip">Perfil {profileLabel(ah.bassFocus)}</span>
+            <span class="pad-chip">{ah.gainPercent}%</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div
+            class="btn sm"
+            data-f
+            data-id="pad-ah-toggle"
+            onclick={() => void patchHaptics({ enabled: !ah!.enabled })}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); void patchHaptics({ enabled: !ah!.enabled }); } }}
+            role="button"
+            tabindex="0"
+          >
+            {ah.enabled ? 'Apagar' : 'Activar'}
+          </div>
+          <div
+            class="btn sm"
+            data-f
+            data-id="pad-ah-mode"
+            onclick={() => void patchHaptics({ mode: ah!.mode === 'Mix' ? 'Replace' : 'Mix' })}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); void patchHaptics({ mode: ah!.mode === 'Mix' ? 'Replace' : 'Mix' }); } }}
+            role="button"
+            tabindex="0"
+          >
+            {ah.mode === 'Mix' ? 'Mezcla' : 'Solo audio'}
+          </div>
+          <div
+            class="btn sm"
+            data-f
+            data-id="pad-ah-profile"
+            onclick={() => void patchHaptics({ bassFocus: nextProfile(ah!.bassFocus) })}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); void patchHaptics({ bassFocus: nextProfile(ah!.bassFocus) }); } }}
+            role="button"
+            tabindex="0"
+          >
+            {profileLabel(ah.bassFocus)}
+          </div>
+        </div>
+      </div>
     {/if}
 
     {#if ipcStrip}

@@ -133,6 +133,10 @@ export interface Config {
   inputMouse: boolean;
   /** Contar pulsaciones de teclado (solo cuántas, nunca cuáles). Desactivado por defecto. */
   inputKeys: boolean;
+  /** No contar el tiempo jugado cuando el dispositivo está suspendido o en reposo. */
+  playtimeIgnoreSuspend: boolean;
+  /** Minutos sin entrada antes de dejar de contar tiempo jugado (0 = no pausar por inactividad). */
+  playtimeIdleMinutes: number;
   /** Modo partida: apartar programas de fondo, detener Wallpaper Engine y dar prioridad al juego. */
   gameMode: GameModeConfig;
   /** Ruta manual de LosslessScaling.exe ("" = detección automática vía Steam AppID 993090). */

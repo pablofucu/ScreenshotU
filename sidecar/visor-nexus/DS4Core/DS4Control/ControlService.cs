@@ -4335,6 +4335,16 @@ namespace DS4Windows
                         audioHapticsEnabled, playStationFeatureOutputType);
                 bool mediaCarrierEnabled = speakerEnabled ||
                     silentHapticsCarrier;
+                // Keep the DualSense hardware audio/haptics DSP armed whenever
+                // Audio Haptics is active on either USB or Bluetooth.
+                // - On Bluetooth, DualSenseBluetoothSpeakerPassthrough encodes
+                //   pure digital silence when speakerEnabled is false (speakerVolume=0),
+                //   while a non-zero hardware gain keeps the voice-coil haptics amp active.
+                // - On USB, DualSenseAudioPassthrough stays stopped when speakerEnabled is
+                //   false so no PC audio reaches speaker channels 1/2, while AudioControl/
+                //   PreGain stay armed for haptic channels 3/4 and pad_speaker cues.
+                bool hapticsAudioSubsystemNeeded = mediaCarrierEnabled ||
+                    audioHapticsEnabled;
                 bool virtualSpeakerAudioAvailable = !Alia5ViiperBackend.Enabled;
                 string speakerCaptureEndpointId = NexusSpeakerRoutePolicy.CaptureSource(
                     GetControllerSpeakerCaptureEndpointId(ind), virtualSpeakerAudioAvailable);
@@ -4345,6 +4355,11 @@ namespace DS4Windows
                         speakerEnabled, headsetOnlyAudio,
                         DualSenseSpeakerVolume[ind],
                         dualSenseMuteLedOn[ind], muteButtonPolicy);
+                byte effectivePhysicalSpeakerVolume = speakerEnabled
+                    ? speakerTransportState.PhysicalSpeakerVolume
+                    : (hapticsAudioSubsystemNeeded
+                        ? (DualSenseSpeakerVolume[ind] > 0 ? DualSenseSpeakerVolume[ind] : (byte)128)
+                        : (byte)0);
                 byte activeHeadphoneVolume = speakerEnabled ?
                     DualSenseHeadphoneVolume[ind] : (byte)0;
                 bool headsetOutputRouteChanged =
@@ -4359,8 +4374,8 @@ namespace DS4Windows
                 // default speaker gain between enabling the carrier and
                 // applying the zero-gain mute.
                 dualsense.SetProfileAudioAndMuteButtonState(
-                    mediaCarrierEnabled,
-                    speakerTransportState.PhysicalSpeakerVolume,
+                    hapticsAudioSubsystemNeeded,
+                    effectivePhysicalSpeakerVolume,
                     activeHeadphoneVolume,
                     headsetOnlyAudio,
                     muteButtonPolicy.OverridesMuteLed,

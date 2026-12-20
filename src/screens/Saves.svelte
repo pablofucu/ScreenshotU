@@ -5,11 +5,13 @@
   import { app } from '../lib/store.svelte';
   import { IS_TABLET } from '../lib/backend';
   import { installedHere, isClient } from '../lib/clientgames';
-  import { clientSync, saveSync, saveSyncView, syncGameSave } from '../lib/clientsync.svelte';
+  import {
+    clientSync, closeConflictModal, conflictModal, pickConflictResolution, playAnywayWithoutSync, saveSync, saveSyncView, syncGameSave,
+  } from '../lib/clientsync.svelte';
   import { fmtBytes } from '../lib/controller.svelte';
   import { fmtHM } from '../lib/stats';
   import {
-    KIND_LABEL, KIND_SHORT, STATE_LABEL, backupNow, closeMenu, dayLabel, dismissSuggestion, focusTable, hhmm, locsClick, menuItems, openLocs, openMenu, originLabel, pickRow,
+    KIND_LABEL, KIND_SHORT, STATE_LABEL, addEmulatorTemplate, backupNow, closeMenu, dayLabel, dismissSuggestion, focusTable, hhmm, locsClick, menuItems, openLocs, openMenu, originLabel, pickRow,
     reloadSaves, restoreCopy, restoreFile, rowHelp, runMenu, savesCmd, savesRows, savesSummary, selectCopy, setFilter, sv, togglePin, visibleFiles, when,
     type CopyFile, type FileFilter, type SaveCopy, type SaveRow,
   } from '../lib/saves.svelte';
@@ -283,7 +285,10 @@
           {/each}
         </div>
       </div>
-      <div class="foot">Lo que hay ahora se guarda antes en una copia «Antes de restaurar».</div>
+      <div class="foot foot-row">
+        <span>Lo que hay ahora se guarda antes en una copia «Antes de restaurar».</span>
+        <label class="clean-opt"><input type="checkbox" bind:checked={sv.cleanNew} /> Eliminar archivos nuevos no presentes en esta copia</label>
+      </div>
     {:else}
       {#if sv.loading}
       <div class="blank" aria-label="Buscando copias">
@@ -341,7 +346,51 @@
         {/each}
       </div>
       <p class="savedet">{rowHelp(focusedRow)}</p>
+      {#if !info.hasExe && sv.emulatorTemplates.length}
+        <div class="emutpl">
+          <div class="emutpl-lbl">Plantillas rápidas de emuladores</div>
+          <div class="emutpl-list">
+            {#each sv.emulatorTemplates as tpl (tpl.name)}
+              <button class="bt sm emutpl-bt" class:missing={!tpl.exists} title={tpl.path} onclick={() => void addEmulatorTemplate(tpl)}>
+                {tpl.name}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
       <button class="bt sm" onclick={() => savesCmd('b')}>Cerrar</button>
+    </div>
+  {/if}
+
+  <!-- Inspector de Conflictos de sincronización -->
+  {#if conflictModal.open}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="cmodal-scrim" onclick={() => closeConflictModal()}>
+      <div class="cmodal" onclick={(e) => e.stopPropagation()}>
+        <h3>Conflicto de partidas · {conflictModal.name}</h3>
+        <p class="cmodal-msg">{conflictModal.message}</p>
+        <div class="cmodal-cols">
+          <div class="cmodal-card">
+            <div class="cmodal-k">Este PC</div>
+            <div class="cmodal-v">{conflictModal.localMs > 0 ? when(conflictModal.localMs) : 'Sin fecha conocida'}</div>
+          </div>
+          <div class="cmodal-card">
+            <div class="cmodal-k">{conflictModal.hostName}</div>
+            <div class="cmodal-v">{conflictModal.hostMs > 0 ? when(conflictModal.hostMs) : 'Sin fecha conocida'}</div>
+            {#if conflictModal.files > 0}<div class="cmodal-sub">{conflictModal.files} archivos en copia</div>{/if}
+          </div>
+        </div>
+        <div class="cmodal-acts">
+          <button class="bt pri sm" onclick={() => void pickConflictResolution('push')}>Usar copia de este PC (Subir)</button>
+          <button class="bt pri sm" onclick={() => void pickConflictResolution('pull')}>Usar copia de {conflictModal.hostName} (Bajar)</button>
+          <button class="bt sm" onclick={() => void pickConflictResolution('keep_both_pull')}>Conservar ambas y bajar</button>
+          <button class="bt sm" onclick={() => void pickConflictResolution('keep_both_push')}>Conservar ambas y subir</button>
+          {#if conflictModal.fromLaunch}
+            <button class="bt sm" onclick={() => void playAnywayWithoutSync()}>Jugar de todas formas sin sincronizar</button>
+          {/if}
+          <button class="bt sm" onclick={() => closeConflictModal()}>Cancelar</button>
+        </div>
+      </div>
     </div>
   {/if}
   <Hints list={hints} />
@@ -491,4 +540,21 @@
   .tog.on { background: var(--ok); }
   .tog.on i { left: 19px; }
   .savedet { margin: 6px 0 4px; height: 62px; overflow: hidden; border-radius: var(--r-s); padding: 8px 14px; background: color-mix(in srgb, var(--ink-3) 12%, transparent); font-size: var(--t-s); font-weight: 600; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+  .foot-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .clean-opt { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-xs); font-weight: 600; color: var(--ink-2); cursor: pointer; }
+  .clean-opt input { accent-color: var(--f1); cursor: pointer; }
+  .emutpl { margin: 4px 0; padding: 8px 12px; border-radius: var(--r-s); background: var(--glass-in); border: 1px solid var(--line); }
+  .emutpl-lbl { font-size: var(--t-xs); font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+  .emutpl-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .emutpl-bt.missing { opacity: 0.5; }
+  .cmodal-scrim { position: absolute; inset: 0; z-index: 60; background: var(--scrim); display: grid; place-items: center; }
+  .cmodal { width: 580px; max-width: 90%; padding: 22px 24px; border-radius: var(--r-l); background: linear-gradient(180deg, var(--face-hi), var(--face)); box-shadow: inset 0 1.5px 0 var(--glass-top), 0 0 0 1px var(--line), 0 24px 48px -18px var(--scrim); display: flex; flex-direction: column; gap: 14px; }
+  .cmodal h3 { margin: 0; font-size: var(--t-xl); font-weight: 800; color: var(--ink); }
+  .cmodal-msg { margin: 0; font-size: var(--t-s); font-weight: 600; color: var(--ink-2); line-height: 1.4; }
+  .cmodal-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cmodal-card { padding: 12px 14px; border-radius: var(--r-m); background: var(--glass-in); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+  .cmodal-k { font-size: var(--t-xs); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
+  .cmodal-v { font-size: var(--t-m); font-weight: 700; color: var(--ink); }
+  .cmodal-sub { font-size: var(--t-xs); font-weight: 600; color: var(--ink-3); }
+  .cmodal-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

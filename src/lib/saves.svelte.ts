@@ -77,7 +77,10 @@ export type SaveRow =
 
 /** Dónde está el foco: lista de copias, tabla de archivos, menú ⋯ o cajón de ubicaciones. */
 export type SavesFocus = 'list' | 'table' | 'menu' | 'locs';
-export type MenuId = 'note' | 'pin' | 'export' | 'open' | 'del';
+export interface EmulatorTemplate { name: string; path: string; exists: boolean }
+export interface VerifyReport { checked: number; ok: number; corrupt: Array<{ file: string; error: string }>; totalBytes: number }
+
+export type MenuId = 'note' | 'pin' | 'export' | 'verify' | 'open' | 'del';
 
 export const sv = $state({
   info: null as SavesInfo | null,
@@ -100,6 +103,10 @@ export const sv = $state({
   confirm: '',
   /** Copia de otro equipo elegida, esperando la segunda pulsación para importarla. */
   pendingImport: null as { file: string; plan: ImportPlan } | null,
+  /** Eliminar archivos nuevos no presentes en la copia al restaurar. */
+  cleanNew: false,
+  /** Plantillas rápidas de emuladores para juegos sin ejecutable propio. */
+  emulatorTemplates: [] as EmulatorTemplate[],
 });
 
 /* ---------- acceso al núcleo (o simulado en el navegador) ---------- */
@@ -273,6 +280,7 @@ export function menuItems(): Array<{ id: MenuId; label: string }> {
     { id: 'pin', label: c.pinned ? 'Quitar de fijadas' : 'Fijar' },
     ...(IS_TABLET || isClient() ? [] : [
       { id: 'export' as const, label: 'Exportar .zip…' },
+      { id: 'verify' as const, label: 'Verificar copias' },
       { id: 'open' as const, label: 'Abrir en el explorador' },
     ]),
     { id: 'del', label: sv.confirm === 'del' ? '¿Seguro? Otra vez' : 'Borrar copia' },
@@ -492,7 +500,7 @@ export async function restoreCopy() {
   sv.busy = 'restore';
   toast('Restaurando…', 0);
   try {
-    const rep = await call<{ files: number; registry: number }>('saves_restore', { id: i.gameId, file: c.file });
+    const rep = await call<{ files: number; registry: number }>('saves_restore', { id: i.gameId, file: c.file, cleanNew: sv.cleanNew });
     toast(`Restaurados ${rep.files} archivos${rep.registry ? ` y ${rep.registry} claves del registro` : ''}. Lo que había quedó en otra copia`, 4200);
   } catch (e) { toastErr('No se pudo restaurar la copia', e, 4200); }
   sv.busy = '';
@@ -575,6 +583,22 @@ async function deleteCopy() {
   } catch (e) { toastErr('No se pudo borrar la copia', e, 3200); }
 }
 
+async function verifyCopies() {
+  const i = sv.info;
+  if (!i) return;
+  toast('Verificando integridad de las copias…', 0);
+  try {
+    const rep = await call<VerifyReport>('saves_verify', { id: i.gameId });
+    if (rep.corrupt.length) {
+      toast(`${rep.corrupt.length} de ${rep.checked} copias presentan errores (${fmtBytes(rep.totalBytes)})`, 5200);
+      blip(220);
+    } else {
+      toast(`${rep.ok} ${rep.ok === 1 ? 'copia verificada' : 'copias verificadas'} sin errores (${fmtBytes(rep.totalBytes)})`, 3600);
+      blip(1320);
+    }
+  } catch (e) { toastErr('No se pudieron verificar las copias', e, 3600); }
+}
+
 /** Ejecuta una entrada del menú ⋯. */
 export function runMenu(id: MenuId) {
   if (id === 'del') { void deleteCopy(); return; }
@@ -582,6 +606,7 @@ export function runMenu(id: MenuId) {
   if (id === 'note') editNote();
   else if (id === 'pin') void togglePin();
   else if (id === 'export') void exportCopy();
+  else if (id === 'verify') void verifyCopies();
   else if (id === 'open') void openCopy();
 }
 
@@ -670,6 +695,28 @@ export function openLocs() {
   disarm();
   sv.focus = 'locs'; sv.row = 0;
   blip(880);
+  if (sv.info && !sv.info.hasExe && IS_TAURI && !IS_TABLET) {
+    void call<EmulatorTemplate[]>('saves_emulator_templates').then((list) => {
+      sv.emulatorTemplates = list ?? [];
+    }).catch(() => {});
+  }
+}
+
+/** Añade rápidamente una ruta de plantilla de emulador en «Dónde guarda». */
+export async function addEmulatorTemplate(tpl: EmulatorTemplate) {
+  const i = sv.info;
+  if (!i) return;
+  if (!tpl.exists) {
+    toast(`No existe ${tpl.path} en este equipo`, 3200);
+    blip(220);
+    return;
+  }
+  try {
+    await call('saves_add', { id: i.gameId, path: tpl.path });
+    toast(`Añadida carpeta de ${tpl.name}`, 2800);
+    blip(1320);
+    await reloadSaves();
+  } catch (e) { toastErr(`No se pudo añadir ${tpl.name}`, e, 3600); }
 }
 export function closeLocs() { if (sv.focus === 'locs') sv.focus = 'list'; disarm(); }
 

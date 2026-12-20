@@ -14,7 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Direccion del manifiesto.
-pub const MANIFEST_URL: &str = "https://raw.githubusercontent.com/mtkennerly/ludusavi-manifest/master/data/manifest.yaml";
+pub const MANIFEST_URL: &str = "https://raw.githubusercontent.com/mtkennerly/ludusavi-manifest/refs/heads/data/data/manifest.yaml";
 /// Indice resumido y sus datos de descarga, dentro de la carpeta de cache.
 pub const INDEX_FILE: &str = "ludusavi-index.json";
 pub const META_FILE: &str = "ludusavi-meta.json";
@@ -31,6 +31,9 @@ const GENERIC_EXES: &[&str] = &[
 struct RawWhen {
     #[serde(default)]
     os: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    store: Option<String>,
 }
 #[derive(Deserialize, Default)]
 struct RawPath {
@@ -57,6 +60,8 @@ struct RawId {
 #[derive(Deserialize, Default)]
 struct RawGame {
     #[serde(default)]
+    alias: Option<String>,
+    #[serde(default)]
     files: BTreeMap<String, Option<RawPath>>,
     #[serde(default)]
     registry: BTreeMap<String, Option<RawPath>>,
@@ -72,6 +77,35 @@ struct RawGame {
 
 fn for_windows(when: &[RawWhen]) -> bool {
     when.is_empty() || when.iter().any(|w| w.os.as_deref().map(|o| o == "windows").unwrap_or(true))
+}
+
+fn is_relative_dot_path(p: &str) -> bool {
+    p.starts_with("./") || p.starts_with("../") || p.starts_with(".\\") || p.starts_with("..\\")
+}
+
+/// Resuelve cadenas `alias` en el manifiesto hasta profundidad maxima 4, rechazando ciclos.
+fn resolve_alias<'a>(
+    raw: &'a BTreeMap<String, Option<RawGame>>,
+    start_title: &'a str,
+    start_game: &'a RawGame,
+) -> Option<&'a RawGame> {
+    let mut cur = start_game;
+    let mut seen = std::collections::HashSet::new();
+    seen.insert(start_title);
+    for _ in 0..4 {
+        let Some(target) = cur.alias.as_deref() else {
+            return Some(cur);
+        };
+        if !seen.insert(target) {
+            return None; // ciclo
+        }
+        let next = raw.get(target).and_then(|o| o.as_ref())?;
+        cur = next;
+    }
+    if cur.alias.is_some() {
+        return None; // profundidad > 4
+    }
+    Some(cur)
 }
 
 /* ---------- indice resumido ---------- */
@@ -106,34 +140,77 @@ pub struct MEntry {
 pub fn build_index(yaml: &str) -> Result<Vec<MEntry>> {
     let raw: BTreeMap<String, Option<RawGame>> = serde_yaml::from_str(yaml).context("el manifiesto de Ludusavi no se entiende")?;
     let mut out = Vec::new();
-    for (title, g) in raw {
-        let Some(g) = g else { continue };
-        let take = |m: BTreeMap<String, Option<RawPath>>| -> Vec<MPath> {
-            m.into_iter()
+    for (title, g_opt) in &raw {
+        let Some(g) = g_opt.as_ref() else { continue };
+        let Some(resolved) = resolve_alias(&raw, title, g) else { continue };
+        let take = |m: &BTreeMap<String, Option<RawPath>>| -> Vec<MPath> {
+            m.iter()
+                .filter(|(p, _)| !is_relative_dot_path(p))
                 .filter_map(|(p, v)| {
-                    let v = v.unwrap_or_default();
-                    for_windows(&v.when).then_some(MPath { path: p, tags: v.tags })
+                    let v = v.as_ref();
+                    let ok = v.map(|v| for_windows(&v.when)).unwrap_or(true);
+                    ok.then(|| MPath { path: p.clone(), tags: v.map(|v| v.tags.clone()).unwrap_or_default() })
                 })
                 .filter(|m| !m.path.contains("<xdg") && !m.path.contains("/Library/") && !m.path.contains("<home>/."))
                 .collect()
         };
-        let files = take(g.files);
-        let registry: Vec<MPath> = take(g.registry).into_iter().filter(|r| r.path.to_uppercase().starts_with("HKEY_CURRENT_USER")).collect();
+        let files = if !g.files.is_empty() { take(&g.files) } else { take(&resolved.files) };
+        let reg_src = if !g.registry.is_empty() { &g.registry } else { &resolved.registry };
+        let registry: Vec<MPath> = take(reg_src)
+            .into_iter()
+            .filter(|r| r.path.to_uppercase().starts_with("HKEY_CURRENT_USER"))
+            .collect();
         if files.is_empty() && registry.is_empty() {
             continue;
         }
-        let launch = g
-            .launch
-            .into_iter()
+        let launch_src = if !g.launch.is_empty() { &g.launch } else { &resolved.launch };
+        let launch = launch_src
+            .iter()
             .filter(|(_, w)| w.as_ref().map(|v| v.is_empty() || v.iter().any(|l| for_windows(&l.when))).unwrap_or(true))
             .filter_map(|(p, _)| p.strip_prefix("<base>/").map(|s| s.to_lowercase()))
             .filter(|p| p.ends_with(".exe"))
             .collect();
-        let mut steam: Vec<u32> = g.steam.and_then(|s| s.id).into_iter().collect();
-        steam.extend(g.id.map(|i| i.steam_extra).unwrap_or_default());
-        out.push(MEntry { title, install: g.install_dir.into_keys().collect(), launch, steam, files, registry });
+        let install_src = if !g.install_dir.is_empty() { &g.install_dir } else { &resolved.install_dir };
+        let mut steam: Vec<u32> = g.steam.as_ref().and_then(|s| s.id).into_iter().collect();
+        steam.extend(g.id.as_ref().map(|i| i.steam_extra.clone()).unwrap_or_default());
+        if steam.is_empty() {
+            steam.extend(resolved.steam.as_ref().and_then(|s| s.id));
+            steam.extend(resolved.id.as_ref().map(|i| i.steam_extra.clone()).unwrap_or_default());
+        }
+        out.push(MEntry {
+            title: title.clone(),
+            install: install_src.keys().cloned().collect(),
+            launch,
+            steam,
+            files,
+            registry,
+        });
     }
     Ok(out)
+}
+
+/// Busca un manifiesto secundario `.ludusavi.yaml` en la carpeta del juego (o ancestros cercanos al ejecutable).
+pub fn find_local_override(name: &str, exe: Option<&Path>) -> Option<(MEntry, PathBuf)> {
+    let dir = exe.and_then(Path::parent)?;
+    for anc in dir.ancestors().take(4) {
+        let p = anc.join(".ludusavi.yaml");
+        if !p.is_file() {
+            continue;
+        }
+        let Ok(yaml) = fs::read_to_string(&p) else { continue };
+        let Ok(entries) = build_index(&yaml) else { continue };
+        if entries.is_empty() {
+            continue;
+        }
+        let name_key = norm_key(name);
+        let picked = entries
+            .iter()
+            .find(|e| norm_key(&e.title) == name_key)
+            .cloned()
+            .or_else(|| (entries.len() == 1).then(|| entries[0].clone()))?;
+        return Some((picked, anc.to_path_buf()));
+    }
+    None
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -260,19 +337,104 @@ fn appid_from_steamapps(install_dir: &Path) -> Option<u32> {
     None
 }
 
+fn parse_onlinefix_ini(p: &Path) -> Option<u32> {
+    let txt = fs::read_to_string(p).ok()?;
+    let mut real_id: Option<u32> = None;
+    let mut fallback_id: Option<u32> = None;
+    for raw in txt.trim_start_matches('\u{feff}').lines() {
+        let line = raw.split(['#', ';']).next().unwrap_or("").trim();
+        let Some((k, v)) = line.split_once('=') else { continue };
+        let key = k.trim().to_ascii_lowercase();
+        let val = v.trim().trim_matches('"').trim_matches('\'').trim();
+        let Some(id) = val.parse::<u32>().ok().filter(|&id| id > 0) else { continue };
+        if key == "realappid" {
+            real_id = Some(id);
+        } else if key == "appid" && id != 480 {
+            fallback_id = Some(id);
+        }
+    }
+    real_id.or(fallback_id)
+}
+
+/// Configuracion de partidas de `gbe_fork` (`steam_settings/configs.user.ini` seccion `[user::saves]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GbeForkSaves {
+    pub local_save_path: Option<PathBuf>,
+    pub saves_folder_name: Option<String>,
+}
+
+/// Lee `steam_settings/configs.user.ini` buscando `[user::saves]` (`local_save_path` y `saves_folder_name`).
+pub fn detect_gbe_fork_saves(exe: &Path) -> Option<GbeForkSaves> {
+    let dir = exe.parent()?;
+    for a in dir.ancestors().take(6).filter(|a| a.file_name().is_some()) {
+        let p = a.join("steam_settings").join("configs.user.ini");
+        if !p.is_file() {
+            continue;
+        }
+        let Ok(txt) = fs::read_to_string(&p) else { continue };
+        let mut in_saves = false;
+        let mut local_save_path: Option<PathBuf> = None;
+        let mut saves_folder_name: Option<String> = None;
+        for raw in txt.trim_start_matches('\u{feff}').lines() {
+            let line = raw.split(['#', ';']).next().unwrap_or("").trim();
+            if line.is_empty() {
+                continue;
+            }
+            if line.starts_with('[') && line.ends_with(']') {
+                in_saves = line[1..line.len() - 1].trim().eq_ignore_ascii_case("user::saves");
+                continue;
+            }
+            if !in_saves {
+                continue;
+            }
+            let Some((k, v)) = line.split_once('=') else { continue };
+            let key = k.trim().to_ascii_lowercase();
+            let val = v.trim().trim_matches('"').trim_matches('\'').trim();
+            if val.is_empty() {
+                continue;
+            }
+            if key == "local_save_path" {
+                let pb = PathBuf::from(val);
+                local_save_path = Some(if pb.is_absolute() { pb } else { a.join(pb) });
+            } else if key == "saves_folder_name" {
+                saves_folder_name = Some(val.to_string());
+            }
+        }
+        if local_save_path.is_some() || saves_folder_name.is_some() {
+            return Some(GbeForkSaves { local_save_path, saves_folder_name });
+        }
+    }
+    None
+}
+
 /// Descubre el AppID de Steam a partir del ejecutable:
-/// 1) `steam_appid.txt` o `steam_settings/steam_appid.txt`,
-/// 2) archivos `.ini` habituales de emuladores de Steam (`steam_emu.ini`, `tenoke.ini`, `rune.ini`, etc.),
-/// 3) `steamapps/appmanifest_*.acf` cuando el juego está instalado en una biblioteca de Steam.
+/// 1) `OnlineFix.ini` / `OnlineFix64.ini` (`RealAppId` sobre `FakeAppId=480`),
+/// 2) `steam_appid.txt`, `steam_settings/steam_appid.txt`, `steam_settings/configs.app.ini`,
+/// 3) archivos `.ini` habituales de emuladores de Steam (`steam_emu.ini`, `tenoke.ini`, `rune.ini`, etc.),
+/// 4) `steamapps/appmanifest_*.acf` verificando `installdir`.
 pub fn detect_steam_appid(exe: &Path) -> Option<u32> {
     let dir = exe.parent()?;
-    let ancestors: Vec<&Path> = dir.ancestors().take(4).filter(|a| a.file_name().is_some()).collect();
+    let ancestors: Vec<&Path> = dir.ancestors().take(6).filter(|a| a.file_name().is_some()).collect();
     for a in &ancestors {
+        for of in ["OnlineFix.ini", "OnlineFix64.ini"] {
+            let p = a.join(of);
+            if p.is_file() {
+                if let Some(id) = parse_onlinefix_ini(&p) {
+                    return Some(id);
+                }
+            }
+        }
         if let Some(id) = parse_appid_txt(&a.join("steam_appid.txt")) {
             return Some(id);
         }
         if let Some(id) = parse_appid_txt(&a.join("steam_settings").join("steam_appid.txt")) {
             return Some(id);
+        }
+        let cfg_app = a.join("steam_settings").join("configs.app.ini");
+        if cfg_app.is_file() {
+            if let Some(id) = parse_appid_ini(&cfg_app, false) {
+                return Some(id);
+            }
         }
         for ini in STEAM_EMU_INIS {
             let p = a.join(ini);
@@ -340,6 +502,9 @@ impl Manifest {
     }
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
+    }
+    pub fn entries(&self) -> &[MEntry] {
+        &self.entries
     }
 
     /// Reconoce un juego por su ejecutable (si lo tiene) y su nombre.
@@ -428,18 +593,37 @@ pub struct Resolved {
     pub tags: Vec<String>,
 }
 
+/// Extrae la raiz de la biblioteca Steam si `base` esta bajo `.../steamapps/common/...`.
+fn steam_library_root(base: &Path) -> Option<PathBuf> {
+    let norm = base.to_string_lossy().replace('\\', "/");
+    let low = norm.to_ascii_lowercase();
+    let idx = low.find("/steamapps/common/")?;
+    let prefix = &norm[..idx];
+    if prefix.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(if prefix.ends_with(':') { format!("{prefix}/") } else { prefix.to_string() }))
+}
+
 /// Sustituye los marcadores (`<base>`, `<winAppData>`...). `None` si queda alguno sin resolver.
 pub fn fill(p: &str, m: &Match, env: &SaveEnv) -> Option<String> {
     let s = |p: &Path| p.to_string_lossy().replace('\\', "/");
     let game = m.base.file_name().map(|n| n.to_string_lossy().into_owned()).or_else(|| m.entry.install.first().cloned()).unwrap_or_default();
-    let root = if p.contains("<root>/userdata") { env.steam.as_deref().map(s) } else { m.base.parent().map(s) };
+    let p_norm = p.replace('\\', "/");
+    let root = if p_norm.starts_with("<root>/userdata") || p_norm.contains("<root>/userdata") {
+        env.steam.as_deref().map(s)
+    } else if let Some(lib_root) = steam_library_root(&m.base) {
+        Some(s(&lib_root))
+    } else {
+        m.base.parent().map(s)
+    };
     let pairs: [(&str, Option<String>); 14] = [
         ("<base>", (!m.base.as_os_str().is_empty()).then(|| s(&m.base))),
         ("<root>", root),
         ("<game>", Some(game)),
         ("<home>", Some(s(&env.home))),
         ("<winAppData>", Some(s(&env.appdata))),
-        ("<winLocalAppDataLow>", Some(s(&env.home.join("AppData").join("LocalLow")))),
+        ("<winLocalAppDataLow>", Some(s(&env.local_low))),
         ("<winLocalAppData>", Some(s(&env.local_appdata))),
         ("<winDocuments>", Some(s(&env.documents))),
         ("<winPublic>", Some(s(&env.public))),
@@ -517,8 +701,11 @@ mod tests {
             home: PathBuf::from("C:/Users/yo"),
             appdata: PathBuf::from("C:/Users/yo/AppData/Roaming"),
             local_appdata: PathBuf::from("C:/Users/yo/AppData/Local"),
+            local_low: PathBuf::from("C:/Users/yo/AppData/LocalLow"),
             documents: PathBuf::from("D:/Docs"),
+            saved_games: PathBuf::from("C:/Users/yo/Saved Games"),
             public: PathBuf::from("C:/Users/Public"),
+            public_documents: PathBuf::from("C:/Users/Public/Documents"),
             program_data: PathBuf::from("C:/ProgramData"),
             win_dir: PathBuf::from("C:/Windows"),
             user_name: "yo".into(),
@@ -632,5 +819,102 @@ mod tests {
         let m = Manifest::new(build_index(YAML).unwrap());
         let hit = m.find("Nombre distinto", Some(&game_dir.join("Bin/play.exe"))).unwrap();
         assert_eq!((hit.entry.title.as_str(), hit.how, hit.steam_id), ("Juego Uno", "id de Steam", Some(111)));
+    }
+
+    #[test]
+    fn resolves_aliases_and_breaks_cycles() {
+        let yaml = r#"
+---
+"Base Game":
+  files:
+    "<winAppData>/Base/save.dat":
+      tags: [save]
+      when:
+        - os: windows
+"Alias Directo":
+  alias: "Base Game"
+"Alias Cadena":
+  alias: "Alias Directo"
+"Ciclo A":
+  alias: "Ciclo B"
+"Ciclo B":
+  alias: "Ciclo A"
+"Relativas Y Linux":
+  files:
+    "./save": {}
+    "../escape": {}
+    "<home>/solo-mac":
+      when:
+        - os: mac
+    "<winAppData>/Valido":
+      when:
+        - os: windows
+"#;
+        let idx = build_index(yaml).unwrap();
+        let titles: Vec<&str> = idx.iter().map(|e| e.title.as_str()).collect();
+        assert!(titles.contains(&"Base Game"));
+        assert!(titles.contains(&"Alias Directo"));
+        assert!(titles.contains(&"Alias Cadena"));
+        assert!(!titles.contains(&"Ciclo A"));
+        assert!(!titles.contains(&"Ciclo B"));
+        let rel = idx.iter().find(|e| e.title == "Relativas Y Linux").unwrap();
+        assert_eq!(rel.files.len(), 1);
+        assert_eq!(rel.files[0].path, "<winAppData>/Valido");
+    }
+
+    #[test]
+    fn root_userdata_uses_steam_even_on_external_library() {
+        let m = Manifest::new(build_index(YAML).unwrap());
+        let base_hit = m.find("Juego Uno", None).unwrap();
+        let hit = Match {
+            base: PathBuf::from(r"D:\SteamLibrary\steamapps\common\Juego Uno"),
+            ..base_hit
+        };
+        let e = env();
+        assert_eq!(
+            fill("<root>/userdata/<storeUserId>/<storeGameId>/remote", &hit, &e).unwrap(),
+            "C:/Steam/userdata/*/111/remote"
+        );
+        assert_eq!(
+            fill("<root>/steamapps/common/<game>/save", &hit, &e).unwrap(),
+            "D:/SteamLibrary/steamapps/common/Juego Uno/save"
+        );
+    }
+
+    #[test]
+    fn detect_steam_appid_onlinefix_gbe_fork_and_acf_installdir() {
+        let d = tempfile::tempdir().unwrap();
+        // OnlineFix.ini: elige RealAppId sobre FakeAppId=480.
+        let g1 = d.path().join("of/Game/Content/Binaries/Win64");
+        fs::create_dir_all(&g1).unwrap();
+        fs::write(
+            d.path().join("of/OnlineFix.ini"),
+            "[Main]\nFakeAppId=480\nRealAppId=123456\n",
+        )
+        .unwrap();
+        assert_eq!(detect_steam_appid(&g1.join("game.exe")), Some(123456));
+
+        // gbe_fork: configs.app.ini + configs.user.ini con local_save_path.
+        let g2 = d.path().join("gbe");
+        fs::create_dir_all(g2.join("steam_settings")).unwrap();
+        fs::write(g2.join("steam_settings/configs.app.ini"), "[app::general]\nappid=777888\n").unwrap();
+        fs::write(
+            g2.join("steam_settings/configs.user.ini"),
+            "[user::saves]\nlocal_save_path=./local_saves\n",
+        )
+        .unwrap();
+        assert_eq!(detect_steam_appid(&g2.join("play.exe")), Some(777888));
+        let gbe = detect_gbe_fork_saves(&g2.join("play.exe")).unwrap();
+        assert_eq!(gbe.local_save_path, Some(g2.join("./local_saves")));
+
+        // ACF: no debe dar falso positivo con otro juego en la misma biblioteca.
+        let sa = d.path().join("Lib/steamapps");
+        let dir_a = sa.join("common/JuegoA");
+        let dir_b = sa.join("common/JuegoB");
+        fs::create_dir_all(&dir_a).unwrap();
+        fs::create_dir_all(&dir_b).unwrap();
+        fs::write(sa.join("appmanifest_100.acf"), "\"AppState\"\n{\n\t\"appid\"\t\"100\"\n\t\"installdir\"\t\"JuegoA\"\n}\n").unwrap();
+        assert_eq!(detect_steam_appid(&dir_a.join("a.exe")), Some(100));
+        assert_eq!(detect_steam_appid(&dir_b.join("b.exe")), None);
     }
 }

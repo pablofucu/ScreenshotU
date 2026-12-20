@@ -3162,6 +3162,11 @@ namespace DS4Windows
                 return false;
             }
 
+            if (speakerVolume == 0)
+            {
+                Array.Clear(frame, 0, frame.Length);
+            }
+
             int encoded;
             try
             {

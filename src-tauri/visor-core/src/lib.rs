@@ -30,6 +30,7 @@ pub mod sagas;
 pub mod saves;
 pub mod scan;
 pub mod sgdb;
+pub mod steam_vdf;
 pub mod thumbs;
 pub mod trigger;
 pub mod userdata;

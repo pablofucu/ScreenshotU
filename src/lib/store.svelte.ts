@@ -90,6 +90,8 @@ export const DEFAULT_CONFIG: Config = {
   listAutoPlay: true,
   inputMouse: true,
   inputKeys: false,
+  playtimeIgnoreSuspend: true,
+  playtimeIdleMinutes: 30,
   gameMode: {
     enabled: true,
     stopWallpaper: true,

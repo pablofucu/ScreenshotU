@@ -87,7 +87,82 @@ pub fn start(app: &AppHandle, game: Game) -> Result<(), String> {
     start_at(app, game, None, String::new())
 }
 
+/// Asegura que Steam no intercepte el mando (Steam Input) ni inyecte su overlay en `app_id`.
+/// Si `localconfig.vdf` ya esta bien, vuelve al instante sin tocar Steam. Si hace falta editarlo y
+/// Steam esta abierto, solo lo cierra cuando `allow_restart` es `true` (al pulsar Jugar).
+fn ensure_steam_app_ready_inner(app_id: &str, allow_restart: bool) {
+    #[cfg(windows)]
+    {
+        let Some(steam_root) = crate::steam_root_path() else { return };
+        let configs = visor_core::steam_vdf::find_localconfig_paths(&steam_root);
+        let pending: Vec<std::path::PathBuf> = configs
+            .into_iter()
+            .filter(|p| match visor_core::steam_vdf::localconfig_needs_patch(p, app_id) {
+                Ok(needs) => needs,
+                Err(e) => {
+                    crate::quickmenu::log(&format!("steam_vdf: no se pudo revisar {}: {e}", p.display()));
+                    false
+                }
+            })
+            .collect();
+        if pending.is_empty() {
+            return;
+        }
+        let is_steam_running = || {
+            let mut sys = System::new();
+            sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+            sys.processes().values().any(|p| p.name().eq_ignore_ascii_case("steam.exe"))
+        };
+        if is_steam_running() {
+            if !allow_restart {
+                return;
+            }
+            let steam_exe = steam_root.join("steam.exe");
+            if steam_exe.is_file() {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                let _ = Command::new(&steam_exe)
+                    .arg("-shutdown")
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn();
+                let deadline = Instant::now() + Duration::from_secs(15);
+                while is_steam_running() && Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+            }
+            if is_steam_running() {
+                crate::quickmenu::log(&format!(
+                    "steam_vdf: Steam no se cerro a tiempo; se omite el ajuste para {app_id}"
+                ));
+                return;
+            }
+        }
+        for p in pending {
+            match visor_core::steam_vdf::ensure_localconfig_steam_safe(&p, app_id) {
+                Ok(true) => crate::quickmenu::log(&format!(
+                    "steam_vdf: desactivados Steam Input y overlay para {app_id} en {}",
+                    p.display()
+                )),
+                Ok(false) => {}
+                Err(e) => crate::quickmenu::log(&format!(
+                    "steam_vdf: fallo al ajustar {app_id} en {}: {e}",
+                    p.display()
+                )),
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app_id, allow_restart);
+    }
+}
+
+pub(crate) fn ensure_steam_app_ready_if_closed(app_id: &str) {
+    ensure_steam_app_ready_inner(app_id, false);
+}
+
 fn spawn_steam(app_id: &str, args: &str) -> Result<(), String> {
+    ensure_steam_app_ready_inner(app_id, true);
     let url = games::steam_launch_url(app_id, args);
     #[cfg(windows)]
     {
@@ -132,6 +207,11 @@ pub(crate) fn start_at(app: &AppHandle, game: Game, screen: Option<crate::displa
     } else {
         None
     };
+    if crate::client::is_paired(app) {
+        crate::client::mark_dirty_on_launch(app, &game.id);
+    }
+    crate::saves::start_session_watcher(&game);
+    crate::saves::start_session_checkpoints(app, &game);
     // Diagnostico del tactil (solo si existe `stream_touch_diag`); se para en `game-exited`.
     crate::stream_touch::start();
     // El juego se abre en el monitor del visor: si no es el principal, pasa a serlo mientras dure la partida
@@ -318,31 +398,40 @@ fn game_in_front(pids: &[u32]) -> bool {
     crate::platform::foreground_info().map(|(pid, info)| !info.own && pids.contains(&pid)).unwrap_or(false)
 }
 
-/// Alguien ha tocado teclado, raton o mando hace menos de `AFK_MS`.
-fn recent_input(t: &Telemetry) -> bool {
-    let kb = crate::platform::idle_ms().unwrap_or(u64::MAX);
+/// Milisegundos desde la ultima entrada de teclado, raton o mando (`None` si el sistema no lo informa).
+fn current_idle_ms(t: &Telemetry) -> Option<u64> {
+    let kb = crate::platform::idle_ms();
     let pad = match t.last_pad_ms.load(Ordering::Relaxed) {
-        0 => u64::MAX,
-        at => (now_ms() - at).max(0) as u64,
+        0 => None,
+        at => Some((now_ms() - at).max(0) as u64),
     };
-    kb.min(pad) < AFK_MS
+    match (kb, pad) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    }
 }
 
 /// Vigila el juego cada pocos segundos: cuenta el tiempo, mantiene los PIDs y avisa al terminar.
 fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<Vec<u32>>>, tele: Arc<Telemetry>) {
     let own = std::process::id();
     let dir = game.install_dir.clone();
+    let (ignore_suspend, idle_cutoff_ms) = {
+        let st = app.state::<AppState>();
+        let cfg = st.config.lock().unwrap();
+        (cfg.playtime_ignore_suspend, cfg.playtime_idle_minutes as u64 * 60_000)
+    };
     let mut sys = System::new();
     let launched = Instant::now();
     let mut first_seen: Option<Instant> = None;
-    let mut first_seen_ms: i64 = 0;
     let mut misses = 0u32;
     // Cierre forzado: momento en que el vigilante lo vio. Con el, la sesion termina sin esperar a las 3 lecturas.
     let mut forced_at: Option<Instant> = None;
-    // Tiempo interactivo: cada segundo cuenta si el juego esta delante y ha habido entrada (teclado, raton o mando)
-    // hace menos de `AFK_MS`. Lo demas (ventana en segundo plano, modo automatico, nadie delante) es pasivo.
+    // Tiempo jugado por tramos: descarta saltos por suspension y pausas tras `idle_cutoff_ms` sin entrada.
+    // El tiempo interactivo cuenta si el juego esta delante y ha habido entrada hace menos de `AFK_MS`.
     let mut last_tick = Instant::now();
-    let mut active_ms: i64 = 0;
+    let mut tracker: Option<games::SessionTracker> = None;
     let mut last_lap = Instant::now();
     // PIDs del juego en la vuelta anterior y numero de vuelta (para la vuelta completa cada 2 s).
     let mut known: Vec<u32> = Vec::new();
@@ -401,7 +490,8 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
         if crate::quickmenu::force_requested() {
             if !found.is_empty() && first_seen.is_none() {
                 first_seen = Some(Instant::now());
-                first_seen_ms = now_ms();
+                last_tick = Instant::now();
+                tracker = Some(games::SessionTracker::new(now_ms(), ignore_suspend, idle_cutoff_ms));
             }
             let at = *forced_at.get_or_insert_with(|| {
                 crate::quickmenu::log("vigilante: cierre forzado visto");
@@ -458,15 +548,18 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
             misses = 0;
             if first_seen.is_none() {
                 first_seen = Some(Instant::now());
-                first_seen_ms = now_ms();
+                last_tick = Instant::now();
+                tracker = Some(games::SessionTracker::new(now_ms(), ignore_suspend, idle_cutoff_ms));
             }
             if last_tick.elapsed() >= Duration::from_secs(1) {
                 let dt = last_tick.elapsed().as_millis() as i64;
                 last_tick = Instant::now();
                 let front = game_in_front(&found);
                 tele.game_fg.store(front, Ordering::Relaxed);
-                if front && recent_input(&tele) && !crate::quickmenu::is_open() {
-                    active_ms += dt;
+                let idle = current_idle_ms(&tele);
+                let interactive = front && idle.map(|ms| ms < AFK_MS).unwrap_or(false) && !crate::quickmenu::is_open();
+                if let Some(tr) = tracker.as_mut() {
+                    tr.tick(now_ms(), dt, idle, interactive);
                 }
                 crate::quiet::tick(&app, front);
             }
@@ -500,24 +593,32 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
         None => Default::default(),
     };
     // Con cierre forzado la sesion acaba cuando se pidio, no cuando acabo la espera.
-    let ended = forced_at.unwrap_or_else(Instant::now);
-    let seconds = first_seen.map(|t| ended.saturating_duration_since(t).as_secs().saturating_sub(1)).unwrap_or(0);
+    let end_wall_ms = match forced_at {
+        Some(t) => now_ms() - t.elapsed().as_millis() as i64,
+        None => now_ms(),
+    };
+    let end_dt_ms = last_tick.elapsed().as_millis() as i64;
+    let end_idle = current_idle_ms(&tele);
+    let segments = tracker.map(|tr| tr.finish(end_wall_ms, end_dt_ms, end_idle)).unwrap_or_default();
+    let seconds: u64 = segments.iter().map(|s| ((s.end_ms - s.start_ms) / 1000).max(0) as u64).sum();
     let st = app.state::<AppState>();
-    if seconds > 0 {
+    if !segments.is_empty() {
         let mut stats = st.stats.lock().unwrap();
-        let end = first_seen_ms + seconds as i64 * 1000;
-        games::add_session(&mut stats, &game.id, first_seen_ms, end);
-        let active = active_ms.min(seconds as i64 * 1000);
         let input = visor_core::db::data::InputCounts {
             pad: tele.pad.load(Ordering::Relaxed) as i64,
             peak_ppm: tele.peak_ppm.load(Ordering::Relaxed) as i64,
             ..captured
         };
+        let empty_input = visor_core::db::data::InputCounts::default();
         let device = st.active.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|a| a.id == game.id).map(|a| a.device.clone()).unwrap_or_default();
-        crate::state::log_db_err(
-            "partida",
-            st.db.with(|c| visor_core::db::data::stat_add_session_on(c, &game.id, first_seen_ms, end, active, &input, &device, None).map(|_| ())),
-        );
+        for (i, seg) in segments.iter().enumerate() {
+            games::add_session(&mut stats, &game.id, seg.start_ms, seg.end_ms);
+            let seg_input = if i == segments.len() - 1 { &input } else { &empty_input };
+            crate::state::log_db_err(
+                "partida",
+                st.db.with(|c| visor_core::db::data::stat_add_session_on(c, &game.id, seg.start_ms, seg.end_ms, seg.active_ms, seg_input, &device, None).map(|_| ())),
+            );
+        }
     }
     {
         let mut a = st.active.lock().unwrap_or_else(|e| e.into_inner());
@@ -543,9 +644,9 @@ fn watch(app: AppHandle, game: Game, mut child: Option<Child>, pids: Arc<Mutex<V
     if game.platform == visor_core::config::NOVELS_PLATFORM {
         crate::novel::on_exit(&app, &game.id);
     }
-    if seconds > 0 {
-        let end_ms = first_seen_ms + seconds as i64 * 1000;
-        crate::saves::after_session(&app, &game, first_seen_ms, end_ms);
+    let watched_paths = crate::saves::stop_session_watcher();
+    if let (Some(first), Some(last)) = (segments.first(), segments.last()) {
+        crate::saves::after_session(&app, &game, first.start_ms, last.end_ms, watched_paths);
     }
     if crate::client::is_paired(&app) {
         crate::client::after_local_session(&app, &game);

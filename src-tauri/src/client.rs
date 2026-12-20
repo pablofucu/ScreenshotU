@@ -760,9 +760,134 @@ pub fn client_local_games(state: State<'_, AppState>) -> Result<Vec<LocalGame>, 
         .collect())
 }
 
-/// Lanza aqui un juego instalado en este equipo.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SavesSyncProgress {
+    id: String,
+    phase: &'static str,
+    message: String,
+}
+
+/// Comprobación rápida pre-lanzamiento (timeout 2.5 s): si el host tiene una copia más nueva y este PC no tiene
+/// cambios locales, la descarga y restaura antes de abrir el juego. Si hay conflicto, devuelve `Ok(Some(res))`
+/// con `status == "conflict"` para que el frontend muestre el diálogo de resolución.
+pub fn prelaunch_sync_check(app: &AppHandle, id: &str) -> Result<Option<SaveSyncResult>, String> {
+    use visor_core::saves::archive::{self, SyncAction, SyncState3Way, SyncTrigger};
+
+    let st = app.state::<AppState>();
+    if !st.config.lock().unwrap().saves_prelaunch_sync {
+        return Ok(None);
+    }
+    if st.active.lock().unwrap().is_some() {
+        return Ok(None);
+    }
+    let Some(cfg) = ClientCfg::load(&st.config_dir) else { return Ok(None) };
+    let Ok(game) = local_game_by_id(&st, id) else { return Ok(None) };
+    let ver = version(app);
+
+    let _ = app.emit(
+        "saves-sync-progress",
+        SavesSyncProgress {
+            id: id.to_string(),
+            phase: "checking",
+            message: format!("Comprobando partidas en {}…", cfg.host_name),
+        },
+    );
+
+    let key = visor_core::catalog::sha256_bytes(id.as_bytes());
+    let sync_tmp_dir = st.cache_dir.join("save-sync");
+    let tmp_zip = sync_tmp_dir.join(format!("prelaunch-{}.zip", &key[..16]));
+    let _guard = TempFileGuard(tmp_zip.clone());
+
+    let addr = cfg.addr().to_string();
+    let meta = match rc::fetch_save_latest_meta_fast(&addr, &cfg.token, &ver, id, &tmp_zip) {
+        Ok(Some(m)) => m,
+        Ok(None) | Err(_) => {
+            // Host apagado, inalcanzable o sin copia: no bloquear el lanzamiento.
+            let _ = app.emit(
+                "saves-sync-progress",
+                SavesSyncProgress { id: id.to_string(), phase: "done", message: String::new() },
+            );
+            return Ok(None);
+        }
+    };
+
+    let (local_exists, local_newest_ms, enabled_locs) = local_save_stats(&st, &game);
+    let local_content_fp = if local_exists && !enabled_locs.is_empty() {
+        archive::current_content_fingerprint(&enabled_locs, &sync_tmp_dir).ok().flatten()
+    } else {
+        None
+    };
+    let entry = save_sync_entry(&st.config_dir, &cfg.host_id, id);
+    let eff_host_fp = if !meta.content_fingerprint.is_empty() {
+        Some(meta.content_fingerprint.as_str())
+    } else if !meta.fingerprint.is_empty() {
+        Some(meta.fingerprint.as_str())
+    } else {
+        None
+    };
+
+    let action = archive::decide_sync_3way(SyncState3Way {
+        trigger: SyncTrigger::PreLaunch,
+        local_exists,
+        host_exists: true,
+        local_dirty: entry.dirty,
+        base_fp: entry.base_content_fp.as_deref(),
+        local_fp: local_content_fp.as_deref(),
+        host_fp: eff_host_fp,
+        local_newest_ms,
+        host_newest_ms: meta.created_ms,
+        host_created_ms: meta.created_ms,
+        last_host_created_ms: entry.host_created_ms,
+    });
+
+    match action {
+        SyncAction::Pull => {
+            let _ = app.emit(
+                "saves-sync-progress",
+                SavesSyncProgress {
+                    id: id.to_string(),
+                    phase: "pulling",
+                    message: format!("Descargando partida más reciente de {}…", cfg.host_name),
+                },
+            );
+            let res = sync_game_saves_inner(app, &cfg, &ver, id, SyncTrigger::PreLaunch, None)?;
+            let _ = app.emit(
+                "saves-sync-progress",
+                SavesSyncProgress { id: id.to_string(), phase: "done", message: res.message.clone() },
+            );
+            Ok(Some(res))
+        }
+        SyncAction::ConflictDiverged | SyncAction::ConflictHostNewer | SyncAction::ConflictLocalNewer => {
+            let res = sync_game_saves_inner(app, &cfg, &ver, id, SyncTrigger::PreLaunch, None)?;
+            let _ = app.emit(
+                "saves-sync-progress",
+                SavesSyncProgress { id: id.to_string(), phase: "conflict", message: res.message.clone() },
+            );
+            Ok(Some(res))
+        }
+        _ => {
+            let _ = app.emit(
+                "saves-sync-progress",
+                SavesSyncProgress { id: id.to_string(), phase: "done", message: String::new() },
+            );
+            Ok(None)
+        }
+    }
+}
+
+/// Lanza aqui un juego instalado en este equipo (con pre-launch sync rapido si esta activado).
 #[tauri::command]
-pub fn client_launch(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+pub async fn client_launch(app: AppHandle, state: State<'_, AppState>, id: String, skip_sync: Option<bool>) -> Result<(), String> {
+    if !skip_sync.unwrap_or(false) && state.config.lock().unwrap().saves_prelaunch_sync {
+        let app_bg = app.clone();
+        let id_bg = id.clone();
+        if let Ok(Some(res)) = blocking(move || prelaunch_sync_check(&app_bg, &id_bg)).await {
+            if res.status == "conflict" {
+                return Err(format!("SAVE_CONFLICT:{}", res.message));
+            }
+        }
+    }
     let manual = state.db.with(visor_core::db::data::manual_load).map_err(|e| e.to_string())?;
     let found = visor_core::games::all_games(&manual);
     let game = found.iter().find(|g| g.id == id).cloned().ok_or("Ese juego no está instalado en este equipo")?;
@@ -1205,14 +1330,41 @@ pub struct SaveSyncEntry {
     pub last_attempt_ms: i64,
     /// `"pulled"` | `"pushed"` | `"up_to_date"` | `"pending"` | `"conflict"` | `"error"` | `"none"` | `""`.
     pub status: String,
-    /// `"local_newer"` | `"host_newer"` | `""`.
+    /// `"local_newer"` | `"host_newer"` | `"diverged"` | `""`.
     pub conflict_side: String,
+    /// Motivo de conflicto: `"diverged"` | `"host_newer"` | `"local_newer"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conflict_reason: Option<String>,
     /// Motivo breve del último error o estado.
     pub last_error: String,
     /// Última fecha conocida de copia en el PC principal (`X-Visor-Save-Created`).
     pub host_created_ms: i64,
-    /// Huella SHA-256 de la última copia sincronizada.
+    /// Huella SHA-256 de la última copia sincronizada (legacy).
     pub last_fingerprint: String,
+    /// Huella de contenido común de la última sincronización exitosa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_content_fp: Option<String>,
+    /// Última huella de contenido vista en el host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_content_fp: Option<String>,
+    /// Última huella de contenido local calculada.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_content_fp: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncResolution {
+    /// Usar copia de este PC y subir (`force=true` al host).
+    Push,
+    /// Usar copia del Host y restaurar aquí.
+    Pull,
+    /// Guardar respaldo manual fijado del estado local ("Conflicto PC cliente") antes de aplicar Pull.
+    KeepBoth,
+    /// Equivalente explícito a KeepBoth + Pull.
+    KeepBothPull,
+    /// Guardar respaldo manual fijado del estado del host ("Conflicto PC principal") antes de aplicar Push.
+    KeepBothPush,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1228,8 +1380,10 @@ pub struct SaveSyncStore {
 pub struct SaveSyncResult {
     /// `pulled` | `pushed` | `up_to_date` | `none` | `pending` | `conflict`
     pub status: String,
-    /// `local_newer` | `host_newer` | `""`
+    /// `local_newer` | `host_newer` | `diverged` | `""`
     pub conflict_side: String,
+    /// `diverged` | `host_newer` | `local_newer` | `""`
+    pub conflict_reason: String,
     pub files: usize,
     pub registry: usize,
     pub newest_host_ms: i64,
@@ -1283,11 +1437,52 @@ fn save_sync_entry(dir: &Path, host_id: &str, id: &str) -> SaveSyncEntry {
     save_sync_load_unlocked(dir, host_id).games.remove(id).unwrap_or_default()
 }
 
+const CLIENT_MANIFEST_META_FILE: &str = "client-ludusavi-meta.json";
+const CLIENT_MANIFEST_REFRESH_MS: i64 = 24 * 60 * 60 * 1000;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct ClientManifestMeta {
+    etag: Option<String>,
+    fetched_ms: i64,
+}
+
 fn ensure_client_manifest(app: &AppHandle, cfg: &ClientCfg, ver: &str) {
     let st = app.state::<AppState>();
-    if !crate::saves::has_manifest(&st) {
-        let _ = sync_manifest_from_host(&st, cfg, ver);
+    let now = crate::saves::local_now_ms();
+    let meta_path = st.cache_dir.join(CLIENT_MANIFEST_META_FILE);
+    let client_meta: Option<ClientManifestMeta> = std::fs::read_to_string(&meta_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok());
+    let has = crate::saves::has_manifest(&st);
+    let stale = match client_meta {
+        None => true,
+        Some(m) => now.saturating_sub(m.fetched_ms) >= CLIENT_MANIFEST_REFRESH_MS,
+    };
+    if !has || stale {
+        if sync_manifest_from_host(&st, cfg, ver).is_ok() {
+            let etag = visor_core::saves::manifest::load_meta(&st.cache_dir).and_then(|m| m.etag);
+            let _ = std::fs::create_dir_all(&st.cache_dir);
+            if let Ok(json) = serde_json::to_vec_pretty(&ClientManifestMeta { etag, fetched_ms: now }) {
+                let _ = write_atomic(&meta_path, &json);
+            }
+        }
     }
+}
+
+/// Marca el juego como `dirty` de forma síncrona antes de lanzar el proceso en un PC cliente,
+/// para no perder el estado pendiente si Windows se cierra abruptamente o hay un corte de luz.
+pub fn mark_dirty_on_launch(app: &AppHandle, game_id: &str) {
+    let st = app.state::<AppState>();
+    let Some(cfg) = ClientCfg::load(&st.config_dir) else { return };
+    let now = crate::saves::local_now_ms();
+    save_sync_update(app, &cfg.host_id, |s| {
+        let e = s.games.entry(game_id.to_string()).or_default();
+        e.dirty = true;
+        if e.dirty_since_ms <= 0 {
+            e.dirty_since_ms = now;
+        }
+    });
 }
 
 fn local_game_by_id(state: &AppState, id: &str) -> Result<visor_core::games::Game, String> {
@@ -1373,9 +1568,9 @@ fn sync_game_saves_inner(
     ver: &str,
     id: &str,
     trigger: visor_core::saves::archive::SyncTrigger,
-    force_conflict: Option<&str>,
+    resolution: Option<SyncResolution>,
 ) -> Result<SaveSyncResult, String> {
-    use visor_core::saves::archive::{self, SyncAction, SyncStateInput, SyncTrigger};
+    use visor_core::saves::archive::{self, SyncAction, SyncState3Way, SyncTrigger};
 
     let st = app.state::<AppState>();
     let host_name = cfg.host_name.clone();
@@ -1393,8 +1588,16 @@ fn sync_game_saves_inner(
     let cache_dir = st.cache_dir.clone();
 
     let key = visor_core::catalog::sha256_bytes(id.as_bytes());
-    let tmp_zip = cache_dir.join("save-sync").join(format!("sync-{}.zip", &key[..16]));
+    let sync_tmp_dir = cache_dir.join("save-sync");
+    let tmp_zip = sync_tmp_dir.join(format!("sync-{}.zip", &key[..16]));
     let _guard = TempFileGuard(tmp_zip.clone());
+
+    // Huella de contenido local actual (inmune a mtime/DOS).
+    let local_content_fp = if local_exists && !enabled_locs.is_empty() {
+        archive::current_content_fingerprint(&enabled_locs, &sync_tmp_dir).ok().flatten()
+    } else {
+        None
+    };
 
     // 1. Consultar metadatos ligeros del host (si el host es antiguo, ya deja el .zip en `tmp_zip`).
     let meta = match with_host_failover_val(cfg, |addr| rc::fetch_save_latest_meta(addr, &cfg.token, ver, id, &tmp_zip)) {
@@ -1406,23 +1609,24 @@ fn sync_game_saves_inner(
         }
     };
 
-    let (host_exists, host_created_ms, host_fp_meta, mut has_host_zip) = match meta {
-        Some(m) => (true, m.created_ms, m.fingerprint, m.downloaded),
-        None => (false, 0, String::new(), false),
+    let (host_exists, host_created_ms, host_fp_meta, host_cfp_meta, mut has_host_zip) = match meta {
+        Some(m) => (true, m.created_ms, m.fingerprint, m.content_fingerprint, m.downloaded),
+        None => (false, 0, String::new(), String::new(), false),
     };
 
     // Camino rápido en conexión automática cuando no hay cambios locales pendientes ni cambios en el host.
     if matches!(trigger, SyncTrigger::OnConnect)
-        && force_conflict.is_none()
+        && resolution.is_none()
         && !entry.dirty
         && host_exists
         && local_exists
         && entry.status != "conflict"
         && entry.status != "pending"
     {
+        let same_content = !host_cfp_meta.is_empty() && local_content_fp.as_deref() == Some(host_cfp_meta.as_str());
         let same_fp = !host_fp_meta.is_empty() && !entry.last_fingerprint.is_empty() && host_fp_meta == entry.last_fingerprint;
         let same_created = host_created_ms > 0 && host_created_ms == entry.host_created_ms && local_newest_base <= host_created_ms + 2000;
-        if same_fp || same_created {
+        if same_content || same_fp || same_created {
             save_sync_update(app, &host_id, |s| {
                 s.last_global_sync_ms = now;
                 let e = s.games.entry(id.to_string()).or_default();
@@ -1432,15 +1636,24 @@ fn sync_game_saves_inner(
                 e.dirty_since_ms = 0;
                 e.status = "up_to_date".into();
                 e.conflict_side.clear();
+                e.conflict_reason = None;
                 e.last_error.clear();
                 e.host_created_ms = host_created_ms;
                 if !host_fp_meta.is_empty() {
                     e.last_fingerprint = host_fp_meta.clone();
                 }
+                if !host_cfp_meta.is_empty() {
+                    e.base_content_fp = Some(host_cfp_meta.clone());
+                    e.host_content_fp = Some(host_cfp_meta.clone());
+                }
+                if let Some(ref lcfp) = local_content_fp {
+                    e.local_content_fp = Some(lcfp.clone());
+                }
             });
             return Ok(SaveSyncResult {
                 status: "up_to_date".into(),
                 conflict_side: String::new(),
+                conflict_reason: String::new(),
                 files: 0,
                 registry: 0,
                 newest_host_ms: host_created_ms,
@@ -1454,23 +1667,24 @@ fn sync_game_saves_inner(
         }
     }
 
-    // 2. Si existe copia en el host y no está forzado a subir, bajamos para comparar fechas exactas de archivos y huellas.
+    // 2. Si existe copia en el host y la necesitamos (comparar, bajar o conservar copia del host en KeepBothPush), descargarla.
     let mut host_newest_ms = host_created_ms;
     let mut local_newest_ms = local_newest_base;
     let mut host_fp = host_fp_meta;
+    let mut host_cfp = host_cfp_meta;
     let mut plan_opt: Option<archive::ImportPlan> = None;
 
-    let skip_download = force_conflict == Some("host_newer")
+    let skip_download = resolution == Some(SyncResolution::Push)
         || (matches!(trigger, SyncTrigger::AfterSession) && entry.last_fingerprint.is_empty() && !host_exists);
     if host_exists && !has_host_zip && !skip_download {
-        match with_host_failover_val(cfg, |addr| rc::download_save_latest_fp(addr, &cfg.token, ver, id, &tmp_zip)) {
-            Ok((c_ms, _files, fp)) => {
+        match with_host_failover_val(cfg, |addr| rc::download_save_latest_fps(addr, &cfg.token, ver, id, &tmp_zip)) {
+            Ok((_c_ms, _files, fp, cfp)) => {
                 has_host_zip = true;
                 if !fp.is_empty() {
                     host_fp = fp;
                 }
-                if c_ms > 0 {
-                    let _ = c_ms;
+                if !cfp.is_empty() {
+                    host_cfp = cfp;
                 }
             }
             Err(e) => {
@@ -1486,8 +1700,15 @@ fn sync_game_saves_inner(
             Ok(p) => {
                 host_newest_ms = p.newest_copy_ms;
                 local_newest_ms = local_newest_ms.max(p.newest_local_ms);
-                if host_fp.is_empty() {
-                    host_fp = archive::fingerprint_of(&tmp_zip).unwrap_or_default();
+                if host_fp.is_empty() || host_cfp.is_empty() {
+                    if let Some((fp, cfp)) = archive::manifest_fingerprints(&tmp_zip) {
+                        if host_fp.is_empty() {
+                            host_fp = fp;
+                        }
+                        if host_cfp.is_empty() {
+                            host_cfp = cfp.unwrap_or_default();
+                        }
+                    }
                 }
                 plan_opt = Some(p);
             }
@@ -1499,32 +1720,75 @@ fn sync_game_saves_inner(
         }
     }
 
-    let same_fp = host_exists
-        && local_exists
-        && !host_fp.is_empty()
-        && !entry.last_fingerprint.is_empty()
-        && host_fp == entry.last_fingerprint
-        && !entry.dirty;
-
-    // 3. Decidir acción (o usar la dirección confirmada por el usuario al resolver un conflicto).
-    let (action, forced) = match force_conflict {
-        Some("local_newer") => (SyncAction::Pull, true),
-        Some("host_newer") => (SyncAction::Push, true),
-        _ => (
-            archive::decide_sync(SyncStateInput {
-                trigger,
-                local_exists,
-                host_exists,
-                local_dirty: entry.dirty,
-                same_fingerprint: same_fp,
-                local_newest_ms,
-                host_newest_ms,
-                host_created_ms,
-                last_host_created_ms: entry.host_created_ms,
-            }),
-            false,
-        ),
+    // 3. Decidir acción con máquina 3-way (o usar la resolución explícita del usuario).
+    let (action, forced) = match resolution {
+        Some(SyncResolution::Pull | SyncResolution::KeepBoth | SyncResolution::KeepBothPull) => (SyncAction::Pull, true),
+        Some(SyncResolution::Push | SyncResolution::KeepBothPush) => (SyncAction::Push, true),
+        None => {
+            let eff_host_fp = if !host_cfp.is_empty() {
+                Some(host_cfp.as_str())
+            } else if !host_fp.is_empty() {
+                Some(host_fp.as_str())
+            } else {
+                None
+            };
+            let eff_base_fp = entry.base_content_fp.as_deref();
+            let eff_local_fp = local_content_fp.as_deref();
+            (
+                archive::decide_sync_3way(SyncState3Way {
+                    trigger,
+                    local_exists,
+                    host_exists,
+                    local_dirty: entry.dirty,
+                    base_fp: eff_base_fp,
+                    local_fp: eff_local_fp,
+                    host_fp: eff_host_fp,
+                    local_newest_ms,
+                    host_newest_ms,
+                    host_created_ms,
+                    last_host_created_ms: entry.host_created_ms,
+                }),
+                false,
+            )
+        }
     };
+
+    // En KeepBoth / KeepBothPull: guardar respaldo manual fijado del estado local antes de aplicar Pull.
+    if matches!(resolution, Some(SyncResolution::KeepBoth | SyncResolution::KeepBothPull)) && !enabled_locs.is_empty() {
+        let dir = archive::game_dir(&saves_root, &game.id, &game.name);
+        let stp = crate::saves::local_stamp();
+        let req = archive::CopyReq {
+            dir: &dir,
+            game_id: &game.id,
+            game_name: &game.name,
+            locs: &enabled_locs,
+            kind: archive::CopyKind::Manual,
+            now_ms: now,
+            stamp: &stp,
+            skip_if_same: false,
+        };
+        if let Ok(Some(c)) = archive::create(&req) {
+            let _ = archive::set_meta(&dir, Path::new(&c.file), Some("Conflicto PC cliente"), Some(true));
+        }
+    }
+
+    // En KeepBothPush: guardar copia del host como respaldo manual fijado antes de subir la copia local.
+    if resolution == Some(SyncResolution::KeepBothPush) && has_host_zip && tmp_zip.is_file() {
+        let dir = archive::game_dir(&saves_root, &game.id, &game.name);
+        if std::fs::create_dir_all(&dir).is_ok() {
+            let stp = crate::saves::local_stamp();
+            let mut name = format!("{stp}-manual.zip");
+            let mut n = 2;
+            while dir.join(&name).exists() {
+                name = format!("{stp}-manual-{n}.zip");
+                n += 1;
+            }
+            let dest = dir.join(&name);
+            if std::fs::copy(&tmp_zip, &dest).is_ok() {
+                let _ = archive::set_meta(&dir, &dest, Some("Conflicto PC principal"), Some(true));
+            }
+        }
+    }
 
     match action {
         SyncAction::Noop => {
@@ -1536,10 +1800,12 @@ fn sync_game_saves_inner(
                 }
                 e.last_error.clear();
                 e.conflict_side.clear();
+                e.conflict_reason = None;
             });
             Ok(SaveSyncResult {
                 status: "none".into(),
                 conflict_side: String::new(),
+                conflict_reason: String::new(),
                 files: 0,
                 registry: 0,
                 newest_host_ms: 0,
@@ -1552,6 +1818,7 @@ fn sync_game_saves_inner(
             })
         }
         SyncAction::MarkSynced => {
+            let synced_cfp = (!host_cfp.is_empty()).then(|| host_cfp.clone()).or_else(|| local_content_fp.clone());
             save_sync_update(app, &host_id, |s| {
                 s.last_global_sync_ms = now;
                 let e = s.games.entry(id.to_string()).or_default();
@@ -1561,6 +1828,7 @@ fn sync_game_saves_inner(
                 e.dirty_since_ms = 0;
                 e.status = "up_to_date".into();
                 e.conflict_side.clear();
+                e.conflict_reason = None;
                 e.last_error.clear();
                 if host_created_ms > 0 {
                     e.host_created_ms = host_created_ms;
@@ -1568,10 +1836,16 @@ fn sync_game_saves_inner(
                 if !host_fp.is_empty() {
                     e.last_fingerprint = host_fp.clone();
                 }
+                if let Some(ref cfp) = synced_cfp {
+                    e.base_content_fp = Some(cfp.clone());
+                    e.host_content_fp = Some(cfp.clone());
+                    e.local_content_fp = Some(cfp.clone());
+                }
             });
             Ok(SaveSyncResult {
                 status: "up_to_date".into(),
                 conflict_side: String::new(),
+                conflict_reason: String::new(),
                 files: plan_opt.as_ref().map(|p| p.files).unwrap_or(0),
                 registry: 0,
                 newest_host_ms: host_newest_ms,
@@ -1594,8 +1868,13 @@ fn sync_game_saves_inner(
                 return Err(msg);
             }
             let dir = archive::game_dir(&saves_root, &game.id, &game.name);
-            let rep = archive::restore_import(&tmp_zip, &dir, &here, now, &crate::saves::local_stamp())
+            let env = crate::saves::sys_env();
+            let rep = archive::restore_import_with_options(&tmp_zip, &dir, &here, now, &crate::saves::local_stamp(), true, Some(&env))
                 .map_err(|e| format!("{e:#}"))?;
+            let synced_cfp = (!host_cfp.is_empty()).then(|| host_cfp.clone()).or_else(|| {
+                let (_, _, locs_after) = local_save_stats(&st, &game);
+                archive::current_content_fingerprint(&locs_after, &sync_tmp_dir).ok().flatten()
+            });
             save_sync_update(app, &host_id, |s| {
                 s.last_global_sync_ms = now;
                 let e = s.games.entry(id.to_string()).or_default();
@@ -1605,12 +1884,18 @@ fn sync_game_saves_inner(
                 e.dirty_since_ms = 0;
                 e.status = "pulled".into();
                 e.conflict_side.clear();
+                e.conflict_reason = None;
                 e.last_error.clear();
                 if host_created_ms > 0 {
                     e.host_created_ms = host_created_ms;
                 }
                 if !host_fp.is_empty() {
                     e.last_fingerprint = host_fp.clone();
+                }
+                if let Some(ref cfp) = synced_cfp {
+                    e.base_content_fp = Some(cfp.clone());
+                    e.host_content_fp = Some(cfp.clone());
+                    e.local_content_fp = Some(cfp.clone());
                 }
             });
             let msg = if rep.registry > 0 && rep.files > 0 {
@@ -1623,6 +1908,7 @@ fn sync_game_saves_inner(
             Ok(SaveSyncResult {
                 status: "pulled".into(),
                 conflict_side: String::new(),
+                conflict_reason: String::new(),
                 files: rep.files,
                 registry: rep.registry,
                 newest_host_ms: host_newest_ms,
@@ -1642,7 +1928,8 @@ fn sync_game_saves_inner(
             }
             let copy = create_local_zip(&saves_root, &game, &enabled_locs)?;
             let copy_path = PathBuf::from(&copy.file);
-            let local_fp = archive::fingerprint_of(&copy_path).unwrap_or_default();
+            let (local_fp, local_cfp_zip) = archive::manifest_fingerprints(&copy_path).unwrap_or_default();
+            let final_cfp = local_cfp_zip.or(local_content_fp);
             let res = match with_host_failover_val(cfg, |addr| rc::upload_save_file(addr, &cfg.token, ver, id, &copy_path, true, forced)) {
                 Ok(v) => v,
                 Err(e) => {
@@ -1667,11 +1954,19 @@ fn sync_game_saves_inner(
                     e.last_attempt_ms = now;
                     e.status = "conflict".into();
                     e.conflict_side = "host_newer".into();
+                    e.conflict_reason = Some("host_newer".into());
                     e.last_error = msg.clone();
+                    if !host_cfp.is_empty() {
+                        e.host_content_fp = Some(host_cfp.clone());
+                    }
+                    if let Some(ref cfp) = final_cfp {
+                        e.local_content_fp = Some(cfp.clone());
+                    }
                 });
                 return Ok(SaveSyncResult {
                     status: "conflict".into(),
                     conflict_side: "host_newer".into(),
+                    conflict_reason: "host_newer".into(),
                     files,
                     registry,
                     newest_host_ms: res_host_ms,
@@ -1693,11 +1988,13 @@ fn sync_game_saves_inner(
                     e.last_attempt_ms = now;
                     e.status = "pending".into();
                     e.conflict_side.clear();
+                    e.conflict_reason = None;
                     e.last_error = msg.clone();
                 });
                 return Ok(SaveSyncResult {
                     status: "pending".into(),
                     conflict_side: String::new(),
+                    conflict_reason: String::new(),
                     files,
                     registry,
                     newest_host_ms: res_host_ms,
@@ -1718,10 +2015,16 @@ fn sync_game_saves_inner(
                 e.dirty_since_ms = 0;
                 e.status = "pushed".into();
                 e.conflict_side.clear();
+                e.conflict_reason = None;
                 e.last_error.clear();
                 e.host_created_ms = now;
                 if !local_fp.is_empty() {
                     e.last_fingerprint = local_fp.clone();
+                }
+                if let Some(ref cfp) = final_cfp {
+                    e.base_content_fp = Some(cfp.clone());
+                    e.host_content_fp = Some(cfp.clone());
+                    e.local_content_fp = Some(cfp.clone());
                 }
             });
             let msg = res["message"]
@@ -1740,6 +2043,7 @@ fn sync_game_saves_inner(
             Ok(SaveSyncResult {
                 status: "pushed".into(),
                 conflict_side: String::new(),
+                conflict_reason: String::new(),
                 files,
                 registry,
                 newest_host_ms: res_host_ms,
@@ -1761,11 +2065,19 @@ fn sync_game_saves_inner(
                 e.last_attempt_ms = now;
                 e.status = "conflict".into();
                 e.conflict_side = "local_newer".into();
+                e.conflict_reason = Some("local_newer".into());
                 e.last_error = msg.clone();
+                if !host_cfp.is_empty() {
+                    e.host_content_fp = Some(host_cfp.clone());
+                }
+                if let Some(ref cfp) = local_content_fp {
+                    e.local_content_fp = Some(cfp.clone());
+                }
             });
             Ok(SaveSyncResult {
                 status: "conflict".into(),
                 conflict_side: "local_newer".into(),
+                conflict_reason: "local_newer".into(),
                 files: plan_opt.as_ref().map(|p| p.files).unwrap_or(0),
                 registry: 0,
                 newest_host_ms: host_newest_ms,
@@ -1787,11 +2099,53 @@ fn sync_game_saves_inner(
                 e.last_attempt_ms = now;
                 e.status = "conflict".into();
                 e.conflict_side = "host_newer".into();
+                e.conflict_reason = Some("host_newer".into());
                 e.last_error = msg.clone();
+                if !host_cfp.is_empty() {
+                    e.host_content_fp = Some(host_cfp.clone());
+                }
+                if let Some(ref cfp) = local_content_fp {
+                    e.local_content_fp = Some(cfp.clone());
+                }
             });
             Ok(SaveSyncResult {
                 status: "conflict".into(),
                 conflict_side: "host_newer".into(),
+                conflict_reason: "host_newer".into(),
+                files: plan_opt.as_ref().map(|p| p.files).unwrap_or(0),
+                registry: 0,
+                newest_host_ms: host_newest_ms,
+                newest_local_ms: local_newest_ms,
+                game_running: false,
+                host_name,
+                message: msg,
+                synced_ms: entry.last_synced_ms,
+                dirty_since_ms: since,
+            })
+        }
+        SyncAction::ConflictDiverged => {
+            let since = if entry.dirty_since_ms > 0 { entry.dirty_since_ms } else { local_newest_ms.max(now) };
+            let msg = format!("Las partidas de este equipo y de {host_name} cambiaron por separado");
+            save_sync_update(app, &host_id, |s| {
+                let e = s.games.entry(id.to_string()).or_default();
+                e.dirty = true;
+                e.dirty_since_ms = since;
+                e.last_attempt_ms = now;
+                e.status = "conflict".into();
+                e.conflict_side = "diverged".into();
+                e.conflict_reason = Some("diverged".into());
+                e.last_error = msg.clone();
+                if !host_cfp.is_empty() {
+                    e.host_content_fp = Some(host_cfp.clone());
+                }
+                if let Some(ref cfp) = local_content_fp {
+                    e.local_content_fp = Some(cfp.clone());
+                }
+            });
+            Ok(SaveSyncResult {
+                status: "conflict".into(),
+                conflict_side: "diverged".into(),
+                conflict_reason: "diverged".into(),
                 files: plan_opt.as_ref().map(|p| p.files).unwrap_or(0),
                 registry: 0,
                 newest_host_ms: host_newest_ms,
@@ -1830,12 +2184,33 @@ fn sync_pending_saves(app: &AppHandle, cfg: &ClientCfg, ver: &str) -> usize {
 
 fn sync_all_saves_with_trigger(app: &AppHandle, cfg: &ClientCfg, ver: &str, trigger: visor_core::saves::archive::SyncTrigger) -> Vec<SaveSyncResult> {
     let st = app.state::<AppState>();
-    let games = match st.db.with(visor_core::db::data::manual_load) {
-        Ok(list) => list,
+    let games: Vec<_> = match st.db.with(visor_core::db::data::manual_load) {
+        Ok(list) => list.into_iter().filter(|g| g.kind == "exe" || g.kind == "emulator").collect(),
         Err(_) => return Vec::new(),
     };
+    if games.is_empty() {
+        return Vec::new();
+    }
+    // 1 peticion HTTP en lote para toda la biblioteca: solo sincronizamos los juegos que realmente difieran.
+    let ids: Vec<String> = games.iter().map(|g| g.id.clone()).collect();
+    let summary_opt = with_host_failover_val(cfg, |addr| rc::fetch_saves_summary(addr, &cfg.token, ver, &ids)).ok();
     let mut results = Vec::new();
-    for g in games.into_iter().filter(|g| g.kind == "exe" || g.kind == "emulator") {
+    for g in games {
+        if let Some(ref summary) = summary_opt {
+            if let Some(item) = summary.get(&g.id) {
+                let entry = save_sync_entry(&st.config_dir, &cfg.host_id, &g.id);
+                let unchanged_remote = item.exists
+                    && !entry.dirty
+                    && entry.status != "conflict"
+                    && entry.status != "pending"
+                    && ((!item.content_fingerprint.is_empty()
+                        && entry.base_content_fp.as_deref() == Some(item.content_fingerprint.as_str()))
+                        || (!item.fingerprint.is_empty() && entry.last_fingerprint == item.fingerprint));
+                if unchanged_remote {
+                    continue;
+                }
+            }
+        }
         if let Ok(r) = sync_game_saves_inner(app, cfg, ver, &g.id, trigger, None) {
             results.push(r);
         }
@@ -1851,10 +2226,31 @@ pub fn after_local_session(app: &AppHandle, game: &visor_core::games::Game) {
     let ver = version(app);
     let app = app.clone();
     let game = game.clone();
+    let job = crate::saves::begin_save_job();
     std::thread::spawn(move || {
+        let _job = job;
         let st = app.state::<AppState>();
         let (has_local, newest_ms, locs) = local_save_stats(&st, &game);
         if has_local || !locs.is_empty() {
+            // Si no hubo cambios reales respecto a base_content_fp, limpiar dirty sin molestar.
+            let prev = save_sync_entry(&st.config_dir, &cfg.host_id, &game.id);
+            let sync_tmp = st.cache_dir.join("save-sync");
+            let current_fp = visor_core::saves::archive::current_content_fingerprint(&locs, &sync_tmp).ok().flatten();
+            if let (Some(base), Some(cur)) = (prev.base_content_fp.as_deref(), current_fp.as_deref()) {
+                if base == cur {
+                    save_sync_update(&app, &cfg.host_id, |s| {
+                        let e = s.games.entry(game.id.clone()).or_default();
+                        e.dirty = false;
+                        e.dirty_since_ms = 0;
+                        if e.status == "pending" || e.status.is_empty() {
+                            e.status = "up_to_date".into();
+                        }
+                        e.last_error.clear();
+                    });
+                    let _ = sync_once(&app);
+                    return;
+                }
+            }
             let now = crate::saves::local_now_ms();
             save_sync_update(&app, &cfg.host_id, |s| {
                 let e = s.games.entry(game.id.clone()).or_default();
@@ -1866,25 +2262,48 @@ pub fn after_local_session(app: &AppHandle, game: &visor_core::games::Game) {
                 e.last_error = format!("Sincronizando con {}…", cfg.host_name);
             });
             let _ = sync_game_saves_inner(&app, &cfg, &ver, &game.id, visor_core::saves::archive::SyncTrigger::AfterSession, None);
+        } else {
+            // El juego se abrió y cerró sin partidas locales: limpiar el dirty preventivo de lanzamiento.
+            save_sync_update(&app, &cfg.host_id, |s| {
+                if let Some(e) = s.games.get_mut(&game.id) {
+                    if e.status != "conflict" && e.status != "pending" {
+                        e.dirty = false;
+                        e.dirty_since_ms = 0;
+                    }
+                }
+            });
         }
         let _ = sync_once(&app);
     });
 }
 
 /// Sincroniza de forma unificada la partida de un juego con el PC principal.
-/// Si `force` es `true`, resuelve el conflicto previo guardando copia de seguridad antes de sobrescribir.
+/// Acepta `resolution` explícita (`push` / `pull` / `keep_both` / `keep_both_pull` / `keep_both_push`)
+/// o el parámetro legacy `force: true`.
 #[tauri::command]
-pub async fn client_sync_save(app: AppHandle, state: State<'_, AppState>, id: String, force: Option<bool>) -> Result<SaveSyncResult, String> {
+pub async fn client_sync_save(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    force: Option<bool>,
+    resolution: Option<SyncResolution>,
+) -> Result<SaveSyncResult, String> {
     let cfg = current(&state)?;
     let ver = version(&app);
-    let force_side = if force.unwrap_or(false) {
-        let e = save_sync_entry(&state.config_dir, &cfg.host_id, &id);
-        if e.conflict_side.is_empty() { None } else { Some(e.conflict_side) }
-    } else {
-        None
-    };
+    let eff_res = resolution.or_else(|| {
+        if force.unwrap_or(false) {
+            let e = save_sync_entry(&state.config_dir, &cfg.host_id, &id);
+            match e.conflict_side.as_str() {
+                "local_newer" => Some(SyncResolution::Pull),
+                "host_newer" => Some(SyncResolution::Push),
+                _ => None,
+            }
+        } else {
+            None
+        }
+    });
     let app_bg = app.clone();
-    blocking(move || sync_game_saves_inner(&app_bg, &cfg, &ver, &id, visor_core::saves::archive::SyncTrigger::Manual, force_side.as_deref())).await
+    blocking(move || sync_game_saves_inner(&app_bg, &cfg, &ver, &id, visor_core::saves::archive::SyncTrigger::Manual, eff_res)).await
 }
 
 /// Sincroniza las partidas de todos los juegos instalados en este equipo (al conectar o reconectar).

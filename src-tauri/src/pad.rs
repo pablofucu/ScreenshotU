@@ -468,12 +468,17 @@ mod haptics {
             let _ = std::thread::Builder::new().name("pad-haptics".into()).spawn(move || {
                 let mut cached_mask: u8 = 0;
                 let mut mask_at = Instant::now() - Duration::from_secs(10);
-                while let Ok((gen, steps)) = rx.recv() {
+                while let Ok(mut item) = rx.recv() {
+                    // Coalesce: si llegaron varios pulsos mientras dormía o enviaba, quedarnos solo con el último.
+                    while let Ok(next) = rx.try_recv() {
+                        item = next;
+                    }
+                    let (gen, steps) = item;
                     if GEN.load(Ordering::SeqCst) != gen || steps.is_empty() {
                         continue;
                     }
-                    // Refresca la máscara XInput cada 1.5 s para evitar sondear puertos vacíos en cada movimiento.
-                    if mask_at.elapsed() >= Duration::from_millis(1500) {
+                    // Refresca la máscara XInput cada 1.5 s (o de inmediato si estaba vacía).
+                    if cached_mask == 0 || mask_at.elapsed() >= Duration::from_millis(1500) {
                         cached_mask = connected_mask();
                         mask_at = Instant::now();
                     }
@@ -485,7 +490,7 @@ mod haptics {
                                 return true;
                             }
                             let rem = deadline.saturating_duration_since(Instant::now());
-                            std::thread::sleep(rem.min(Duration::from_millis(8)));
+                            std::thread::sleep(rem.min(Duration::from_millis(6)));
                         }
                         GEN.load(Ordering::SeqCst) != gen
                     };
@@ -500,32 +505,29 @@ mod haptics {
                                 }
                             }
                         };
-                        let mut aborted = false;
                         for step in &steps {
                             if step.delay_ms > 0 && sleep_abortable(step.delay_ms) {
-                                aborted = true;
                                 break;
                             }
-                            let dur = step.dur_ms.clamp(8, 1200);
+                            let dur = step.dur_ms.clamp(12, 1200);
                             set_all(step.heavy, step.light);
-                            if sleep_abortable(dur) {
-                                aborted = true;
+                            let aborted = sleep_abortable(dur);
+                            set_all(0, 0);
+                            if aborted {
                                 break;
                             }
-                            set_all(0, 0);
                         }
-                        if !aborted || GEN.load(Ordering::SeqCst) == gen {
-                            set_all(0, 0);
-                        }
+                        set_all(0, 0);
                     } else {
                         // Sin XInput (p. ej. DualSense en modo nativo vía Nexus): vibración directa por sidecar.
                         for step in &steps {
                             if step.delay_ms > 0 && sleep_abortable(step.delay_ms) {
                                 break;
                             }
-                            let dur = step.dur_ms.clamp(12, 1200);
+                            let dur = step.dur_ms.clamp(15, 1200);
                             let _ = crate::nexus::rumble_first_dualsense(step.heavy, step.light, dur);
                             if sleep_abortable(dur) {
+                                let _ = crate::nexus::rumble_first_dualsense(0, 0, 0);
                                 break;
                             }
                         }
@@ -629,21 +631,6 @@ pub fn haptic_quickmenu(app: &AppHandle, open: bool) {
     haptic_for_app(app, vec![step]);
 }
 
-/// 1..3 pulsos para distinguir el perfil elegido en cambio rápido sin mirar la pantalla.
-pub fn haptic_profile_switch(app: &AppHandle, index: usize) {
-    let count = (index + 1).clamp(1, 3);
-    let mut steps = Vec::with_capacity(count);
-    for i in 0..count {
-        steps.push(HapticStep {
-            heavy: 40,
-            light: 120,
-            dur_ms: 34,
-            delay_ms: if i == 0 { 0 } else { 65 },
-        });
-    }
-    haptic_for_app(app, steps);
-}
-
 /// Dos pulsos lentos de aviso cuando la batería del mando cae por debajo del umbral.
 pub fn haptic_battery_low(app: &AppHandle) {
     haptic_for_app(
@@ -657,6 +644,10 @@ pub fn haptic_battery_low(app: &AppHandle) {
 
 #[tauri::command]
 pub fn pad_haptic(steps: Vec<HapticStep>) {
+    #[cfg(windows)]
+    if !crate::platform::own_window_focused() {
+        return;
+    }
     haptic_pattern(steps);
 }
 
@@ -941,7 +932,8 @@ pub fn spawn(app: AppHandle) {
             let audio_mask = st.audio_mask.load(Ordering::Relaxed);
             let menu_mask = st.overlay_mask.load(Ordering::Relaxed);
             let reader_ov_visible = crate::reader::overlay::is_visible();
-            let main_focused = !learning && crate::platform::own_window_focused() && !quickmenu::is_open();
+            let mouse_mode = crate::nexus::is_mouse_profile_active();
+            let main_focused = !learning && !mouse_mode && crate::platform::own_window_focused() && !quickmenu::is_open();
             dualsense::WANT.store(
                 bridge_enabled() || learning || reader_ov_visible || (mask | audio_mask | menu_mask) & XI_MUTE != 0,
                 Ordering::Relaxed,

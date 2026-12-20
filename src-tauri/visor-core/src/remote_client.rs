@@ -411,8 +411,58 @@ pub struct SaveLatestMeta {
     pub created_ms: i64,
     pub files: usize,
     pub fingerprint: String,
+    pub content_fingerprint: String,
     /// Si el host era antiguo y devolvio el `.zip` en vez de metadatos JSON, ya quedo descargado en `dest`.
     pub downloaded: bool,
+}
+
+/// Consulta el resumen en lote de partidas archivadas en el host (`POST /api/v1/saves/summary`).
+pub fn fetch_saves_summary(
+    addr: &str,
+    token: &str,
+    version: &str,
+    ids: &[String],
+) -> Result<std::collections::BTreeMap<String, crate::remote::SaveSummaryItem>> {
+    let body = serde_json::json!({ "ids": ids });
+    let r = with_headers(agent_long().post(&url(addr, "/api/v1/saves/summary")), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .send_json(body)
+        .map_err(|e| http_err(addr, e))?;
+    Ok(r.into_json().context("resumen de partidas del PC principal")?)
+}
+
+/// Consulta la ultima copia del host con timeout corto (2.5 s) para comprobacion pre-lanzamiento.
+pub fn fetch_save_latest_meta_fast(addr: &str, token: &str, version: &str, id: &str, dest_if_legacy: &std::path::Path) -> Result<Option<SaveLatestMeta>> {
+    let agent_fast = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_millis(2500))
+        .timeout_read(Duration::from_millis(2500))
+        .build();
+    let path = format!("/api/v1/saves/latest?id={}&meta=1", urlenc(id));
+    let r = match with_headers(agent_fast.get(&url(addr, &path)), version)
+        .set("Authorization", &format!("Bearer {token}"))
+        .call()
+    {
+        Ok(r) => r,
+        Err(ureq::Error::Status(404, _)) => return Ok(None),
+        Err(e) => return Err(http_err(addr, e)),
+    };
+    let created_ms = r.header("X-Visor-Save-Created").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+    let files = r.header("X-Visor-Save-Files").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let fingerprint = r.header("X-Visor-Save-Fingerprint").unwrap_or("").to_string();
+    let content_fingerprint = r.header("X-Visor-Save-Content-Fingerprint").unwrap_or("").to_string();
+    let ctype = r.header("Content-Type").unwrap_or("").to_ascii_lowercase();
+    if ctype.contains("application/json") {
+        let v: serde_json::Value = r.into_json().context("metadatos de partidas del PC principal")?;
+        return Ok(Some(SaveLatestMeta {
+            created_ms: v["createdMs"].as_i64().unwrap_or(created_ms),
+            files: v["files"].as_u64().unwrap_or(files as u64) as usize,
+            fingerprint: v["fingerprint"].as_str().unwrap_or(&fingerprint).to_string(),
+            content_fingerprint: v["contentFingerprint"].as_str().unwrap_or(&content_fingerprint).to_string(),
+            downloaded: false,
+        }));
+    }
+    save_zip_response(r, dest_if_legacy)?;
+    Ok(Some(SaveLatestMeta { created_ms, files, fingerprint, content_fingerprint, downloaded: true }))
 }
 
 /// Consulta la ultima copia del host de forma ligera (sin bajar el `.zip` si el host soporta `?meta=1`).
@@ -430,6 +480,7 @@ pub fn fetch_save_latest_meta(addr: &str, token: &str, version: &str, id: &str, 
     let created_ms = r.header("X-Visor-Save-Created").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
     let files = r.header("X-Visor-Save-Files").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
     let fingerprint = r.header("X-Visor-Save-Fingerprint").unwrap_or("").to_string();
+    let content_fingerprint = r.header("X-Visor-Save-Content-Fingerprint").unwrap_or("").to_string();
     let ctype = r.header("Content-Type").unwrap_or("").to_ascii_lowercase();
     if ctype.contains("application/json") {
         let v: serde_json::Value = r.into_json().context("metadatos de partidas del PC principal")?;
@@ -437,12 +488,13 @@ pub fn fetch_save_latest_meta(addr: &str, token: &str, version: &str, id: &str, 
             created_ms: v["createdMs"].as_i64().unwrap_or(created_ms),
             files: v["files"].as_u64().unwrap_or(files as u64) as usize,
             fingerprint: v["fingerprint"].as_str().unwrap_or(&fingerprint).to_string(),
+            content_fingerprint: v["contentFingerprint"].as_str().unwrap_or(&content_fingerprint).to_string(),
             downloaded: false,
         }));
     }
     // Host antiguo: devolvio directamente el .zip, asi que lo guardamos para aprovechar la transferencia.
     save_zip_response(r, dest_if_legacy)?;
-    Ok(Some(SaveLatestMeta { created_ms, files, fingerprint, downloaded: true }))
+    Ok(Some(SaveLatestMeta { created_ms, files, fingerprint, content_fingerprint, downloaded: true }))
 }
 
 fn save_zip_response(r: ureq::Response, dest: &std::path::Path) -> Result<()> {
@@ -469,8 +521,8 @@ pub fn download_save_latest(addr: &str, token: &str, version: &str, id: &str, de
     Ok((created_ms, files))
 }
 
-/// Como `download_save_latest`, incluyendo la huella `X-Visor-Save-Fingerprint` cuando el host la envia.
-pub fn download_save_latest_fp(addr: &str, token: &str, version: &str, id: &str, dest: &std::path::Path) -> Result<(i64, usize, String)> {
+/// Como `download_save_latest`, incluyendo las huellas `X-Visor-Save-Fingerprint` y `X-Visor-Save-Content-Fingerprint`.
+pub fn download_save_latest_fps(addr: &str, token: &str, version: &str, id: &str, dest: &std::path::Path) -> Result<(i64, usize, String, String)> {
     let path = format!("/api/v1/saves/latest?id={}", urlenc(id));
     let r = with_headers(agent_long().get(&url(addr, &path)), version)
         .set("Authorization", &format!("Bearer {token}"))
@@ -479,7 +531,14 @@ pub fn download_save_latest_fp(addr: &str, token: &str, version: &str, id: &str,
     let created_ms = r.header("X-Visor-Save-Created").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
     let files = r.header("X-Visor-Save-Files").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
     let fp = r.header("X-Visor-Save-Fingerprint").unwrap_or("").to_string();
+    let cfp = r.header("X-Visor-Save-Content-Fingerprint").unwrap_or("").to_string();
     save_zip_response(r, dest)?;
+    Ok((created_ms, files, fp, cfp))
+}
+
+/// Como `download_save_latest`, incluyendo la huella `X-Visor-Save-Fingerprint` cuando el host la envia.
+pub fn download_save_latest_fp(addr: &str, token: &str, version: &str, id: &str, dest: &std::path::Path) -> Result<(i64, usize, String)> {
+    let (created_ms, files, fp, _) = download_save_latest_fps(addr, token, version, id, dest)?;
     Ok((created_ms, files, fp))
 }
 
@@ -520,6 +579,10 @@ pub fn fetch_saves_manifest(addr: &str, token: &str, version: &str, cache_dir: &
         Err(e) => return Err(http_err(addr, e)),
     };
     if r.status() == 304 {
+        if let Some(mut m) = old {
+            m.fetched_ms = chrono::Local::now().timestamp_millis();
+            let _ = mf::save_meta(cache_dir, &m);
+        }
         return Ok(false);
     }
     let etag = r.header("ETag").map(str::to_string);

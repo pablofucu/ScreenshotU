@@ -91,6 +91,82 @@ const GENERIC_TOKENS: &[&str] = &[
     "del", "las", "los", "una", "uno", "con", "por", "para",
 ];
 
+/// Claves de 1er nivel en `HKCU\Software` que nunca son partidas de un juego.
+const SKIP_REG_TOP: &[&str] = &[
+    "microsoft", "classes", "valve", "google", "mozilla", "nvidia", "nvidia corporation",
+    "amd", "intel", "policies", "discord", "spotify", "registeredapplications", "clients",
+    "odbc", "appdatalow", "wow6432node", "adobe", "apple computer", "jetbrains", "oracle",
+];
+
+/// Extensiones de logs/dumps/temporales que no cuentan como cambio real de partida.
+const NOISE_ONLY_EXTS: &[&str] = &[
+    "log", "txt", "dmp", "mdmp", "tmp", "temp", "lock", "lck", "pid", "etl", "part", "crdownload",
+];
+
+/// Devuelve `true` si el archivo no es un simple log/dump/temporal.
+pub fn is_meaningful_save_file(path: &Path) -> bool {
+    let ext = ext_of(path);
+    !NOISE_ONLY_EXTS.contains(&ext.as_str())
+}
+
+/// Comprueba si las ubicaciones conocidas tienen algun archivo real (no solo `.log`/`.txt`/`.dmp`/`.tmp`)
+/// modificado durante `[start_ms - 2s, end_ms + 5s]`.
+pub fn has_meaningful_known_changes(locs: &[(String, LocKind)], start_ms: i64, end_ms: i64) -> bool {
+    let win_start = start_ms.saturating_sub(2_000);
+    let win_end = end_ms.saturating_add(5_000);
+    for (p, k) in locs {
+        if *k == LocKind::Registry {
+            return true;
+        }
+        for m in glob::expand(p, super::MATCH_CAP) {
+            for e in WalkDir::new(&m)
+                .follow_links(false)
+                .into_iter()
+                .flatten()
+                .filter(|e| !e.file_type().is_symlink() && e.file_type().is_file())
+                .take(5_000)
+            {
+                if !is_meaningful_save_file(e.path()) {
+                    continue;
+                }
+                if let Ok(md) = e.metadata() {
+                    let mt = crate::scan::mtime_ms(&md);
+                    if mt >= win_start && mt <= win_end {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Comprueba si una ruta de evento del watcher debe descartarse por ruido de sistema/cache/extension.
+pub fn should_ignore_watched_path(path: &Path) -> bool {
+    let ext = ext_of(path);
+    if SKIP_EXTS.contains(&ext.as_str()) {
+        return true;
+    }
+    for comp in path.components() {
+        let name = comp.as_os_str().to_string_lossy();
+        if is_skipped_segment(&name) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Infiere `LocKind` de una ruta de sugerencia (`HKEY_CURRENT_USER\...` -> Registry).
+pub fn suggestion_kind(path: &str) -> LocKind {
+    if path.to_ascii_uppercase().starts_with("HKEY_CURRENT_USER\\")
+        || path.to_ascii_uppercase().starts_with("HKCU\\")
+    {
+        LocKind::Registry
+    } else {
+        LocKind::Path
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveSuggestion {
@@ -102,6 +178,8 @@ pub struct SaveSuggestion {
     pub size: u64,
     pub modified_ms: i64,
     pub detected_ms: i64,
+    #[serde(default)]
+    pub kind: String,
 }
 
 #[derive(Clone, Copy)]
@@ -110,8 +188,10 @@ struct ScanRoot<'a> {
     max_depth: usize,
     high_signal: bool,
     filter_top: bool,
-    /// Profundidad mínima relativa a esta raíz para proponer o colapsar una carpeta (1 = subcarpeta directa).
+    /// Profundidad mínima relativa a esta raíz para proponer una carpeta (1 = subcarpeta directa).
     min_rel_depth: usize,
+    /// Profundidad mínima relativa a esta raíz permitida al colapsar subcarpetas (2 evita colapsar a fabricante en AppData/Documents).
+    min_collapse_depth: usize,
 }
 
 fn is_skipped_top(name: &str) -> bool {
@@ -205,28 +285,31 @@ pub fn scan_session(
     let win_start = start_ms.saturating_sub(2_000);
     let win_end = end_ms.saturating_add(5_000);
 
-    let local_low = env.home.join("AppData/LocalLow");
-    let saved_games = env.home.join("Saved Games");
+    let local_low = env.local_low.clone();
+    let saved_games = env.saved_games.clone();
     let my_games = env.documents.join("My Games");
-    let public_docs = env.public.join("Documents");
+    let public_docs = env.public_documents.clone();
     let steam_userdata = env.steam.as_ref().map(|s| s.join("userdata"));
     let game_dir = exe.and_then(Path::parent).map(Path::to_path_buf);
 
+    // Recorrer primero las raices de alta senal (LocalLow, Saved Games, My Games, <base>, Steam) antes que Local y Roaming.
     let mut roots: Vec<ScanRoot> = vec![
-        ScanRoot { path: &local_low, max_depth: 5, high_signal: true, filter_top: true, min_rel_depth: 1 },
-        ScanRoot { path: &saved_games, max_depth: 5, high_signal: true, filter_top: true, min_rel_depth: 1 },
-        ScanRoot { path: &my_games, max_depth: 5, high_signal: true, filter_top: false, min_rel_depth: 1 },
-        ScanRoot { path: &env.appdata, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1 },
-        ScanRoot { path: &env.local_appdata, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1 },
-        ScanRoot { path: &env.documents, max_depth: 4, high_signal: false, filter_top: true, min_rel_depth: 1 },
-        ScanRoot { path: &public_docs, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1 },
+        ScanRoot { path: &local_low, max_depth: 5, high_signal: true, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &saved_games, max_depth: 5, high_signal: true, filter_top: true, min_rel_depth: 1, min_collapse_depth: 1 },
+        ScanRoot { path: &my_games, max_depth: 5, high_signal: true, filter_top: false, min_rel_depth: 1, min_collapse_depth: 1 },
     ];
-    if let Some(ref su) = steam_userdata {
-        roots.push(ScanRoot { path: su, max_depth: 5, high_signal: true, filter_top: false, min_rel_depth: 2 });
-    }
     if let Some(ref gd) = game_dir {
-        roots.push(ScanRoot { path: gd, max_depth: 4, high_signal: true, filter_top: false, min_rel_depth: 1 });
+        roots.push(ScanRoot { path: gd, max_depth: 4, high_signal: true, filter_top: false, min_rel_depth: 1, min_collapse_depth: 1 });
     }
+    if let Some(ref su) = steam_userdata {
+        roots.push(ScanRoot { path: su, max_depth: 5, high_signal: true, filter_top: false, min_rel_depth: 2, min_collapse_depth: 2 });
+    }
+    roots.extend([
+        ScanRoot { path: &env.appdata, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &env.local_appdata, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &env.documents, max_depth: 4, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &public_docs, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+    ]);
 
     let mut excluded: Vec<String> = Vec::with_capacity(known_paths.len() + ignored_paths.len());
     excluded.extend(known_paths.iter().cloned());
@@ -318,17 +401,17 @@ pub fn scan_session(
         return Vec::new();
     }
 
-    // Colapsar carpetas hijas dentro de una carpeta padre que también tuvo actividad (ej. SaveData/slot1 y SaveData/slot2 -> SaveData).
+    // Colapsar carpetas hijas dentro de una carpeta padre que también tuvo actividad (ej. SaveData/slot1 y SaveData/slot2 -> SaveData),
+    // sin colapsar nunca hasta nivel 1 de AppData\Local, AppData\Roaming o Documents (evita englobar una carpeta de fabricante).
     let dirs: Vec<PathBuf> = hits.keys().cloned().collect();
     let mut collapsed: BTreeMap<PathBuf, DirHit> = BTreeMap::new();
     for d in dirs {
         let Some(hit) = hits.remove(&d) else { continue };
         let root = &roots[hit.root_idx];
-        // Si un ancestro de `d` (con profundidad >= min_rel_depth) ya está en `collapsed`, fusionar en ese ancestro.
         let mut target = d.clone();
         for anc in d.ancestors().skip(1) {
             let Ok(rel) = anc.strip_prefix(root.path) else { break };
-            if rel.components().count() < root.min_rel_depth {
+            if rel.components().count() < root.min_collapse_depth {
                 break;
             }
             if collapsed.contains_key(anc) {
@@ -349,6 +432,18 @@ pub fn scan_session(
         entry.latest_ms = entry.latest_ms.max(hit.latest_ms);
     }
 
+    score_collapsed_hits(game_name, exe, env, game_dir.as_deref(), &roots, collapsed, detected_ms)
+}
+
+fn score_collapsed_hits(
+    game_name: &str,
+    exe: Option<&Path>,
+    env: &SaveEnv,
+    game_dir: Option<&Path>,
+    roots: &[ScanRoot],
+    collapsed: BTreeMap<PathBuf, DirHit>,
+    detected_ms: i64,
+) -> Vec<SaveSuggestion> {
     let (full_keys, words) = game_tokens(game_name, exe);
     let mut out: Vec<SaveSuggestion> = Vec::new();
 
@@ -398,7 +493,7 @@ pub fn scan_session(
         }
 
         let path_str = dir.to_string_lossy().replace('\\', "/");
-        let place = place_name(&path_str, LocKind::Path, env, game_dir.as_deref());
+        let place = place_name(&path_str, LocKind::Path, env, game_dir);
         out.push(SaveSuggestion {
             path: path_str,
             place,
@@ -408,9 +503,210 @@ pub fn scan_session(
             size: hit.total_size,
             modified_ms: hit.latest_ms,
             detected_ms,
+            kind: "path".into(),
         });
     }
 
+    out.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| b.modified_ms.cmp(&a.modified_ms)));
+    out.truncate(MAX_SUGGESTIONS);
+    out
+}
+
+/// Puntua directamente las rutas capturadas por el watcher en tiempo real sin recorrer `%LOCALAPPDATA%`.
+pub fn score_watched_paths(
+    game_name: &str,
+    exe: Option<&Path>,
+    env: &SaveEnv,
+    watched_paths: &[PathBuf],
+    known_paths: &[String],
+    ignored_paths: &[String],
+    detected_ms: i64,
+) -> Vec<SaveSuggestion> {
+    if watched_paths.is_empty() {
+        return Vec::new();
+    }
+    let local_low = env.local_low.clone();
+    let saved_games = env.saved_games.clone();
+    let my_games = env.documents.join("My Games");
+    let public_docs = env.public_documents.clone();
+    let steam_userdata = env.steam.as_ref().map(|s| s.join("userdata"));
+    let game_dir = exe.and_then(Path::parent).map(Path::to_path_buf);
+
+    let mut roots: Vec<ScanRoot> = vec![
+        ScanRoot { path: &local_low, max_depth: 5, high_signal: true, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &saved_games, max_depth: 5, high_signal: true, filter_top: true, min_rel_depth: 1, min_collapse_depth: 1 },
+        ScanRoot { path: &my_games, max_depth: 5, high_signal: true, filter_top: false, min_rel_depth: 1, min_collapse_depth: 1 },
+    ];
+    if let Some(ref gd) = game_dir {
+        roots.push(ScanRoot { path: gd, max_depth: 4, high_signal: true, filter_top: false, min_rel_depth: 1, min_collapse_depth: 1 });
+    }
+    if let Some(ref su) = steam_userdata {
+        roots.push(ScanRoot { path: su, max_depth: 5, high_signal: true, filter_top: false, min_rel_depth: 2, min_collapse_depth: 2 });
+    }
+    roots.extend([
+        ScanRoot { path: &env.appdata, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &env.local_appdata, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &env.documents, max_depth: 4, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+        ScanRoot { path: &public_docs, max_depth: 5, high_signal: false, filter_top: true, min_rel_depth: 1, min_collapse_depth: 2 },
+    ]);
+
+    let mut excluded: Vec<String> = Vec::with_capacity(known_paths.len() + ignored_paths.len());
+    excluded.extend(known_paths.iter().cloned());
+    excluded.extend(ignored_paths.iter().cloned());
+
+    let mut hits: BTreeMap<PathBuf, DirHit> = BTreeMap::new();
+    for p in watched_paths {
+        if !p.is_file() || should_ignore_watched_path(p) || !is_meaningful_save_file(p) {
+            continue;
+        }
+        let Ok(md) = std::fs::metadata(p) else { continue };
+        if md.len() == 0 || md.len() > MAX_SAVE_FILE_BYTES {
+            continue;
+        }
+        let Some(parent) = p.parent() else { continue };
+        if is_covered_by_any(parent, &excluded) {
+            continue;
+        }
+        // Elegir la raiz mas especifica (mas larga) que contenga `parent`.
+        let p_key = path_key(&parent.to_string_lossy());
+        let Some((root_idx, root)) = roots
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| {
+                let rk = path_key(&r.path.to_string_lossy());
+                (!rk.is_empty() && (p_key == rk || p_key.starts_with(&format!("{rk}/")))).then_some((rk.len(), i, r))
+            })
+            .max_by_key(|(len, _, _)| *len)
+            .map(|(_, i, r)| (i, r))
+        else {
+            continue;
+        };
+        let Ok(rel) = parent.strip_prefix(root.path) else { continue };
+        let comps: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+        if comps.len() < root.min_rel_depth || comps.len() > root.max_depth {
+            continue;
+        }
+        if root.filter_top && comps.first().is_some_and(|c| is_skipped_top(c)) {
+            continue;
+        }
+        if comps.iter().any(|c| is_skipped_segment(c)) {
+            continue;
+        }
+        let ext = ext_of(p);
+        let is_save_ext = SAVE_EXTS.contains(&ext.as_str()) || ext.is_empty();
+        let h = hits.entry(parent.to_path_buf()).or_insert(DirHit {
+            root_idx,
+            mod_files: 0,
+            save_ext_files: 0,
+            total_size: 0,
+            latest_ms: 0,
+        });
+        h.mod_files += 1;
+        if is_save_ext {
+            h.save_ext_files += 1;
+        }
+        h.total_size = h.total_size.saturating_add(md.len());
+        h.latest_ms = h.latest_ms.max(crate::scan::mtime_ms(&md));
+    }
+
+    if hits.is_empty() {
+        return Vec::new();
+    }
+    let dirs: Vec<PathBuf> = hits.keys().cloned().collect();
+    let mut collapsed: BTreeMap<PathBuf, DirHit> = BTreeMap::new();
+    for d in dirs {
+        let Some(hit) = hits.remove(&d) else { continue };
+        let root = &roots[hit.root_idx];
+        let mut target = d.clone();
+        for anc in d.ancestors().skip(1) {
+            let Ok(rel) = anc.strip_prefix(root.path) else { break };
+            if rel.components().count() < root.min_collapse_depth {
+                break;
+            }
+            if collapsed.contains_key(anc) {
+                target = anc.to_path_buf();
+                break;
+            }
+        }
+        let entry = collapsed.entry(target).or_insert(DirHit {
+            root_idx: hit.root_idx,
+            mod_files: 0,
+            save_ext_files: 0,
+            total_size: 0,
+            latest_ms: 0,
+        });
+        entry.mod_files += hit.mod_files;
+        entry.save_ext_files += hit.save_ext_files;
+        entry.total_size = entry.total_size.saturating_add(hit.total_size);
+        entry.latest_ms = entry.latest_ms.max(hit.latest_ms);
+    }
+
+    score_collapsed_hits(game_name, exe, env, game_dir.as_deref(), &roots, collapsed, detected_ms)
+}
+
+/// Puntua subclaves de `HKCU\Software` modificadas durante la sesion (`(ruta_completa, last_write_ms)`).
+pub fn score_registry_keys(
+    game_name: &str,
+    exe: Option<&Path>,
+    env: &SaveEnv,
+    keys: &[(String, i64)],
+    start_ms: i64,
+    end_ms: i64,
+    known_paths: &[String],
+    ignored_paths: &[String],
+    detected_ms: i64,
+) -> Vec<SaveSuggestion> {
+    if keys.is_empty() || end_ms <= 0 || start_ms <= 0 || end_ms < start_ms {
+        return Vec::new();
+    }
+    let win_start = start_ms.saturating_sub(2_000);
+    let win_end = end_ms.saturating_add(5_000);
+    let (full_keys, words) = game_tokens(game_name, exe);
+    let mut excluded: Vec<String> = Vec::with_capacity(known_paths.len() + ignored_paths.len());
+    excluded.extend(known_paths.iter().cloned());
+    excluded.extend(ignored_paths.iter().cloned());
+
+    let mut out = Vec::new();
+    for (full_key, mtime_ms) in keys {
+        if *mtime_ms < win_start || *mtime_ms > win_end {
+            continue;
+        }
+        let norm = super::registry::normalize_key(full_key);
+        let low = norm.to_ascii_lowercase();
+        let Some(rest) = low.strip_prefix(r"hkey_current_user\software\") else { continue };
+        let segs: Vec<&str> = rest.split('\\').filter(|s| !s.is_empty()).collect();
+        if segs.is_empty() || SKIP_REG_TOP.contains(&segs[0]) {
+            continue;
+        }
+        if excluded.iter().any(|ex| path_key(ex) == path_key(&norm)) {
+            continue;
+        }
+        let name_match = segs.iter().any(|s| {
+            let ns = norm_key(s);
+            full_keys.iter().any(|fk| ns == *fk || ns.contains(fk.as_str()) || (ns.len() >= 4 && fk.contains(ns.as_str())))
+                || words.iter().any(|w| s.contains(w.as_str()))
+        });
+        let score = if name_match { 75 } else if segs.len() >= 2 { 35 } else { 15 };
+        if score < MIN_SCORE {
+            continue;
+        }
+        let place = place_name(&norm, LocKind::Registry, env, None);
+        out.push(SaveSuggestion {
+            path: norm,
+            place,
+            score,
+            reason: if name_match {
+                "Registro modificado en partida · coincide con el juego".into()
+            } else {
+                "Registro modificado en partida".into()
+            },
+            files: 0,
+            size: 0,
+            modified_ms: *mtime_ms,
+            detected_ms,
+            kind: "registry".into(),
+        });
+    }
     out.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| b.modified_ms.cmp(&a.modified_ms)));
     out.truncate(MAX_SUGGESTIONS);
     out
@@ -428,8 +724,10 @@ pub fn suggestions_load(c: &Connection, game_id: &str) -> Result<Vec<SaveSuggest
     )?;
     let rows = st
         .query_map([game_id], |r| {
+            let path: String = r.get(0)?;
+            let kind = suggestion_kind(&path).as_str().to_string();
             Ok(SaveSuggestion {
-                path: r.get(0)?,
+                path,
                 place: r.get(1)?,
                 score: r.get(2)?,
                 reason: r.get(3)?,
@@ -437,6 +735,7 @@ pub fn suggestions_load(c: &Connection, game_id: &str) -> Result<Vec<SaveSuggest
                 size: r.get::<_, i64>(5)?.max(0) as u64,
                 modified_ms: r.get(6)?,
                 detected_ms: r.get(7)?,
+                kind,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -507,7 +806,7 @@ pub fn suggestions_save(c: &Connection, game_id: &str, items: &[SaveSuggestion])
 
 /// Acepta una sugerencia: la añade a `save_paths` (como manual activa) y la elimina de `save_suggestions`.
 pub fn suggestion_accept(c: &Connection, game_id: &str, path: &str) -> Result<()> {
-    super::row_add_manual(c, game_id, path, LocKind::Path)?;
+    super::row_add_manual(c, game_id, path, suggestion_kind(path))?;
     c.execute(
         "DELETE FROM save_suggestions WHERE game_id = ?1 AND lower(replace(path, '\\', '/')) = ?2",
         params![game_id, path_key(path)],
@@ -561,8 +860,11 @@ mod tests {
             home: home.to_path_buf(),
             appdata: home.join("AppData/Roaming"),
             local_appdata: home.join("AppData/Local"),
+            local_low: home.join("AppData/LocalLow"),
             documents: home.join("Documents"),
+            saved_games: home.join("Saved Games"),
             public: home.join("Public"),
+            public_documents: home.join("Public/Documents"),
             program_data: home.join("ProgramData"),
             win_dir: home.join("Windows"),
             user_name: "yo".into(),
@@ -639,6 +941,7 @@ mod tests {
             size: 1024,
             modified_ms: 1000,
             detected_ms: 2000,
+            kind: "path".into(),
         };
         db.with(|c| {
             assert_eq!(suggestions_save(c, "g1", &[item.clone()])?, 1);
@@ -659,5 +962,49 @@ mod tests {
             Ok::<(), anyhow::Error>(())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn does_not_collapse_to_level_one_vendor_in_appdata() {
+        let d = tempfile::tempdir().unwrap();
+        let e = env(&d.path().join("home"));
+        let vendor = e.local_appdata.join("Electronic Arts");
+        let game_sub = vendor.join("MiJuego/SaveGames");
+        let t1 = touch(&vendor.join("meta.dat"), b"x");
+        let t2 = touch(&game_sub.join("slot1.sav"), b"save-data");
+        let t = t1.max(t2);
+        let found = scan_session("MiJuego", None, &e, t - 5_000, t + 5_000, &[], &[], t + 6_000);
+        assert!(
+            found.iter().any(|s| s.path.ends_with("Electronic Arts/MiJuego/SaveGames")),
+            "no debe colapsar la subcarpeta del juego a la raiz de fabricante de nivel 1: {found:?}"
+        );
+    }
+
+    #[test]
+    fn only_log_changes_do_not_count_as_valid_save() {
+        let d = tempfile::tempdir().unwrap();
+        let e = env(&d.path().join("home"));
+        let log_file = e.local_low.join("Estudio/MiJuego/Player.log");
+        let dmp_file = e.local_low.join("Estudio/MiJuego/crash.dmp");
+        touch(&log_file, b"log");
+        touch(&dmp_file, b"dmp");
+        assert!(!is_meaningful_save_file(&log_file));
+        assert!(!is_meaningful_save_file(&dmp_file));
+        let found = score_watched_paths("MiJuego", None, &e, &[log_file, dmp_file], &[], &[], 10_000);
+        assert!(found.is_empty(), "cambios solo en .log/.dmp no deben sugerirse");
+    }
+
+    #[test]
+    fn scores_registry_activity_filtering_noise() {
+        let d = tempfile::tempdir().unwrap();
+        let e = env(&d.path().join("home"));
+        let keys = vec![
+            (r"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion".to_string(), 5_000),
+            (r"HKEY_CURRENT_USER\Software\Estudio\Celeste".to_string(), 5_000),
+        ];
+        let found = score_registry_keys("Celeste", None, &e, &keys, 1_000, 10_000, &[], &[], 12_000);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].kind, "registry");
+        assert_eq!(found[0].path, r"HKEY_CURRENT_USER\Software\Estudio\Celeste");
     }
 }

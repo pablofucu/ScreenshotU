@@ -1,12 +1,12 @@
 [package]
 name = "visor-capturas"
-version = "3.2.0"
+version = "3.3.0"
 description = "Visor de capturas de juegos para pantalla grande y mando, estilo menu Wii U"
 edition = "2021"
 rust-version = "1.77"
 
 [workspace]
-members = ["visor-core"]
+members = ["visor-core", "visor-haptics"]
 
 [lib]
 name = "visor_capturas_lib"
@@ -29,12 +29,14 @@ ureq = { version = "2", features = ["json"] }
 # Solo para aceptar el certificado autofirmado de la API web de Apollo en 127.0.0.1 (apollo.rs); ureq 2 ya usa rustls 0.23 con ring.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 visor-core = { path = "visor-core" }
+visor-haptics = { path = "visor-haptics" }
 # Novelas japonesas: LunaHook (FFI), servidor de la pagina de lectura y portapapeles.
 libloading = "0.8"
 tungstenite = "0.24"
 arboard = { version = "3", default-features = false }
 tauri-plugin-updater = "2"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+notify = { version = "6", default-features = false, features = ["macos_kqueue"] }
 
 # En debug, las dependencias (image, jpeg…) se compilan optimizadas: sin esto, preparar la foto del menu sobre
 # el juego tardaba segundos. Solo cuesta la primera compilacion.

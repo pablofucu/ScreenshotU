@@ -13,6 +13,7 @@ pub mod manifest;
 use anyhow::Result;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
+use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -30,6 +31,102 @@ CREATE TABLE save_paths (
     PRIMARY KEY (game_id, path)
 );
 "#;
+
+/// Migracion que crea la tabla de exclusiones glob para partidas guardadas.
+pub const EXCLUSIONS_SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS save_exclusions (
+    game_id TEXT NOT NULL,
+    pattern TEXT NOT NULL,
+    PRIMARY KEY (game_id, pattern)
+);
+"#;
+
+/// Identificador para exclusiones globales aplicadas a todos los juegos.
+pub const GLOBAL_EXCLUSION_GAME: &str = "__global__";
+
+/// Comprueba si una ruta relativa a una ubicacion coincide con algun patron de exclusion glob.
+pub fn is_excluded_rel(rel: &str, exclusions: &[String]) -> bool {
+    !exclusions.is_empty() && exclusions.iter().any(|pat| glob::match_rel_path(pat, rel))
+}
+
+/// Calcula una clave logica independiente del equipo (`<base>/save`, `<winLocalAppDataLow>/Studio/Game`,
+/// `<steamUserdata>/<appid>/remote`) para emparejar ubicaciones en `remap` incluso si cambian usuario/disco.
+pub fn logical_key_for(path: &str, env: &SaveEnv, game_dir: Option<&Path>) -> Option<String> {
+    let clean = strip_verbatim(Path::new(path));
+    let key = path_key(&clean.to_string_lossy());
+    if key.is_empty() {
+        return None;
+    }
+    let norm = clean.to_string_lossy().replace('\\', "/");
+    if let Some(steam) = env.steam.as_deref() {
+        let ud = path_key(&steam.join("userdata").to_string_lossy());
+        if !ud.is_empty() && key.starts_with(&format!("{ud}/")) {
+            let skip = ud.split('/').count();
+            let rest: Vec<&str> = norm.split('/').skip(skip).collect();
+            // `<uid>/<appid>/...` -> `<steamUserdata>/<appid>/...`
+            if rest.len() >= 2 {
+                return Some(format!("<steamUserdata>/{}", rest[1..].join("/").to_lowercase()));
+            }
+        }
+    }
+    let mut roots: Vec<(&str, &Path)> = vec![
+        ("<winLocalAppDataLow>", &env.local_low),
+        ("<winLocalAppData>", &env.local_appdata),
+        ("<winAppData>", &env.appdata),
+        ("<winSavedGames>", &env.saved_games),
+        ("<winDocuments>", &env.documents),
+        ("<winPublicDocuments>", &env.public_documents),
+    ];
+    if let Some(g) = game_dir {
+        roots.push(("<base>", g));
+    }
+    let best = roots
+        .iter()
+        .map(|(tag, r)| (*tag, path_key(&r.to_string_lossy())))
+        .filter(|(_, r)| !r.is_empty() && (key == *r || key.starts_with(&format!("{r}/"))))
+        .max_by_key(|(_, r)| r.len());
+    best.map(|(tag, r)| {
+        let skip = r.split('/').count();
+        let tail = norm.split('/').skip(skip).collect::<Vec<_>>().join("/").to_lowercase();
+        if tail.is_empty() {
+            tag.to_string()
+        } else {
+            format!("{tag}/{tail}")
+        }
+    })
+}
+
+/// Carga exclusiones glob aplicables a `game_id` (las del propio juego + las globales `__global__`).
+pub fn exclusions_load(c: &Connection, game_id: &str) -> Result<Vec<String>> {
+    let mut st = c.prepare(
+        "SELECT DISTINCT pattern FROM save_exclusions WHERE game_id = ?1 OR game_id = ?2 ORDER BY pattern",
+    )?;
+    let rows = st
+        .query_map(params![game_id, GLOBAL_EXCLUSION_GAME], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+/// Anade un patron de exclusion glob para un juego (o `GLOBAL_EXCLUSION_GAME`).
+pub fn exclusion_add(c: &Connection, game_id: &str, pattern: &str) -> Result<()> {
+    let pat = pattern.trim();
+    if pat.is_empty() {
+        return Ok(());
+    }
+    c.execute(
+        "INSERT OR IGNORE INTO save_exclusions(game_id, pattern) VALUES (?1, ?2)",
+        params![game_id, pat],
+    )?;
+    Ok(())
+}
+
+/// Elimina un patron de exclusion glob.
+pub fn exclusion_remove(c: &Connection, game_id: &str, pattern: &str) -> Result<bool> {
+    Ok(c.execute(
+        "DELETE FROM save_exclusions WHERE game_id = ?1 AND pattern = ?2",
+        params![game_id, pattern.trim()],
+    )? > 0)
+}
 
 /// Archivos que se miden como mucho por ubicacion (para no recorrer discos enteros).
 const MEASURE_CAP: usize = 50_000;
@@ -94,8 +191,11 @@ pub struct SaveEnv {
     pub home: PathBuf,
     pub appdata: PathBuf,
     pub local_appdata: PathBuf,
+    pub local_low: PathBuf,
     pub documents: PathBuf,
+    pub saved_games: PathBuf,
     pub public: PathBuf,
+    pub public_documents: PathBuf,
     pub program_data: PathBuf,
     pub win_dir: PathBuf,
     pub user_name: String,
@@ -104,16 +204,20 @@ pub struct SaveEnv {
 }
 
 impl SaveEnv {
-    /// Desde las variables de entorno. Documentos se supone en `%USERPROFILE%\Documents` (la capa de Windows
-    /// pone la real, que puede estar en OneDrive) y Steam sin resolver.
+    /// Desde las variables de entorno. En Windows la capa de Tauri sobreescribe con las Known Folders reales
+    /// (pueden estar en OneDrive u otro volumen) y resuelve Steam.
     pub fn from_env() -> SaveEnv {
         let v = |k: &str| std::env::var_os(k).map(PathBuf::from);
         let home = v("USERPROFILE").or_else(|| v("HOME")).unwrap_or_default();
+        let public = v("PUBLIC").unwrap_or_else(|| PathBuf::from(r"C:\Users\Public"));
         SaveEnv {
             appdata: v("APPDATA").unwrap_or_else(|| home.join("AppData/Roaming")),
             local_appdata: v("LOCALAPPDATA").unwrap_or_else(|| home.join("AppData/Local")),
+            local_low: home.join("AppData/LocalLow"),
             documents: home.join("Documents"),
-            public: v("PUBLIC").unwrap_or_else(|| PathBuf::from(r"C:\Users\Public")),
+            saved_games: home.join("Saved Games"),
+            public_documents: public.join("Documents"),
+            public,
             program_data: v("PROGRAMDATA").unwrap_or_else(|| PathBuf::from(r"C:\ProgramData")),
             win_dir: v("WINDIR").unwrap_or_else(|| PathBuf::from(r"C:\Windows")),
             user_name: std::env::var("USERNAME").unwrap_or_default(),
@@ -143,9 +247,22 @@ pub struct PathRow {
     pub enabled: bool,
 }
 
-/// Clave de comparacion de rutas (sin mayusculas y con `/`).
+/// Quita el prefijo verbatim de Windows (`\\?\` o `\\?\UNC\`) si existe.
+pub fn strip_verbatim(p: &Path) -> PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{rest}"))
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        PathBuf::from(rest)
+    } else {
+        p.to_path_buf()
+    }
+}
+
+/// Clave de comparacion de rutas (sin mayusculas, sin prefijo `\\?\` y con `/`).
 pub fn path_key(p: &str) -> String {
-    let mut s = p.replace('\\', "/").to_lowercase();
+    let clean = strip_verbatim(Path::new(p));
+    let mut s = clean.to_string_lossy().replace('\\', "/").to_lowercase();
     while s.ends_with('/') {
         s.pop();
     }
@@ -178,12 +295,60 @@ pub fn detect_all(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, e
     detect_inner(name, exe, manifest, env, rows, true)
 }
 
+/// Subdirectorios numericos reales dentro de `<steam>/userdata` (excluyendo `0` y `ac`).
+pub fn steam_userdata_ids(steam: &Path) -> Vec<String> {
+    let ud = steam.join("userdata");
+    let Ok(rd) = fs::read_dir(&ud) else { return Vec::new() };
+    let mut ids: Vec<String> = rd
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !name.is_empty() && name != "0" && name.chars().all(|c| c.is_ascii_digit()) {
+                Some(name)
+            } else {
+                None
+            }
+        })
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// Expande un patron que contenga `/userdata/*/` a rutas concretas por cada UID real en `<steam>/userdata`.
+fn expand_userdata_star(pattern: &str, env: &SaveEnv) -> Option<Vec<String>> {
+    let norm = pattern.replace('\\', "/");
+    let low = norm.to_ascii_lowercase();
+    let idx = low.find("/userdata/*/")?;
+    let steam = env.steam.as_deref()?;
+    let ids = steam_userdata_ids(steam);
+    let prefix = &norm[..idx + "/userdata/".len()];
+    let suffix = &norm[idx + "/userdata/*/".len()..];
+    Some(ids.into_iter().map(|uid| format!("{prefix}{uid}/{suffix}")).collect())
+}
+
 fn detect_inner(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, env: &SaveEnv, rows: &[PathRow], include_missing: bool) -> Detection {
     let mut out = Detection::default();
     let mut cands: Vec<(String, LocKind, Origin, String)> = Vec::new();
     // Carpeta del juego, para nombrar las rutas que caen dentro.
     let mut game_dir: Option<PathBuf> = exe.and_then(Path::parent).map(Path::to_path_buf);
-    if let Some(m) = manifest.and_then(|m| m.find(name, exe)) {
+    // Manifiesto secundario `.ludusavi.yaml` en la carpeta del juego tiene mayor prioridad que el indice global.
+    if let Some((local_entry, local_base)) = manifest::find_local_override(name, exe) {
+        game_dir = Some(local_base.clone());
+        let steam_id = exe.and_then(manifest::detect_steam_appid).or_else(|| local_entry.steam.first().copied());
+        let m = manifest::Match { entry: &local_entry, base: local_base, how: ".ludusavi.yaml", steam_id };
+        out.matched = Some(format!("{} (.ludusavi.yaml)", m.entry.title));
+        for r in manifest::resolve(&m, env) {
+            let what = if r.tags.iter().any(|t| t == "save") {
+                "partidas"
+            } else if r.tags.iter().any(|t| t == "config") {
+                "configuración"
+            } else {
+                "datos"
+            };
+            cands.push((r.pattern, r.kind, Origin::Ludusavi, format!("Ludusavi · {what}")));
+        }
+    } else if let Some(m) = manifest.and_then(|m| m.find(name, exe)) {
         if !m.base.as_os_str().is_empty() {
             game_dir = Some(m.base.clone());
         }
@@ -205,6 +370,23 @@ fn detect_inner(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, env
         for l in locs {
             cands.push((l.pattern, l.kind, Origin::Engine, l.engine.to_string()));
         }
+    }
+    // En detect_all (`include_missing = true`), expandir `/userdata/*/` a UIDs concretos (o descartar si no hay UID)
+    // para no devolver nunca un `*` literal que Windows rechazaria al restaurar.
+    if include_missing {
+        let mut expanded: Vec<(String, LocKind, Origin, String)> = Vec::with_capacity(cands.len());
+        for (path, kind, origin, label) in cands {
+            if kind == LocKind::Path {
+                if let Some(concrete) = expand_userdata_star(&path, env) {
+                    for p in concrete {
+                        expanded.push((p, kind, origin, label.clone()));
+                    }
+                    continue;
+                }
+            }
+            expanded.push((path, kind, origin, label));
+        }
+        cands = expanded;
     }
     // Detectadas: sin repetir ni incluir una que ya este dentro de otra.
     let mut kept: Vec<SaveLoc> = Vec::new();
@@ -244,14 +426,46 @@ fn detect_inner(name: &str, exe: Option<&Path>, manifest: Option<&Manifest>, env
 
 /// Mide una ubicacion (existe, archivos, tamano y ultima modificacion).
 pub fn measure(path: String, kind: LocKind, origin: Origin, label: String) -> SaveLoc {
+    measure_with_exclusions(path, kind, origin, label, &[])
+}
+
+/// Como `measure`, omitiendo archivos que coincidan con `exclusions`.
+pub fn measure_with_exclusions(path: String, kind: LocKind, origin: Origin, label: String, exclusions: &[String]) -> SaveLoc {
     let mut loc = SaveLoc { path, kind, origin, label, place: String::new(), enabled: true, exists: false, files: 0, size: 0, modified_ms: 0 };
     if kind == LocKind::Registry {
         loc.exists = registry::exists(&loc.path);
         return loc;
     }
+    let clean_path = strip_verbatim(Path::new(&loc.path)).to_string_lossy().into_owned();
+    let anchor = if glob::has_magic(&clean_path) {
+        literal_prefix(&clean_path)
+    } else if Path::new(&clean_path).is_dir() {
+        PathBuf::from(&clean_path)
+    } else {
+        Path::new(&clean_path).parent().map(Path::to_path_buf).unwrap_or_default()
+    };
     for m in glob::expand(&loc.path, MATCH_CAP) {
+        if fs::symlink_metadata(&m).map(|md| md.file_type().is_symlink()).unwrap_or(false) {
+            continue;
+        }
         loc.exists = true;
-        for e in WalkDir::new(&m).into_iter().flatten().filter(|e| e.file_type().is_file()).take(MEASURE_CAP) {
+        for e in WalkDir::new(&m)
+            .follow_links(false)
+            .into_iter()
+            .flatten()
+            .filter(|e| !e.file_type().is_symlink() && e.file_type().is_file())
+            .take(MEASURE_CAP)
+        {
+            if !exclusions.is_empty() {
+                let rel = e
+                    .path()
+                    .strip_prefix(&anchor)
+                    .map(|r| r.to_string_lossy().replace('\\', "/"))
+                    .unwrap_or_else(|_| e.file_name().to_string_lossy().into_owned());
+                if is_excluded_rel(&rel, exclusions) {
+                    continue;
+                }
+            }
             let Ok(md) = e.metadata() else { continue };
             loc.files += 1;
             loc.size += md.len();
@@ -272,14 +486,12 @@ pub fn place_name(path: &str, kind: LocKind, env: &SaveEnv, game_dir: Option<&Pa
         let rest = [r"HKEY_CURRENT_USER\SOFTWARE\", r"HKEY_CURRENT_USER\"].iter().find(|x| up.starts_with(**x)).map(|x| &p[x.len()..]).unwrap_or(&p);
         return join("Registro", rest, '\\');
     }
-    let low = env.home.join("AppData").join("LocalLow");
-    let saved = env.home.join("Saved Games");
     let mut roots: Vec<(&str, &Path)> = vec![
-        ("LocalLow", &low),
+        ("LocalLow", &env.local_low),
         ("AppData Local", &env.local_appdata),
         ("AppData", &env.appdata),
         ("Documentos", &env.documents),
-        ("Partidas guardadas", &saved),
+        ("Partidas guardadas", &env.saved_games),
         ("Usuario", &env.home),
     ];
     if let Some(s) = env.steam.as_deref() {
@@ -359,6 +571,16 @@ pub mod registry {
     use std::path::Path;
     use std::process::{Command, Stdio};
 
+    const BLOCKED_SUBKEYS: &[&str] = &[
+        r"hkey_current_user\software\classes",
+        r"hkey_current_user\software\policies",
+        r"hkey_current_user\software\environment",
+        r"hkey_current_user\software\microsoft\windows\currentversion\run",
+        r"hkey_current_user\software\microsoft\windows\currentversion\runonce",
+        r"hkey_current_user\software\microsoft\windows\currentversion\runservices",
+        r"hkey_current_user\software\microsoft\windows nt\currentversion\winlogon",
+    ];
+
     fn reg(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::ExitStatus> {
         let mut c = Command::new("reg");
         c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -370,25 +592,145 @@ pub mod registry {
         c.status()
     }
 
+    /// Normaliza una clave de registro (`HKCU\` -> `HKEY_CURRENT_USER\`, sin barra final).
+    pub fn normalize_key(key: &str) -> String {
+        let s = key.trim().replace('/', "\\");
+        let s = s.trim_end_matches('\\');
+        if s.len() >= 5 && s[..5].eq_ignore_ascii_case("hkcu\\") {
+            format!("HKEY_CURRENT_USER\\{}", &s[5..])
+        } else if s.eq_ignore_ascii_case("hkcu") {
+            "HKEY_CURRENT_USER".to_string()
+        } else {
+            s.to_string()
+        }
+    }
+
+    /// Decodifica un archivo `.reg` (UTF-16 LE con BOM o UTF-8) a texto.
+    pub fn decode_reg_text(bytes: &[u8]) -> Result<String> {
+        if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
+            if bytes.len() % 2 != 0 {
+                bail!("archivo .reg UTF-16 truncado");
+            }
+            let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            String::from_utf16(&units).map_err(|_| anyhow::anyhow!("archivo .reg UTF-16 no válido"))
+        } else {
+            let s = std::str::from_utf8(bytes).map_err(|_| anyhow::anyhow!("archivo .reg no es UTF-16 LE ni UTF-8"))?;
+            Ok(s.trim_start_matches('\u{feff}').to_string())
+        }
+    }
+
+    /// Prefijos de valores de pantalla/sesion automaticos de Unity PlayerPrefs que varian entre PCs
+    /// y no deben disparar conflictos ni cambios falsos en huella/comparacion.
+    const UNITY_NOISE_PREFIXES: &[&str] = &[
+        "\"screenmanager ",
+        "\"unitygraphicsquality",
+        "\"unityselectmonitor",
+        "\"unity.player_session",
+    ];
+
+    /// Normaliza saltos de linea de un `.reg` a `\n` en UTF-8 y filtra valores efimeros de pantalla de Unity
+    /// para calcular una huella estable entre equipos.
+    pub fn normalize_reg_bytes(bytes: &[u8]) -> Vec<u8> {
+        match decode_reg_text(bytes) {
+            Ok(txt) => txt
+                .replace("\r\n", "\n")
+                .replace('\r', "\n")
+                .lines()
+                .filter(|line| {
+                    let low = line.trim_start().to_ascii_lowercase();
+                    !UNITY_NOISE_PREFIXES.iter().any(|p| low.starts_with(p))
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+                .into_bytes(),
+            Err(_) => bytes.to_vec(),
+        }
+    }
+
+    /// Valida estrictamente que un `.reg` solo toca `expected_key` (o sus descendientes) dentro de `HKCU\Software\`.
+    pub fn validate_reg_file(bytes: &[u8], expected_key: &str) -> Result<()> {
+        let norm_expected = normalize_key(expected_key);
+        let low_expected = norm_expected.to_ascii_lowercase();
+        let prefix_sw = r"hkey_current_user\software\";
+        if !low_expected.starts_with(prefix_sw) || low_expected.len() <= prefix_sw.len() {
+            bail!("clave de registro fuera de HKCU\\Software: {expected_key}");
+        }
+        for blocked in BLOCKED_SUBKEYS {
+            if low_expected == *blocked || low_expected.starts_with(&format!("{blocked}\\")) {
+                bail!("clave de registro restringida: {expected_key}");
+            }
+        }
+        let text = decode_reg_text(bytes)?;
+        let expected_sub = format!("{low_expected}\\");
+        let mut saw_header = false;
+        for raw_line in text.lines() {
+            let line = raw_line.trim();
+            if !line.starts_with('[') {
+                continue;
+            }
+            if !line.ends_with(']') {
+                bail!("cabecera .reg mal formada: {line}");
+            }
+            let inner = &line[1..line.len() - 1];
+            let inner = inner.strip_prefix('-').unwrap_or(inner);
+            let norm_hdr = normalize_key(inner).to_ascii_lowercase();
+            for blocked in BLOCKED_SUBKEYS {
+                if norm_hdr == *blocked || norm_hdr.starts_with(&format!("{blocked}\\")) {
+                    bail!("el archivo .reg intenta tocar una clave restringida: {inner}");
+                }
+            }
+            if norm_hdr != low_expected && !norm_hdr.starts_with(&expected_sub) {
+                bail!("el archivo .reg contiene una clave fuera del ámbito esperado ({expected_key}): {inner}");
+            }
+            saw_header = true;
+        }
+        if !saw_header {
+            bail!("el archivo .reg no contiene ninguna clave válida");
+        }
+        Ok(())
+    }
+
     pub fn exists(key: &str) -> bool {
         cfg!(windows) && reg(&["query".as_ref(), key.as_ref()]).map(|s| s.success()).unwrap_or(false)
     }
 
     /// Exporta la clave (con sus subclaves) a un .reg.
     pub fn export(key: &str, dest: &Path) -> Result<()> {
-        let st = reg(&["export".as_ref(), key.as_ref(), dest.as_os_str(), "/y".as_ref()])?;
+        let clean = super::strip_verbatim(dest);
+        let st = reg(&["export".as_ref(), key.as_ref(), clean.as_os_str(), "/y".as_ref()])?;
         if !st.success() {
             bail!("no se pudo exportar la clave del registro {key}");
         }
         Ok(())
     }
 
+    /// Borra la clave del registro antes de importar (si existe) para evitar valores residuales.
+    pub fn delete_key(key: &str) -> Result<()> {
+        if !cfg!(windows) || !exists(key) {
+            return Ok(());
+        }
+        let st = reg(&["delete".as_ref(), key.as_ref(), "/f".as_ref()])?;
+        if !st.success() && exists(key) {
+            bail!("no se pudo limpiar la clave del registro {key}");
+        }
+        Ok(())
+    }
+
     pub fn import(file: &Path) -> Result<()> {
-        let st = reg(&["import".as_ref(), file.as_os_str()])?;
+        let clean = super::strip_verbatim(file);
+        let st = reg(&["import".as_ref(), clean.as_os_str()])?;
         if !st.success() {
             bail!("no se pudo importar {} al registro", file.display());
         }
         Ok(())
+    }
+
+    /// Valida el `.reg` contra `expected_key`, limpia la clave previa y lo importa.
+    pub fn import_validated(file: &Path, expected_key: &str) -> Result<()> {
+        let bytes = std::fs::read(file)?;
+        validate_reg_file(&bytes, expected_key)?;
+        delete_key(expected_key)?;
+        import(file)
     }
 }
 
@@ -402,8 +744,11 @@ mod tests {
             home: home.to_path_buf(),
             appdata: home.join("AppData/Roaming"),
             local_appdata: home.join("AppData/Local"),
+            local_low: home.join("AppData/LocalLow"),
             documents: home.join("Documents"),
+            saved_games: home.join("Saved Games"),
             public: home.join("Public"),
+            public_documents: home.join("Public/Documents"),
             program_data: home.join("ProgramData"),
             win_dir: home.join("Windows"),
             user_name: "yo".into(),
@@ -494,5 +839,23 @@ mod tests {
         assert!(all.locs.iter().all(|l| !l.exists));
         assert!(all.locs.iter().any(|l| l.path.ends_with("game/saves")));
         assert!(all.locs.iter().any(|l| l.path.ends_with("RenPy/DDLC-999")));
+    }
+
+    #[test]
+    fn detect_all_expands_userdata_without_literal_star() {
+        let d = tempfile::tempdir().unwrap();
+        let steam = d.path().join("Steam");
+        fs::create_dir_all(steam.join("userdata/0")).unwrap();
+        fs::create_dir_all(steam.join("userdata/ac")).unwrap();
+        fs::create_dir_all(steam.join("userdata/12345678")).unwrap();
+        let g = d.path().join("MiJuego");
+        fs::create_dir_all(&g).unwrap();
+        fs::write(g.join("steam_appid.txt"), "55555\n").unwrap();
+        let exe = g.join("MiJuego.exe");
+        let mut e = env(&d.path().join("home"));
+        e.steam = Some(steam);
+        let all = detect_all("MiJuego", Some(&exe), None, &e, &[]);
+        assert!(all.locs.iter().any(|l| l.path.ends_with("userdata/12345678/55555/remote")));
+        assert!(!all.locs.iter().any(|l| l.path.contains('*')), "detect_all no debe devolver * literal: {:?}", all.locs);
     }
 }

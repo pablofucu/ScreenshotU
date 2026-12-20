@@ -2,24 +2,97 @@
 //! la base de Ludusavi y copia automatica al cerrar un juego. La logica esta en `visor_core::saves`.
 use crate::state::AppState;
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+static GAME_LOCKS: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
+static ACTIVE_SAVE_JOBS: AtomicUsize = AtomicUsize::new(0);
+static ACTIVE_JOBS_CV: OnceLock<(Mutex<()>, Condvar)> = OnceLock::new();
+
+/// Serializa todas las operaciones de copia/restauracion/sync de un mismo juego para evitar carreras.
+pub(crate) fn with_game_save_lock<T>(game_id: &str, f: impl FnOnce() -> T) -> T {
+    let lock = {
+        let mut map = GAME_LOCKS.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(|e| e.into_inner());
+        map.entry(game_id.to_string()).or_insert_with(|| Arc::new(Mutex::new(()))).clone()
+    };
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    f()
+}
+
+pub(crate) struct ActiveSaveJobGuard;
+
+impl Drop for ActiveSaveJobGuard {
+    fn drop(&mut self) {
+        if ACTIVE_SAVE_JOBS.fetch_sub(1, Ordering::SeqCst) == 1 {
+            let (m, cv) = ACTIVE_JOBS_CV.get_or_init(|| (Mutex::new(()), Condvar::new()));
+            let _g = m.lock().unwrap_or_else(|e| e.into_inner());
+            cv.notify_all();
+        }
+    }
+}
+
+pub(crate) fn begin_save_job() -> ActiveSaveJobGuard {
+    ACTIVE_SAVE_JOBS.fetch_add(1, Ordering::SeqCst);
+    ActiveSaveJobGuard
+}
+
+/// Espera hasta `timeout` a que terminen los hilos de copia/sync de partidas antes de cerrar la app.
+pub(crate) fn wait_for_active_save_jobs(timeout: Duration) {
+    if ACTIVE_SAVE_JOBS.load(Ordering::SeqCst) == 0 {
+        return;
+    }
+    let (m, cv) = ACTIVE_JOBS_CV.get_or_init(|| (Mutex::new(()), Condvar::new()));
+    let deadline = Instant::now() + timeout;
+    let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
+    while ACTIVE_SAVE_JOBS.load(Ordering::SeqCst) > 0 {
+        let Some(rem) = deadline.checked_duration_since(Instant::now()) else { break };
+        if rem.is_zero() {
+            break;
+        }
+        let (ng, res) = cv.wait_timeout(g, rem).unwrap_or_else(|e| e.into_inner());
+        g = ng;
+        if res.timed_out() {
+            break;
+        }
+    }
+}
 use tauri::{AppHandle, Emitter, Manager, State};
 use visor_core::games::{Game, Launch, Source};
 use visor_core::saves::archive::{self, CopyKind, CopyReq, RestoreReport, SaveCopy};
 use visor_core::saves::manifest::{self as mf, IndexMeta};
 use visor_core::saves::{self as core, LocKind, Manifest, SaveEnv, SaveLoc};
 
-/// Carpetas del usuario: las de entorno, con Documentos real (puede estar en OneDrive) y la carpeta de Steam.
+/// Carpetas del usuario: consulta las Known Folders reales de Windows (pueden estar en OneDrive u otro disco)
+/// y resuelve la carpeta de Steam.
 pub(crate) fn sys_env() -> SaveEnv {
     let mut env = SaveEnv::from_env();
     #[cfg(windows)]
     {
-        if let Some(d) = known_documents() {
+        use windows::Win32::UI::Shell::{
+            FOLDERID_Documents, FOLDERID_LocalAppData, FOLDERID_LocalAppDataLow, FOLDERID_PublicDocuments,
+            FOLDERID_RoamingAppData, FOLDERID_SavedGames,
+        };
+        if let Some(d) = known_folder(&FOLDERID_Documents) {
             env.documents = d;
+        }
+        if let Some(d) = known_folder(&FOLDERID_SavedGames) {
+            env.saved_games = d;
+        }
+        if let Some(d) = known_folder(&FOLDERID_LocalAppDataLow) {
+            env.local_low = d;
+        }
+        if let Some(d) = known_folder(&FOLDERID_PublicDocuments) {
+            env.public_documents = d;
+        }
+        if let Some(d) = known_folder(&FOLDERID_RoamingAppData) {
+            env.appdata = d;
+        }
+        if let Some(d) = known_folder(&FOLDERID_LocalAppData) {
+            env.local_appdata = d;
         }
         env.steam = steam_path();
     }
@@ -27,11 +100,11 @@ pub(crate) fn sys_env() -> SaveEnv {
 }
 
 #[cfg(windows)]
-fn known_documents() -> Option<PathBuf> {
+fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
     use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::UI::Shell::{FOLDERID_Documents, SHGetKnownFolderPath, KNOWN_FOLDER_FLAG};
+    use windows::Win32::UI::Shell::{SHGetKnownFolderPath, KNOWN_FOLDER_FLAG};
     unsafe {
-        let p = SHGetKnownFolderPath(&FOLDERID_Documents, KNOWN_FOLDER_FLAG(0), None).ok()?;
+        let p = SHGetKnownFolderPath(id, KNOWN_FOLDER_FLAG(0), None).ok()?;
         let s = p.to_string().ok();
         CoTaskMemFree(Some(p.0 as *const _));
         s.map(PathBuf::from)
@@ -119,7 +192,14 @@ pub struct SavesInfo {
 fn active_suggestions(db: &visor_core::db::Db, game_id: &str, locs: &[SaveLoc]) -> Vec<core::activity::SaveSuggestion> {
     let raw = crate::state::log_db("partidas", db.with(|c| core::activity::suggestions_load(c, game_id)));
     raw.into_iter()
-        .filter(|s| Path::new(&s.path).exists() && !locs.iter().any(|l| core::path_key(&l.path) == core::path_key(&s.path)))
+        .filter(|s| {
+            let ok_exists = if core::activity::suggestion_kind(&s.path) == LocKind::Registry {
+                core::registry::exists(&s.path)
+            } else {
+                Path::new(&s.path).exists()
+            };
+            ok_exists && !locs.iter().any(|l| core::path_key(&l.path) == core::path_key(&s.path))
+        })
         .collect()
 }
 
@@ -173,7 +253,12 @@ pub fn saves_remove(state: State<'_, AppState>, id: String, path: String) -> Res
 /// automática está activada, hace la primera copia de seguridad al momento.
 #[tauri::command]
 pub async fn saves_accept_suggestion(state: State<'_, AppState>, id: String, path: String) -> Result<Option<SaveCopy>, String> {
-    if !Path::new(&path).exists() {
+    let is_reg = core::activity::suggestion_kind(&path) == LocKind::Registry;
+    if is_reg {
+        if !core::registry::exists(&path) {
+            return Err(format!("No existe la clave del registro {path}"));
+        }
+    } else if !Path::new(&path).exists() {
         return Err(format!("No existe {path}"));
     }
     let g = game_of(&state, &id)?;
@@ -184,17 +269,19 @@ pub async fn saves_accept_suggestion(state: State<'_, AppState>, id: String, pat
     let (db, m) = (state.db.clone(), manifest(&state));
     let dir = archive::game_dir(&saves_root(&state), &g.id, &g.name);
     tauri::async_runtime::spawn_blocking(move || {
-        let locs = enabled_locs(&detect(&db, m.as_deref(), &g).locs);
-        if locs.is_empty() {
-            return Ok(None);
-        }
-        let st = stamp();
-        let req = CopyReq { dir: &dir, game_id: &g.id, game_name: &g.name, locs: &locs, kind: CopyKind::Auto, now_ms: now_ms(), stamp: &st, skip_if_same: true };
-        let res = archive::create(&req).map_err(|e| format!("{e:#}"))?;
-        if res.is_some() {
-            archive::prune(&dir, archive::KEEP_AUTO);
-        }
-        Ok(res)
+        with_game_save_lock(&g.id, || {
+            let locs = enabled_locs(&detect(&db, m.as_deref(), &g).locs);
+            if locs.is_empty() {
+                return Ok(None);
+            }
+            let st = stamp();
+            let req = CopyReq { dir: &dir, game_id: &g.id, game_name: &g.name, locs: &locs, kind: CopyKind::Auto, now_ms: now_ms(), stamp: &st, skip_if_same: true };
+            let res = archive::create(&req).map_err(|e| format!("{e:#}"))?;
+            if res.is_some() {
+                archive::prune(&dir, archive::KEEP_AUTO);
+            }
+            Ok(res)
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -329,13 +416,19 @@ pub async fn saves_backup(state: State<'_, AppState>, id: String) -> Result<Save
     let (db, m) = (state.db.clone(), manifest(&state));
     let dir = archive::game_dir(&saves_root(&state), &g.id, &g.name);
     tauri::async_runtime::spawn_blocking(move || {
-        let locs = enabled_locs(&detect(&db, m.as_deref(), &g).locs);
-        if locs.is_empty() {
-            return Err("No hay ninguna ubicación de partidas activa con archivos".to_string());
-        }
-        let st = stamp();
-        let req = CopyReq { dir: &dir, game_id: &g.id, game_name: &g.name, locs: &locs, kind: CopyKind::Manual, now_ms: now_ms(), stamp: &st, skip_if_same: false };
-        archive::create(&req).map_err(|e| format!("{e:#}"))?.ok_or_else(|| "Las ubicaciones están vacías: no hay nada que copiar".to_string())
+        with_game_save_lock(&g.id, || {
+            let locs = enabled_locs(&detect(&db, m.as_deref(), &g).locs);
+            if locs.is_empty() {
+                return Err("No hay ninguna ubicación de partidas activa con archivos".to_string());
+            }
+            let st = stamp();
+            let excl = db.with(|c| core::exclusions_load(c, &g.id)).unwrap_or_default();
+            let env = sys_env();
+            let gdir = exe_of(&g).and_then(|e| e.parent().map(Path::to_path_buf));
+            let req = CopyReq { dir: &dir, game_id: &g.id, game_name: &g.name, locs: &locs, kind: CopyKind::Manual, now_ms: now_ms(), stamp: &st, skip_if_same: false };
+            let opts = archive::CopyOptions { exclusions: &excl, zstd: true, env: Some(&env), game_dir: gdir.as_deref() };
+            archive::create_with_options(&req, &opts).map_err(|e| format!("{e:#}"))?.ok_or_else(|| "Las ubicaciones están vacías: no hay nada que copiar".to_string())
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -355,14 +448,20 @@ fn valid_import_zip(file: &str) -> Result<PathBuf, String> {
 
 /// Restaura una copia del juego (no con el juego abierto). Antes guarda lo que hay.
 #[tauri::command]
-pub async fn saves_restore(state: State<'_, AppState>, id: String, file: String) -> Result<RestoreReport, String> {
+pub async fn saves_restore(state: State<'_, AppState>, id: String, file: String, clean_new: Option<bool>) -> Result<RestoreReport, String> {
     if state.active.lock().unwrap().as_ref().map(|a| a.id == id).unwrap_or(false) {
         return Err("Cierra el juego antes de restaurar sus partidas".into());
     }
     let (dir, zip) = copy_of(&state, &id, &file)?;
-    tauri::async_runtime::spawn_blocking(move || archive::restore(&zip, &dir, now_ms(), &stamp()).map_err(|e| format!("{e:#}")))
-        .await
-        .map_err(|e| e.to_string())?
+    let clean = clean_new.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || {
+        with_game_save_lock(&id, || {
+            let env = sys_env();
+            archive::restore_with_options(&zip, &dir, now_ms(), &stamp(), clean, Some(&env)).map_err(|e| format!("{e:#}"))
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Ubicaciones activas de este juego en este equipo, aunque aun no existan (para importar una copia de otro PC).
@@ -400,8 +499,11 @@ pub async fn saves_import(state: State<'_, AppState>, id: String, file: String) 
     let (db, m) = (state.db.clone(), manifest(&state));
     let dir = archive::game_dir(&saves_root(&state), &g.id, &g.name);
     tauri::async_runtime::spawn_blocking(move || {
-        let here = here_locs(&db, m.as_deref(), &g);
-        archive::restore_import(&zip, &dir, &here, now_ms(), &stamp()).map_err(|e| format!("{e:#}"))
+        with_game_save_lock(&g.id, || {
+            let here = here_locs(&db, m.as_deref(), &g);
+            let env = sys_env();
+            archive::restore_import_with_options(&zip, &dir, &here, now_ms(), &stamp(), true, Some(&env)).map_err(|e| format!("{e:#}"))
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -434,9 +536,11 @@ pub async fn saves_restore_file(state: State<'_, AppState>, id: String, file: St
         return Err("Cierra el juego antes de restaurar sus partidas".into());
     }
     let (dir, zip) = copy_of(&state, &id, &file)?;
-    tauri::async_runtime::spawn_blocking(move || archive::restore_one(&zip, &dir, now_ms(), &stamp(), &entry).map_err(|e| format!("{e:#}")))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        with_game_save_lock(&id, || archive::restore_one(&zip, &dir, now_ms(), &stamp(), &entry).map_err(|e| format!("{e:#}")))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -454,14 +558,15 @@ pub fn saves_set_pinned(state: State<'_, AppState>, id: String, file: String, pi
 #[tauri::command]
 pub fn saves_delete_copy(state: State<'_, AppState>, id: String, file: String) -> Result<(), String> {
     let (dir, zip) = copy_of(&state, &id, &file)?;
-    archive::delete_copy(&dir, &zip).map_err(|e| format!("{e:#}"))
+    with_game_save_lock(&id, || archive::delete_copy(&dir, &zip).map_err(|e| format!("{e:#}")))
 }
 
-/// Copia el .zip de la copia a `dest` (elegido con el dialogo de guardar de la interfaz).
+/// Copia el .zip de la copia a `dest` (elegido con el dialogo de guardar de la interfaz), reempaquetando a Deflate
+/// si estaba comprimida en Zstd para compatibilidad con el Explorador de Windows.
 #[tauri::command]
 pub async fn saves_export_copy(state: State<'_, AppState>, id: String, file: String, dest: String) -> Result<(), String> {
     let (_, zip) = copy_of(&state, &id, &file)?;
-    tauri::async_runtime::spawn_blocking(move || std::fs::copy(&zip, &dest).map(|_| ()).map_err(|e| format!("No se pudo exportar la copia: {e}")))
+    tauri::async_runtime::spawn_blocking(move || archive::export_deflate(&zip, Path::new(&dest)).map_err(|e| format!("No se pudo exportar la copia: {e:#}")))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -489,7 +594,8 @@ pub async fn saves_copy_files(state: State<'_, AppState>, id: String, file: Stri
     let g = game_of(&state, &id)?;
     let (db, m) = (state.db.clone(), manifest(&state));
     tauri::async_runtime::spawn_blocking(move || {
-        let r = archive::compare(&zip).map_err(|e| format!("{e:#}"))?;
+        let excl = db.with(|c| core::exclusions_load(c, &g.id)).unwrap_or_default();
+        let r = archive::compare_with_exclusions(&zip, &excl).map_err(|e| format!("{e:#}"))?;
         // Los nombres cortos salen de las ubicaciones detectadas; si ya no se detecta alguna, de la carpeta del juego.
         let det = detect(&db, m.as_deref(), &g);
         let env = sys_env();
@@ -520,6 +626,119 @@ pub fn saves_open_dir(state: State<'_, AppState>, id: String) -> Result<(), Stri
     let dir = archive::game_dir(&saves_root(&state), &g.id, &g.name);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     crate::launcher::open_folder(&dir)
+}
+
+/// Plantilla rapida de carpeta de partidas para juegos emulados.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmulatorTemplate {
+    pub name: String,
+    pub path: String,
+    pub exists: bool,
+}
+
+/// Rutas frecuentes de emuladores resueltas para el equipo actual (para el cajon «Dónde guarda»).
+#[tauri::command]
+pub fn saves_emulator_templates() -> Vec<EmulatorTemplate> {
+    let env = sys_env();
+    let candidates: [(&str, PathBuf); 7] = [
+        ("RetroArch", env.appdata.join("RetroArch/saves")),
+        ("Dolphin", env.documents.join("Dolphin Emulator/GC")),
+        ("PCSX2", env.documents.join("PCSX2/memcards")),
+        ("RPCS3", env.appdata.join("rpcs3/dev_hdd0/home/00000001/savedata")),
+        ("Ryujinx", env.appdata.join("Ryujinx/bis/user/save")),
+        ("PPSSPP", env.documents.join("PPSSPP/PSP/SAVEDATA")),
+        ("Cemu", env.appdata.join("Cemu/mlc01/usr/save")),
+    ];
+    candidates
+        .into_iter()
+        .map(|(name, p)| EmulatorTemplate {
+            name: name.to_string(),
+            exists: p.exists(),
+            path: p.to_string_lossy().replace('\\', "/"),
+        })
+        .collect()
+}
+
+/// Verifica integridad CRC32/Zstd y `copia.json` de las copias de un juego (o de toda la carpeta de partidas si `id` es `None`).
+#[tauri::command]
+pub async fn saves_verify(state: State<'_, AppState>, id: Option<String>) -> Result<archive::VerifyReport, String> {
+    let target = match id {
+        Some(gid) => {
+            let g = game_of(&state, &gid)?;
+            archive::game_dir(&saves_root(&state), &g.id, &g.name)
+        }
+        None => saves_root(&state),
+    };
+    tauri::async_runtime::spawn_blocking(move || archive::verify_dir(&target))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Partida detectada en el PC por auditoria de `ludusavi-index.json`.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditHit {
+    pub title: String,
+    pub in_library: bool,
+    pub has_backup: bool,
+    pub paths: Vec<String>,
+}
+
+/// Cruza `ludusavi-index.json` contra el disco local para encontrar partidas en el PC que aun no tienen respaldo
+/// o no estan en la biblioteca (ignora rutas que dependen de `<base>`).
+#[tauri::command]
+pub async fn saves_audit_pc(state: State<'_, AppState>) -> Result<Vec<AuditHit>, String> {
+    let Some(m) = manifest(&state) else {
+        return Err("Descarga primero la base de Ludusavi en Ajustes › Partidas".into());
+    };
+    let games = state.games.lock().unwrap().clone();
+    let root = saves_root(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        let env = sys_env();
+        let lib_keys: HashMap<String, &Game> = games
+            .iter()
+            .map(|g| (visor_core::games::norm_key(&g.name), g))
+            .collect();
+        let mut hits = Vec::new();
+        for entry in m.entries() {
+            let mut found_paths = Vec::new();
+            let dummy = mf::Match { entry, base: PathBuf::new(), how: "audit", steam_id: entry.steam.first().copied() };
+            for f in &entry.files {
+                if f.path.contains("<base>") || f.path.contains("<root>") {
+                    continue;
+                }
+                let Some(resolved) = mf::fill(&f.path, &dummy, &env) else { continue };
+                if core::glob::has_magic(&resolved) {
+                    if !core::glob::expand(&resolved, 4).is_empty() {
+                        found_paths.push(resolved);
+                    }
+                } else if Path::new(&resolved).exists() {
+                    found_paths.push(resolved);
+                }
+            }
+            if found_paths.is_empty() {
+                continue;
+            }
+            let key = visor_core::games::norm_key(&entry.title);
+            let (in_library, has_backup) = match lib_keys.get(&key) {
+                Some(g) => {
+                    let dir = archive::game_dir(&root, &g.id, &g.name);
+                    (true, !archive::list(&dir).is_empty())
+                }
+                None => (false, false),
+            };
+            if !has_backup {
+                hits.push(AuditHit { title: entry.title.clone(), in_library, has_backup, paths: found_paths });
+            }
+            if hits.len() >= 200 {
+                break;
+            }
+        }
+        Ok(hits)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize)]
@@ -646,56 +865,350 @@ struct SavesSuggested {
     top_place: String,
 }
 
-/// Al cerrar un juego: si esta activada la copia automatica y sus partidas cambiaron, hace una copia y poda las
-/// automaticas antiguas. Si no habia ubicaciones conocidas (o ninguna cambio durante la partida), busca carpetas
-/// modificadas durante `[start_ms, end_ms]` y guarda sugerencias en 1 clic. En un hilo aparte.
-pub fn after_session(app: &AppHandle, game: &Game, start_ms: i64, end_ms: i64) {
-    let st = app.state::<AppState>();
-    let saves_auto = st.config.lock().unwrap().saves_auto;
-    let (app, g) = (app.clone(), game.clone());
-    std::thread::spawn(move || {
-        let st = app.state::<AppState>();
-        let m = manifest(&st);
-        let det = detect(&st.db, m.as_deref(), &g);
-        let locs = enabled_locs(&det.locs);
-        let mut copied = false;
-        if saves_auto && !locs.is_empty() {
-            let dir = archive::game_dir(&saves_root(&st), &g.id, &g.name);
-            let s = stamp();
-            let req = CopyReq { dir: &dir, game_id: &g.id, game_name: &g.name, locs: &locs, kind: CopyKind::Auto, now_ms: now_ms(), stamp: &s, skip_if_same: true };
-            match archive::create(&req) {
-                Ok(None) => {}
-                Ok(Some(_)) => {
-                    copied = true;
-                    archive::prune(&dir, archive::KEEP_AUTO);
-                    let _ = app.emit("saves-copied", SavesCopied { id: g.id.clone(), name: g.name.clone(), message: format!("Partidas de {} copiadas", g.name), error: false });
+/* ---------- Watcher en tiempo real y escáner de Registro durante la sesión ---------- */
+
+const MAX_WATCHED_PATHS: usize = 5_000;
+
+struct ActiveWatcher {
+    _watcher: notify::RecommendedWatcher,
+    paths: Arc<Mutex<HashSet<PathBuf>>>,
+    last_write_ms: Arc<AtomicI64>,
+}
+
+static SESSION_WATCHER: OnceLock<Mutex<Option<ActiveWatcher>>> = OnceLock::new();
+static CHECKPOINT_STOP: OnceLock<Mutex<Option<Arc<AtomicBool>>>> = OnceLock::new();
+
+/// Arranca un watcher ligero (`ReadDirectoryChangesW`) sobre las raices habituales de partidas
+/// mientras dura la sesion de un juego de PC.
+pub fn start_session_watcher(game: &Game) {
+    if game.source != Source::Manual {
+        return;
+    }
+    use notify::{Config as NotifyConfig, EventKind, RecursiveMode, Watcher};
+    let env = sys_env();
+    let mut roots: Vec<PathBuf> = vec![
+        env.local_low.clone(),
+        env.saved_games.clone(),
+        env.documents.join("My Games"),
+        env.appdata.clone(),
+        env.local_appdata.clone(),
+        env.documents.clone(),
+    ];
+    if let Some(gd) = exe_of(game).and_then(|e| e.parent().map(Path::to_path_buf)) {
+        roots.insert(0, gd);
+    }
+    let paths = Arc::new(Mutex::new(HashSet::<PathBuf>::new()));
+    let last_write_ms = Arc::new(AtomicI64::new(0));
+    let paths_cb = Arc::clone(&paths);
+    let last_cb = Arc::clone(&last_write_ms);
+    let Ok(mut watcher) = notify::RecommendedWatcher::new(
+        move |res: notify::Result<notify::Event>| {
+            let Ok(ev) = res else { return };
+            if !matches!(ev.kind, EventKind::Create(_) | EventKind::Modify(_)) {
+                return;
+            }
+            for p in ev.paths {
+                if core::activity::should_ignore_watched_path(&p) || !core::activity::is_meaningful_save_file(&p) {
+                    continue;
                 }
-                Err(e) => {
-                    let _ = app.emit("saves-copied", SavesCopied { id: g.id.clone(), name: g.name.clone(), message: format!("No se pudieron copiar las partidas de {}: {e:#}", g.name), error: true });
+                last_cb.store(chrono::Local::now().timestamp_millis(), Ordering::Relaxed);
+                let mut set = paths_cb.lock().unwrap_or_else(|e| e.into_inner());
+                if set.len() < MAX_WATCHED_PATHS {
+                    set.insert(p);
                 }
             }
+        },
+        NotifyConfig::default(),
+    ) else {
+        return;
+    };
+    for r in roots {
+        if r.is_dir() {
+            let _ = watcher.watch(&r, RecursiveMode::Recursive);
         }
-        // Detector automático por actividad de sesión (juegos de PC sin ubicaciones o sin cambios en las conocidas).
-        if g.source == Source::Manual && (locs.is_empty() || (saves_auto && !copied)) && end_ms > start_ms {
-            let known: Vec<String> = det.locs.iter().map(|l| l.path.clone()).collect();
-            let ignored = st.db.with(|c| core::activity::ignored_for_game(c, &g.id)).unwrap_or_default();
-            let found = core::activity::scan_session(&g.name, exe_of(&g).as_deref(), &sys_env(), start_ms, end_ms, &known, &ignored, now_ms());
-            if !found.is_empty() {
-                if let Ok(saved) = st.db.with(|c| core::activity::suggestions_save(c, &g.id, &found)) {
-                    if saved > 0 {
-                        let _ = app.emit(
-                            "saves-suggested",
-                            SavesSuggested {
-                                id: g.id.clone(),
-                                name: g.name.clone(),
-                                count: saved,
-                                top_place: found[0].place.clone(),
-                            },
-                        );
+    }
+    let mut slot = SESSION_WATCHER.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|e| e.into_inner());
+    *slot = Some(ActiveWatcher { _watcher: watcher, paths, last_write_ms });
+}
+
+/// Ultimo instante (epoch ms) en que el watcher vio una escritura real durante la partida actual (0 si ninguna).
+pub fn watcher_last_write_ms() -> i64 {
+    let slot = SESSION_WATCHER.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|e| e.into_inner());
+    slot.as_ref().map(|w| w.last_write_ms.load(Ordering::Relaxed)).unwrap_or(0)
+}
+
+/// Arranca checkpoints automaticos periodicos durante la partida (`saves_session_checkpoints_min > 0`).
+/// Solo crea una copia si hubo escrituras nuevas detectadas por el watcher y llevan >= 3 s estables.
+pub fn start_session_checkpoints(app: &AppHandle, game: &Game) {
+    if game.source != Source::Manual {
+        return;
+    }
+    let st = app.state::<AppState>();
+    let (interval_min, keep_auto, max_auto_mb) = {
+        let cfg = st.config.lock().unwrap();
+        (cfg.saves_session_checkpoints_min, cfg.saves_keep_auto.max(1) as usize, cfg.saves_max_auto_mb as u64)
+    };
+    if interval_min == 0 {
+        return;
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut slot = CHECKPOINT_STOP.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = slot.replace(Arc::clone(&stop)) {
+            prev.store(true, Ordering::Relaxed);
+        }
+    }
+    let app = app.clone();
+    let g = game.clone();
+    let interval_ms = (interval_min as i64) * 60_000;
+    let _ = std::thread::Builder::new().name("saves-checkpoint".into()).spawn(move || {
+        let mut last_cp_ms = now_ms();
+        let mut last_cp_write_ms = watcher_last_write_ms();
+        while !stop.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_secs(5));
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            let now = now_ms();
+            let last_w = watcher_last_write_ms();
+            // Exigir: escrituras nuevas + intervalo cumplido + >= 3 s sin escrituras (stable-read check).
+            if last_w <= last_cp_write_ms || now.saturating_sub(last_cp_ms) < interval_ms || now.saturating_sub(last_w) < 3_000 {
+                continue;
+            }
+            let _job = begin_save_job();
+            with_game_save_lock(&g.id, || {
+                let st = app.state::<AppState>();
+                let m = manifest(&st);
+                let det = detect(&st.db, m.as_deref(), &g);
+                let locs = enabled_locs(&det.locs);
+                if locs.is_empty() {
+                    return;
+                }
+                let total_size: u64 = det.locs.iter().filter(|l| l.enabled && l.exists).map(|l| l.size).sum();
+                if max_auto_mb > 0 && total_size > max_auto_mb * 1024 * 1024 {
+                    return;
+                }
+                let excl = st.db.with(|c| core::exclusions_load(c, &g.id)).unwrap_or_default();
+                let env = sys_env();
+                let gdir = exe_of(&g).and_then(|e| e.parent().map(Path::to_path_buf));
+                let dir = archive::game_dir(&saves_root(&st), &g.id, &g.name);
+                let s = stamp();
+                let req = CopyReq {
+                    dir: &dir,
+                    game_id: &g.id,
+                    game_name: &g.name,
+                    locs: &locs,
+                    kind: CopyKind::Auto,
+                    now_ms: now_ms(),
+                    stamp: &s,
+                    skip_if_same: true,
+                };
+                let opts = archive::CopyOptions { exclusions: &excl, zstd: true, env: Some(&env), game_dir: gdir.as_deref() };
+                if let Ok(Some(c)) = archive::create_with_options(&req, &opts) {
+                    let _ = archive::set_meta(&dir, Path::new(&c.file), Some("Checkpoint"), None);
+                    archive::prune(&dir, keep_auto);
+                }
+            });
+            last_cp_ms = now_ms();
+            last_cp_write_ms = last_w;
+        }
+    });
+}
+
+/// Detiene el watcher de sesion (y el hilo de checkpoints si estaba activo) y devuelve las rutas modificadas capturadas.
+pub fn stop_session_watcher() -> Vec<PathBuf> {
+    if let Some(prev) = CHECKPOINT_STOP.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|e| e.into_inner()).take() {
+        prev.store(true, Ordering::Relaxed);
+    }
+    let mut slot = SESSION_WATCHER.get_or_init(|| Mutex::new(None)).lock().unwrap_or_else(|e| e.into_inner());
+    let Some(w) = slot.take() else { return Vec::new() };
+    let set = w.paths.lock().unwrap_or_else(|e| e.into_inner());
+    set.iter().cloned().collect()
+}
+
+/// Enumera subclaves de 1º y 2º nivel bajo `HKCU\Software` con su `lpftLastWriteTime` en epoch ms.
+#[cfg(windows)]
+fn scan_hkcu_software_keys() -> Vec<(String, i64)> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, RegQueryInfoKeyW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    };
+
+    fn ft_to_ms(ft: FILETIME) -> i64 {
+        let ticks = ((ft.dwHighDateTime as u64) << 32) | (ft.dwLowDateTime as u64);
+        // Epoch Windows (1601-01-01) -> Unix (1970-01-01) en intervalos de 100 ns.
+        const DIFF_100NS: u64 = 116_444_736_000_000_000;
+        if ticks < DIFF_100NS {
+            0
+        } else {
+            ((ticks - DIFF_100NS) / 10_000) as i64
+        }
+    }
+
+    fn enum_subkeys(parent: HKEY) -> Vec<(String, i64)> {
+        let mut out = Vec::new();
+        let mut idx = 0u32;
+        let mut buf = [0u16; 256];
+        loop {
+            let mut len = buf.len() as u32;
+            let mut ft = FILETIME::default();
+            let res = unsafe {
+                RegEnumKeyExW(
+                    parent,
+                    idx,
+                    Some(windows::core::PWSTR(buf.as_mut_ptr())),
+                    &mut len,
+                    None,
+                    None,
+                    None,
+                    Some(&mut ft),
+                )
+            };
+            if res.is_err() {
+                break;
+            }
+            let name = String::from_utf16_lossy(&buf[..len as usize]);
+            out.push((name, ft_to_ms(ft)));
+            idx += 1;
+            if idx > 4096 {
+                break;
+            }
+        }
+        out
+    }
+
+    let mut sw: HKEY = HKEY::default();
+    let sub: Vec<u16> = "Software\0".encode_utf16().collect();
+    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(sub.as_ptr()), Some(0), KEY_READ, &mut sw) }.is_err() {
+        return Vec::new();
+    }
+    let mut result = Vec::new();
+    for (top_name, top_ms) in enum_subkeys(sw) {
+        let top_full = format!(r"HKEY_CURRENT_USER\Software\{top_name}");
+        result.push((top_full.clone(), top_ms));
+        let mut child: HKEY = HKEY::default();
+        let cname: Vec<u16> = top_name.encode_utf16().chain(std::iter::once(0)).collect();
+        if unsafe { RegOpenKeyExW(sw, PCWSTR(cname.as_ptr()), Some(0), KEY_READ, &mut child) }.is_ok() {
+            let mut ft_child = FILETIME::default();
+            let _ = unsafe {
+                RegQueryInfoKeyW(child, None, None, None, None, None, None, None, None, None, None, Some(&mut ft_child))
+            };
+            let child_ms = ft_to_ms(ft_child);
+            if child_ms > top_ms {
+                if let Some(last) = result.last_mut() {
+                    last.1 = child_ms;
+                }
+            }
+            for (sub_name, sub_ms) in enum_subkeys(child) {
+                result.push((format!(r"{top_full}\{sub_name}"), sub_ms));
+            }
+            let _ = unsafe { RegCloseKey(child) };
+        }
+    }
+    let _ = unsafe { RegCloseKey(sw) };
+    result
+}
+
+#[cfg(not(windows))]
+fn scan_hkcu_software_keys() -> Vec<(String, i64)> {
+    Vec::new()
+}
+
+/// Al cerrar un juego: si esta activada la copia automatica y sus partidas cambiaron, hace una copia y poda las
+/// automaticas antiguas. Si no habia ubicaciones conocidas (o solo cambiaron logs/dumps), busca carpetas y claves
+/// del Registro modificadas durante `[start_ms, end_ms]` y guarda sugerencias en 1 clic. En un hilo aparte.
+pub fn after_session(app: &AppHandle, game: &Game, start_ms: i64, end_ms: i64, watched_paths: Vec<PathBuf>) {
+    let st = app.state::<AppState>();
+    let (keep_auto, keep_antes, max_auto_mb) = {
+        let cfg = st.config.lock().unwrap();
+        (cfg.saves_keep_auto.max(1) as usize, cfg.saves_keep_antes.max(1) as usize, cfg.saves_max_auto_mb as u64)
+    };
+    let saves_auto = st.config.lock().unwrap().saves_auto;
+    let (app, g) = (app.clone(), game.clone());
+    let job = begin_save_job();
+    std::thread::spawn(move || {
+        let _job = job;
+        with_game_save_lock(&g.id, || {
+            let st = app.state::<AppState>();
+            let m = manifest(&st);
+            let det = detect(&st.db, m.as_deref(), &g);
+            let locs = enabled_locs(&det.locs);
+            let excl = st.db.with(|c| core::exclusions_load(c, &g.id)).unwrap_or_default();
+            let env = sys_env();
+            let gdir = exe_of(&g).and_then(|e| e.parent().map(Path::to_path_buf));
+            let total_size: u64 = det.locs.iter().filter(|l| l.enabled && l.exists).map(|l| l.size).sum();
+            let mut copied = false;
+            if saves_auto && !locs.is_empty() {
+                if max_auto_mb > 0 && total_size > max_auto_mb * 1024 * 1024 {
+                    let _ = app.emit(
+                        "saves-copied",
+                        SavesCopied {
+                            id: g.id.clone(),
+                            name: g.name.clone(),
+                            message: format!(
+                                "Las partidas de {} superan el límite automático de {} MB: haz copia manual o añade exclusiones",
+                                g.name, max_auto_mb
+                            ),
+                            error: true,
+                        },
+                    );
+                } else {
+                    let dir = archive::game_dir(&saves_root(&st), &g.id, &g.name);
+                    let s = stamp();
+                    let req = CopyReq { dir: &dir, game_id: &g.id, game_name: &g.name, locs: &locs, kind: CopyKind::Auto, now_ms: now_ms(), stamp: &s, skip_if_same: true };
+                    let opts = archive::CopyOptions { exclusions: &excl, zstd: true, env: Some(&env), game_dir: gdir.as_deref() };
+                    match archive::create_with_options(&req, &opts) {
+                        Ok(None) => {}
+                        Ok(Some(_)) => {
+                            copied = true;
+                            archive::prune(&dir, keep_auto);
+                            archive::prune_antes(&dir, keep_antes);
+                            let _ = app.emit("saves-copied", SavesCopied { id: g.id.clone(), name: g.name.clone(), message: format!("Partidas de {} copiadas", g.name), error: false });
+                        }
+                        Err(e) => {
+                            let _ = app.emit("saves-copied", SavesCopied { id: g.id.clone(), name: g.name.clone(), message: format!("No se pudieron copiar las partidas de {}: {e:#}", g.name), error: true });
+                        }
                     }
                 }
             }
-        }
+            // Detector automático por actividad de sesión (juegos de PC sin ubicaciones, sin cambios o solo cambios de logs/dumps).
+            let meaningful_known = !locs.is_empty() && core::activity::has_meaningful_known_changes(&locs, start_ms, end_ms);
+            if g.source == Source::Manual && (locs.is_empty() || !meaningful_known || (saves_auto && !copied)) && end_ms > start_ms {
+                let known: Vec<String> = det.locs.iter().map(|l| l.path.clone()).collect();
+                let ignored = st.db.with(|c| core::activity::ignored_for_game(c, &g.id)).unwrap_or_default();
+                let env = sys_env();
+                let now = now_ms();
+                let mut found = if !watched_paths.is_empty() {
+                    core::activity::score_watched_paths(&g.name, exe_of(&g).as_deref(), &env, &watched_paths, &known, &ignored, now)
+                } else {
+                    Vec::new()
+                };
+                if found.is_empty() {
+                    found = core::activity::scan_session(&g.name, exe_of(&g).as_deref(), &env, start_ms, end_ms, &known, &ignored, now);
+                }
+                let reg_keys = scan_hkcu_software_keys();
+                let reg_found = core::activity::score_registry_keys(&g.name, exe_of(&g).as_deref(), &env, &reg_keys, start_ms, end_ms, &known, &ignored, now);
+                found.extend(reg_found);
+                found.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| b.modified_ms.cmp(&a.modified_ms)));
+                found.truncate(5);
+                if !found.is_empty() {
+                    if let Ok(saved) = st.db.with(|c| core::activity::suggestions_save(c, &g.id, &found)) {
+                        if saved > 0 {
+                            let _ = app.emit(
+                                "saves-suggested",
+                                SavesSuggested {
+                                    id: g.id.clone(),
+                                    name: g.name.clone(),
+                                    count: saved,
+                                    top_place: found[0].place.clone(),
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+        });
     });
 }
 
@@ -737,38 +1250,77 @@ fn resolve_game_for_sync(state: &AppState, id: &str) -> Result<Game, String> {
     game_of(state, id).or_else(|_| crate::installs::resolve_game(state, id).ok_or_else(|| "Ese juego no está en el PC principal".to_string()))
 }
 
+/// Resumen en lote de la ultima copia archivada de cada juego (sin recomprimir en vivo).
+pub fn host_saves_summary(
+    state: &AppState,
+    ids: Option<&[String]>,
+) -> Result<std::collections::BTreeMap<String, visor_core::remote::SaveSummaryItem>, String> {
+    let all_games = state.games.lock().unwrap().clone();
+    let root = saves_root(state);
+    let mut out = std::collections::BTreeMap::new();
+    let targets: Vec<Game> = match ids {
+        Some(list) => list
+            .iter()
+            .filter_map(|id| all_games.iter().find(|g| g.id == *id).cloned().or_else(|| crate::installs::resolve_game(state, id)))
+            .collect(),
+        None => all_games,
+    };
+    for g in targets {
+        let dir = archive::game_dir(&root, &g.id, &g.name);
+        let item = match archive::list(&dir).into_iter().next() {
+            Some(c) => {
+                let p = PathBuf::from(&c.file);
+                let man = archive::read_manifest(&p).ok();
+                visor_core::remote::SaveSummaryItem {
+                    exists: true,
+                    created_ms: c.created_ms,
+                    files: c.files,
+                    bytes: man.as_ref().map(|m| m.bytes).unwrap_or(c.size),
+                    fingerprint: man.as_ref().map(|m| m.fingerprint.clone()).unwrap_or_default(),
+                    content_fingerprint: man.and_then(|m| m.content_fingerprint).unwrap_or_default(),
+                }
+            }
+            None => visor_core::remote::SaveSummaryItem::default(),
+        };
+        out.insert(g.id, item);
+    }
+    Ok(out)
+}
+
 /// Prepara y devuelve la copia `.zip` más reciente de un juego en el host (si hay cambios locales, crea una copia al vuelo).
 pub fn host_latest_zip(state: &AppState, id: &str) -> Result<Option<visor_core::remote::SaveLatest>, String> {
     let g = resolve_game_for_sync(state, id)?;
-    if state.active.lock().unwrap().as_ref().is_some_and(|a| a.id == g.id) {
-        return Err("Cierra el juego en el PC principal antes de traer sus partidas".into());
-    }
-    let dir = archive::game_dir(&saves_root(state), &g.id, &g.name);
-    let locs = local_enabled_locs(state, &g);
-    if !locs.is_empty() {
-        let s = stamp();
-        let req = CopyReq {
-            dir: &dir,
-            game_id: &g.id,
-            game_name: &g.name,
-            locs: &locs,
-            kind: CopyKind::Auto,
-            now_ms: now_ms(),
-            stamp: &s,
-            skip_if_same: true,
-        };
-        match archive::create(&req) {
-            Ok(Some(_)) => {
-                archive::prune(&dir, archive::KEEP_AUTO);
-            }
-            Ok(None) => {}
-            Err(e) => return Err(format!("No se pudo preparar la partida en el PC principal: {e:#}")),
+    with_game_save_lock(&g.id, || {
+        if state.active.lock().unwrap().as_ref().is_some_and(|a| a.id == g.id) {
+            return Err("Cierra el juego en el PC principal antes de traer sus partidas".into());
         }
-    }
-    let Some(c) = archive::list(&dir).into_iter().next() else {
-        return Ok(None);
-    };
-    Ok(Some(visor_core::remote::SaveLatest { zip: PathBuf::from(c.file), created_ms: c.created_ms, files: c.files }))
+        let dir = archive::game_dir(&saves_root(state), &g.id, &g.name);
+        let locs = local_enabled_locs(state, &g);
+        if !locs.is_empty() {
+            let s = stamp();
+            let req = CopyReq {
+                dir: &dir,
+                game_id: &g.id,
+                game_name: &g.name,
+                locs: &locs,
+                kind: CopyKind::Auto,
+                now_ms: now_ms(),
+                stamp: &s,
+                skip_if_same: true,
+            };
+            match archive::create(&req) {
+                Ok(Some(_)) => {
+                    archive::prune(&dir, archive::KEEP_AUTO);
+                }
+                Ok(None) => {}
+                Err(e) => return Err(format!("No se pudo preparar la partida en el PC principal: {e:#}")),
+            }
+        }
+        let Some(c) = archive::list(&dir).into_iter().next() else {
+            return Ok(None);
+        };
+        Ok(Some(visor_core::remote::SaveLatest { zip: PathBuf::from(c.file), created_ms: c.created_ms, files: c.files }))
+    })
 }
 
 /// Mueve un archivo temporal a `dest`, usando copia + borrado si estan en discos distintos.
@@ -787,101 +1339,107 @@ fn move_file_into(src: &Path, dest: &Path) -> Result<(), std::io::Error> {
 pub fn host_receive_zip_file(app: &AppHandle, device_name: &str, id: &str, tmp: &Path, restore: bool, force: bool) -> Result<serde_json::Value, String> {
     let st = app.state::<AppState>();
     let g = resolve_game_for_sync(&st, id)?;
-    let dir = archive::game_dir(&saves_root(&st), &g.id, &g.name);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo preparar la carpeta de partidas: {e}"))?;
+    with_game_save_lock(&g.id, || {
+        let dir = archive::game_dir(&saves_root(&st), &g.id, &g.name);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo preparar la carpeta de partidas: {e}"))?;
 
-    let here = local_here_locs(&st, &g);
-    let plan = archive::plan_import(tmp, &here).map_err(|e| format!("La copia recibida no es válida: {e:#}"))?;
-    let can_map = plan.locs.iter().any(|l| l.mapped);
+        let here = local_here_locs(&st, &g);
+        let plan = archive::plan_import(tmp, &here).map_err(|e| format!("La copia recibida no es válida: {e:#}"))?;
+        let can_map = plan.locs.iter().any(|l| l.mapped);
 
-    // Si hay conflicto y no viene con `force`, no se archiva todavia para no duplicar copias ni envenenar `host_latest_zip`.
-    if restore && !force && plan.local_newer && can_map {
-        return Ok(serde_json::json!({
-            "saved": false,
-            "restored": false,
-            "hostNewer": true,
-            "newestHostMs": plan.newest_local_ms,
-            "newestClientMs": plan.newest_copy_ms,
-            "files": plan.files,
-        }));
-    }
-
-    let running = restore && st.active.lock().unwrap().as_ref().is_some_and(|a| a.id == g.id);
-
-    // Deduplica por huella para no guardar el mismo .zip dos veces.
-    let fp = archive::fingerprint_of(tmp);
-    let existing = fp.as_deref().and_then(|f| {
-        archive::list(&dir).into_iter().find(|c| archive::fingerprint_of(Path::new(&c.file)).as_deref() == Some(f))
-    });
-    let dest = match existing {
-        Some(c) => PathBuf::from(c.file),
-        None => {
-            let s = stamp();
-            let mut name = format!("{s}-manual.zip");
-            let mut n = 2;
-            while dir.join(&name).exists() {
-                name = format!("{s}-manual-{n}.zip");
-                n += 1;
-            }
-            let d = dir.join(&name);
-            move_file_into(tmp, &d).map_err(|e| format!("No se pudo archivar la copia recibida: {e}"))?;
-            let note = if device_name.trim().is_empty() { "Desde otro PC".to_string() } else { format!("Desde {}", device_name.trim()) };
-            let _ = archive::set_meta(&dir, &d, Some(&note), None);
-            d
+        // Si hay conflicto y no viene con `force`, no se archiva todavia para no duplicar copias ni envenenar `host_latest_zip`.
+        if restore && !force && plan.local_newer && can_map {
+            return Ok(serde_json::json!({
+                "saved": false,
+                "restored": false,
+                "hostNewer": true,
+                "newestHostMs": plan.newest_local_ms,
+                "newestClientMs": plan.newest_copy_ms,
+                "files": plan.files,
+            }));
         }
-    };
 
-    if !restore {
-        return Ok(serde_json::json!({
+        let running = restore && st.active.lock().unwrap().as_ref().is_some_and(|a| a.id == g.id);
+
+        // Deduplica por huella de contenido (o huella legacy) para no guardar el mismo .zip dos veces.
+        let fp = archive::content_fingerprint_of(tmp).or_else(|| archive::fingerprint_of(tmp));
+        let existing = fp.as_deref().and_then(|f| {
+            archive::list(&dir).into_iter().find(|c| {
+                let cp = Path::new(&c.file);
+                archive::content_fingerprint_of(cp).or_else(|| archive::fingerprint_of(cp)).as_deref() == Some(f)
+            })
+        });
+        let dest = match existing {
+            Some(c) => PathBuf::from(c.file),
+            None => {
+                let s = stamp();
+                let mut name = format!("{s}-manual.zip");
+                let mut n = 2;
+                while dir.join(&name).exists() {
+                    name = format!("{s}-manual-{n}.zip");
+                    n += 1;
+                }
+                let d = dir.join(&name);
+                move_file_into(tmp, &d).map_err(|e| format!("No se pudo archivar la copia recibida: {e}"))?;
+                let note = if device_name.trim().is_empty() { "Desde otro PC".to_string() } else { format!("Desde {}", device_name.trim()) };
+                let _ = archive::set_meta(&dir, &d, Some(&note), None);
+                d
+            }
+        };
+
+        if !restore {
+            return Ok(serde_json::json!({
+                "saved": true,
+                "restored": false,
+                "hostNewer": false,
+                "file": dest.to_string_lossy(),
+                "files": plan.files,
+            }));
+        }
+
+        if running {
+            return Ok(serde_json::json!({
+                "saved": true,
+                "restored": false,
+                "hostNewer": false,
+                "gameRunning": true,
+                "file": dest.to_string_lossy(),
+                "files": plan.files,
+                "message": "Copia guardada en el PC principal, pero el juego está abierto allí: ciérralo para restaurarla",
+            }));
+        }
+
+        if !can_map {
+            return Ok(serde_json::json!({
+                "saved": true,
+                "restored": false,
+                "hostNewer": false,
+                "file": dest.to_string_lossy(),
+                "files": plan.files,
+                "message": "Copia guardada en el PC principal (no se encontró una ubicación local para restaurar automáticamente)",
+            }));
+        }
+
+        let env = sys_env();
+        let rep = archive::restore_import_with_options(&dest, &dir, &here, now_ms(), &stamp(), true, Some(&env)).map_err(|e| format!("{e:#}"))?;
+        let _ = app.emit(
+            "saves-copied",
+            SavesCopied {
+                id: g.id.clone(),
+                name: g.name.clone(),
+                message: format!("Partida de {} recibida desde {}", g.name, if device_name.trim().is_empty() { "otro PC" } else { device_name.trim() }),
+                error: false,
+            },
+        );
+        Ok(serde_json::json!({
             "saved": true,
-            "restored": false,
+            "restored": true,
             "hostNewer": false,
+            "files": rep.files,
+            "registry": rep.registry,
             "file": dest.to_string_lossy(),
-            "files": plan.files,
-        }));
-    }
-
-    if running {
-        return Ok(serde_json::json!({
-            "saved": true,
-            "restored": false,
-            "hostNewer": false,
-            "gameRunning": true,
-            "file": dest.to_string_lossy(),
-            "files": plan.files,
-            "message": "Copia guardada en el PC principal, pero el juego está abierto allí: ciérralo para restaurarla",
-        }));
-    }
-
-    if !can_map {
-        return Ok(serde_json::json!({
-            "saved": true,
-            "restored": false,
-            "hostNewer": false,
-            "file": dest.to_string_lossy(),
-            "files": plan.files,
-            "message": "Copia guardada en el PC principal (no se encontró una ubicación local para restaurar automáticamente)",
-        }));
-    }
-
-    let rep = archive::restore_import(&dest, &dir, &here, now_ms(), &stamp()).map_err(|e| format!("{e:#}"))?;
-    let _ = app.emit(
-        "saves-copied",
-        SavesCopied {
-            id: g.id.clone(),
-            name: g.name.clone(),
-            message: format!("Partida de {} recibida desde {}", g.name, if device_name.trim().is_empty() { "otro PC" } else { device_name.trim() }),
-            error: false,
-        },
-    );
-    Ok(serde_json::json!({
-        "saved": true,
-        "restored": true,
-        "hostNewer": false,
-        "files": rep.files,
-        "registry": rep.registry,
-        "file": dest.to_string_lossy(),
-    }))
+        }))
+    })
 }
 
 /// Recibe un `.zip` de partidas en memoria (respaldo para rutas no-streaming).

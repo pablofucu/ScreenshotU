@@ -9,7 +9,7 @@ import { openOsk } from './osk.svelte';
 import { RAINBOW } from './icons';
 import { accentForHue, hueOf, inkDark } from './oklch';
 import {
-  back, closeOverlay, go, haptic, leaveGoneGame, markRefresh, popOverlay, pushOverlay, setFocus, softRefresh, toast, toastErr, hideToast,
+  back, closeOverlay, go, leaveGoneGame, markRefresh, popOverlay, pushOverlay, setFocus, softRefresh, toast, toastErr, hideToast,
 } from './controller.svelte';
 import type { HiddenEntry, NewGame, Shot, Title } from './types';
 
@@ -432,7 +432,6 @@ export function toggleSel(path: string) {
   const on = !app.sel.has(path);
   if (on) app.sel.add(path); else app.sel.delete(path);
   sfx.tick(0.5, on ? 1.15 : 0.85);
-  haptic.step();
   clearTimeout(selBurstT);
   if (on) {
     app.selBurst = { path, n: app.selBurst.n + 1 };

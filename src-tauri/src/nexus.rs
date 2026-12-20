@@ -1040,8 +1040,6 @@ fn spawn_sidecar(
             evt_connected_t.store(true, Ordering::Release);
             let mut reader = BufReader::new(file);
             let mut line = String::new();
-            let mut prev_profile: Option<String> = None;
-            let mut profile_toggle: usize = 0;
             let mut battery_warned = false;
             loop {
                 line.clear();
@@ -1067,6 +1065,8 @@ fn spawn_sidecar(
                                 if let Ok(list) = serde_json::from_value::<Vec<NexusControllerInfo>>(
                                     evt.data.clone(),
                                 ) {
+                                    let is_mouse = list.first().is_some_and(|c| is_mouse_profile_name(&c.active_profile));
+                                    MOUSE_PROFILE_ACTIVE.store(is_mouse, Ordering::SeqCst);
                                     if let Some(first) = list.first() {
                                         if let Some(ref handle) = app {
                                             // Aviso puntual de batería baja (<= 15%, sin cargar), una vez por ciclo.
@@ -1079,28 +1079,22 @@ fn spawn_sidecar(
                                             } else if first.charging || first.battery > 20 {
                                                 battery_warned = false;
                                             }
-                                            // Cambio de perfil activo en el mando principal.
-                                            if !first.active_profile.is_empty() {
-                                                if let Some(ref prev) = prev_profile {
-                                                    if prev != &first.active_profile {
-                                                        profile_toggle = (profile_toggle + 1) % 2;
-                                                        crate::pad::haptic_profile_switch(handle, profile_toggle);
-                                                        crate::pad_speaker::play_if_enabled(
-                                                            handle,
-                                                            if profile_toggle == 0 { "profile_a" } else { "profile_b" },
-                                                        );
-                                                    }
-                                                }
-                                                prev_profile = Some(first.active_profile.clone());
-                                            }
                                         }
                                     } else {
-                                        prev_profile = None;
                                         battery_warned = false;
                                     }
                                     if let Ok(mut st) = manager().lock() {
                                         st.cached_controllers = list;
                                     }
+                                }
+                            }
+                            if evt.event == "profile-switched" {
+                                // El sidecar ya envía un pulso háptico al cambiar de perfil manualmente;
+                                // aquí solo reproducimos el aviso opcional por altavoz del mando.
+                                if let Some(ref handle) = app {
+                                    let prof = evt.data.get("profile").and_then(Value::as_str).unwrap_or("");
+                                    let cue = if is_mouse_profile_name(prof) { "profile_b" } else { "profile_a" };
+                                    crate::pad_speaker::play_if_enabled(handle, cue);
                                 }
                             }
                             if evt.event == "visor-toggle-window" {
@@ -1120,6 +1114,7 @@ fn spawn_sidecar(
                 }
             }
             evt_connected_t.store(false, Ordering::Release);
+            MOUSE_PROFILE_ACTIVE.store(false, Ordering::SeqCst);
 
             // Si no fue un cierre intencionado y este sidecar seguía siendo el activo,
             // lanzamos autorecuperación silenciosa (hasta 3 intentos con pausa progresiva).
@@ -3045,6 +3040,17 @@ pub fn quickmenu_pad_summary() -> QuickMenuPadSummary {
 }
 
 static VISOR_WINDOW_OPEN: AtomicBool = AtomicBool::new(true);
+static MOUSE_PROFILE_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+fn is_mouse_profile_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("Visor-Lectura") || name.eq_ignore_ascii_case("Visor-Lectura-JP")
+}
+
+/// `true` cuando el mando principal tiene activo el perfil de ratón/lectura (`Visor-Lectura` o `Visor-Lectura-JP`).
+/// En ese estado `pad.rs` desactiva la navegación por mando en la app para evitar que actúen ratón y mando a la vez.
+pub fn is_mouse_profile_active() -> bool {
+    MOUSE_PROFILE_ACTIVE.load(Ordering::Relaxed)
+}
 
 pub fn current_main_open(app: &AppHandle) -> bool {
     if crate::tray::is_hidden() {
@@ -3055,15 +3061,26 @@ pub fn current_main_open(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
-fn spawn_visor_window_state_rpc(rpc: Arc<Mutex<RpcChannel>>, open: bool) {
-    std::thread::Builder::new()
-        .name("nexus-visor-win".into())
-        .spawn(move || {
-            if let Ok(mut ch) = rpc.lock() {
-                let _ = ch.call("visor.windowState", Some(json!({ "open": open })));
+/// Envía `visor.windowState` en un único hilo serializado leyendo siempre el valor más reciente de
+/// `VISOR_WINDOW_OPEN`, evitando carreras al mover la ventana entre monitores o alternar pantalla completa.
+fn spawn_visor_window_state_rpc(rpc: Arc<Mutex<RpcChannel>>, _open: bool) {
+    static TX: OnceLock<std::sync::mpsc::Sender<Arc<Mutex<RpcChannel>>>> = OnceLock::new();
+    let tx = TX.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Arc<Mutex<RpcChannel>>>();
+        let _ = std::thread::Builder::new().name("nexus-visor-win".into()).spawn(move || {
+            while let Ok(mut cur_rpc) = rx.recv() {
+                while let Ok(next_rpc) = rx.try_recv() {
+                    cur_rpc = next_rpc;
+                }
+                let open = VISOR_WINDOW_OPEN.load(Ordering::SeqCst);
+                if let Ok(mut ch) = cur_rpc.lock() {
+                    let _ = ch.call("visor.windowState", Some(json!({ "open": open })));
+                }
             }
-        })
-        .ok();
+        });
+        tx
+    });
+    let _ = tx.send(rpc);
 }
 
 /// Sincroniza con `VisorNexusEngine` si la ventana principal de Visor está abierta o minimizada:
@@ -3073,6 +3090,16 @@ pub fn sync_visor_window_state(app: &AppHandle, open: bool) {
     if prev == open {
         return;
     }
+    dispatch_visor_window_state(app, open);
+}
+
+/// Fuerza el reenvío de `visor.windowState` aunque el booleano local ya coincida (p. ej. tras mover de monitor).
+pub fn force_sync_visor_window_state(app: &AppHandle, open: bool) {
+    VISOR_WINDOW_OPEN.store(open, Ordering::SeqCst);
+    dispatch_visor_window_state(app, open);
+}
+
+fn dispatch_visor_window_state(app: &AppHandle, open: bool) {
     let _ = app.emit("nexus-visor-window-open", open);
     let rpc = {
         let Ok(mut guard) = manager().lock() else { return };

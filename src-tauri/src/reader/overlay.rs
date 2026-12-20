@@ -338,7 +338,8 @@ fn start_watcher(app: AppHandle) {
                         let mut need_emit = changed;
                         if let Some(w) = a.get_webview_window(LABEL) {
                             let rect_mismatch = imp::window_rect(&w) != Some(mon);
-                            if changed || rect_mismatch {
+                            let hidden = !imp::is_window_visible(&w);
+                            if changed || rect_mismatch || hidden {
                                 imp::place_and_show(&w, mon);
                                 need_emit = true;
                             } else {
@@ -507,7 +508,7 @@ pub fn reader_overlay_open_hook(app: AppHandle) -> Result<(), String> {
 #[cfg(windows)]
 mod imp {
     use std::os::windows::ffi::OsStrExt;
-    use std::sync::atomic::{AtomicIsize, Ordering};
+    use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
     use visor_core::jp::overlay::map_magpie_cursor;
     use visor_core::jp::ScreenRect;
     use windows::core::PCWSTR;
@@ -519,14 +520,16 @@ mod imp {
     use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, GetPropW, GetWindowLongPtrW, GetWindowRect,
-        IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos,
-        ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-        SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
+        GetWindowRect, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowDisplayAffinity, SetWindowLongPtrW,
+        SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE,
+        WDA_NONE, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
     };
 
     static CACHED_MAGPIE_HWND: AtomicIsize = AtomicIsize::new(0);
+    static LAST_AFF_HWND: AtomicIsize = AtomicIsize::new(0);
+    static LAST_AFF_VAL: AtomicU32 = AtomicU32::new(u32::MAX);
 
     fn wide(s: &str) -> Vec<u16> {
         std::ffi::OsStr::new(s).encode_wide().chain(Some(0)).collect()
@@ -564,40 +567,57 @@ mod imp {
         !crate::stream::is_streaming() && crate::display::virtual_monitor().is_none()
     }
 
+    pub fn is_window_visible(w: &tauri::WebviewWindow) -> bool {
+        let Ok(h) = w.hwnd() else { return false };
+        unsafe { IsWindowVisible(HWND(h.0)).as_bool() }
+    }
+
     pub fn sync_affinity(hwnd: HWND) {
         let aff = if should_exclude_from_capture() { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+        let h_raw = hwnd.0 as isize;
+        if LAST_AFF_HWND.load(Ordering::Relaxed) == h_raw && LAST_AFF_VAL.load(Ordering::Relaxed) == aff.0 {
+            return;
+        }
         unsafe {
-            let _ = SetWindowDisplayAffinity(hwnd, aff);
+            if SetWindowDisplayAffinity(hwnd, aff).is_ok() {
+                LAST_AFF_HWND.store(h_raw, Ordering::Relaxed);
+                LAST_AFF_VAL.store(aff.0, Ordering::Relaxed);
+            }
         }
     }
 
+    /// Aplica los estilos Win32 directamente sin llamar a `w.set_ignore_cursor_events`:
+    /// en `tao` (Windows), cambiar `WindowFlags::IGNORE_CURSOR_EVENT` cuando `WindowFlags::VISIBLE` es falso
+    /// (ventana creada oculta y mostrada con `SWP_SHOWWINDOW`) dispara `ShowWindow(SW_HIDE)` y oculta el overlay.
     pub fn apply_window_styles(w: &tauri::WebviewWindow, click_through: bool, allow_focus: bool) {
         let Ok(h) = w.hwnd() else { return };
         let hwnd = HWND(h.0);
-        let _ = w.set_ignore_cursor_events(click_through);
         unsafe {
-            let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            ex |= WS_EX_TOOLWINDOW.0 as isize;
+            let old_ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let mut ex = old_ex | WS_EX_TOOLWINDOW.0 as isize;
+            let ct_bits = (WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0) as isize;
             if click_through {
-                ex |= WS_EX_TRANSPARENT.0 as isize;
+                ex |= ct_bits;
             } else {
-                ex &= !(WS_EX_TRANSPARENT.0 as isize);
+                ex &= !ct_bits;
             }
             if allow_focus {
                 ex &= !(WS_EX_NOACTIVATE.0 as isize);
             } else {
                 ex |= WS_EX_NOACTIVATE.0 as isize;
             }
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
-            let _ = SetWindowPos(
-                hwnd,
-                None,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-            );
+            if ex != old_ex {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
         }
         sync_affinity(hwnd);
     }
@@ -624,15 +644,21 @@ mod imp {
         let hwnd = HWND(h.0);
         sync_affinity(hwnd);
         unsafe {
-            let _ = SetWindowPos(
-                hwnd,
-                Some(HWND_TOPMOST),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
-            );
+            let already_top = match GetWindow(hwnd, GW_HWNDPREV) {
+                Ok(prev) if !prev.0.is_null() => (GetWindowLongPtrW(prev, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0) == 0,
+                _ => true,
+            };
+            if !already_top {
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+                );
+            }
         }
     }
 
@@ -783,6 +809,7 @@ mod imp {
     use visor_core::jp::ScreenRect;
     pub fn window_hwnd_u64(_: &tauri::WebviewWindow) -> u64 { 0 }
     pub fn window_rect(_: &tauri::WebviewWindow) -> Option<ScreenRect> { None }
+    pub fn is_window_visible(_: &tauri::WebviewWindow) -> bool { true }
     pub fn window_dpi_scale(_: &tauri::WebviewWindow) -> Option<f64> { Some(1.0) }
     pub fn apply_window_styles(_: &tauri::WebviewWindow, _: bool, _: bool) {}
     pub fn place_and_show(_: &tauri::WebviewWindow, _: ScreenRect) {}
