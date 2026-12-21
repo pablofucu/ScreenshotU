@@ -106,31 +106,31 @@ pub struct HapticsConfig {
 impl Default for HapticsConfig {
     fn default() -> Self {
         Self {
-            master_gain: 1.0,
+            master_gain: 1.35,
             left_gain: 1.0,
             right_gain: 1.0,
             agc_enabled: 1,
-            agc_target_rms: 0.12,
-            agc_max_gain: 4.0,
-            branch_a_weight: 0.85,
-            lfe_weight: 0.85,
+            agc_target_rms: 0.22,
+            agc_max_gain: 5.0,
+            branch_a_weight: 1.20,
+            lfe_weight: 1.0,
             branch_a_low_hz: 35.0,
             branch_a_high_hz: 140.0,
             pcen_alpha: 0.75,
-            subharmonic_weight: 0.20,
-            branch_b_weight: 1.05,
-            branch_b_threshold_log: 0.55,
+            subharmonic_weight: 0.25,
+            branch_b_weight: 1.65,
+            branch_b_threshold_log: 0.40,
             branch_b_refractory_ms: 15.0,
             branch_b_pitch_min_hz: 65.0,
             branch_b_pitch_max_hz: 235.0,
             branch_b_pitch_drop_ratio: 1.55,
-            branch_b_decay_t60_ms: 30.0,
-            branch_c_weight: 0.20,
+            branch_b_decay_t60_ms: 34.0,
+            branch_c_weight: 0.30,
             anti_fatigue_enabled: 1,
-            fatigue_comfort_rms: 0.22,
+            fatigue_comfort_rms: 0.35,
             anti_music_aggressiveness: 0.65,
             anti_voice_aggressiveness: 0.70,
-            rumble_mix: 0.75,
+            rumble_mix: 1.15,
             vca_notch_hz: 68.0,
             vca_notch_db: -4.5,
             vca_presence_hz: 175.0,
@@ -152,31 +152,31 @@ pub fn preset_config(preset_id: u32) -> HapticsConfig {
     match preset_id {
         1 => {
             // Acción / Shooter: impactos secos muy nítidos y subgraves firmes
-            cfg.branch_a_weight = 0.75;
-            cfg.branch_b_weight = 1.25;
-            cfg.branch_b_threshold_log = 0.50;
-            cfg.branch_b_decay_t60_ms = 26.0;
-            cfg.branch_c_weight = 0.22;
-            cfg.fatigue_comfort_rms = 0.22;
+            cfg.branch_a_weight = 1.10;
+            cfg.branch_b_weight = 1.95;
+            cfg.branch_b_threshold_log = 0.35;
+            cfg.branch_b_decay_t60_ms = 28.0;
+            cfg.branch_c_weight = 0.32;
+            cfg.fatigue_comfort_rms = 0.36;
         }
         2 => {
             // Carreras: cuerpo motor/asfalto continuo con texturas y anti-fatiga suave
-            cfg.branch_a_weight = 0.90;
+            cfg.branch_a_weight = 1.30;
             cfg.branch_a_high_hz = 160.0;
-            cfg.subharmonic_weight = 0.28;
-            cfg.branch_b_weight = 0.85;
-            cfg.branch_c_weight = 0.35;
-            cfg.fatigue_comfort_rms = 0.24;
+            cfg.subharmonic_weight = 0.32;
+            cfg.branch_b_weight = 1.35;
+            cfg.branch_c_weight = 0.48;
+            cfg.fatigue_comfort_rms = 0.38;
         }
         3 => {
             // Cinematográfico / Suave: subgraves profundos, impactos contenidos y menor fatiga
-            cfg.master_gain = 0.85;
-            cfg.branch_a_weight = 0.80;
+            cfg.master_gain = 1.15;
+            cfg.branch_a_weight = 1.15;
             cfg.branch_a_high_hz = 120.0;
-            cfg.branch_b_weight = 0.70;
-            cfg.branch_b_decay_t60_ms = 40.0;
-            cfg.branch_c_weight = 0.12;
-            cfg.fatigue_comfort_rms = 0.18;
+            cfg.branch_b_weight = 1.25;
+            cfg.branch_b_decay_t60_ms = 42.0;
+            cfg.branch_c_weight = 0.20;
+            cfg.fatigue_comfort_rms = 0.28;
         }
         _ => {}
     }
@@ -336,7 +336,7 @@ impl RumbleSynth {
         let l_wave_l = self.light_env * self.phase_light.sin();
         let l_wave_r = self.light_env * (self.phase_light + 1.04719755).sin();
 
-        let scale = mix * 0.72;
+        let scale = mix * 0.88;
         (scale * (h_wave + 0.65 * l_wave_l), scale * (h_wave + 0.65 * l_wave_r))
     }
 }
