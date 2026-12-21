@@ -252,7 +252,7 @@ namespace DS4Windows
                 _ => 1.00f,
             };
 
-            cfg.master_gain = Math.Clamp(cfg.master_gain * (settings.GainPercent / 100.0f) * responseGain, 0.0f, 2.5f);
+            cfg.master_gain = Math.Clamp(cfg.master_gain * (settings.GainPercent / 100.0f) * responseGain, 0.0f, 4.0f);
             cfg.left_gain = Math.Clamp(
                 (settings.LeftStrengthPercent / 100.0f) * (1.0f - Math.Max(0, settings.Balance) / 100.0f),
                 0.0f,
@@ -280,7 +280,6 @@ namespace DS4Windows
 
             // En modo Mix mezclamos el rumble clásico interceptado del juego con Audio-a-Háptica.
             cfg.rumble_mix = settings.Mode == AudioHapticsMode.Mix ? cfg.rumble_mix : 0.0f;
-            cfg.noise_shaping_enabled = 1;
             cfg.dtx_enabled = 1;
             return cfg;
         }

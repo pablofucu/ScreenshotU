@@ -404,6 +404,9 @@ namespace VisorNexusEngine
                     return new { ok = host.TestAudioHaptics(slot, durationMs) };
                 }
 
+                case "haptics.telemetry":
+                    return host.GetHapticsTelemetry(GetInt(req.Params, "slot", 0));
+
                 case "setup.status":
                 {
                     bool tryStart = GetBool(req.Params, "tryStartServer", false);

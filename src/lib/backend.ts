@@ -98,8 +98,8 @@ export function decodeImg(url: string): Promise<void> {
 }
 
 async function tauriBackend(): Promise<Backend> {
-  const { invoke, convertFileSrc, localConvertFileSrc, listen, ready, remoteThumbUrl, remotePreviewUrl, onEndpointChanged } = await import('./ipc');
-  const { markLocal } = await import('./clientgames');
+  const { invoke, invokeLocal, convertFileSrc, localConvertFileSrc, listen, ready, remoteThumbUrl, remotePreviewUrl, onEndpointChanged } = await import('./ipc');
+  const { installedHere, markLocal } = await import('./clientgames');
   await ready; // `convertFileSrc` cambia si este equipo es cliente de otro PC
   const isRemoteClient = !!remoteThumbUrl('x');
   directThumbFn = null;
@@ -202,7 +202,8 @@ async function tauriBackend(): Promise<Backend> {
     setHidden: (e: HiddenEntry, hidden: boolean) => invoke('set_hidden', { id: e.id, name: e.name, platform: e.platform, hidden }),
     setAccentOverride: (id: string, color: string | null) => invoke('set_accent_override', { id, color }),
     setSortPref: (id: string, mode: SortMode) => invoke('set_sort_pref', { id, mode }),
-    setMagpieMode: (id: string, mode: MagpieMode) => invoke('set_magpie_mode', { id, mode }),
+    setMagpieMode: (id: string, mode: MagpieMode) =>
+      (installedHere({ id }) ? invokeLocal('set_magpie_mode', { id, mode }) : invoke('set_magpie_mode', { id, mode })),
     setTitleStatus: (id: string, status: GameStatus, finishedMs?: number | null, rating?: number | null) => invoke('set_title_status', { id, status, finishedMs: finishedMs ?? null, rating: rating ?? null }),
     setReleaseDate: (id: string, d: { year: number; month: number | null; day: number | null } | null) =>
       invoke('set_release_date', { id, year: d?.year ?? null, month: d?.month ?? null, day: d?.day ?? null }),

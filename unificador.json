@@ -16927,6 +16927,260 @@
           }
         }
       ]
+    },
+    {
+      "key": "CPM",
+      "name": "Cliente PC, Magpie y LunaHook",
+      "goal": "Arreglar hooks, diccionario y Magpie integrado en fuyocomputadora, empaquetar LunaHook y corregir enrutado local del modo cliente",
+      "icon": "🔧",
+      "color": 5,
+      "created": "2026-12-21T23:44:33+01:00",
+      "by": "ia",
+      "next_id": 10,
+      "phases": [
+        {
+          "name": "Remoto fuyocomputadora",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CPM-1",
+              "title": "Copiar LunaHook y diccionario a fuyocomputadora",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T23:44:43+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T23:45:56+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Copiadas las 4 DLLs de LunaHook a %APPDATA%\\\\app.visorcapturas.desktop\\\\lunahook y jitendex-yomitan.zip (38.8 MB) a Documents\\\\Visor de capturas\\\\Diccionarios en fuyocomputadora; tamaños verificados"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T23:45:56+01:00",
+              "result": "Copiadas las 4 DLLs de LunaHook a %APPDATA%\\\\app.visorcapturas.desktop\\\\lunahook y jitendex-yomitan.zip (38.8 MB) a Documents\\\\Visor de capturas\\\\Diccionarios en fuyocomputadora; tamaños verificados"
+            },
+            {
+              "id": "CPM-2",
+              "title": "Configurar Magpie y prefs de Summer Pockets en fuyocomputadora",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T23:45:56+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T23:46:19+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Configurado title_magpie='auto' (sin medicion previa para detectar 720p->1080p) y novel_prefs de Summer Pockets en fuyocomputadora; hashes verificados"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T23:46:19+01:00",
+              "result": "Configurado title_magpie='auto' (sin medicion previa para detectar 720p->1080p) y novel_prefs de Summer Pockets en fuyocomputadora; hashes verificados"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-21T23:46:19+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Empaquetado y diagnostico",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CPM-3",
+              "title": "Descargar y empaquetar LunaHook en el instalador",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T23:46:20+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T23:47:29+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadidos scripts/fetch-lunahook.ps1 (v12.1.2.9 con SHA-256 fijado), sidecar/lunahook/NOTICE, entrada lunahook/ en tauri.conf.json, cache en build-windows.yml y .gitignore; probado en local (4.88 MB, 4 DLLs + NOTICE.txt)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T23:47:29+01:00",
+              "result": "Añadidos scripts/fetch-lunahook.ps1 (v12.1.2.9 con SHA-256 fijado), sidecar/lunahook/NOTICE, entrada lunahook/ en tauri.conf.json, cache en build-windows.yml y .gitignore; probado en local (4.88 MB, 4 DLLs + NOTICE.txt)"
+            },
+            {
+              "id": "CPM-4",
+              "title": "Guardar y mostrar errores de th-log en el monitor de hooks",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T23:47:17+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Buffer circular de 200 th-log en texthook, incluido en ThStatus.logs, persistido en errores de attach y mostrado en LiveHookMonitor y HookPanel"
+                }
+              ],
+              "cat": "codigo",
+              "result": "Buffer circular de 200 th-log en texthook, incluido en ThStatus.logs, persistido en errores de attach y mostrado en LiveHookMonitor y HookPanel",
+              "updated": "2026-12-21T23:47:17+01:00"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-21T23:47:29+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Cliente PC local",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CPM-5",
+              "title": "Enrutar comandos de Magpie, hooks y sidecars en local",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T23:47:18+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T23:47:29+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadidos magpie_status, th_*, reader_overlay_*, fg_*, partida_*, novel_open_reader/url/css y windows_game_info a isLocal en src/lib/ipc.ts, plus invokeLocal y enrutado local de setMagpieMode para juegos instalados localmente"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T23:47:29+01:00",
+              "result": "Añadidos magpie_status, th_*, reader_overlay_*, fg_*, partida_*, novel_open_reader/url/css y windows_game_info a isLocal en src/lib/ipc.ts, plus invokeLocal y enrutado local de setMagpieMode para juegos instalados localmente"
+            },
+            {
+              "id": "CPM-6",
+              "title": "Mostrar y guardar config local de Magpie y lector en cliente",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T23:47:30+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T23:47:30+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Extendidos LocalGame con magpieMode/magpieSummary, añadidos client_local_settings/client_save_local_settings (magpieBackend, magpieExe, captureMagpie, readerMode) y overlay en boot/patchConfig sin pisar ajustes del host; reader:mode habilitado para JVN locales en cliente"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T23:47:30+01:00",
+              "result": "Extendidos LocalGame con magpieMode/magpieSummary, añadidos client_local_settings/client_save_local_settings (magpieBackend, magpieExe, captureMagpie, readerMode) y overlay en boot/patchConfig sin pisar ajustes del host; reader:mode habilitado para JVN locales en cliente"
+            },
+            {
+              "id": "CPM-7",
+              "title": "Validar check, tests Rust y funcionamiento en fuyocomputadora",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T23:47:30+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T23:48:28+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "npm run check (0 errores, 0 avisos), 19/19 pruebas Node, 474/474 pruebas visor-core (1 ignored) y 28/28 pruebas src-tauri (client, stream, apollo, magpie incl. pipe roundtrip, texthook) en verde; finales de linea conservados; fuyocomputadora verificado con SHA-256"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-21T23:48:28+01:00",
+              "result": "npm run check (0 errores, 0 avisos), 19/19 pruebas Node, 474/474 pruebas visor-core (1 ignored) y 28/28 pruebas src-tauri (client, stream, apollo, magpie incl. pipe roundtrip, texthook) en verde; finales de linea conservados; fuyocomputadora verificado con SHA-256"
+            },
+            {
+              "id": "CPM-8",
+              "title": "Atajos locales en PC cliente",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-22T00:16:31+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-22T00:19:18+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Atajos locales (capture/overlay/record/audio hotkeys, combos y raton) movidos a LocalSettings y LOCAL_CFG_KEYS con validacion/rollback igual que save_config; svelte-check 0/0 y 28/28 lib tests en verde. En fuyocomputadora se actualizaron overlayHotkey=Insert y captureHotkey=F10 en Documents\\\\Visor de capturas\\\\config.json."
+                }
+              ],
+              "cat": "codigo",
+              "by": "ia",
+              "updated": "2026-12-22T00:19:18+01:00",
+              "result": "Atajos locales (capture/overlay/record/audio hotkeys, combos y raton) movidos a LocalSettings y LOCAL_CFG_KEYS con validacion/rollback igual que save_config; svelte-check 0/0 y 28/28 lib tests en verde. En fuyocomputadora se actualizaron overlayHotkey=Insert y captureHotkey=F10 en Documents\\\\Visor de capturas\\\\config.json."
+            },
+            {
+              "id": "CPM-9",
+              "title": "Memoria del hilo de nombres por codigo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-22T00:16:31+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-22T00:19:18+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadidos thread_key_same_code (overlay.rs) e is_name_thread_candidate_text (names.rs), y name_exact_matched + fallback por codigo de hook en novel.rs cuando ctx cambia entre arranques (como SiglusEngine 626F->434C->2017). 475 passed, 0 failed en visor-core y 28/28 en lib tests."
+                }
+              ],
+              "cat": "codigo",
+              "by": "ia",
+              "updated": "2026-12-22T00:19:18+01:00",
+              "result": "Añadidos thread_key_same_code (overlay.rs) e is_name_thread_candidate_text (names.rs), y name_exact_matched + fallback por codigo de hook en novel.rs cuando ctx cambia entre arranques (como SiglusEngine 626F->434C->2017). 475 passed, 0 failed en visor-core y 28/28 en lib tests."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-22T00:19:18+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -19170,6 +19424,27 @@
       "by": "antigravity",
       "at": "2026-12-21T21:14:55+01:00",
       "ref": "ROY/Hooks silenciosos y no bloqueantes"
+    },
+    {
+      "text": "🔧 Cliente PC, Magpie y LunaHook: Remoto fuyocomputadora",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-21T23:46:19+01:00",
+      "ref": "CPM/Remoto fuyocomputadora"
+    },
+    {
+      "text": "🔧 Cliente PC, Magpie y LunaHook: Empaquetado y diagnostico",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-21T23:47:29+01:00",
+      "ref": "CPM/Empaquetado y diagnostico"
+    },
+    {
+      "text": "🔧 Cliente PC, Magpie y LunaHook: Cliente PC local",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-21T23:48:28+01:00",
+      "ref": "CPM/Cliente PC local"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

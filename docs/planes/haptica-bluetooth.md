@@ -37,3 +37,22 @@ Plan para sustituir el procesador simple de 1 polo de `VisorNexusEngine` ([Audio
 ### Fase 3 — Sidechain Completo y Modo Nativo sin Nexus
 - Diezmado 3:1 (16 kHz) + FFT 1024 + HPSS causal (anti-música) + Micro-VAD CPU (*ducking* vocal).
 - Transporte BT HID `0x05`/`0x31`/`0x32` + pacer QPC `10.6667 ms` + WASAPI Process Loopback en `src-tauri` para cuando `VisorNexusEngine` no esté activo.
+
+## Auditoría post-v3.3.0 y mejoras pendientes (para hablar)
+
+Hallazgos tras revisar la v3.3.0 (`5150ada`) y objetivos acordados para una revisión posterior:
+
+### Fallos y desconexiones detectados en v3.3.0
+1. **Tarjetas rápidas de «Sensaciones» mal mapeadas (`src/lib/nexus.svelte.ts` vs `NativeHapticsDsp.cs`):**
+   - «Disparos» envía `bassFocus: 'Deep'` (preset 3 = *Cinematográfico / Suave*, impactos `0.70`) en vez de `'Punchy'` (preset 1 = *Acción / Shooter*, impactos `1.25`).
+   - «Conducción» envía `bassFocus: 'Balanced'` (preset 0) en vez de `'Wide'` (preset 2 = *Carreras / Texturas*).
+   - La opción `'Low'` (*Suave (clásico)*) de `NexusSensationsLab.svelte` y el perfil `competitive` no existe en el enum C# `AudioHapticsBassFocus`, así que el sidecar la ignora en silencio.
+2. **Ganancia del preset Cinematográfico sobrescrita (`NativeHapticsDsp.cs`):** `preset_config(3)` fija `master_gain = 0.85`, pero C# lo pisa inmediatamente con `(GainPercent / 100) * responseGain`.
+3. **Ganancia automática por juego demasiado baja para el nuevo DSP (`40 %` Switch / `58 %` PC):** al eliminar música y voces (HPSS + ducking vocal) y comprimir con AGC/anti-fatiga, con 40–58 % puede sentirse mucho más discreto que el filtro antiguo; conviene recalibrar los valores por defecto o escalar la curva.
+4. **Sin visibilidad del motor activo ni de fallos silenciosos:** `NativeHapticsDsp.TryCreate()` cae al procesador C# antiguo en silencio si `visor_haptics.dll` falla, sin log ni indicador en la interfaz.
+5. **Parámetros nuevos no expuestos:** anti-música (HPSS `0.65`), reducción de voces (`0.70`), anti-fatiga, `Response`/`Attack`/`Release` y balance de impactos/texturas no tienen controles accesibles ni se entienden desde la UI.
+6. **Modo Bluetooth nativo sin sidecar (`src-tauri/src/bt_haptics.rs`) sin conectar:** los comandos Tauri (`bt_haptics_start/stop/status/test_pattern`) están registrados en `lib.rs`, pero nada en `src/` los invoca todavía.
+
+### Dirección futura de interfaz (simplificación)
+- **Simplificar los menús y unificar todo lo de vibración háptica en un mismo sitio**, preferiblemente centrado en el **menú de juego** (*Ajustes del juego › Mando* y acceso coherente desde *Menú rápido* durante la partida), evitando repartir controles entre Ajustes globales, Sensaciones (desplegable avanzado oculto), Menú rápido y ficha del juego.
+- **Lenguaje claro y fácil de entender:** pocos controles comprensibles (activar/modo Mezcla vs Solo audio, perfil táctil claro con efecto real, intensidad bien calibrada y, si aplica, filtro de música/voces o detalle de impactos) en vez de duplicar porcentajes y ajustes técnicos ocultos.

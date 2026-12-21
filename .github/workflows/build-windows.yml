@@ -59,6 +59,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path `
             "sidecar/visor-nexus/dist/win-x64", `
             "sidecar/visor-magpie/dist/win-x64", `
+            "sidecar/lunahook/dist/win-x64", `
             "dist" | Out-Null
 
       - name: Pruebas de visor-core y src-tauri
@@ -152,6 +153,18 @@ jobs:
         run: |
           python -m pip install --upgrade "conan>=2.0"
           pwsh -File scripts/build-magpie-sidecar.ps1 -Configuration Release
+
+      - name: Cache de LunaHook (dist)
+        id: lunahook-cache
+        uses: actions/cache@v4
+        with:
+          path: sidecar/lunahook/dist/win-x64
+          key: ${{ runner.os }}-lunahook-dist-${{ hashFiles('scripts/fetch-lunahook.ps1', 'sidecar/lunahook/NOTICE') }}
+
+      - name: Descargar DLLs de LunaHook (v12.1.2.9)
+        if: steps.lunahook-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: pwsh -File scripts/fetch-lunahook.ps1
 
       - name: Instalar dependencias del frontend
         run: npm ci

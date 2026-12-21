@@ -1,0 +1,11 @@
+LunaHook — Text hook runtime for Visor de capturas (Novelas japonesas)
+
+This component is extracted from the official HIllya51/LunaTranslator release:
+- Upstream: https://github.com/HIllya51/LunaTranslator
+- Tag: v12.1.2.9
+- Asset: LunaTranslator_x64.zip
+- License: GNU General Public License v3.0 (GPL-3.0)
+
+LunaHost64.dll, LunaHook64.dll and LunaHook32.dll are distributed alongside
+the application in `lunahook/` as separate runtime binaries loaded on demand
+and preserve GPL-3.0 licensing for the LunaHook component.

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Sensaciones del mando: gatillos adaptativos L2/R2, Audio Haptics HD y vibración (Mesa unificada P-39 #1).
   import { ic, SET_ICON } from '../lib/icons';
+  import NexusHapticsMonitor from './NexusHapticsMonitor.svelte';
   import {
     HAPTIC_INTENSITY_STEPS,
     SENSATION_PROFILES,
@@ -93,6 +94,9 @@
       <div class="nxm-meter-bar"><i style="width:{hBar}%"></i></div>
     </div>
   </div>
+
+  <!-- Monitor háptico en tiempo real -->
+  <NexusHapticsMonitor />
 
   <!-- 6 perfiles rápidos -->
   <div class="nxm-g3">

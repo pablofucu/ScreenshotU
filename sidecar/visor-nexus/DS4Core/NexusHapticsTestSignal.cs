@@ -11,7 +11,7 @@ internal static class NexusHapticsTestSignal
         {
             double time = elapsedMilliseconds / 1000.0 + (double)i / sampleRate;
             double envelope = Math.Min(1, Math.Min(time * 20, (3 - time) * 20));
-            float amplitude = (float)(Math.Clamp(envelope, 0, 1) * 0.35);
+            float amplitude = (float)(Math.Clamp(envelope, 0, 1) * 0.70);
             sbyte wave = (sbyte)Math.Round(Math.Sin(time * 2 * Math.PI * 90) * 127 * amplitude);
             stereo[2 * i] = time < 1 || time >= 2 ? unchecked((byte)wave) : (byte)0;
             stereo[2 * i + 1] = time >= 1 ? unchecked((byte)wave) : (byte)0;

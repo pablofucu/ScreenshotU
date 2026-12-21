@@ -121,7 +121,7 @@ export function gameTabItems(t: Title | undefined, tab: GameTab): GameRowId[] {
   if (tab === 'fic') {
     if (canResume(t.gameId)) items.push('closegame');
     if (!t.members && t.id) items.push('status', 'addcoll', 'release');
-    if (app.platform?.id === 'jvn' && !t.members && !IS_TABLET && !isClient()) items.push('reader:mode');
+    if (app.platform?.id === 'jvn' && !t.members && !IS_TABLET && (!isClient() || installedHere(t))) items.push('reader:mode');
     items.push('sub:arte');
   } else if (tab === 'img') {
     if (pcGame) {

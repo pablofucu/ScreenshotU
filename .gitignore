@@ -18,5 +18,6 @@ sidecar/visor-magpie/**/bin/
 sidecar/visor-magpie/**/obj/
 sidecar/visor-magpie/**/packages/
 sidecar/visor-magpie/dist/
+sidecar/lunahook/dist/
 test-results/
 playwright-report/

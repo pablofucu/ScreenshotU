@@ -517,6 +517,67 @@ export const nexusHapticsSet = (cfg: NexusAudioHaptics) =>
 export const nexusHapticsTest = (slot = 0, durationMs = 3000) =>
   invoke<boolean>('nexus_haptics_test', { slot, durationMs });
 
+export interface NexusHapticsTelemetry {
+  slot: number;
+  engineRunning: boolean;
+  connected: boolean;
+  deviceName: string;
+  connectionType: string;
+  enabled: boolean;
+  runtimeOpen: boolean;
+  active: boolean;
+  statusMessage: string;
+  mode: string;
+  source: string;
+  sourceDisplayName: string;
+  bassFocus: string;
+  response: string;
+  gainPercent: number;
+  leftStrengthPercent: number;
+  rightStrengthPercent: number;
+  streamToSpeaker: boolean;
+  captureSampleRate: number;
+  captureChannels: number;
+  inputPeak: number;
+  outputPeak: number;
+  lastFrameMagnitude: number;
+  maxCapturedMagnitude: number;
+  dspEngine: string;
+  nativeDspLoaded: boolean;
+  rumbleHeavy: number;
+  rumbleLight: number;
+  capturedPackets: number;
+  capturedNonSilentPackets: number;
+  queuedFrames: number;
+  underruns: number;
+  dtxIdleBlocks: number;
+  dtxAudioBlocks: number;
+  dtxZeroFlushBlocks: number;
+  standaloneWrites: number;
+  standaloneWriteFailures: number;
+  carrierDeferrals: number;
+  gameCarrierMixes: number;
+  gameCarrierMisses: number;
+  bluetoothTransportReady: boolean;
+  btBackpressured: boolean;
+  btSpeakerClockActive: boolean;
+  btPacerActive: boolean;
+  pacerRealtimePending: number;
+  pacerRealtimePresented: number;
+  pacerPresentedReports: number;
+  pacerRejectedReports: number;
+  btWriterCompletedReports: number;
+  btWriterDroppedReports: number;
+  lastBtStatus: string;
+  pacerLastError: string;
+  signalPreviewActive: boolean;
+  usbFramesQueued: number;
+  lastTestResult: string;
+}
+
+export const nexusHapticsTelemetry = (slot = 0) =>
+  invoke<NexusHapticsTelemetry>('nexus_haptics_telemetry', { slot });
+
 export const nexusQuickSwitchGet = () => invoke<NexusQuickSwitchConfig>('nexus_quickswitch_get');
 export const nexusQuickSwitchSet = (cfg: NexusQuickSwitchConfig) =>
   invoke<NexusQuickSwitchConfig>('nexus_quickswitch_set', { cfg });

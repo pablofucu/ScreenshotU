@@ -46,6 +46,8 @@ pub struct ThStatus {
     pub name_thread: Option<String>,
     pub game_id: Option<String>,
     pub game_name: Option<String>,
+    #[serde(default)]
+    pub logs: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -76,6 +78,8 @@ struct Session {
     tx: Sender<Msg>,
     /// `true` en cuanto el hilo guardado (o elegido por el usuario) ha coincidido exactamente al menos una vez.
     exact_matched: bool,
+    /// `true` en cuanto el hilo de nombre guardado (o elegido) ha coincidido exactamente al menos una vez.
+    name_exact_matched: bool,
 }
 
 type CharSig = Vec<(String, Option<String>, Vec<String>)>;
@@ -226,6 +230,7 @@ pub fn select_and_save_name_thread(app: &AppHandle, key: Option<String>) {
     let target = {
         let mut s = SESSION.lock().unwrap();
         if let Some(sess) = s.as_mut() {
+            sess.name_exact_matched = key.is_some();
             if sess.prefs.name_thread_key != key {
                 sess.prefs.name_thread_key = key;
                 Some((sess.game_id.clone(), sess.prefs.clone()))
@@ -279,6 +284,7 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
         prefs: prefs.clone(),
         tx,
         exact_matched: false,
+        name_exact_matched: false,
     });
     {
         let app2 = app.clone();
@@ -322,7 +328,7 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
     }
     crate::texthook::select_name_thread(prefs.name_thread_key.clone());
     if let Err(e) = crate::texthook::attach(&app, pid, &game.id, &game.name, &prefs.hook_codes) {
-        let _ = app.emit("th-log", e);
+        crate::texthook::push_log(&app, e);
     }
 
     // Dar tiempo a que el juego abra su ventana para saber en que monitor esta.
@@ -445,19 +451,24 @@ fn open_hook_window(app: &AppHandle, (x, y, w, h): (i32, i32, u32, u32)) {
 
 /// Texto bruto de un hilo recibido de LunaHook. Lo llama `texthook` desde su hilo de callbacks.
 pub fn on_text(app: &AppHandle, key: &str, text: &str) {
-    let (filters, tx, exact_matched) = {
+    let (filters, tx, exact_matched, name_exact_matched) = {
         let s = SESSION.lock().unwrap();
         let Some(s) = s.as_ref() else { return };
-        (s.prefs.filters.clone(), s.tx.clone(), s.exact_matched)
+        (s.prefs.filters.clone(), s.tx.clone(), s.exact_matched, s.name_exact_matched)
     };
     let cur_name = crate::texthook::name_thread_key();
     let cur_sel = crate::texthook::selected_key();
     let mut is_name = cur_name.as_deref() == Some(key);
     let mut is_main = !is_name && cur_sel.as_deref() == Some(key);
+    let mut name_code_candidate = false;
 
     if is_main && !exact_matched {
         if let Some(s) = SESSION.lock().unwrap().as_mut() {
             s.exact_matched = true;
+        }
+    } else if is_name && !name_exact_matched {
+        if let Some(s) = SESSION.lock().unwrap().as_mut() {
+            s.name_exact_matched = true;
         }
     } else if !is_main && !is_name {
         // Si el hilo guardado cambio solo en el subcontexto (`ctx2`) entre ejecuciones, re-enlazarlo automaticamente.
@@ -469,11 +480,15 @@ pub fn on_text(app: &AppHandle, key: &str, text: &str) {
                 }
             }
         }
-        if !is_main {
+        if !is_main && !name_exact_matched {
             if let Some(saved_name) = cur_name.as_deref() {
                 if visor_core::jp::overlay::thread_key_compatible(saved_name, key) {
                     select_and_save_name_thread(app, Some(key.to_string()));
                     is_name = true;
+                } else if visor_core::jp::overlay::thread_key_same_code(saved_name, key)
+                    && !cur_sel.as_deref().is_some_and(|s| visor_core::jp::overlay::thread_key_same_code(s, key))
+                {
+                    name_code_candidate = true;
                 }
             }
         }
@@ -496,6 +511,11 @@ pub fn on_text(app: &AppHandle, key: &str, text: &str) {
             let _ = tx.send(Msg::Name(String::new()));
         }
         return;
+    }
+    // Re-enlace de respaldo para hilos de nombre cuyo `ctx` (16 bits) cambia en cada arranque (p. ej. SiglusEngine).
+    if name_code_candidate && names::is_name_thread_candidate_text(&clean) {
+        select_and_save_name_thread(app, Some(key.to_string()));
+        is_name = true;
     }
     let _ = app.emit("th-text", TextEvent { key, text: &clean });
     if is_name {

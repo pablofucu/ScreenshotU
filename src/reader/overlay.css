@@ -738,6 +738,11 @@ body {
   color: var(--ink-2);
   flex: none;
 }
+.ov-hk-tip.err {
+  background: color-mix(in srgb, var(--bad) 16%, var(--glass-in));
+  border-bottom-color: color-mix(in srgb, var(--bad) 40%, var(--line));
+  color: var(--ink);
+}
 .ov-hk-list {
   flex: 1;
   min-height: 0;

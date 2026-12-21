@@ -12,7 +12,7 @@ pub mod luna;
 use crate::novel::{ProcInfo, SearchHit, ThStatus, ThreadInfo};
 use luna::{Event, Host, SearchParam, ThreadParam};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -26,6 +26,8 @@ const EMIT_EVERY: Duration = Duration::from_millis(150);
 const LAST_MAX: usize = 200;
 /// Textos mas largos se descartan (igual que `maxOutputSize` en LunaTranslator).
 const TEXT_MAX: usize = 10_000;
+/// Maximo de mensajes de log conservados para mostrar en el monitor/panel al abrirse tarde.
+const LOG_MAX: usize = 200;
 /// Parametros de `Luna_Settings` (valores por defecto de LunaTranslator): retardo, codepage, buffer, historial.
 const FLUSH_DELAY_MS: i32 = 500;
 const CODEPAGE: i32 = 932;
@@ -65,6 +67,7 @@ struct State {
     search: Option<Search>,
     /// Se incrementa en cada attach/detach para que las tareas en segundo plano sepan si siguen vigentes.
     gen: u64,
+    logs: VecDeque<String>,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -78,6 +81,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     name_thread: None,
     search: None,
     gen: 0,
+    logs: VecDeque::new(),
 });
 
 fn st() -> MutexGuard<'static, State> {
@@ -89,7 +93,20 @@ fn emit<S: Serialize + Clone>(app: &AppHandle, ev: &str, payload: S) {
 }
 
 fn log(app: &AppHandle, msg: impl Into<String>) {
-    emit(app, "th-log", msg.into());
+    let text = msg.into();
+    {
+        let mut s = st();
+        s.logs.push_back(text.clone());
+        while s.logs.len() > LOG_MAX {
+            s.logs.pop_front();
+        }
+    }
+    emit(app, "th-log", text);
+}
+
+/// Registra un mensaje en la consola de LunaHook (y lo conserva para `th_status`).
+pub fn push_log(app: &AppHandle, msg: impl Into<String>) {
+    log(app, msg);
 }
 
 /// Clave estable de un hilo entre sesiones: codigo de hook + contextos enmascarados a 16 bits (la direccion base de los
@@ -480,6 +497,7 @@ pub fn status() -> ThStatus {
         name_thread: s.name_thread.clone(),
         game_id: s.params.as_ref().map(|p| p.game_id.clone()),
         game_name: s.params.as_ref().map(|p| p.game_name.clone()),
+        logs: s.logs.iter().cloned().collect(),
     }
 }
 

@@ -3129,6 +3129,9 @@ namespace DS4Windows.InputDevices
                 DualSenseBluetoothPairedAudioReportBuilder.ReportLength];
             private readonly byte[] measuredTransportAudioReport = new byte[
                 DualSenseBluetoothMeasuredTransportAudioReportBuilder.ReportLength];
+            private readonly byte[] compactHaptics032Report = new byte[
+                DualSenseBluetoothPhysicalOutputSequence.CompactHaptics032ReportLength];
+            private bool compactHaptics032Active;
             private readonly byte[] microphoneStatusReport = new byte[
                 DualSenseBluetoothPhysicalOutputSequence.
                     MicrophoneStatusReportLength];
@@ -4757,6 +4760,7 @@ namespace DS4Windows.InputDevices
                                         controllerStatePresentation);
                             }
 
+                            bool realRearBlock = false;
                             if (pairedItem == null && !controlOnly)
                             {
                                 // The helper owns the physical microphone
@@ -4774,7 +4778,7 @@ namespace DS4Windows.InputDevices
                                 // interval after template/state composition.
                                 // A rejected HID write retains both this
                                 // report and this haptics generation.
-                                bool realRearBlock = realtimeHaptics.PrepareForPresentation(
+                                realRearBlock = realtimeHaptics.PrepareForPresentation(
                                     item.Report, presentedAt);
                                 pcmTakesOverSettingsRumble = realRearBlock &&
                                     settingsRumbleMayYieldToPcm &&
@@ -4842,10 +4846,24 @@ namespace DS4Windows.InputDevices
                                         physicalReport =
                                             measuredTransportAudioReport;
                                     }
+                                    else if (!claimedPresentationMicrophoneEnabled &&
+                                        !controllerStatePiggybacked &&
+                                        DualSenseBluetoothPhysicalOutputSequence.
+                                            IsSilentOpusSpeakerPayload(item.Report) &&
+                                        (realRearBlock || compactHaptics032Active))
+                                    {
+                                        physicalOutputSequence.
+                                            PrepareCompactHaptics032(
+                                                item.Report,
+                                                compactHaptics032Report);
+                                        physicalReport = compactHaptics032Report;
+                                        compactHaptics032Active = realRearBlock;
+                                    }
                                     else
                                     {
                                         physicalOutputSequence.
                                             PrepareNativeAudio(item.Report);
+                                        compactHaptics032Active = false;
                                     }
                                 }
                                 // V5 serializes 0x32 through the same
@@ -7471,6 +7489,56 @@ namespace DS4Windows.InputDevices
             report[1] = (byte)((nextReportSequence & 0x0F) << 4);
             report[10] = preparedMediaPacketSequence;
             WriteSonyCrc(report);
+        }
+
+        internal const int CompactHaptics032ReportLength = 142;
+
+        internal static bool IsSilentOpusSpeakerPayload(byte[] source)
+        {
+            if (source == null || source.Length < 147)
+            {
+                return true;
+            }
+            bool isDtxSilence = source[144] == 0xF8 &&
+                source[145] == 0xFF && source[146] == 0xFE;
+            int start = isDtxSilence ? 147 : 144;
+            int end = Math.Min(source.Length, 144 + 200);
+            for (int index = start; index < end; index++)
+            {
+                if (source[index] != 0)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        internal void PrepareCompactHaptics032(byte[] source, byte[] destination)
+        {
+            ValidateSource(source, nameof(source));
+            EnsureInitialized(source);
+            PrepareMediaCounter(source[10], 1);
+            Array.Clear(destination, 0, destination.Length);
+            destination[0] = 0x32;
+            destination[1] = (byte)((nextReportSequence & 0x0F) << 4);
+            destination[2] = 0x91;
+            destination[3] = 0x07;
+            destination[4] = 0xFE;
+            destination[5] = 0x10;
+            destination[6] = 0x10;
+            destination[7] = 0x10;
+            destination[8] = 0x10;
+            destination[9] = 0x10;
+            destination[10] = preparedMediaPacketSequence;
+            destination[11] = 0x92;
+            destination[12] = 64;
+            Buffer.BlockCopy(source,
+                DualSenseBluetoothAudioPacer.RealtimeHapticsDataOffset,
+                destination, 13, 64);
+            uint crc = DualSenseBluetoothAudioReportPatcher.ComputeSonyCrc(
+                destination, CompactHaptics032ReportLength - 4);
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                destination.AsSpan(CompactHaptics032ReportLength - 4, 4), crc);
         }
 
         internal void PrepareNativeAudio(byte[] report)

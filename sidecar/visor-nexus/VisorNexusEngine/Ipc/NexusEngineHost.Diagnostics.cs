@@ -44,6 +44,65 @@ namespace VisorNexusEngine.Ipc
         public List<string> PressedButtons { get; set; } = new();
     }
 
+    public sealed class HapticsTelemetryDto
+    {
+        public int Slot { get; set; }
+        public bool EngineRunning { get; set; }
+        public bool Connected { get; set; }
+        public string DeviceName { get; set; } = "";
+        public string ConnectionType { get; set; } = "";
+        public bool Enabled { get; set; }
+        public bool RuntimeOpen { get; set; }
+        public bool Active { get; set; }
+        public string StatusMessage { get; set; } = "";
+        public string Mode { get; set; } = "";
+        public string Source { get; set; } = "";
+        public string SourceDisplayName { get; set; } = "";
+        public string BassFocus { get; set; } = "";
+        public string Response { get; set; } = "";
+        public int GainPercent { get; set; }
+        public int LeftStrengthPercent { get; set; }
+        public int RightStrengthPercent { get; set; }
+        public bool StreamToSpeaker { get; set; }
+        public int CaptureSampleRate { get; set; }
+        public int CaptureChannels { get; set; }
+        public float InputPeak { get; set; }
+        public float OutputPeak { get; set; }
+        public int LastFrameMagnitude { get; set; }
+        public int MaxCapturedMagnitude { get; set; }
+        public string DspEngine { get; set; } = "None";
+        public bool NativeDspLoaded { get; set; }
+        public byte RumbleHeavy { get; set; }
+        public byte RumbleLight { get; set; }
+        public long CapturedPackets { get; set; }
+        public long CapturedNonSilentPackets { get; set; }
+        public int QueuedFrames { get; set; }
+        public long Underruns { get; set; }
+        public long DtxIdleBlocks { get; set; }
+        public long DtxAudioBlocks { get; set; }
+        public long DtxZeroFlushBlocks { get; set; }
+        public long StandaloneWrites { get; set; }
+        public long StandaloneWriteFailures { get; set; }
+        public long CarrierDeferrals { get; set; }
+        public long GameCarrierMixes { get; set; }
+        public long GameCarrierMisses { get; set; }
+        public bool BluetoothTransportReady { get; set; }
+        public bool BtBackpressured { get; set; }
+        public bool BtSpeakerClockActive { get; set; }
+        public bool BtPacerActive { get; set; }
+        public long PacerRealtimePending { get; set; }
+        public long PacerRealtimePresented { get; set; }
+        public long PacerPresentedReports { get; set; }
+        public long PacerRejectedReports { get; set; }
+        public long BtWriterCompletedReports { get; set; }
+        public long BtWriterDroppedReports { get; set; }
+        public string LastBtStatus { get; set; } = "";
+        public string PacerLastError { get; set; } = "";
+        public bool SignalPreviewActive { get; set; }
+        public long UsbFramesQueued { get; set; }
+        public string LastTestResult { get; set; } = "";
+    }
+
     public sealed class HealthButtonDto
     {
         public string Name { get; set; } = "";
@@ -167,6 +226,95 @@ namespace VisorNexusEngine.Ipc
             {
                 _lastError = $"Pending reset error: {ex.Message}";
             }
+        }
+
+        public HapticsTelemetryDto GetHapticsTelemetry(int slot = 0)
+        {
+            slot = ClampSlot(slot);
+            var dto = new HapticsTelemetryDto
+            {
+                Slot = slot,
+                EngineRunning = _service != null && _service.running,
+            };
+
+            if (slot < Global.store.audioHapticsSettings.Length)
+            {
+                var ah = Global.store.audioHapticsSettings[slot] ?? new AudioHapticsProfileSettings();
+                dto.Enabled = ah.Enabled;
+                dto.Mode = ah.Mode.ToString();
+                dto.Source = ah.Source.ToString();
+                dto.BassFocus = ah.BassFocus.ToString();
+                dto.Response = ah.Response.ToString();
+                dto.GainPercent = ah.GainPercent;
+                dto.LeftStrengthPercent = ah.LeftStrengthPercent;
+                dto.RightStrengthPercent = ah.RightStrengthPercent;
+                dto.StreamToSpeaker = ah.StreamAppAudioToController || Global.DualSenseEnableSpeakerOutput[slot];
+            }
+
+            if (_service == null || !_service.running)
+            {
+                dto.StatusMessage = "Motor detenido.";
+                return dto;
+            }
+
+            var dev = _service.DS4Controllers != null && slot < _service.DS4Controllers.Length
+                ? _service.DS4Controllers[slot]
+                : null;
+            if (dev != null)
+            {
+                dto.Connected = true;
+                dto.DeviceName = dev.DisplayName ?? dev.DeviceType.ToString();
+                dto.ConnectionType = dev.getConnectionType().ToString();
+            }
+
+            AudioHapticsTelemetry t = _service.GetAudioHapticsTelemetry(slot);
+            dto.RuntimeOpen = t.RuntimeOpen;
+            dto.Active = t.Active;
+            dto.StatusMessage = t.StatusMessage;
+            dto.SourceDisplayName = t.SourceDisplayName;
+            dto.CaptureSampleRate = t.CaptureSampleRate;
+            dto.CaptureChannels = t.CaptureChannels;
+            dto.InputPeak = t.InputPeak;
+            dto.OutputPeak = t.OutputPeak;
+            dto.LastFrameMagnitude = t.LastFrameMagnitude;
+            dto.MaxCapturedMagnitude = t.MaxCapturedMagnitude;
+            dto.DspEngine = t.DspEngine;
+            dto.NativeDspLoaded = t.NativeDspLoaded;
+            dto.CapturedPackets = t.CapturedPackets;
+            dto.CapturedNonSilentPackets = t.CapturedNonSilentPackets;
+            dto.QueuedFrames = t.QueuedFrames;
+            dto.Underruns = t.Underruns;
+            dto.DtxIdleBlocks = t.DtxIdleBlocks;
+            dto.DtxAudioBlocks = t.DtxAudioBlocks;
+            dto.DtxZeroFlushBlocks = t.DtxZeroFlushBlocks;
+            dto.StandaloneWrites = t.StandaloneWrites;
+            dto.StandaloneWriteFailures = t.StandaloneWriteFailures;
+            dto.CarrierDeferrals = t.CarrierDeferrals;
+            dto.GameCarrierMixes = t.GameCarrierMixes;
+            dto.GameCarrierMisses = t.GameCarrierMisses;
+            dto.BluetoothTransportReady = t.BluetoothTransportReady;
+            dto.SignalPreviewActive = t.SignalPreviewActive;
+            dto.UsbFramesQueued = t.UsbFramesQueued;
+            dto.LastTestResult = t.LastTestResult;
+
+            if (dev is DS4Windows.InputDevices.DualSenseDevice ds)
+            {
+                dto.RumbleHeavy = ds.LeftHeavySlowRumble;
+                dto.RumbleLight = ds.RightLightFastRumble;
+                dto.BtBackpressured = ds.IsStandaloneBluetoothHapticsBackpressured;
+                dto.BtSpeakerClockActive = ds.BluetoothSpeakerClockActive;
+                dto.BtPacerActive = ds.BluetoothAudioPacerActive;
+                dto.PacerRealtimePending = ds.BluetoothAudioPacerRealtimeHapticsQueueDepth;
+                dto.PacerRealtimePresented = ds.BluetoothAudioPacerRealtimeHapticsPresentedCount;
+                dto.PacerPresentedReports = ds.BluetoothAudioPacerPresentedReports;
+                dto.PacerRejectedReports = ds.BluetoothAudioPacerRejectedReports;
+                dto.BtWriterCompletedReports = ds.BluetoothRealtimeWriterCompletedReports;
+                dto.BtWriterDroppedReports = ds.BluetoothRealtimeWriterDroppedReports;
+                dto.LastBtStatus = ds.LastBluetoothHapticsWriteStatus ?? "";
+                dto.PacerLastError = ds.BluetoothAudioPacerLastError ?? "";
+            }
+
+            return dto;
         }
 
         public LiveReadingsDto GetLiveReadings(int slot = 0)

@@ -37,7 +37,7 @@ import { DEVICES_CYCLE, devicesAct, devicesRows, isDevicesId, refreshDevices, ty
 import { gameModeAct, gameModeHasArrows, gameModeRows, isGameModeId, refreshGameMode, type GameModeId } from './gamemode.svelte';
 import { fgGame, fgSettingAct, fgSettingHasArrows, fgSettingsRows, isFgSettingId, loadGameFg, refreshFgGlobal, type FgSettingId } from './framegen.svelte';
 import { NEXUS_CYCLE, NEXUS_ROWS, checkNexusResumeOnBoot, isNexusSettingId, nexusSettingAct, nexusWizardCmd, nx, refreshNexusDrivers, type NexusSettingId } from './nexus.svelte';
-import { clientMode } from './ipc';
+import { clientMode, invokeLocal } from './ipc';
 import { catRank } from './chiptone';
 import { openPhrases, phrasesCmd } from './phrases.svelte';
 import { gameSetCmd, openGameSettings } from './gameset.svelte';
@@ -103,6 +103,51 @@ export function hideToast() {
 let cfgQueue: Promise<unknown> = Promise.resolve();
 let cfgSeq = 0;
 const cfgKeyRev: Record<string, number> = {};
+const LOCAL_CFG_KEYS = [
+  'magpieBackend',
+  'magpieExe',
+  'captureMagpie',
+  'readerMode',
+  'captureHotkey',
+  'captureCombo',
+  'captureMouse',
+  'overlayHotkey',
+  'overlayCombo',
+  'overlayMouse',
+  'recordHotkey',
+  'audioHotkey',
+  'audioCombo',
+] as const;
+type LocalCfgKey = (typeof LOCAL_CFG_KEYS)[number];
+const LOCAL_CFG_SET = new Set<string>(LOCAL_CFG_KEYS);
+let hostLocalCfg: Partial<Pick<Config, LocalCfgKey>> = {};
+
+function captureHostLocalCfg(cfg: Config) {
+  hostLocalCfg = {
+    magpieBackend: cfg.magpieBackend,
+    magpieExe: cfg.magpieExe,
+    captureMagpie: cfg.captureMagpie,
+    readerMode: cfg.readerMode,
+    captureHotkey: cfg.captureHotkey,
+    captureCombo: cfg.captureCombo,
+    captureMouse: cfg.captureMouse,
+    overlayHotkey: cfg.overlayHotkey,
+    overlayCombo: cfg.overlayCombo,
+    overlayMouse: cfg.overlayMouse,
+    recordHotkey: cfg.recordHotkey,
+    audioHotkey: cfg.audioHotkey,
+    audioCombo: cfg.audioCombo,
+  };
+}
+
+async function overlayLocalSettings() {
+  if (!clientMode) return;
+  try {
+    const localCfg = await invokeLocal<Partial<Config>>('client_local_settings');
+    if (localCfg) Object.assign(app.config, localCfg);
+  } catch { /* sin ajustes locales todavía */ }
+}
+
 export function patchConfig(p: Partial<Config>): Promise<boolean> {
   // El cambio se ve al instante; los guardados van en cola y un error solo revierte claves que nadie más haya vuelto a tocar.
   const rev = ++cfgSeq;
@@ -111,15 +156,46 @@ export function patchConfig(p: Partial<Config>): Promise<boolean> {
   Object.assign(app.config, p);
   const run = cfgQueue.then(async (): Promise<boolean> => {
     try {
-      await backend.saveConfig($state.snapshot(app.config) as Config);
+      if (clientMode) {
+        const localPatch: Partial<Config> = {};
+        let hasLocal = false;
+        let hasHost = false;
+        for (const k of keys) {
+          if (LOCAL_CFG_SET.has(k)) {
+            (localPatch as Record<string, unknown>)[k] = p[k];
+            hasLocal = true;
+          } else {
+            hasHost = true;
+          }
+        }
+        if (hasLocal) {
+          await invokeLocal('client_save_local_settings', { patch: localPatch });
+        }
+        if (hasHost) {
+          const snap = $state.snapshot(app.config) as Config;
+          await backend.saveConfig({ ...snap, ...hostLocalCfg });
+        }
+      } else {
+        await backend.saveConfig($state.snapshot(app.config) as Config);
+      }
       return true;
     } catch (e) {
       toast(errMessage('No se pudo guardar la configuración', e), 3600);
       console.error(e);
       try {
         const fresh = await backend.loadConfig();
+        if (clientMode) captureHostLocalCfg(fresh);
+        const localFresh = clientMode
+          ? await invokeLocal<Partial<Config>>('client_local_settings').catch(() => ({} as Partial<Config>))
+          : null;
         for (const k of keys) {
-          if (cfgKeyRev[k] === rev) (app.config as unknown as Record<string, unknown>)[k] = (fresh as unknown as Record<string, unknown>)[k];
+          if (cfgKeyRev[k] === rev) {
+            if (clientMode && LOCAL_CFG_SET.has(k) && localFresh && k in localFresh) {
+              (app.config as unknown as Record<string, unknown>)[k] = (localFresh as unknown as Record<string, unknown>)[k];
+            } else {
+              (app.config as unknown as Record<string, unknown>)[k] = (fresh as unknown as Record<string, unknown>)[k];
+            }
+          }
         }
       } catch { /* */ }
       return false;
@@ -2774,6 +2850,10 @@ export async function boot() {
   void listenSaves();
   const cfg = await backend.loadConfig();
   Object.assign(app.config, cfg);
+  if (clientMode) {
+    captureHostLocalCfg(cfg);
+    await overlayLocalSettings();
+  }
   try {
     for (const f of await backend.getFavorites()) app.favs.add(f);
   } catch { /* sin favoritas */ }

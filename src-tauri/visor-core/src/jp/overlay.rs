@@ -459,6 +459,24 @@ pub fn thread_key_compatible(saved: &str, candidate: &str) -> bool {
     }
 }
 
+/// Comprueba si dos claves `code|ctx|ctx2` comparten el mismo código de hook (`code`),
+/// ignorando `ctx` y `ctx2` (útil para hilos de nombre cuyos contextos cambian entre arranques,
+/// como en SiglusEngine). Descarta `"UserHook"` genérico, que debe emparejarse por contexto.
+pub fn thread_key_same_code(saved: &str, candidate: &str) -> bool {
+    if saved.is_empty() || candidate.is_empty() {
+        return false;
+    }
+    if saved == candidate {
+        return true;
+    }
+    let mut sp = saved.split('|');
+    let mut cp = candidate.split('|');
+    match (sp.next(), cp.next()) {
+        (Some(s_code), Some(c_code)) => !s_code.is_empty() && s_code != "UserHook" && s_code == c_code,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -661,5 +679,12 @@ mod tests {
         assert!(!thread_key_compatible("BGI|ABCD|0002", "BGI|ABCE|0002"));
         assert!(!thread_key_compatible("BGI|ABCD|0002", "Siglus|ABCD|0002"));
         assert!(!thread_key_compatible("", "BGI|ABCD|0002"));
+
+        assert!(thread_key_same_code("EXHWX0@263009:SiglusEngine.exe|626F|0000", "EXHWX0@263009:SiglusEngine.exe|434C|0000"));
+        assert!(thread_key_same_code("EXHWX0@263009:SiglusEngine.exe|434C|0000", "EXHWX0@263009:SiglusEngine.exe|2017|0000"));
+        assert!(!thread_key_same_code("EXHWX0@263009:SiglusEngine.exe|2017|0000", "EXHWX0@265220:SiglusEngine.exe|33C0|0000"));
+        assert!(!thread_key_same_code("UserHook|1111|0000", "UserHook|2222|0000"));
+        assert!(thread_key_same_code("UserHook|1111|0000", "UserHook|1111|0000"));
+        assert!(!thread_key_same_code("", "BGI|ABCD|0002"));
     }
 }

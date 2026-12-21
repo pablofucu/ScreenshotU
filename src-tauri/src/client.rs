@@ -697,6 +697,29 @@ pub struct LocalGame {
     pub kind: String,
     pub exe: String,
     pub rom: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub magpie_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub magpie_summary: Option<String>,
+}
+
+/// Ajustes propios de cada PC cliente (motor/ruta de Magpie, capturas escaladas, modo de lector JP y atajos locales).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LocalSettings {
+    pub magpie_backend: Option<String>,
+    pub magpie_exe: Option<String>,
+    pub capture_magpie: Option<String>,
+    pub reader_mode: Option<String>,
+    pub capture_hotkey: Option<String>,
+    pub capture_combo: Option<String>,
+    pub capture_mouse: Option<String>,
+    pub overlay_hotkey: Option<String>,
+    pub overlay_combo: Option<String>,
+    pub overlay_mouse: Option<String>,
+    pub record_hotkey: Option<String>,
+    pub audio_hotkey: Option<String>,
+    pub audio_combo: Option<String>,
 }
 
 /// Añade un juego instalado aqui: el host lo apunta (o crea el titulo en esa categoria) y aqui se guarda con su id.
@@ -749,15 +772,180 @@ pub async fn client_add_game(app: AppHandle, state: State<'_, AppState>, game: L
     Ok(id)
 }
 
-/// Juegos instalados en este equipo.
+/// Juegos instalados en este equipo (con sus preferencias locales de Magpie).
 #[tauri::command]
 pub fn client_local_games(state: State<'_, AppState>) -> Result<Vec<LocalGame>, String> {
     let list = state.db.with(visor_core::db::data::manual_load).map_err(|e| e.to_string())?;
+    let prefs = state.prefs.lock().unwrap();
     Ok(list
         .into_iter()
         .filter(|g| g.kind == "exe" || g.kind == "emulator")
-        .map(|g| LocalGame { id: g.id, name: g.name, platform: g.platform, kind: g.kind, exe: g.exe, rom: g.rom })
+        .map(|g| {
+            let mp = prefs.get(&g.id).and_then(|p| p.magpie.as_ref());
+            LocalGame {
+                magpie_mode: mp.map(|m| m.mode.clone()),
+                magpie_summary: mp.and_then(|m| m.summary.clone()),
+                id: g.id,
+                name: g.name,
+                platform: g.platform,
+                kind: g.kind,
+                exe: g.exe,
+                rom: g.rom,
+            }
+        })
         .collect())
+}
+
+/// Lee los ajustes propios de este PC cliente (Magpie y lector japonés).
+#[tauri::command]
+fn snapshot_local_settings(c: &visor_core::config::Config) -> LocalSettings {
+    LocalSettings {
+        magpie_backend: Some(c.magpie_backend.clone()),
+        magpie_exe: Some(c.magpie_exe.clone()),
+        capture_magpie: Some(c.capture_magpie.clone()),
+        reader_mode: Some(c.reader_mode.clone()),
+        capture_hotkey: Some(c.capture_hotkey.clone()),
+        capture_combo: Some(c.capture_combo.clone()),
+        capture_mouse: Some(c.capture_mouse.clone()),
+        overlay_hotkey: Some(c.overlay_hotkey.clone()),
+        overlay_combo: Some(c.overlay_combo.clone()),
+        overlay_mouse: Some(c.overlay_mouse.clone()),
+        record_hotkey: Some(c.record_hotkey.clone()),
+        audio_hotkey: Some(c.audio_hotkey.clone()),
+        audio_combo: Some(c.audio_combo.clone()),
+    }
+}
+
+#[tauri::command]
+pub fn client_local_settings(state: State<'_, AppState>) -> LocalSettings {
+    let c = state.config.lock().unwrap();
+    snapshot_local_settings(&c)
+}
+
+/// Guarda solo los ajustes propios de este PC cliente sin enviárselos al PC principal.
+#[tauri::command]
+pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, patch: LocalSettings) -> Result<LocalSettings, String> {
+    let (old_hotkey, old_record, old_audio, old_overlay, mut next) = {
+        let c = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        (
+            c.capture_hotkey.clone(),
+            c.record_hotkey.clone(),
+            c.audio_hotkey.clone(),
+            c.overlay_hotkey.clone(),
+            c.clone(),
+        )
+    };
+    if let Some(b) = patch.magpie_backend {
+        if ![visor_core::magpie::BACKEND_SIDECAR, visor_core::magpie::BACKEND_EXTERNAL].contains(&b.as_str()) {
+            return Err(format!("Motor de Magpie no válido: {b}"));
+        }
+        next.magpie_backend = b;
+    }
+    if let Some(exe) = patch.magpie_exe {
+        next.magpie_exe = exe;
+    }
+    if let Some(cm) = patch.capture_magpie {
+        if cm != "scaled" && cm != "source" {
+            return Err(format!("Modo de captura con Magpie no válido: {cm}"));
+        }
+        next.capture_magpie = cm;
+    }
+    if let Some(rm) = patch.reader_mode {
+        next.reader_mode = visor_core::jp::overlay::normalize_reader_mode(&rm).to_string();
+    }
+    if let Some(v) = patch.capture_hotkey {
+        next.capture_hotkey = v;
+    }
+    if let Some(v) = patch.record_hotkey {
+        next.record_hotkey = v;
+    }
+    if let Some(v) = patch.audio_hotkey {
+        next.audio_hotkey = v;
+    }
+    if let Some(v) = patch.overlay_hotkey {
+        next.overlay_hotkey = v;
+    }
+    if let Some(v) = patch.capture_combo {
+        next.capture_combo = v;
+    }
+    if let Some(v) = patch.overlay_combo {
+        next.overlay_combo = v;
+    }
+    if let Some(v) = patch.audio_combo {
+        next.audio_combo = v;
+    }
+    if let Some(v) = patch.capture_mouse {
+        next.capture_mouse = v;
+    }
+    if let Some(v) = patch.overlay_mouse {
+        next.overlay_mouse = v;
+    }
+
+    let mut hotkey_err = None;
+    if old_hotkey != next.capture_hotkey
+        || old_record != next.record_hotkey
+        || old_audio != next.audio_hotkey
+        || old_overlay != next.overlay_hotkey
+    {
+        let clash = if crate::hotkey_clash(&next.capture_hotkey, &next.record_hotkey) {
+            Some("El atajo de grabación no puede ser el mismo que el de captura.")
+        } else if crate::hotkey_clash(&next.capture_hotkey, &next.audio_hotkey)
+            || crate::hotkey_clash(&next.record_hotkey, &next.audio_hotkey)
+        {
+            Some("El atajo de audio no puede repetir el de captura ni el de grabación.")
+        } else if [&next.capture_hotkey, &next.record_hotkey, &next.audio_hotkey]
+            .iter()
+            .any(|k| crate::hotkey_clash(k, &next.overlay_hotkey))
+        {
+            Some("El atajo del menú no puede repetir el de captura, grabación ni audio.")
+        } else {
+            None
+        };
+        let r = match clash {
+            Some(msg) => Err(msg.to_string()),
+            None => crate::apply_hotkeys(&app, &next.capture_hotkey, &next.record_hotkey, &next.audio_hotkey, &next.overlay_hotkey),
+        };
+        if let Err(e) = r {
+            let _ = crate::apply_hotkeys(&app, &old_hotkey, &old_record, &old_audio, &old_overlay);
+            next.capture_hotkey = old_hotkey;
+            next.record_hotkey = old_record;
+            next.audio_hotkey = old_audio;
+            next.overlay_hotkey = old_overlay;
+            hotkey_err = Some(e);
+        }
+    }
+
+    let out = {
+        let mut c = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        let menu = visor_core::capture::combo_mask(&next.overlay_combo);
+        if visor_core::capture::combos_overlap(menu, visor_core::capture::combo_mask(&next.capture_combo))
+            || visor_core::capture::combos_overlap(menu, visor_core::capture::combo_mask(&next.audio_combo))
+        {
+            next.overlay_combo = c.overlay_combo.clone();
+            next.capture_combo = c.capture_combo.clone();
+            next.audio_combo = c.audio_combo.clone();
+            hotkey_err = Some("La combinación del menú no puede compartir botones con la de captura ni con la de audio.".to_string());
+        }
+        if !next.overlay_mouse.is_empty() && next.overlay_mouse == next.capture_mouse {
+            next.overlay_mouse = c.overlay_mouse.clone();
+            next.capture_mouse = c.capture_mouse.clone();
+            hotkey_err = Some("El botón del ratón del menú no puede ser el mismo que el de captura.".to_string());
+        }
+        if state.lib_mode != crate::state::LibMode::Missing {
+            next.save(&state.config_file()).map_err(|e| e.to_string())?;
+        }
+        state.combo_mask.store(visor_core::capture::combo_mask(&next.capture_combo), std::sync::atomic::Ordering::Relaxed);
+        state.audio_mask.store(visor_core::capture::combo_mask(&next.audio_combo), std::sync::atomic::Ordering::Relaxed);
+        state.overlay_mask.store(visor_core::capture::combo_mask(&next.overlay_combo), std::sync::atomic::Ordering::Relaxed);
+        state.mouse_button.store(visor_core::capture::mouse_button_index(&next.capture_mouse), std::sync::atomic::Ordering::Relaxed);
+        state.overlay_mouse.store(visor_core::capture::mouse_button_index(&next.overlay_mouse), std::sync::atomic::Ordering::Relaxed);
+        *c = next;
+        snapshot_local_settings(&c)
+    };
+    match hotkey_err {
+        Some(e) => Err(e),
+        None => Ok(out),
+    }
 }
 
 #[derive(Clone, Serialize)]

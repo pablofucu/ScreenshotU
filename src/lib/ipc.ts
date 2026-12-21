@@ -16,7 +16,21 @@ const LOCAL = new Set([
   'window_monitor', 'next_monitor', 'exit_app', 'close_main', 'minimize_main', 'hotkey_suspend', 'learn_key', 'learn_pad',
   'open_folder', 'reveal_in_explorer', 'startup_notices',
 ]);
-const isLocal = (cmd: string) => LOCAL.has(cmd) || cmd.startsWith('client_') || cmd.startsWith('quickmenu_') || cmd.startsWith('nexus_');
+const isLocal = (cmd: string) =>
+  LOCAL.has(cmd) ||
+  cmd === 'magpie_status' ||
+  cmd === 'novel_open_reader' ||
+  cmd === 'novel_reader_url' ||
+  cmd === 'novel_yomitan_css' ||
+  cmd === 'windows_game_info' ||
+  cmd === 'open_windows_setting' ||
+  cmd.startsWith('client_') ||
+  cmd.startsWith('quickmenu_') ||
+  cmd.startsWith('nexus_') ||
+  cmd.startsWith('th_') ||
+  cmd.startsWith('reader_overlay_') ||
+  cmd.startsWith('fg_') ||
+  cmd.startsWith('partida_');
 
 interface Endpoint { base: string; token: string; hostId: string }
 export interface ClientMode { host: string; hostName: string }
@@ -154,6 +168,12 @@ export const ready: Promise<void> = (typeof window === 'undefined' ? Promise.res
 export async function invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   await ready;
   return (remote && !isLocal(cmd) ? remote : local!).invoke<T>(cmd, args);
+}
+
+/** Invoca siempre en el backend local de este PC (salvo en tablet/navegador donde no hay Tauri local). */
+export async function invokeLocal<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  await ready;
+  return (local ?? remote!).invoke<T>(cmd, args);
 }
 
 /** URL de un archivo (en modo cliente, del PC principal). Usar tras `await ready`. */

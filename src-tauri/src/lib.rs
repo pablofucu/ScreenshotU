@@ -106,7 +106,7 @@ fn allow_root(app: &AppHandle, root: &str) {
 
 /// Registra (o quita) los atajos globales: captura de pantalla, grabacion del audio del juego, cambio de salida de
 /// audio y menu sobre el juego. Si uno falla se sigue con los demas y se devuelven todos los errores. Un atajo repetido solo se registra una vez.
-fn apply_hotkeys(app: &AppHandle, capture: &str, record: &str, audio: &str, overlay: &str) -> Result<(), String> {
+pub(crate) fn apply_hotkeys(app: &AppHandle, capture: &str, record: &str, audio: &str, overlay: &str) -> Result<(), String> {
     use tauri_plugin_global_shortcut::Shortcut;
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
@@ -134,7 +134,7 @@ fn apply_hotkeys(app: &AppHandle, capture: &str, record: &str, audio: &str, over
 }
 
 /// Dos atajos distintos no pueden ser el mismo (el segundo no se registraria).
-fn hotkey_clash(a: &str, b: &str) -> bool {
+pub(crate) fn hotkey_clash(a: &str, b: &str) -> bool {
     use tauri_plugin_global_shortcut::Shortcut;
     !a.trim().is_empty() && matches!((a.parse::<Shortcut>(), b.parse::<Shortcut>()), (Ok(x), Ok(y)) if x == y)
 }
@@ -1845,6 +1845,8 @@ pub fn run() {
             client::client_set_moonlight,
             client::client_add_game,
             client::client_local_games,
+            client::client_local_settings,
+            client::client_save_local_settings,
             client::client_launch,
             client::client_remove_game,
             client::client_sync,
@@ -2026,6 +2028,7 @@ pub fn run() {
             nexus::nexus_haptics_get,
             nexus::nexus_haptics_set,
             nexus::nexus_haptics_test,
+            nexus::nexus_haptics_telemetry,
             nexus::nexus_has_pending_checkpoint,
             nexus::nexus_setup_status,
             nexus::nexus_setup_install_core,

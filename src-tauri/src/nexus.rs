@@ -2329,6 +2329,21 @@ pub fn nexus_haptics_test(
 }
 
 #[tauri::command]
+pub fn nexus_haptics_telemetry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    slot: Option<i32>,
+) -> Result<Value, String> {
+    let data_dir = nexus_data_dir(&state);
+    rpc_call(
+        Some(&app),
+        &data_dir,
+        "haptics.telemetry",
+        Some(json!({ "slot": slot.unwrap_or(0) })),
+    )
+}
+
+#[tauri::command]
 pub fn nexus_quickswitch_get(
     app: AppHandle,
     state: State<'_, AppState>,

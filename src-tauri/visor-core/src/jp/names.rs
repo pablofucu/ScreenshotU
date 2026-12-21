@@ -401,6 +401,22 @@ pub fn clean_name_thread_text(text: &str) -> String {
     clean_name(&s)
 }
 
+/// Comprueba si el texto limpio de un hilo parece un nombre de personaje (corto y sin marcas de dialogo).
+/// Se usa al re-enlazar un hilo de nombre guardado cuando cambia el contexto (`ctx`) entre arranques.
+pub fn is_name_thread_candidate_text(text: &str) -> bool {
+    let raw = text.trim();
+    if raw.is_empty()
+        || raw.starts_with('「')
+        || raw.starts_with('『')
+        || raw.chars().any(|c| matches!(c, '。' | '、' | '…' | '\n' | '\r'))
+    {
+        return false;
+    }
+    let cleaned = clean_name_thread_text(raw);
+    let len = cleaned.chars().count();
+    len >= 1 && len <= 24 && !cleaned.chars().any(|c| matches!(c, '「' | '」' | '『' | '』' | '。' | '、' | '…' | '\n' | '\r'))
+}
+
 /// Modo «hilo de nombre»: algunos motores sacan el nombre en otro hilo. Guarda el ultimo nombre recibido
 /// de ese hilo y lo entrega (una sola vez) a la siguiente linea del hilo principal si no ha caducado.
 #[derive(Debug, Clone)]
@@ -592,5 +608,18 @@ mod tests {
         assert!(!ensure_character(&mut p, "ナレーション"));
         assert_eq!(split_name_with("ナレーション：夜が明けた", Some(&p), None), s(None, "ナレーション：夜が明けた"));
         assert_eq!(color_of(&p, "健"), None);
+    }
+
+    #[test]
+    fn detecta_candidatos_de_hilo_de_nombre() {
+        assert!(is_name_thread_candidate_text("しろは"));
+        assert!(is_name_thread_candidate_text("良一"));
+        assert!(is_name_thread_candidate_text("？？？"));
+        assert!(is_name_thread_candidate_text("【しろは】"));
+        assert!(!is_name_thread_candidate_text(""));
+        assert!(!is_name_thread_candidate_text("   "));
+        assert!(!is_name_thread_candidate_text("「え、なんで」"));
+        assert!(!is_name_thread_candidate_text("思わぬ名前が出てきた。"));
+        assert!(!is_name_thread_candidate_text("あいうえおかきくけこさしすせそたちつてとなにぬねのは"));
     }
 }

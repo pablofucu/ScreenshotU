@@ -147,6 +147,7 @@
   let hookNameThread = $state<string | null>(null);
   let hookConnected = $state(false);
   let hookAutoPicked = $state(false);
+  let hookLogs = $state<string[]>([]);
   const hookLastEmitAt: Record<string, number> = {};
   const hookCadenceOk: Record<string, boolean> = {};
   let drawerOpenedAt = 0;
@@ -395,6 +396,7 @@
         hookSelected = st.selected ?? prefs?.threadKey ?? null;
         hookNameThread = st.nameThread ?? prefs?.nameThreadKey ?? null;
         hookThreads = st.threads ?? [];
+        if (st.logs?.length) hookLogs = st.logs.slice(-200);
         maybeAutoPickHook();
       })
       .catch(() => {});
@@ -491,6 +493,8 @@
           if (hookSelected === key) hookSelected = null;
           if (hookNameThread === key) hookNameThread = null;
         }
+      } else if (m.event === 'th-log' && typeof m.payload === 'string') {
+        hookLogs = [...hookLogs, m.payload].slice(-200);
       } else if (m.event === 'th-text') {
         const p = m.payload as { key?: string; text?: string } | null;
         if (p?.key && typeof p.text === 'string') {
@@ -1366,6 +1370,7 @@
       nameThread={hookNameThread}
       gameName={game}
       connected={hookConnected}
+      logs={hookLogs}
       onselect={(k) => selectHookThread(k, false)}
       onselectname={(k) => toggleHookNameThread(k)}
       oninsertcode={(c) => insertHookCode(c)}

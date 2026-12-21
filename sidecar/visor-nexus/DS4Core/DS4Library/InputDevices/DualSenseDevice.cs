@@ -2776,6 +2776,10 @@ namespace DS4Windows.InputDevices
                 outputState: outputState);
         }
 
+        public bool BluetoothSpeakerClockActive => IsBluetoothSpeakerClockActive();
+
+        public bool IsStandaloneBluetoothHapticsBackpressured => StandaloneBluetoothHapticsBackpressured();
+
         internal bool StandaloneBluetoothHapticsBackpressured()
         {
             if (conType != ConnectionType.BT) return false;

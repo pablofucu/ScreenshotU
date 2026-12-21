@@ -13,6 +13,7 @@
     nameThread,
     gameName,
     connected,
+    logs = [],
     style = '',
     el = $bindable<HTMLElement | undefined>(undefined),
     onselect,
@@ -29,6 +30,7 @@
     nameThread: string | null;
     gameName: string | null;
     connected: boolean;
+    logs?: string[];
     style?: string;
     el?: HTMLElement | undefined;
     onselect: (key: string) => void;
@@ -80,6 +82,15 @@
   const candidates = $derived(ranked.filter((x) => !x.ev.isNoise || x.t.key === selected || x.t.key === nameThread));
   const noiseList = $derived(ranked.filter((x) => x.ev.isNoise && x.t.key !== selected && x.t.key !== nameThread));
   const visible = $derived(showNoise ? [...candidates, ...noiseList] : candidates);
+  const lastError = $derived.by(() => {
+    for (let i = logs.length - 1; i >= 0; i--) {
+      const m = logs[i];
+      if (/^(?:error\b|no se encuentra|no se pudo|falta\b|acceso)/i.test(m) || /no se ha conectado|bloquea|antivirus|visual c\+\+/i.test(m)) {
+        return m;
+      }
+    }
+    return '';
+  });
 
   async function submitCode() {
     const c = codeInput.trim();
@@ -134,9 +145,11 @@
     </button>
   </header>
 
-  <div class="ov-hk-tip">
+  <div class="ov-hk-tip" class:err={!connected && !!lastError}>
     {#if connected}
       Haz clic en el juego o pulsa <b>Espacio / Enter</b> para avanzar una frase y ver qué hilo parpadea.
+    {:else if lastError}
+      {lastError}
     {:else}
       Conectando LunaHook con el proceso del juego en segundo plano…
     {/if}
@@ -145,9 +158,13 @@
   <div class="ov-hk-list">
     {#if visible.length === 0}
       <p class="ov-hk-empty">
-        {noiseList.length > 0
-          ? 'Aún no hay diálogo japonés. Avanza una frase en el juego para ver los candidatos.'
-          : 'Sin hilos activos todavía. Inicia o carga partida en la novela.'}
+        {#if !connected && lastError}
+          Pulsa <b>Avanzado</b> para ver la consola completa de LunaHook.
+        {:else if noiseList.length > 0}
+          Aún no hay diálogo japonés. Avanza una frase en el juego para ver los candidatos.
+        {:else}
+          Sin hilos activos todavía. Inicia o carga partida en la novela.
+        {/if}
       </p>
     {:else}
       {#each visible as item (item.t.key)}

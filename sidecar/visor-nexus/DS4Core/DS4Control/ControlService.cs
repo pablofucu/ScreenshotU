@@ -4648,6 +4648,9 @@ namespace DS4Windows
             return audioHapticsService.GetStatus(deviceIndex);
         }
 
+        public AudioHapticsTelemetry GetAudioHapticsTelemetry(int deviceIndex) =>
+            audioHapticsService.GetTelemetry(deviceIndex);
+
         internal static bool IsAudioHapticsSpeakerOverrideActive(int index)
         {
             if (index < 0 || index >= Global.store.audioHapticsSettings.Length)

@@ -190,6 +190,25 @@ namespace DS4Windows
             ? Volatile.Read(ref slots[slot])?.OutputDiagnostics ?? "No audio-haptics output runtime is open."
             : "No controller slot selected.";
 
+        public AudioHapticsTelemetry GetTelemetry(int slot)
+        {
+            if ((uint)slot >= (uint)slots.Length)
+            {
+                return new AudioHapticsTelemetry { StatusMessage = "No controller slot selected." };
+            }
+            SlotRuntime runtime = Volatile.Read(ref slots[slot]);
+            if (runtime != null)
+            {
+                return runtime.GetTelemetrySnapshot();
+            }
+            string failure = Volatile.Read(ref startupFailures[slot]);
+            return new AudioHapticsTelemetry
+            {
+                RuntimeOpen = false,
+                StatusMessage = failure ?? "Audio Haptics is disabled.",
+            };
+        }
+
         private readonly string[] startupFailures = new string[ControllerCount];
 
         internal IDisposable PreviewSignal(int slot, DS4Device expectedDevice,
@@ -365,7 +384,61 @@ namespace DS4Windows
             private float inputPeak, outputPeak;
             private long nexusUnderruns;
             private long meterAt;
+            private long dtxIdleBlocks;
+            private long dtxAudioBlocks;
+            private long dtxZeroFlushBlocks;
+            private int lastWriterFrameMagnitude;
+            private long lastWriterFrameAt;
+            private int activeDspKind; // 0 = none, 1 = Rust native, 2 = C# fallback
             internal DS4Device Device => device;
+
+            internal AudioHapticsTelemetry GetTelemetrySnapshot()
+            {
+                long nowTick = Environment.TickCount64;
+                bool freshMeter = nowTick - Volatile.Read(ref meterAt) < 500;
+                bool freshWriter = nowTick - Volatile.Read(ref lastWriterFrameAt) < 500;
+                WaveFormat fmt = Volatile.Read(ref captureFormat);
+                int dspKind = Volatile.Read(ref activeDspKind);
+                string dspLabel = dspKind switch
+                {
+                    1 => "Rust (visor_haptics.dll)",
+                    2 => "C# (fallback)",
+                    _ => "Sin señal aún",
+                };
+                int qFrames;
+                lock (frameLock) { qFrames = queuedFrames; }
+                return new AudioHapticsTelemetry
+                {
+                    RuntimeOpen = Volatile.Read(ref disposed) == 0,
+                    Active = status.Active,
+                    StatusMessage = Status.Message,
+                    SourceDisplayName = sourceDisplayName ?? string.Empty,
+                    CaptureSampleRate = fmt?.SampleRate ?? 0,
+                    CaptureChannels = fmt?.Channels ?? 0,
+                    InputPeak = freshMeter ? Volatile.Read(ref inputPeak) : 0f,
+                    OutputPeak = freshMeter ? Volatile.Read(ref outputPeak) : 0f,
+                    LastFrameMagnitude = freshWriter ? Volatile.Read(ref lastWriterFrameMagnitude) : 0,
+                    MaxCapturedMagnitude = Volatile.Read(ref maximumCapturedMagnitude),
+                    DspEngine = dspLabel,
+                    NativeDspLoaded = dspKind == 1,
+                    CapturedPackets = Interlocked.Read(ref capturedPackets),
+                    CapturedNonSilentPackets = Interlocked.Read(ref capturedNonSilentPackets),
+                    QueuedFrames = qFrames,
+                    Underruns = Interlocked.Read(ref nexusUnderruns),
+                    DtxIdleBlocks = Interlocked.Read(ref dtxIdleBlocks),
+                    DtxAudioBlocks = Interlocked.Read(ref dtxAudioBlocks),
+                    DtxZeroFlushBlocks = Interlocked.Read(ref dtxZeroFlushBlocks),
+                    StandaloneWrites = Interlocked.Read(ref standaloneWrites),
+                    StandaloneWriteFailures = Interlocked.Read(ref standaloneWriteFailures),
+                    CarrierDeferrals = Interlocked.Read(ref standaloneCarrierDeferrals),
+                    GameCarrierMixes = Interlocked.Read(ref gameCarrierMixes),
+                    GameCarrierMisses = Interlocked.Read(ref gameCarrierMisses),
+                    BluetoothTransportReady = Volatile.Read(ref bluetoothTransportReady) != 0,
+                    SignalPreviewActive = SignalPreviewActive,
+                    UsbFramesQueued = Interlocked.Read(ref usbFramesQueued),
+                    LastTestResult = lastTestResult ?? string.Empty,
+                };
+            }
             private long signalPreviewStarted;
             private long lastSignalAt = long.MinValue / 2;
 
@@ -1270,6 +1343,7 @@ namespace DS4Windows
                 }
 
                 float blockInput = 0, blockOutput = 0;
+                Volatile.Write(ref activeDspKind, 2);
                 for (int frame = 0; frame < frameCount; frame++)
                 {
                     int offset = frame * frameBytes;
@@ -1350,13 +1424,23 @@ namespace DS4Windows
                     nativePacketScratch,
                     nativeActionScratch);
 
+                Volatile.Write(ref activeDspKind, 1);
                 float blockOutput = 0f;
                 for (int p = 0; p < produced; p++)
                 {
                     int action = nativeActionScratch[p];
                     if (action == NativeHapticsDsp.ActionIdle)
                     {
+                        Interlocked.Increment(ref dtxIdleBlocks);
                         continue;
+                    }
+                    if (action == NativeHapticsDsp.ActionSendZeroFlush)
+                    {
+                        Interlocked.Increment(ref dtxZeroFlushBlocks);
+                    }
+                    else
+                    {
+                        Interlocked.Increment(ref dtxAudioBlocks);
                     }
                     Buffer.BlockCopy(nativePacketScratch, p * NativeHapticsDsp.PacketBytes, captureFrame, 0, FrameBytes);
                     int mag = MaximumSignedMagnitude(captureFrame);
@@ -1538,6 +1622,8 @@ namespace DS4Windows
                     }
                     int frameMagnitude = hasFrame ?
                         MaximumSignedMagnitude(writerFrame) : 0;
+                    Volatile.Write(ref lastWriterFrameMagnitude, frameMagnitude);
+                    Volatile.Write(ref lastWriterFrameAt, Environment.TickCount64);
                     if (frameMagnitude > 0) lastSignalAt = Environment.TickCount64;
                     bool publishStandaloneFrame = ShouldPublishStandaloneFrame(
                         hasFrame, frameMagnitude, standaloneHapticsActive);
@@ -2070,5 +2156,37 @@ namespace DS4Windows
         public float InputLevel { get; }
         public float OutputLevel { get; }
         public long Underruns { get; }
+    }
+
+    public sealed class AudioHapticsTelemetry
+    {
+        public bool RuntimeOpen { get; set; }
+        public bool Active { get; set; }
+        public string StatusMessage { get; set; } = string.Empty;
+        public string SourceDisplayName { get; set; } = string.Empty;
+        public int CaptureSampleRate { get; set; }
+        public int CaptureChannels { get; set; }
+        public float InputPeak { get; set; }
+        public float OutputPeak { get; set; }
+        public int LastFrameMagnitude { get; set; }
+        public int MaxCapturedMagnitude { get; set; }
+        public string DspEngine { get; set; } = "None";
+        public bool NativeDspLoaded { get; set; }
+        public long CapturedPackets { get; set; }
+        public long CapturedNonSilentPackets { get; set; }
+        public int QueuedFrames { get; set; }
+        public long Underruns { get; set; }
+        public long DtxIdleBlocks { get; set; }
+        public long DtxAudioBlocks { get; set; }
+        public long DtxZeroFlushBlocks { get; set; }
+        public long StandaloneWrites { get; set; }
+        public long StandaloneWriteFailures { get; set; }
+        public long CarrierDeferrals { get; set; }
+        public long GameCarrierMixes { get; set; }
+        public long GameCarrierMisses { get; set; }
+        public bool BluetoothTransportReady { get; set; }
+        public bool SignalPreviewActive { get; set; }
+        public long UsbFramesQueued { get; set; }
+        public string LastTestResult { get; set; } = string.Empty;
     }
 }

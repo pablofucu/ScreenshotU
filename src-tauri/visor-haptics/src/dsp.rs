@@ -106,40 +106,40 @@ pub struct HapticsConfig {
 impl Default for HapticsConfig {
     fn default() -> Self {
         Self {
-            master_gain: 1.35,
+            master_gain: 2.20,
             left_gain: 1.0,
             right_gain: 1.0,
             agc_enabled: 1,
-            agc_target_rms: 0.22,
-            agc_max_gain: 5.0,
-            branch_a_weight: 1.20,
+            agc_target_rms: 0.48,
+            agc_max_gain: 12.0,
+            branch_a_weight: 1.45,
             lfe_weight: 1.0,
-            branch_a_low_hz: 35.0,
-            branch_a_high_hz: 140.0,
-            pcen_alpha: 0.75,
-            subharmonic_weight: 0.25,
-            branch_b_weight: 1.65,
-            branch_b_threshold_log: 0.40,
+            branch_a_low_hz: 30.0,
+            branch_a_high_hz: 110.0,
+            pcen_alpha: 0.65,
+            subharmonic_weight: 0.45,
+            branch_b_weight: 2.10,
+            branch_b_threshold_log: 0.36,
             branch_b_refractory_ms: 15.0,
-            branch_b_pitch_min_hz: 65.0,
-            branch_b_pitch_max_hz: 235.0,
-            branch_b_pitch_drop_ratio: 1.55,
-            branch_b_decay_t60_ms: 34.0,
-            branch_c_weight: 0.30,
+            branch_b_pitch_min_hz: 45.0,
+            branch_b_pitch_max_hz: 165.0,
+            branch_b_pitch_drop_ratio: 1.50,
+            branch_b_decay_t60_ms: 42.0,
+            branch_c_weight: 0.0,
             anti_fatigue_enabled: 1,
-            fatigue_comfort_rms: 0.35,
+            fatigue_comfort_rms: 0.65,
             anti_music_aggressiveness: 0.65,
             anti_voice_aggressiveness: 0.70,
-            rumble_mix: 1.15,
+            rumble_mix: 1.25,
             vca_notch_hz: 68.0,
-            vca_notch_db: -4.5,
+            vca_notch_db: 0.0,
             vca_presence_hz: 175.0,
-            vca_presence_db: 2.0,
-            post_clip_lpf_hz: 260.0,
-            noise_shaping_enabled: 1,
+            vca_presence_db: 0.0,
+            post_clip_lpf_hz: 165.0,
+            noise_shaping_enabled: 0,
             dtx_enabled: 1,
-            dtx_wake_threshold: 0.014,
-            dtx_sleep_threshold: 0.008,
+            dtx_wake_threshold: 0.012,
+            dtx_sleep_threshold: 0.006,
             dtx_hold_blocks: 6,
         }
     }
@@ -152,31 +152,31 @@ pub fn preset_config(preset_id: u32) -> HapticsConfig {
     match preset_id {
         1 => {
             // Acción / Shooter: impactos secos muy nítidos y subgraves firmes
-            cfg.branch_a_weight = 1.10;
-            cfg.branch_b_weight = 1.95;
-            cfg.branch_b_threshold_log = 0.35;
-            cfg.branch_b_decay_t60_ms = 28.0;
-            cfg.branch_c_weight = 0.32;
-            cfg.fatigue_comfort_rms = 0.36;
+            cfg.branch_a_weight = 1.35;
+            cfg.branch_b_weight = 2.40;
+            cfg.branch_b_threshold_log = 0.32;
+            cfg.branch_b_decay_t60_ms = 36.0;
+            cfg.branch_c_weight = 0.0;
+            cfg.fatigue_comfort_rms = 0.70;
         }
         2 => {
-            // Carreras: cuerpo motor/asfalto continuo con texturas y anti-fatiga suave
-            cfg.branch_a_weight = 1.30;
-            cfg.branch_a_high_hz = 160.0;
-            cfg.subharmonic_weight = 0.32;
-            cfg.branch_b_weight = 1.35;
-            cfg.branch_c_weight = 0.48;
-            cfg.fatigue_comfort_rms = 0.38;
+            // Carreras: cuerpo motor/asfalto continuo con graves firmes
+            cfg.branch_a_weight = 1.60;
+            cfg.branch_a_high_hz = 120.0;
+            cfg.subharmonic_weight = 0.55;
+            cfg.branch_b_weight = 1.75;
+            cfg.branch_c_weight = 0.0;
+            cfg.fatigue_comfort_rms = 0.72;
         }
         3 => {
             // Cinematográfico / Suave: subgraves profundos, impactos contenidos y menor fatiga
-            cfg.master_gain = 1.15;
-            cfg.branch_a_weight = 1.15;
-            cfg.branch_a_high_hz = 120.0;
-            cfg.branch_b_weight = 1.25;
-            cfg.branch_b_decay_t60_ms = 42.0;
-            cfg.branch_c_weight = 0.20;
-            cfg.fatigue_comfort_rms = 0.28;
+            cfg.master_gain = 1.80;
+            cfg.branch_a_weight = 1.40;
+            cfg.branch_a_high_hz = 100.0;
+            cfg.branch_b_weight = 1.65;
+            cfg.branch_b_decay_t60_ms = 50.0;
+            cfg.branch_c_weight = 0.0;
+            cfg.fatigue_comfort_rms = 0.55;
         }
         _ => {}
     }

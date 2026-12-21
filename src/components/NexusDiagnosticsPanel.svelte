@@ -1,6 +1,7 @@
 <script lang="ts">
   // Diagnóstico, lecturas en vivo, salud, XInput, backups y registro (Mesa unificada P-39 #1).
   import { ic, SET_ICON } from '../lib/icons';
+  import NexusHapticsMonitor from './NexusHapticsMonitor.svelte';
   import {
     clearNexusLogs,
     createNexusBackup,
@@ -174,6 +175,8 @@
       </div>
     </div>
   </div>
+
+  <NexusHapticsMonitor {slot} />
 
   <details class="nxm-adv">
     <summary>

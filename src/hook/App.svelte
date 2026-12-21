@@ -245,6 +245,11 @@
       if (st) {
         proc = st.proc; selected = st.selected; nameThread = st.nameThread; gameId = st.gameId; gameName = st.gameName;
         for (const t of st.threads) upsertThread(t);
+        if (st.logs?.length) {
+          const merged = [...st.logs];
+          for (const m of logs) if (merged[merged.length - 1] !== m && !merged.includes(m)) merged.push(m);
+          logs = merged.slice(-200);
+        }
       }
       if (st?.gameId) {
         const p = await run<NovelPrefs>('novel_get_prefs', { gameId: st.gameId });

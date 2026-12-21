@@ -2,9 +2,18 @@
 // instalado aquí se guarda con el id del título del host, así que casan por `Title.id`. Un título instalado aquí se
 // juega aquí (las partidas se suben solas al host); el resto se juega por streaming desde el PC principal.
 import { clientMode, invoke, ready } from './ipc';
-import type { Library, Title } from './types';
+import type { Library, MagpieMode, Title } from './types';
 
-export interface LocalGame { id: string; name: string; platform: string; kind: string; exe: string; rom: string }
+export interface LocalGame {
+  id: string;
+  name: string;
+  platform: string;
+  kind: string;
+  exe: string;
+  rom: string;
+  magpieMode?: string | null;
+  magpieSummary?: string | null;
+}
 export interface Candidate { id: string; name: string; reason: string; score: number }
 export interface LocalAdd {
   /** Título del host elegido; null = que el host lo cree en `platform` (nunca se crean categorías). */
@@ -47,10 +56,13 @@ export async function markLocal(lib: Library | null): Promise<Library | null> {
   if (!lib || !clientMode) return lib;
   await refreshLocal();
   for (const p of lib.platforms) for (const t of p.titles) {
-    if (!local.has(t.id)) continue;
+    const g = local.get(t.id);
+    if (!g) continue;
     t.launchable = true;
     t.removable = true;
     if (!t.gameId) t.gameId = t.id;
+    t.magpieMode = (g.magpieMode ?? 'off') as MagpieMode;
+    t.magpieSummary = g.magpieSummary ?? null;
   }
   return lib;
 }
