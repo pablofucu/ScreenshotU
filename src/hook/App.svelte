@@ -92,6 +92,8 @@
   async function flushSave(): Promise<boolean> {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     if (!prefs || !gameId) return false;
+    if (selected) prefs.threadKey = selected;
+    prefs.nameThreadKey = nameThread;
     try {
       await api!.call('novel_save_prefs', { gameId, prefs: $state.snapshot(prefs) });
       return true;
@@ -112,8 +114,18 @@
   }
 
   // ---- hilos ----
-  function selectThread(key: string) { selected = key; void run('th_select_thread', { key }); }
-  function toggleName(key: string) { nameThread = nameThread === key ? null : key; void run('th_select_name_thread', { key: nameThread }); }
+  function selectThread(key: string) {
+    selected = key;
+    if (prefs) prefs.threadKey = key;
+    savedAt = Date.now();
+    void run('th_select_thread', { key });
+  }
+  function toggleName(key: string) {
+    nameThread = nameThread === key ? null : key;
+    if (prefs) prefs.nameThreadKey = nameThread;
+    savedAt = Date.now();
+    void run('th_select_name_thread', { key: nameThread });
+  }
   function removeHook(key: string) { void run('th_remove_hook', { key }); }
   function clearThreads() { threads = threads.filter(t => t.live || t.key === selected || t.key === nameThread); }
   async function copyCode(code: string) {

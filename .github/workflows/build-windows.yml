@@ -36,7 +36,7 @@ jobs:
         run: npm run check
 
       - name: Pruebas de logica del frontend (Node)
-        run: node --test tests/outbox.test.ts tests/remoteclose.test.ts tests/settingsmeta.test.ts tests/achshelves.test.ts
+        run: node --test tests/outbox.test.ts tests/remoteclose.test.ts tests/settingsmeta.test.ts tests/achshelves.test.ts tests/overlayhelpers.test.ts
 
   tests-rust:
     name: Pruebas Rust (debug)

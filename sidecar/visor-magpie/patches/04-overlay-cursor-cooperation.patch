@@ -1,0 +1,60 @@
+diff --git a/src/Magpie.Core/CursorManager.cpp b/src/Magpie.Core/CursorManager.cpp
+index 96f3b99..91c10e8 100644
+--- a/src/Magpie.Core/CursorManager.cpp
++++ b/src/Magpie.Core/CursorManager.cpp
+@@ -588,6 +588,25 @@ void CursorManager::_UpdateCursorState() noexcept {
+ 
+ 	const POINT originCursorPos = cursorPos;
+ 
++	const HWND exemptOverlay = ScalingWindow::ExemptOverlayHwnd();
++	if (exemptOverlay && GetProp(exemptOverlay, L"Visor.OverlayInteractive") != nullptr) {
++		if (style & WS_EX_TRANSPARENT) {
++			SetWindowLong(hwndScaling, GWL_EXSTYLE, style & ~WS_EX_TRANSPARENT);
++		}
++		if (_isUnderCapture) {
++			_StopCapture(cursorPos, true);
++		}
++		_shouldDrawCursor = false;
++		_ClearHitTestResult();
++		_ShowSystemCursor(true);
++		_RestoreClipCursor();
++		if (cursorPos != originCursorPos) {
++			_ReliableSetCursorPos(cursorPos);
++		}
++		_UpdateCursorPos();
++		return;
++	}
++
+ 	if (_isUnderCapture) {
+ 		///////////////////////////////////////////////////////////
+ 		// 
+@@ -1107,6 +1126,14 @@ void CursorManager::_UpdateCursorPos() noexcept {
+ 	} else if (_isUnderCapture) {
+ 		_cursorPos = SrcToScaling(_cursorPos, false);
+ 	}
++
++	if (const HWND hwndScaling = ScalingWindow::Get().Handle()) {
++		SetProp(hwndScaling, L"Magpie.CursorCaptured", (HANDLE)(INT_PTR)(_isUnderCapture ? 1 : 0));
++		SetProp(hwndScaling, L"Magpie.CursorSystemHidden", (HANDLE)(INT_PTR)(_isSystemCursorShown ? 0 : 1));
++		SetProp(hwndScaling, L"Magpie.CursorX", (HANDLE)(INT_PTR)_cursorPos.x);
++		SetProp(hwndScaling, L"Magpie.CursorY", (HANDLE)(INT_PTR)_cursorPos.y);
++		SetProp(hwndScaling, L"Magpie.CursorValid", (HANDLE)(INT_PTR)1);
++	}
+ }
+ 
+ void CursorManager::_StartCapture(POINT& cursorPos) noexcept {
+diff --git a/src/Magpie.Core/ScalingWindow.h b/src/Magpie.Core/ScalingWindow.h
+index 65c866f..3c66205 100644
+--- a/src/Magpie.Core/ScalingWindow.h
++++ b/src/Magpie.Core/ScalingWindow.h
+@@ -78,6 +78,10 @@ public:
+ 		return *_cursorManager;
+ 	}
+ 
++	static HWND ExemptOverlayHwnd() noexcept {
++		return _exemptOverlayHwnd.load(std::memory_order_relaxed);
++	}
++
+ 	bool IsSrcRepositioning() const noexcept {
+ 		return _isSrcRepositioning;
+ 	}

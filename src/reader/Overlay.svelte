@@ -10,12 +10,15 @@
     NovelPrefs,
     OverlayRect,
     Phrase,
+    ProcInfo,
     ReadLive,
     ReadStats,
     ReaderLine,
     ReaderMsg,
     RecState,
     ShotRef,
+    ThStatus,
+    ThreadInfo,
     WordInfo,
   } from '../lib/novel-types';
   import type { HookApi } from '../hook/api';
@@ -27,7 +30,10 @@
     DEFAULT_OVERLAY_RECT,
     applyBoxResize,
     computeOverlayUiScale,
+    computeReachableRight,
+    evaluateHookThread,
     normalizeOverlayRect,
+    pickAutoHookThread,
     pickFirstNewWord,
     placePopover,
     stepWordInLine,
@@ -39,6 +45,7 @@
   import Glossary from './Glossary.svelte';
   import Stats from './Stats.svelte';
   import HookPanel from './HookPanel.svelte';
+  import LiveHookMonitor from './LiveHookMonitor.svelte';
 
   const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
   const MAX_LINES = 250;
@@ -129,6 +136,21 @@
   let sending = $state(false);
   let ankiErr = $state('');
 
+  // Monitor flotante de hooks en vivo (Propuesta 1 · no bloqueante, allow_focus=false salvo al escribir Codigo H)
+  let hookFloatOpen = $state(false);
+  let hookInputFocused = $state(false);
+  let hookFloatEl = $state<HTMLElement | undefined>();
+  let hookThreads = $state<ThreadInfo[]>([]);
+  let hookTexts = $state<Record<string, string>>({});
+  let hookFlashAt = $state<Record<string, number>>({});
+  let hookSelected = $state<string | null>(null);
+  let hookNameThread = $state<string | null>(null);
+  let hookConnected = $state(false);
+  let hookAutoPicked = $state(false);
+  const hookLastEmitAt: Record<string, number> = {};
+  const hookCadenceOk: Record<string, boolean> = {};
+  let drawerOpenedAt = 0;
+
   // Popover de diccionario por hover / mando
   let activeWord = $state<WordInfo | null>(null);
   let activeAnchor = $state<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -205,6 +227,19 @@
   });
 
   const modalOpen = $derived(hOpen || gOpen || sOpen || ankiFor !== null);
+  const allowFocus = $derived(modalOpen || hookInputFocused);
+  const reachableRight = $derived(computeReachableRight(viewW, gameLogical));
+  const hotEdgeStyle = $derived(`left:${Math.max(0, reachableRight - 24).toFixed(1)}px`);
+  const hookFloatStyle = $derived(`right:${Math.max(12, Math.round(viewW - reachableRight) + 12)}px;top:12px`);
+  const hookCandidateCount = $derived(
+    hookThreads.filter((t) => !evaluateHookThread(t, hookTexts[t.key] ?? t.last, game).isNoise).length,
+  );
+  const hookBadgeState = $derived.by((): { kind: 'open' | 'ok' | 'warn' | 'wait'; label: string } => {
+    if (hookFloatOpen || hOpen) return { kind: 'open', label: 'Hooks' };
+    if (hookSelected) return { kind: 'ok', label: hookAutoPicked ? 'Hook · auto' : 'Hook' };
+    if (hookCandidateCount > 0) return { kind: 'warn', label: `Elegir hook (${hookCandidateCount})` };
+    return { kind: 'wait', label: 'Hook…' };
+  });
 
   function showToast(msg: string, bad = false) {
     toastMsg = { msg, bad };
@@ -296,6 +331,75 @@
     lostOpen = false;
   }
 
+  function upsertHookThread(t: ThreadInfo) {
+    const prev = hookThreads.find((x) => x.key === t.key);
+    const now = Date.now();
+    if (!prev || prev.lines !== t.lines || prev.last !== t.last) {
+      if (hookLastEmitAt[t.key] && now - hookLastEmitAt[t.key] >= 250) {
+        hookCadenceOk[t.key] = true;
+      }
+      hookLastEmitAt[t.key] = now;
+      if (t.last) hookFlashAt = { ...hookFlashAt, [t.key]: now };
+    }
+    const idx = hookThreads.findIndex((x) => x.key === t.key);
+    if (idx >= 0) hookThreads[idx] = t;
+    else hookThreads.push(t);
+    maybeAutoPickHook();
+  }
+
+  function maybeAutoPickHook() {
+    if (hookSelected || hookFloatOpen || hOpen || lines.length > 0 || !hookApi) return;
+    const winner = pickAutoHookThread(hookThreads, hookTexts, hookCadenceOk, game);
+    if (!winner) return;
+    hookAutoPicked = true;
+    selectHookThread(winner.key, true);
+  }
+
+  function selectHookThread(key: string, silentAuto = false) {
+    hookSelected = key;
+    if (!silentAuto) hookAutoPicked = false;
+    void hookApi?.call('th_select_thread', { key }).catch(() => {});
+    if (silentAuto) {
+      showToast('Hook detectado y guardado automáticamente');
+    } else {
+      hookFloatOpen = false;
+      hookInputFocused = false;
+      showToast('Hook guardado para esta novela');
+    }
+  }
+
+  function toggleHookNameThread(key: string) {
+    const next = hookNameThread === key ? null : key;
+    hookNameThread = next;
+    void hookApi?.call('th_select_name_thread', { key: next }).catch(() => {});
+    showToast(next ? 'Hilo de nombre guardado' : 'Hilo de nombre quitado');
+  }
+
+  async function insertHookCode(code: string) {
+    if (!hookApi) return;
+    try {
+      await hookApi.call('th_insert_code', { code });
+      showToast('Código H añadido y guardado');
+    } catch (e) {
+      showToast(String(e || 'No se pudo insertar el código H'), true);
+    }
+  }
+
+  function refreshHookStatus() {
+    if (!hookApi) return;
+    void hookApi
+      .call<ThStatus>('th_status')
+      .then((st) => {
+        if (!st) return;
+        hookConnected = !!st.proc?.connected;
+        hookSelected = st.selected ?? prefs?.threadKey ?? null;
+        hookNameThread = st.nameThread ?? prefs?.nameThreadKey ?? null;
+        hookThreads = st.threads ?? [];
+        maybeAutoPickHook();
+      })
+      .catch(() => {});
+  }
+
   function onMsg(m: ReaderMsg) {
     if (m.type === 'hello') {
       game = m.game;
@@ -306,11 +410,17 @@
       if (m.anki) anki = m.anki;
       if (m.shots) shots = m.shots;
       if (m.readLive !== undefined) live = m.readLive;
-      if (m.needHook) hOpen = true;
+      // Arranque silencioso: nunca abrir el modal bloqueante HookPanel al segundo 0 sobre el menu de titulo.
+      hookSelected = m.prefs?.threadKey ?? null;
+      hookNameThread = m.prefs?.nameThreadKey ?? null;
+      hookAutoPicked = false;
+      refreshHookStatus();
     } else if (m.type === 'line') {
       addLine(m.line);
     } else if (m.type === 'prefs') {
       setPrefs(m.prefs);
+      if (m.prefs?.threadKey) hookSelected = m.prefs.threadKey;
+      if (m.prefs) hookNameThread = m.prefs.nameThreadKey ?? null;
     } else if (m.type === 'dicts') {
       dicts = m.dicts;
     } else if (m.type === 'known') {
@@ -369,6 +479,31 @@
         else c.fail(m.error ?? 'Error en Texthook');
       }
     } else if (m.type === 'hookEvt') {
+      if (m.event === 'th-proc') {
+        const p = m.payload as ProcInfo | null;
+        hookConnected = !!p?.connected;
+      } else if (m.event === 'th-thread') {
+        upsertHookThread(m.payload as ThreadInfo);
+      } else if (m.event === 'th-thread-removed') {
+        const key = (m.payload as { key?: string } | null)?.key;
+        if (key) {
+          hookThreads = hookThreads.filter((t) => t.key !== key);
+          if (hookSelected === key) hookSelected = null;
+          if (hookNameThread === key) hookNameThread = null;
+        }
+      } else if (m.event === 'th-text') {
+        const p = m.payload as { key?: string; text?: string } | null;
+        if (p?.key && typeof p.text === 'string') {
+          const now = Date.now();
+          if (hookLastEmitAt[p.key] && now - hookLastEmitAt[p.key] >= 250) {
+            hookCadenceOk[p.key] = true;
+          }
+          hookLastEmitAt[p.key] = now;
+          hookTexts = { ...hookTexts, [p.key]: p.text };
+          hookFlashAt = { ...hookFlashAt, [p.key]: now };
+          maybeAutoPickHook();
+        }
+      }
       const subs = hookSubs.get(m.event);
       if (subs) for (const fn of subs) fn(m.payload);
     }
@@ -505,20 +640,25 @@
   function handleCursorMove(x: number, y: number, shift: boolean, softwareCursor = false) {
     if (dragState) return;
 
-    // 1. Borde caliente derecho -> abrir / mantener cajon
-    const nearRightEdge = x >= viewW - 22;
+    // 1. Borde caliente derecho anclado al borde real del juego (funciona en VNs 4:3 con pilares y en 16:9).
+    const nearRightEdge = (x >= reachableRight - 24 && x <= reachableRight + 10) || x >= viewW - 22;
     const drRect = drawerEl?.getBoundingClientRect();
-    if (nearRightEdge && !drawerOpen && !calibrating) {
+    const overDrawer = drawerOpen && rectContains(drRect, x, y, 32);
+    if (nearRightEdge && !drawerOpen && !calibrating && !modalOpen) {
       clearTimeout(closeDrawerTimer);
       drawerOpen = true;
+      drawerOpenedAt = Date.now();
     } else if (drawerOpen && !drawerPinned && !modalOpen) {
-      if (rectContains(drRect, x, y, 16) || nearRightEdge) {
+      if (overDrawer || nearRightEdge) {
         clearTimeout(closeDrawerTimer);
       } else {
+        // Periodo de gracia tras abrirse (600 ms) + retardo de cierre (480 ms) para absorber el cambio de sensibilidad de Magpie.
+        const graceLeft = Math.max(0, 600 - (Date.now() - drawerOpenedAt));
+        const delay = Math.max(480, graceLeft);
         clearTimeout(closeDrawerTimer);
         closeDrawerTimer = window.setTimeout(() => {
           if (!drawerPinned && !modalOpen) drawerOpen = false;
-        }, 260);
+        }, delay);
       }
     }
 
@@ -526,21 +666,29 @@
     const tRect = toolsEl?.getBoundingClientRect();
     toolsHot = rectContains(tRect, x, y, 10);
 
-    // 3. Cursor software sobre la caja cuando Magpie dibuja el cursor por debajo del overlay click-through.
+    // 3. Superficies del overlay para mantener visible el cursor software siempre que Magpie oculte el del SO.
     const bRect = boxEl?.getBoundingClientRect();
     const overBox = !boxHidden && rectContains(bRect, x, y, 4);
+    const hkRect = hookFloatEl?.getBoundingClientRect();
+    const overHookFloat = hookFloatOpen && rectContains(hkRect, x, y, 10);
+    const pRect = popEl?.getBoundingClientRect();
+    const overPop = !!(activeWord && pRect && rectContains(pRect, x, y, 14));
+    const overAnyOverlay = overBox || overDrawer || overPop || overHookFloat || toolsHot;
 
     // Si estamos calibrando o con modal abierto, no abrimos hover de diccionario.
     if (calibrating || modalOpen || boxHidden) {
-      swCursor = { x, y, visible: false, onWord: false };
+      swCursor = { x, y, visible: softwareCursor && overAnyOverlay, onWord: false };
       return;
     }
 
-    // 4. Si el cursor esta sobre el popover o en el puente entre palabra y popover, mantener abierto.
-    const pRect = popEl?.getBoundingClientRect();
-    if (activeWord && pRect && rectContains(pRect, x, y, 14)) {
-      swCursor = { x, y, visible: false, onWord: false };
+    // 4. Si el cursor esta sobre el popover o sobre el cajon/monitor de hooks, mantenemos cursor software si Magpie oculta el SO.
+    if (overPop) {
+      swCursor = { x, y, visible: softwareCursor, onWord: false };
       clearTimeout(closePopTimer);
+      return;
+    }
+    if (overDrawer || overHookFloat) {
+      swCursor = { x, y, visible: softwareCursor, onWord: false };
       return;
     }
     if (activeWord && activeAnchor && pRect) {
@@ -561,7 +709,7 @@
     swCursor = {
       x,
       y,
-      visible: softwareCursor && overBox && !toolsHot,
+      visible: softwareCursor && overAnyOverlay,
       onWord: !!wordEl,
     };
 
@@ -608,26 +756,26 @@
 
       if (calibrating) {
         addEl(boxEl, 12);
-        addEl(calibBannerEl, 4);
+        addEl(calibBannerEl, 8);
       } else {
-        // Cabecera de herramientas de la caja: clickable para abrir calibracion, furigana o cajon.
-        addEl(toolsEl, 6);
-        // Pestaña del borde derecho
-        if (!drawerOpen) addEl(hotEdgeEl, 4);
+        // Cabecera de herramientas de la caja: clickable para abrir calibracion, furigana, hook o cajon.
+        // Nota: `.ov-hot-edge` NO entra en interactive_rects para evitar ping-pong con Magpie antes de abrir el cajon.
+        addEl(toolsEl, 10);
       }
-      if (drawerOpen) addEl(drawerEl, 4);
+      if (drawerOpen) addEl(drawerEl, 10);
+      if (hookFloatOpen && !modalOpen) addEl(hookFloatEl, 10);
       if (activeWord && popEl) {
         addEl(popEl, 10);
       }
 
-      const panelOpen = !!activeWord || drawerOpen || modalOpen;
+      const panelOpen = !!activeWord || drawerOpen || modalOpen || hookFloatOpen;
       void import('@tauri-apps/api/core')
         .then(({ invoke }) =>
           invoke('reader_overlay_set_interactive', {
             payload: {
               rects,
               calibrating,
-              allowFocus: modalOpen,
+              allowFocus,
               panelOpen,
             },
           }),
@@ -643,10 +791,28 @@
     void activeWord;
     void activeAnchor;
     void modalOpen;
+    void hookFloatOpen;
+    void allowFocus;
     void ovRect;
     void gameLogical;
     void boxHidden;
     void tick().then(() => syncInteractiveRegions());
+  });
+
+  // Mantiene interactive_rects siempre exactos ante cambios de tamano o fin de transicion de cajon/popover/monitor.
+  $effect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncInteractiveRegions());
+    if (drawerEl) ro.observe(drawerEl);
+    if (popEl) ro.observe(popEl);
+    if (hookFloatEl) ro.observe(hookFloatEl);
+    if (toolsEl) ro.observe(toolsEl);
+    const onEnd = () => syncInteractiveRegions();
+    drawerEl?.addEventListener('transitionend', onEnd);
+    return () => {
+      ro.disconnect();
+      drawerEl?.removeEventListener('transitionend', onEnd);
+    };
   });
 
   /* ------------------------------------------------------------------ */
@@ -760,6 +926,9 @@
         gOpen = false;
         sOpen = false;
         ankiFor = null;
+      } else if (hookFloatOpen) {
+        hookFloatOpen = false;
+        hookInputFocused = false;
       } else if (activeWord) {
         closePopoverImmediate();
       } else if (drawerOpen) {
@@ -773,16 +942,22 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (modalOpen) return;
+    if (modalOpen || hookInputFocused) return;
     couchMode = false;
     if (e.key === 'Escape') {
       handlePadAction('close');
+    } else if (e.altKey && (e.key === 'm' || e.key === 'M')) {
+      e.preventDefault();
+      drawerOpen = !drawerOpen;
+      drawerPinned = drawerOpen;
+      if (drawerOpen) drawerOpenedAt = Date.now();
     } else if (e.key === 't' || e.key === 'T') {
       requestTranslate();
     } else if (e.key === 'e' || e.key === 'E') {
       requestExplain();
     } else if (e.key === 'h' || e.key === 'H') {
-      hOpen = !hOpen;
+      hookFloatOpen = !hookFloatOpen;
+      if (hookFloatOpen) refreshHookStatus();
     }
   }
 
@@ -842,7 +1017,8 @@
           theme = ev.payload === 'light' ? 'light' : 'dark';
         });
         const u5 = await listen<boolean>('reader-overlay-open-hook', () => {
-          hOpen = true;
+          hookFloatOpen = true;
+          refreshHookStatus();
           syncInteractiveRegions();
         });
         unsubs.push(u1, u2, u3, u4, u5);
@@ -977,18 +1153,33 @@
         <button
           type="button"
           class="ov-btn"
-          class:on={hOpen}
-          onclick={() => (hOpen = !hOpen)}
+          class:on={hookBadgeState.kind === 'open'}
+          class:hook-ok={hookBadgeState.kind === 'ok'}
+          class:hook-warn={hookBadgeState.kind === 'warn'}
+          class:hook-wait={hookBadgeState.kind === 'wait'}
+          title="Abrir monitor de hooks en vivo (H) sin bloquear el juego"
+          onclick={() => {
+            hookFloatOpen = !hookFloatOpen;
+            if (hookFloatOpen) refreshHookStatus();
+          }}
         >
-          Hook
+          <span
+            class="ov-dot"
+            class:ok={hookBadgeState.kind === 'ok' || hookBadgeState.kind === 'open'}
+            class:warn={hookBadgeState.kind === 'warn'}
+            class:wait={hookBadgeState.kind === 'wait'}
+          ></span>
+          {hookBadgeState.label}
         </button>
         <button
           type="button"
           class="ov-btn"
           class:on={drawerOpen}
+          title="Abrir/fijar panel lateral (Alt+M / R3)"
           onclick={() => {
             drawerOpen = !drawerOpen;
             drawerPinned = drawerOpen;
+            if (drawerOpen) drawerOpenedAt = Date.now();
           }}
         >
           Panel
@@ -1156,20 +1347,40 @@
     </aside>
   {/if}
 
-  <!-- Borde derecho caliente para desplegar el cajon por hover -->
-  <div class="ov-hot-edge" class:hide={drawerOpen || calibrating} bind:this={hotEdgeEl}>
-    <button
-      type="button"
-      class="ov-edge-tab"
-      aria-label="Abrir panel lateral"
-      onclick={() => {
-        drawerOpen = true;
-        drawerPinned = true;
-      }}
-    >
+  <!-- Borde derecho caliente anclado al area real del juego (hover via watcher Rust, fuera de interactive_rects) -->
+  <div class="ov-hot-edge" class:hide={drawerOpen || calibrating} style={hotEdgeStyle} bind:this={hotEdgeEl}>
+    <div class="ov-edge-tab" aria-hidden="true">
       <span class="vert">LECTURA</span>
-    </button>
+    </div>
   </div>
+
+  <!-- Monitor flotante de hooks en vivo (Propuesta 1 · no bloqueante) -->
+  {#if hookFloatOpen && !modalOpen}
+    <LiveHookMonitor
+      bind:el={hookFloatEl}
+      style={hookFloatStyle}
+      threads={hookThreads}
+      texts={hookTexts}
+      flashAt={hookFlashAt}
+      selected={hookSelected}
+      nameThread={hookNameThread}
+      gameName={game}
+      connected={hookConnected}
+      onselect={(k) => selectHookThread(k, false)}
+      onselectname={(k) => toggleHookNameThread(k)}
+      oninsertcode={(c) => insertHookCode(c)}
+      onopenadvanced={() => {
+        hookFloatOpen = false;
+        hookInputFocused = false;
+        hOpen = true;
+      }}
+      onclose={() => {
+        hookFloatOpen = false;
+        hookInputFocused = false;
+      }}
+      onfocuschange={(f) => (hookInputFocused = f)}
+    />
+  {/if}
 
   <!-- Cajon lateral derecho -->
   <aside class="ov-drawer" class:open={drawerOpen} bind:this={drawerEl} aria-label="Panel lateral de lectura">
@@ -1182,7 +1393,18 @@
       <button type="button" class="ov-btn" onclick={switchToBrowser} title="Cambiar a navegador en segundo monitor">
         2 pantallas
       </button>
-      <button type="button" class="ov-btn" onclick={() => (hOpen = true)}>Texthook</button>
+      <button
+        type="button"
+        class="ov-btn"
+        onclick={() => {
+          drawerOpen = false;
+          drawerPinned = false;
+          hookFloatOpen = true;
+          refreshHookStatus();
+        }}
+      >
+        Hooks
+      </button>
       <button
         type="button"
         class="ov-btn"
@@ -1213,28 +1435,6 @@
     <div class="ov-dr-body" bind:this={drawerBodyEl}>
       {#if drawerTab === 'study'}
         <div class="ov-card">
-          <label class="ov-slider-row">
-            <span>Opacidad {Math.round(ovRect.opacity * 100)}%</span>
-            <input
-              type="range"
-              min="0.15"
-              max="1"
-              step="0.01"
-              value={ovRect.opacity}
-              oninput={(e) => persistOverlayRect({ ...ovRect, opacity: Number((e.target as HTMLInputElement).value) })}
-            />
-          </label>
-          <label class="ov-slider-row">
-            <span>Letra {ovRect.fontSize}px</span>
-            <input
-              type="range"
-              min="18"
-              max="80"
-              step="1"
-              value={ovRect.fontSize}
-              oninput={(e) => persistOverlayRect({ ...ovRect, fontSize: Number((e.target as HTMLInputElement).value) })}
-            />
-          </label>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button type="button" class="ov-btn" class:on={trShown} onclick={requestTranslate}>Traducción (T)</button>
             <button type="button" class="ov-btn ov-mini-lost" onclick={requestExplain}>Estoy perdido (E)</button>

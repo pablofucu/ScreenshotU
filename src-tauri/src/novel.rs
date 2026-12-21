@@ -74,6 +74,8 @@ struct Session {
     game_name: String,
     prefs: NovelPrefs,
     tx: Sender<Msg>,
+    /// `true` en cuanto el hilo guardado (o elegido por el usuario) ha coincidido exactamente al menos una vez.
+    exact_matched: bool,
 }
 
 type CharSig = Vec<(String, Option<String>, Vec<String>)>;
@@ -195,6 +197,74 @@ fn update_prefs(app: &AppHandle, game_id: &str, prefs: NovelPrefs) -> Result<(),
     Ok(())
 }
 
+/// Selecciona el hilo principal de texto y lo persiste inmediatamente en `NovelPrefs` para el juego activo.
+pub fn select_and_save_thread(app: &AppHandle, key: String) {
+    crate::texthook::select_thread(key.clone());
+    let target = {
+        let mut s = SESSION.lock().unwrap();
+        if let Some(sess) = s.as_mut() {
+            sess.exact_matched = true;
+            if sess.prefs.thread_key.as_deref() != Some(key.as_str()) {
+                sess.prefs.thread_key = Some(key);
+                Some((sess.game_id.clone(), sess.prefs.clone()))
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    };
+    crate::reader::server::set_extra("needHook", serde_json::json!(false));
+    if let Some((game_id, prefs)) = target {
+        let _ = update_prefs(app, &game_id, prefs);
+    }
+}
+
+/// Selecciona (o limpia) el hilo de nombre de personaje y lo persiste inmediatamente en `NovelPrefs`.
+pub fn select_and_save_name_thread(app: &AppHandle, key: Option<String>) {
+    crate::texthook::select_name_thread(key.clone());
+    let target = {
+        let mut s = SESSION.lock().unwrap();
+        if let Some(sess) = s.as_mut() {
+            if sess.prefs.name_thread_key != key {
+                sess.prefs.name_thread_key = key;
+                Some((sess.game_id.clone(), sess.prefs.clone()))
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    };
+    if let Some((game_id, prefs)) = target {
+        let _ = update_prefs(app, &game_id, prefs);
+    }
+}
+
+/// Guarda un codigo H recien insertado en `NovelPrefs.hook_codes` para la novela activa si aun no estaba.
+pub fn remember_hook_code(app: &AppHandle, code: &str) {
+    let trimmed = code.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let target = {
+        let mut s = SESSION.lock().unwrap();
+        if let Some(sess) = s.as_mut() {
+            if !sess.prefs.hook_codes.iter().any(|c| c == trimmed) {
+                sess.prefs.hook_codes.push(trimmed.to_string());
+                Some((sess.game_id.clone(), sess.prefs.clone()))
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    };
+    if let Some((game_id, prefs)) = target {
+        let _ = update_prefs(app, &game_id, prefs);
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* Ciclo de vida                                                        */
 /* ------------------------------------------------------------------ */
@@ -203,7 +273,13 @@ fn update_prefs(app: &AppHandle, game_id: &str, prefs: NovelPrefs) -> Result<(),
 pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
     let prefs = load_prefs(&app, &game.id);
     let (tx, rx) = mpsc::channel::<Msg>();
-    *SESSION.lock().unwrap() = Some(Session { game_id: game.id.clone(), game_name: game.name.clone(), prefs: prefs.clone(), tx });
+    *SESSION.lock().unwrap() = Some(Session {
+        game_id: game.id.clone(),
+        game_name: game.name.clone(),
+        prefs: prefs.clone(),
+        tx,
+        exact_matched: false,
+    });
     {
         let app2 = app.clone();
         std::thread::spawn(move || line_worker(app2, rx));
@@ -369,13 +445,39 @@ fn open_hook_window(app: &AppHandle, (x, y, w, h): (i32, i32, u32, u32)) {
 
 /// Texto bruto de un hilo recibido de LunaHook. Lo llama `texthook` desde su hilo de callbacks.
 pub fn on_text(app: &AppHandle, key: &str, text: &str) {
-    let (filters, tx) = {
+    let (filters, tx, exact_matched) = {
         let s = SESSION.lock().unwrap();
         let Some(s) = s.as_ref() else { return };
-        (s.prefs.filters.clone(), s.tx.clone())
+        (s.prefs.filters.clone(), s.tx.clone(), s.exact_matched)
     };
-    let is_name = crate::texthook::name_thread_key().as_deref() == Some(key);
-    let is_main = !is_name && crate::texthook::selected_key().as_deref() == Some(key);
+    let cur_name = crate::texthook::name_thread_key();
+    let cur_sel = crate::texthook::selected_key();
+    let mut is_name = cur_name.as_deref() == Some(key);
+    let mut is_main = !is_name && cur_sel.as_deref() == Some(key);
+
+    if is_main && !exact_matched {
+        if let Some(s) = SESSION.lock().unwrap().as_mut() {
+            s.exact_matched = true;
+        }
+    } else if !is_main && !is_name {
+        // Si el hilo guardado cambio solo en el subcontexto (`ctx2`) entre ejecuciones, re-enlazarlo automaticamente.
+        if !exact_matched {
+            if let Some(saved) = cur_sel.as_deref() {
+                if visor_core::jp::overlay::thread_key_compatible(saved, key) {
+                    select_and_save_thread(app, key.to_string());
+                    is_main = true;
+                }
+            }
+        }
+        if !is_main {
+            if let Some(saved_name) = cur_name.as_deref() {
+                if visor_core::jp::overlay::thread_key_compatible(saved_name, key) {
+                    select_and_save_name_thread(app, Some(key.to_string()));
+                    is_name = true;
+                }
+            }
+        }
+    }
     // Para el hilo principal conservamos `\n` si `split_name` esta activo y preservamos el furigana nativo
     // (`{漢字/かんじ}`, `<ruby>`, `｜漢字《かんじ》`) hasta `emit_line`. El evento `th-text` recibe texto limpio.
     let keep_nl = is_main && filters.split_name && filters.join_lines;
@@ -577,15 +679,22 @@ fn hook_cmd(app: &AppHandle, v: serde_json::Value) {
             "th_status" => Ok(json!(crate::texthook::status())),
             "th_select_thread" => {
                 if let Some(k) = s("key") {
-                    crate::texthook::select_thread(k);
+                    select_and_save_thread(&app, k);
                 }
                 Ok(Value::Null)
             }
             "th_select_name_thread" => {
-                crate::texthook::select_name_thread(s("key"));
+                select_and_save_name_thread(&app, s("key"));
                 Ok(Value::Null)
             }
-            "th_insert_code" => none(crate::texthook::insert_code(&s("code").unwrap_or_default())),
+            "th_insert_code" => {
+                let code = s("code").unwrap_or_default();
+                let res = crate::texthook::insert_code(&code);
+                if res.is_ok() {
+                    remember_hook_code(&app, &code);
+                }
+                none(res)
+            }
             "th_remove_hook" => none(crate::texthook::remove_hook(&s("key").unwrap_or_default())),
             "th_search_text" => {
                 let cp = args.get("codepage").and_then(|x| x.as_u64()).unwrap_or(0) as u32;

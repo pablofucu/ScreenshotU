@@ -1,6 +1,7 @@
 // Logica pura del overlay de lectura japonesa: redimensionado por 8 tiradores en %,
 // posicionamiento inteligente del popover de diccionario y seleccion de primera palabra nueva.
-import type { OverlayRect, ReaderLine, WordInfo } from '../lib/novel-types';
+import type { OverlayRect, ReaderLine, ThreadInfo, WordInfo } from '../lib/novel-types';
+import { recommend, type Reco } from '../hook/score.ts';
 
 export type ResizeHandle = 'move' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
 
@@ -142,4 +143,77 @@ export function stepWordInLine(
     return known ? pickFirstNewWord(line, known) : words[0];
   }
   return words[(idx + dir + words.length) % words.length] ?? null;
+}
+
+/** Borde derecho alcanzable del area real del juego (crucial para novelas 4:3 con pilares negros en Magpie). */
+export function computeReachableRight(viewW: number, gameLogical: { x: number; w: number }): number {
+  const right = gameLogical.w > 0 ? gameLogical.x + gameLogical.w : viewW;
+  return Math.max(24, Math.min(viewW, right));
+}
+
+const FILE_PATH_RE = /(?:[a-z]:\\|\/[\w.-]+\/|\.(?:exe|dll|png|jpe?g|bmp|webp|ogg|wav|mp3|scb|xp3|arc|bin|dat|txt|ini|json|ks|lua)\b)/i;
+const KANA_RE = /[぀-ヿㇰ-ㇿ]/;
+const JP_PUNCT_RE = /[。、「」『』！？…]/;
+
+export interface HookEval extends Reco {
+  isNoise: boolean;
+  isStrongDialogue: boolean;
+}
+
+/** Evalua un hilo de LunaHook descartando ruido comun (titulo de ventana, rutas de archivo, botones ASCII). */
+export function evaluateHookThread(t: ThreadInfo, text: string, gameTitle?: string | null): HookEval {
+  const raw = (text ?? t.last ?? '').trim();
+  const compact = raw.replace(/\s+/g, '');
+  if (!compact) {
+    return { score: 0, level: 'none', label: 'Sin texto', why: 'Aún sin texto.', isNoise: true, isStrongDialogue: false };
+  }
+  if (gameTitle && compact.toLowerCase() === gameTitle.replace(/\s+/g, '').toLowerCase()) {
+    return { score: 0, level: 'bad', label: 'Título', why: 'Coincide con el título de la ventana.', isNoise: true, isStrongDialogue: false };
+  }
+  if (FILE_PATH_RE.test(raw)) {
+    return { score: 0, level: 'bad', label: 'Ruta', why: 'Parece una ruta o nombre de archivo.', isNoise: true, isStrongDialogue: false };
+  }
+  const r = recommend({ ...t, last: raw });
+  const isNoise = r.level === 'bad' || r.level === 'none';
+  const len = [...compact].length;
+  const hasKana = KANA_RE.test(compact);
+  const hasPunct = JP_PUNCT_RE.test(compact);
+  const isStrongDialogue =
+    !isNoise &&
+    r.level === 'good' &&
+    hasKana &&
+    ((r.score >= 76 && len >= 6 && (hasPunct || t.lines >= 2)) || (r.score >= 82 && len >= 8));
+  return { ...r, isNoise, isStrongDialogue };
+}
+
+/**
+ * Autoseleccion silenciosa para juegos nuevos sin hook guardado:
+ * elige un hilo solo cuando hay evidencia clara de dialogo japones (y no hay empate ambiguo entre dos candidatos).
+ */
+export function pickAutoHookThread(
+  threads: ThreadInfo[],
+  texts: Record<string, string>,
+  cadenceOk: Record<string, boolean>,
+  gameTitle?: string | null,
+): ThreadInfo | null {
+  const scored = threads
+    .map((t) => ({ t, ev: evaluateHookThread(t, texts[t.key] ?? t.last, gameTitle) }))
+    .filter((x) => !x.ev.isNoise)
+    .sort((a, b) => b.ev.score - a.ev.score || b.t.lines - a.t.lines);
+
+  if (!scored.length) return null;
+  const top = scored[0];
+  if (!top.ev.isStrongDialogue) return null;
+
+  // Si hay un segundo candidato fuerte con puntuacion cercana, dejamos elegir al usuario con el badge discreto.
+  const second = scored[1];
+  if (second && second.ev.level === 'good' && second.ev.score >= top.ev.score - 12) {
+    return null;
+  }
+  // Exige al menos 2 lineas con ritmo humano (>250 ms) o una frase japonesa muy clara (>=10 caracteres).
+  const len = [...(texts[top.t.key] ?? top.t.last ?? '').replace(/\s+/g, '')].length;
+  if ((top.t.lines >= 2 && cadenceOk[top.t.key]) || (top.ev.score >= 84 && len >= 10)) {
+    return top.t;
+  }
+  return null;
 }

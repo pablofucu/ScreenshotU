@@ -16537,6 +16537,396 @@
           }
         }
       ]
+    },
+    {
+      "key": "MHE",
+      "name": "Monitor háptico en tiempo real",
+      "goal": "Ver en vivo toda la cadena de audio, DSP, rumble y transporte BT para diagnosticar por qué no vibra en juegos",
+      "icon": "",
+      "color": 3,
+      "created": "2026-12-21T03:33:44+01:00",
+      "by": "antigravity",
+      "next_id": 5,
+      "phases": [
+        {
+          "name": "Telemetría en el motor",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MHE-1",
+              "title": "Exponer telemetría háptica en vivo en AudioHapticsService y DualSenseDevice",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T03:33:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T03:34:23+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Expuesta telemetría en vivo (AudioHapticsTelemetry) en AudioHapticsService, ControlService y propiedades BT en DualSenseDevice"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T03:34:23+01:00",
+              "result": "Expuesta telemetría en vivo (AudioHapticsTelemetry) en AudioHapticsService, ControlService y propiedades BT en DualSenseDevice"
+            },
+            {
+              "id": "MHE-2",
+              "title": "Añadir RPC haptics.telemetry en VisorNexusEngine y comando Tauri",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T03:34:24+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T03:35:06+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadido RPC haptics.telemetry en VisorNexusEngine y comando Tauri nexus_haptics_telemetry"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T03:35:06+01:00",
+              "result": "Añadido RPC haptics.telemetry en VisorNexusEngine y comando Tauri nexus_haptics_telemetry"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-21T03:35:06+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Monitor en interfaz",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MHE-3",
+              "title": "Crear monitor en tiempo real con barras, contadores y copia rápida",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T03:35:06+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T03:35:44+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creado NexusHapticsMonitor.svelte (~15 Hz, barras WASAPI/DSP/Rumble, contadores DTX/BT/Pacer, botones A/B y copia rápida) integrado en Sensaciones y Diagnóstico"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-21T03:35:44+01:00",
+              "result": "Creado NexusHapticsMonitor.svelte (~15 Hz, barras WASAPI/DSP/Rumble, contadores DTX/BT/Pacer, botones A/B y copia rápida) integrado en Sensaciones y Diagnóstico"
+            },
+            {
+              "id": "MHE-4",
+              "title": "Compilar sidecar y comprobar tipos y tests",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T03:35:44+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T03:39:25+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Compilado VisorNexusEngine en dist/win-x64, npm run check (0 errores/avisos) y cargo check de src-tauri en verde"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-21T03:39:25+01:00",
+              "result": "Compilado VisorNexusEngine en dist/win-x64, npm run check (0 errores/avisos) y cargo check de src-tauri en verde"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-21T03:39:25+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "ROY",
+      "name": "Rediseño overlay y hooks JP",
+      "goal": "Arreglar el cursor y cajón lateral con Magpie y rediseñar los hooks para arranque silencioso y selección no bloqueante",
+      "icon": "あ",
+      "color": 4,
+      "created": "2026-12-21T20:47:33+01:00",
+      "by": "antigravity",
+      "next_id": 10,
+      "phases": [
+        {
+          "name": "Maqueta y diseño",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ROY-1",
+              "title": "Maqueta interactiva de cursor, cajón y hooks no bloqueantes",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T20:48:07+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T20:52:52+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creadas 2 maquetas interactivas autocontenidas en docs/maquetas/novelas-un-monitor-v2/ (1-monitor-flotante.html y 2-cajon-unificado.html) más índice, con escenas reales 4:3 y 16:9, modo ANTES vs NUEVA, Rayos X de interactive_rects e histéresis Schmitt, y simulador en vivo del flujo de hooks sin bloqueo."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-21T20:52:52+01:00",
+              "result": "Creadas 2 maquetas interactivas autocontenidas en docs/maquetas/novelas-un-monitor-v2/ (1-monitor-flotante.html y 2-cajon-unificado.html) más índice, con escenas reales 4:3 y 16:9, modo ANTES vs NUEVA, Rayos X de interactive_rects e histéresis Schmitt, y simulador en vivo del flujo de hooks sin bloqueo."
+            },
+            {
+              "id": "ROY-2",
+              "title": "Elegir formato del monitor de hooks en vivo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T20:52:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:04:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Propuesta 1 elegida (Monitor flotante superior no bloqueante + arreglos de cursor/Magpie)."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-21T21:04:19+01:00",
+              "result": "Propuesta 1 elegida (Monitor flotante superior no bloqueante + arreglos de cursor/Magpie)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-21T21:04:19+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Cursor y cajón con Magpie",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ROY-3",
+              "title": "Sacar borde caliente de interactive_rects, usar área del juego y añadir histéresis",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T21:06:20+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:14:54+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Sacado .ov-hot-edge de interactive_rects, anclado al borde real del juego (gameLogical) en 4:3/16:9 y añadida histéresis Schmitt (+10/+32px, 180ms) con gracia 600ms y ResizeObserver."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T21:14:54+01:00",
+              "result": "Sacado .ov-hot-edge de interactive_rects, anclado al borde real del juego (gameLogical) en 4:3/16:9 y añadida histéresis Schmitt (+10/+32px, 180ms) con gracia 600ms y ResizeObserver."
+            },
+            {
+              "id": "ROY-4",
+              "title": "Reconciliar GWL_EXSTYLE, ampliar cursor software y limpiar cajón",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T21:09:35+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:14:54+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Reconciliado GWL_EXSTYLE cada 300ms en overlay.rs, ampliado cursor SVG a todo el overlay cuando Magpie oculta el del SO y eliminados sliders duplicados del cajón."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T21:14:54+01:00",
+              "result": "Reconciliado GWL_EXSTYLE cada 300ms en overlay.rs, ampliado cursor SVG a todo el overlay cuando Magpie oculta el del SO y eliminados sliders duplicados del cajón."
+            },
+            {
+              "id": "ROY-5",
+              "title": "Cooperación Visor.OverlayInteractive y estado de cursor en VisorMagpie",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T21:06:20+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:09:35+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadido parche 04-overlay-cursor-cooperation.patch (Visor.OverlayInteractive + Magpie.CursorX/Y/Captured/SystemHidden) y compilado VisorMagpie.exe con 0 errores."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T21:09:35+01:00",
+              "result": "Añadido parche 04-overlay-cursor-cooperation.patch (Visor.OverlayInteractive + Magpie.CursorX/Y/Captured/SystemHidden) y compilado VisorMagpie.exe con 0 errores."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-21T21:14:54+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Hooks silenciosos y no bloqueantes",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ROY-6",
+              "title": "Arranque silencioso con autoselección heurística y badge discreto",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T21:09:35+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:14:54+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Arranque silencioso sin modal al segundo 0, autoselección heurística en overlay-helpers.ts y badge discreto en .ov-tools."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-21T21:14:54+01:00",
+              "result": "Arranque silencioso sin modal al segundo 0, autoselección heurística en overlay-helpers.ts y badge discreto en .ov-tools."
+            },
+            {
+              "id": "ROY-7",
+              "title": "Monitor de hooks en vivo sin robar foco (allow_focus bajo demanda)",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T21:09:36+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:14:54+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Implementado LiveHookMonitor.svelte (Propuesta 1: flotante arriba a la derecha con allow_focus=false, parpadeo en vivo, filtro de ruido y Código H con foco bajo demanda)."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-21T21:14:54+01:00",
+              "result": "Implementado LiveHookMonitor.svelte (Propuesta 1: flotante arriba a la derecha con allow_focus=false, parpadeo en vivo, filtro de ruido y Código H con foco bajo demanda)."
+            },
+            {
+              "id": "ROY-8",
+              "title": "Verificar flujo completo en novelas 4:3 y 16:9 con Magpie",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T21:14:55+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:14:55+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Verificado: VisorMagpie.exe compilado con parche 04 (0 errores), visor-core 474/474 tests, src-tauri 8/8 tests texthook/magpie, svelte-check 0 errores/0 avisos, vite build OK y overlayhelpers.test.ts 3/3."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-21T21:14:55+01:00",
+              "result": "Verificado: VisorMagpie.exe compilado con parche 04 (0 errores), visor-core 474/474 tests, src-tauri 8/8 tests texthook/magpie, svelte-check 0 errores/0 avisos, vite build OK y overlayhelpers.test.ts 3/3."
+            },
+            {
+              "id": "ROY-9",
+              "title": "Arreglar persistencia del hook elegido entre partidas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-21T21:09:36+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-21T21:14:55+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Arreglada persistencia del hook elegido entre partidas: th_select_thread/th_select_name_thread/th_insert_code persisten de inmediato en SQLite (novel.rs), re-enlace automático si cambia ctx2 entre sesiones y sincronización en HookApp."
+                }
+              ],
+              "cat": "codigo",
+              "by": "antigravity",
+              "updated": "2026-12-21T21:14:55+01:00",
+              "result": "Arreglada persistencia del hook elegido entre partidas: th_select_thread/th_select_name_thread/th_insert_code persisten de inmediato en SQLite (novel.rs), re-enlace automático si cambia ctx2 entre sesiones y sincronización en HookApp."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-21T21:14:55+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -18051,9 +18441,39 @@
       },
       "by": "antigravity",
       "created": "2026-12-19T15:55:43+01:00"
+    },
+    {
+      "id": "P-43",
+      "kind": "proposal",
+      "title": "Rediseño del overlay JP: cursor/cajón con Magpie y monitor de hooks no bloqueante",
+      "text": "Ambas propuestas aplican todos los arreglos de cursor/cajón (borde en gameLogical para 4:3, .ov-hot-edge fuera de interactive_rects, rect final inmediato, histéresis Schmitt +10/+32px, cursor SVG en todo el overlay, pausa cooperativa Visor.OverlayInteractive) y el arranque silencioso de hooks. Cambia solo cómo se abre el monitor de hooks en vivo.",
+      "step": "ROY-2",
+      "branch": "ROY",
+      "options": [
+        {
+          "label": "Monitor flotante superior",
+          "desc": "Tarjeta compacta arriba a la derecha con allow_focus=false; deja libre el centro y la caja de diálogo para clicar el juego en vivo",
+          "file": ".unificador/propuestas/P-43/1.html"
+        },
+        {
+          "label": "Pestaña Hooks en el cajón lateral",
+          "desc": "Superficie única (Estudio, Palabras, Historial, Hooks) auto-fijada con allow_focus=false; muy cómoda con cruceta de mando",
+          "file": ".unificador/propuestas/P-43/2.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Pablo elige Propuesta 1: Monitor flotante superior",
+        "by": "persona",
+        "at": "2026-12-21T21:04:19+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-21T20:53:12+01:00"
     }
   ],
-  "next_ask": 43,
+  "next_ask": 44,
   "next_tweak": 22,
   "tweaks": [
     {
@@ -18715,6 +19135,41 @@
       "by": "antigravity",
       "at": "2026-12-20T17:34:48+01:00",
       "ref": "HBD/Sidechain y Modo Nativo"
+    },
+    {
+      "text": "Monitor háptico en tiempo real: Telemetría en el motor",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-21T03:35:06+01:00",
+      "ref": "MHE/Telemetría en el motor"
+    },
+    {
+      "text": "Monitor háptico en tiempo real: Monitor en interfaz",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-21T03:39:25+01:00",
+      "ref": "MHE/Monitor en interfaz"
+    },
+    {
+      "text": "あ Rediseño overlay y hooks JP: Maqueta y diseño",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-21T21:04:19+01:00",
+      "ref": "ROY/Maqueta y diseño"
+    },
+    {
+      "text": "あ Rediseño overlay y hooks JP: Cursor y cajón con Magpie",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-21T21:14:54+01:00",
+      "ref": "ROY/Cursor y cajón con Magpie"
+    },
+    {
+      "text": "あ Rediseño overlay y hooks JP: Hooks silenciosos y no bloqueantes",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-21T21:14:55+01:00",
+      "ref": "ROY/Hooks silenciosos y no bloqueantes"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
@@ -19827,7 +20282,7 @@
       "tag": "v2.23.0"
     }
   ],
-  "next_idea": 2,
+  "next_idea": 4,
   "ideas": [
     {
       "id": "I-1",
@@ -19837,6 +20292,22 @@
       "state": "planned",
       "seen": true,
       "branch": "DAD"
+    },
+    {
+      "id": "I-2",
+      "text": "Arreglos de háptica HD (post-v3.3.0): corregir mapeo de presets en Sensaciones (Disparos->Punchy, Conducción->Wide, quitar Low inválido), respetar ganancia de Cinematográfico, recalibrar ganancia automática (40%/58%) para el DSP Rust, mostrar si visor_haptics.dll está activo (sin fallback silencioso) y conectar el modo BT nativo sin sidecar (bt_haptics) — detalle en docs/planes/haptica-bluetooth.md",
+      "by": "antigravity",
+      "at": "2026-12-21T00:49:27+01:00",
+      "state": "open",
+      "seen": true
+    },
+    {
+      "id": "I-3",
+      "text": "Simplificar y unificar menús de vibración háptica en un solo sitio (preferiblemente menú de juego): juntar perfil táctil HD, modo Mezcla/Solo audio, intensidad bien calibrada y opciones claras de efectos/anti-música/voz sin repartirlas entre Ajustes, Sensaciones avanzado, Menú rápido y ficha del juego",
+      "by": "antigravity",
+      "at": "2026-12-21T00:49:28+01:00",
+      "state": "open",
+      "seen": true
     }
   ]
 }

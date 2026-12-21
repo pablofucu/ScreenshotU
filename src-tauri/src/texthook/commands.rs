@@ -8,18 +8,20 @@ pub fn th_status() -> ThStatus {
 }
 
 #[tauri::command]
-pub fn th_select_thread(key: String) {
-    super::select_thread(key);
+pub fn th_select_thread(app: AppHandle, key: String) {
+    crate::novel::select_and_save_thread(&app, key);
 }
 
 #[tauri::command]
-pub fn th_select_name_thread(key: Option<String>) {
-    super::select_name_thread(key);
+pub fn th_select_name_thread(app: AppHandle, key: Option<String>) {
+    crate::novel::select_and_save_name_thread(&app, key);
 }
 
 #[tauri::command]
-pub fn th_insert_code(code: String) -> Result<(), String> {
-    super::insert_code(&code)
+pub fn th_insert_code(app: AppHandle, code: String) -> Result<(), String> {
+    super::insert_code(&code)?;
+    crate::novel::remember_hook_code(&app, &code);
+    Ok(())
 }
 
 #[tauri::command]

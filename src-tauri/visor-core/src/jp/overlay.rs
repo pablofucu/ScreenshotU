@@ -124,6 +124,15 @@ impl ScreenRect {
     pub const fn contains_point(&self, x: i32, y: i32) -> bool {
         x >= self.left && x < self.right && y >= self.top && y < self.bottom
     }
+
+    pub const fn inflated(&self, pad: i32) -> Self {
+        Self {
+            left: self.left.saturating_sub(pad),
+            top: self.top.saturating_sub(pad),
+            right: self.right.saturating_add(pad),
+            bottom: self.bottom.saturating_add(pad),
+        }
+    }
 }
 
 /// Rectangulo en pixeles logicos (DIPs / CSS) para la webview y el posicionamiento Tauri.
@@ -363,6 +372,93 @@ pub fn pick_first_new_word_tok(
         .map(|w| w.tok)
 }
 
+/// Histéresis espacial + temporal (disparador Schmitt) para alternar el modo click-through del overlay
+/// sin provocar ping-pong con `VisorMagpie`:
+/// - Entrada inmediata (`0 ms`) al tocar cualquier rectángulo interactivo.
+/// - Salida con margen adicional (`exit_extra_pad_px`, p. ej. +22 px sobre el rect de entrada) y retardo
+///   continuo (`exit_hold_ms`, p. ej. 180 ms) para absorber saltos de sensibilidad (`adjust_cursor_speed`).
+#[derive(Debug, Clone, Default)]
+pub struct HitHysteresis {
+    active: bool,
+    outside_since_ms: Option<u64>,
+}
+
+impl HitHysteresis {
+    pub const fn new() -> Self {
+        Self { active: false, outside_since_ms: None }
+    }
+
+    pub const fn is_active(&self) -> bool {
+        self.active
+    }
+
+    pub fn reset(&mut self, active: bool) {
+        self.active = active;
+        self.outside_since_ms = None;
+    }
+
+    pub fn update(
+        &mut self,
+        pt: (i32, i32),
+        enter_rects: &[ScreenRect],
+        exit_extra_pad_px: i32,
+        now_ms: u64,
+        exit_hold_ms: u64,
+    ) -> bool {
+        let in_enter = enter_rects.iter().any(|r| r.contains_point(pt.0, pt.1));
+        if in_enter {
+            self.active = true;
+            self.outside_since_ms = None;
+            return true;
+        }
+        if !self.active {
+            self.outside_since_ms = None;
+            return false;
+        }
+        let pad = exit_extra_pad_px.max(0);
+        let in_exit = enter_rects.iter().any(|r| r.inflated(pad).contains_point(pt.0, pt.1));
+        if in_exit {
+            self.outside_since_ms = None;
+            return true;
+        }
+        match self.outside_since_ms {
+            None => {
+                self.outside_since_ms = Some(now_ms);
+                true
+            }
+            Some(since) => {
+                if now_ms.saturating_sub(since) >= exit_hold_ms {
+                    self.active = false;
+                    self.outside_since_ms = None;
+                    false
+                } else {
+                    true
+                }
+            }
+        }
+    }
+}
+
+/// Comprueba si un hilo candidato (`code|ctx|ctx2`) es compatible con el hilo guardado de la partida anterior.
+/// Acepta coincidencia exacta o mismo código de hook + mismo contexto principal (`ctx` 16 bits) cuando el
+/// subcontexto (`ctx2`, p. ej. puntero de pila/objeto) cambia entre ejecuciones del juego.
+pub fn thread_key_compatible(saved: &str, candidate: &str) -> bool {
+    if saved.is_empty() || candidate.is_empty() {
+        return false;
+    }
+    if saved == candidate {
+        return true;
+    }
+    let mut sp = saved.split('|');
+    let mut cp = candidate.split('|');
+    match (sp.next(), sp.next(), sp.next(), cp.next(), cp.next(), cp.next()) {
+        (Some(s_code), Some(s_ctx), Some(_), Some(c_code), Some(c_ctx), Some(_)) => {
+            !s_code.is_empty() && s_code == c_code && s_ctx == c_ctx
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -532,5 +628,38 @@ mod tests {
         assert_eq!(pick_first_new_word_tok(&words, |b| b == "既知"), Some(4));
         assert_eq!(pick_first_new_word_tok(&words, |_| true), Some(0));
         assert_eq!(pick_first_new_word_tok(&[], |_| false), None);
+    }
+
+    #[test]
+    fn schmitt_hysteresis_enters_immediately_and_holds_on_exit() {
+        let rect = ScreenRect::from_size(1000, 100, 300, 600);
+        let rects = [rect];
+        let mut h = HitHysteresis::new();
+
+        // Fuera inicialmente -> inactivo
+        assert!(!h.update((500, 200), &rects, 22, 0, 180));
+        // Entrada en el rect -> activo al instante
+        assert!(h.update((1010, 200), &rects, 22, 10, 180));
+        // En la banda de salida (+22 px a la izquierda: x=985) -> sigue activo sin iniciar cuenta atras
+        assert!(h.update((985, 200), &rects, 22, 20, 180));
+        assert!(h.update((985, 200), &rects, 22, 500, 180));
+        // Sale del margen de salida (x=950) -> aguanta durante 180 ms
+        assert!(h.update((950, 200), &rects, 22, 600, 180));
+        assert!(h.update((950, 200), &rects, 22, 750, 180));
+        // Vuelve a la banda antes de cumplir 180 ms -> reinicia la cuenta
+        assert!(h.update((990, 200), &rects, 22, 760, 180));
+        assert!(h.update((950, 200), &rects, 22, 800, 180));
+        assert!(h.update((950, 200), &rects, 22, 970, 180));
+        // A los >=180 ms fuera -> suelta
+        assert!(!h.update((950, 200), &rects, 22, 980, 180));
+    }
+
+    #[test]
+    fn thread_key_compatibility_handles_exact_and_shifted_ctx2() {
+        assert!(thread_key_compatible("BGI|ABCD|0002", "BGI|ABCD|0002"));
+        assert!(thread_key_compatible("BGI|ABCD|0002", "BGI|ABCD|9F10"));
+        assert!(!thread_key_compatible("BGI|ABCD|0002", "BGI|ABCE|0002"));
+        assert!(!thread_key_compatible("BGI|ABCD|0002", "Siglus|ABCD|0002"));
+        assert!(!thread_key_compatible("", "BGI|ABCD|0002"));
     }
 }

@@ -10,10 +10,10 @@ use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use visor_core::jp::overlay::{
-    game_area_in_monitor_logical, logical_to_physical, LogicalRect, OverlayRect, ScreenRect,
+    game_area_in_monitor_logical, logical_to_physical, HitHysteresis, LogicalRect, OverlayRect, ScreenRect,
 };
 
 pub const LABEL: &str = "reader-overlay";
@@ -34,6 +34,8 @@ struct OverlayState {
     click_through: bool,
     last_allow_focus: bool,
     game_pids: Vec<u32>,
+    hysteresis: HitHysteresis,
+    epoch: Instant,
 }
 
 impl Default for OverlayState {
@@ -49,9 +51,15 @@ impl Default for OverlayState {
             click_through: true,
             last_allow_focus: false,
             game_pids: Vec::new(),
+            hysteresis: HitHysteresis::new(),
+            epoch: Instant::now(),
         }
     }
 }
+
+/// Margen extra de salida (en px logicos sobre el rect de entrada) y tiempo de espera del disparador Schmitt.
+const EXIT_EXTRA_PAD_LOGICAL: f64 = 22.0;
+const EXIT_HOLD_MS: u64 = 180;
 
 fn state() -> &'static Mutex<OverlayState> {
     static S: OnceLock<Mutex<OverlayState>> = OnceLock::new();
@@ -151,6 +159,7 @@ pub fn show(app: &AppHandle, pids: Vec<u32>) -> Result<(), String> {
         st.allow_focus = false;
         st.click_through = true;
         st.last_allow_focus = false;
+        st.hysteresis.reset(false);
     }
     INTERACTIVE_OPEN.store(false, Ordering::Relaxed);
 
@@ -190,12 +199,16 @@ pub fn hide(app: &AppHandle) {
         st.interactive_rects.clear();
         st.calibrating = false;
         st.allow_focus = false;
+        st.click_through = true;
+        st.last_allow_focus = false;
+        st.hysteresis.reset(false);
         st.game_pids.clear();
         st.game_hwnd
     };
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(w) = app2.get_webview_window(LABEL) {
+            imp::apply_window_styles(&w, true, false);
             imp::hide_quiet(&w);
         }
         if restore_hwnd != 0 {
@@ -263,11 +276,14 @@ fn start_watcher(app: AppHandle) {
                 std::thread::sleep(Duration::from_millis(12));
                 ticks = ticks.wrapping_add(1);
 
-                // 1. Cursor visual (mapeado via Magpie SrcToScaling cuando captura) + Shift + click-through dinamico
-                if let Some((px, py, shift, magpie_visible)) = imp::visual_cursor_and_shift(ticks % 25 == 0) {
+                // 1. Cursor visual (propiedades exactas de VisorMagpie o mapeo SrcToScaling) + Shift + histéresis Schmitt
+                if let Some((px, py, shift, magpie_visible, magpie_sys_hidden)) = imp::visual_cursor_and_shift(ticks % 25 == 0) {
                     let (mon, game_area, dpi, want_ct, allow_focus, prev_ct, prev_focus, restore_hwnd) = {
                         let mut st = state().lock().unwrap();
-                        let over_hit = st.interactive_rects.iter().any(|r| r.contains_point(px, py));
+                        let now_ms = st.epoch.elapsed().as_millis() as u64;
+                        let exit_pad = (EXIT_EXTRA_PAD_LOGICAL * st.dpi_scale.max(0.5)).round() as i32;
+                        let rects = st.interactive_rects.clone();
+                        let over_hit = st.hysteresis.update((px, py), &rects, exit_pad, now_ms, EXIT_HOLD_MS);
                         let want_ct = !(st.calibrating || st.allow_focus || over_hit);
                         let prev_ct = st.click_through;
                         let prev_focus = st.last_allow_focus;
@@ -299,7 +315,8 @@ fn start_watcher(app: AppHandle) {
                     }
 
                     if mon.contains_point(px, py) {
-                        let software_cursor = magpie_visible && want_ct;
+                        // Muestra cursor SVG siempre que Magpie tenga oculto el cursor del SO (o en click-through sobre Magpie).
+                        let software_cursor = magpie_sys_hidden.unwrap_or(magpie_visible && want_ct);
                         let cur = (px, py, shift, software_cursor);
                         if last_pt != Some(cur) {
                             last_pt = Some(cur);
@@ -316,11 +333,11 @@ fn start_watcher(app: AppHandle) {
                     }
                 }
 
-                // 2. Cada ~300 ms: sincroniza area escalada (VisorMagpie / ventana juego), DPI y TOPMOST.
+                // 2. Cada ~300 ms: sincroniza area escalada (VisorMagpie / ventana juego), DPI, TOPMOST y reconcilia GWL_EXSTYLE.
                 if ticks % 25 == 0 {
-                    let (pids, old_mon, old_game, old_dpi) = {
+                    let (pids, old_mon, old_game, old_dpi, cur_ct, cur_focus) = {
                         let st = state().lock().unwrap();
-                        (st.game_pids.clone(), st.monitor, st.game_area, st.dpi_scale)
+                        (st.game_pids.clone(), st.monitor, st.game_area, st.dpi_scale, st.click_through, st.allow_focus)
                     };
                     let (mon, game_area, hwnd, dpi) = imp::detect_layout(&pids);
                     let changed = mon != old_mon || game_area != old_game;
@@ -345,6 +362,8 @@ fn start_watcher(app: AppHandle) {
                             } else {
                                 imp::keep_topmost(&w);
                             }
+                            // Reconcilia GWL_EXSTYLE real contra Windows por si tao sobrescribio bits en reposicionamientos.
+                            imp::apply_window_styles(&w, cur_ct, cur_focus);
                             if let Some(real_dpi) = imp::window_dpi_scale(&w) {
                                 let mut st = state().lock().unwrap();
                                 if (st.dpi_scale - real_dpi).abs() > 0.001 || (old_dpi - real_dpi).abs() > 0.001 {
@@ -406,8 +425,17 @@ pub fn reader_overlay_set_interactive(app: AppHandle, payload: InteractivePayloa
                 abs.is_valid().then_some(abs)
             })
             .collect();
-        let over_now = imp::visual_cursor_and_shift(false)
-            .is_some_and(|(px, py, _, _)| st.interactive_rects.iter().any(|r| r.contains_point(px, py)));
+        let now_ms = st.epoch.elapsed().as_millis() as u64;
+        let exit_pad = (EXIT_EXTRA_PAD_LOGICAL * dpi.max(0.5)).round() as i32;
+        let rects = st.interactive_rects.clone();
+        let over_now = if rects.is_empty() {
+            st.hysteresis.reset(false);
+            false
+        } else if let Some((px, py, _, _, _)) = imp::visual_cursor_and_shift(false) {
+            st.hysteresis.update((px, py), &rects, exit_pad, now_ms, EXIT_HOLD_MS)
+        } else {
+            false
+        };
         let want_ct = !(st.calibrating || st.allow_focus || over_now);
         st.click_through = want_ct;
         st.last_allow_focus = st.allow_focus;
@@ -486,7 +514,6 @@ pub fn reader_overlay_open_hook(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("texthook") {
         let _ = w.close();
     }
-    crate::reader::server::set_extra("needHook", serde_json::json!(true));
     if !is_visible() {
         reader_overlay_open(app.clone())?;
     }
@@ -512,7 +539,7 @@ mod imp {
     use visor_core::jp::overlay::map_magpie_cursor;
     use visor_core::jp::ScreenRect;
     use windows::core::PCWSTR;
-    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::Foundation::{HANDLE, HWND, POINT, RECT};
     use windows::Win32::Graphics::Gdi::{
         ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
         MONITOR_DEFAULTTOPRIMARY,
@@ -521,10 +548,11 @@ mod imp {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
     use windows::Win32::UI::WindowsAndMessaging::{
         FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
-        GetWindowRect, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowDisplayAffinity, SetWindowLongPtrW,
-        SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE,
-        WDA_NONE, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+        GetWindowRect, IsWindow, IsWindowVisible, RemovePropW, SetForegroundWindow, SetPropW,
+        SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV,
+        HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+        SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_EX_TRANSPARENT,
     };
 
     static CACHED_MAGPIE_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -586,12 +614,29 @@ mod imp {
         }
     }
 
+    /// Propiedad Win32 leida por `VisorMagpie` (`CursorManager`) para pausar la captura del cursor de forma
+    /// determinista mientras el overlay es interactivo (elimina el ping-pong y libera el clip en 4:3).
+    fn set_visor_interactive_prop(hwnd: HWND, interactive: bool) {
+        let name = wide("Visor.OverlayInteractive");
+        unsafe {
+            if interactive {
+                let _ = SetPropW(hwnd, PCWSTR(name.as_ptr()), Some(HANDLE(1usize as *mut std::ffi::c_void)));
+            } else {
+                let _ = RemovePropW(hwnd, PCWSTR(name.as_ptr()));
+            }
+        }
+    }
+
     /// Aplica los estilos Win32 directamente sin llamar a `w.set_ignore_cursor_events`:
     /// en `tao` (Windows), cambiar `WindowFlags::IGNORE_CURSOR_EVENT` cuando `WindowFlags::VISIBLE` es falso
     /// (ventana creada oculta y mostrada con `SWP_SHOWWINDOW`) dispara `ShowWindow(SW_HIDE)` y oculta el overlay.
     pub fn apply_window_styles(w: &tauri::WebviewWindow, click_through: bool, allow_focus: bool) {
         let Ok(h) = w.hwnd() else { return };
         let hwnd = HWND(h.0);
+        // Al entrar en modo interactivo avisamos primero a VisorMagpie antes de retirar WS_EX_TRANSPARENT.
+        if !click_through {
+            set_visor_interactive_prop(hwnd, true);
+        }
         unsafe {
             let old_ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             let mut ex = old_ex | WS_EX_TOOLWINDOW.0 as isize;
@@ -618,6 +663,10 @@ mod imp {
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
                 );
             }
+        }
+        // Al volver a click-through limpiamos la bandera despues de restaurar WS_EX_TRANSPARENT.
+        if click_through {
+            set_visor_interactive_prop(hwnd, false);
         }
         sync_affinity(hwnd);
     }
@@ -707,14 +756,21 @@ mod imp {
         unsafe { GetPropW(hwnd, PCWSTR(w.as_ptr())).0 as isize as i32 }
     }
 
-    /// Devuelve `(vis_x, vis_y, shift, magpie_visible)`.
-    /// Cuando Magpie esta capturando el cursor (`WS_EX_TRANSPARENT` en su ventana de escalado), el cursor real del SO
-    /// queda atrapado dentro de `Magpie.Src*`: lo mapeamos con `map_magpie_cursor` a coordenadas visuales en pantalla.
-    pub fn visual_cursor_and_shift(refresh_magpie: bool) -> Option<(i32, i32, bool, bool)> {
+    /// Devuelve `(vis_x, vis_y, shift, magpie_visible, magpie_sys_cursor_hidden)`.
+    /// Si `VisorMagpie` publica `Magpie.CursorValid = 1`, lee directamente las coordenadas visuales exactas
+    /// (`Magpie.CursorX/Y`) y el estado real de ocultacion del cursor del SO (`Magpie.CursorSystemHidden`).
+    /// En caso contrario (versiones anteriores de Magpie) cae al mapeo `SrcToScaling`.
+    pub fn visual_cursor_and_shift(refresh_magpie: bool) -> Option<(i32, i32, bool, bool, Option<bool>)> {
         let mut pt = POINT::default();
         unsafe { GetCursorPos(&mut pt) }.ok()?;
         let shift = unsafe { (GetAsyncKeyState(VK_SHIFT.0 as i32) as u16) & 0x8000 != 0 };
         if let Some(mh) = find_magpie_hwnd(refresh_magpie) {
+            if magpie_prop(mh, "Magpie.CursorValid") != 0 {
+                let vx = magpie_prop(mh, "Magpie.CursorX");
+                let vy = magpie_prop(mh, "Magpie.CursorY");
+                let sys_hidden = magpie_prop(mh, "Magpie.CursorSystemHidden") != 0;
+                return Some((vx, vy, shift, true, Some(sys_hidden)));
+            }
             let ex = unsafe { GetWindowLongPtrW(mh, GWL_EXSTYLE) };
             let capturing = (ex & WS_EX_TRANSPARENT.0 as isize) != 0;
             if capturing {
@@ -738,12 +794,12 @@ mod imp {
                 };
                 if src.is_valid() && dest.is_valid() {
                     let (vx, vy) = map_magpie_cursor((pt.x, pt.y), src, dest, mon, true);
-                    return Some((vx, vy, shift, true));
+                    return Some((vx, vy, shift, true, None));
                 }
             }
-            return Some((pt.x, pt.y, shift, true));
+            return Some((pt.x, pt.y, shift, true, None));
         }
-        Some((pt.x, pt.y, shift, false))
+        Some((pt.x, pt.y, shift, false, Some(false)))
     }
 
     fn client_screen_rect(hwnd: HWND) -> Option<ScreenRect> {
@@ -816,7 +872,7 @@ mod imp {
     pub fn keep_topmost(_: &tauri::WebviewWindow) {}
     pub fn hide_quiet(_: &tauri::WebviewWindow) {}
     pub fn restore_focus(_: isize) {}
-    pub fn visual_cursor_and_shift(_: bool) -> Option<(i32, i32, bool, bool)> { None }
+    pub fn visual_cursor_and_shift(_: bool) -> Option<(i32, i32, bool, bool, Option<bool>)> { None }
     pub fn detect_layout(_: &[u32]) -> (ScreenRect, ScreenRect, isize, f64) {
         let r = ScreenRect::from_size(0, 0, 1920, 1080);
         (r, r, 0, 1.0)
