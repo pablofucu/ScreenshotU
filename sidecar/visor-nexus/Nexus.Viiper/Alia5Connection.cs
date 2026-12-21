@@ -25,7 +25,7 @@ public sealed class Alia5Connection : IDisposable
     private readonly GamepadContract contract;
     private readonly Action<byte[]> feedback;
     private readonly Action<Exception> failed;
-    private readonly Channel<byte[]> queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64)
+    private readonly Channel<byte[]> queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(256)
         { SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
     private readonly CancellationTokenSource stop = new();
     private TcpClient? socket;
