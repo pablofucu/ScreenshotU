@@ -3877,7 +3877,9 @@ namespace DS4Windows.InputDevices
                     reservoir.TryPeek(out QueuedReport nextReport) &&
                     IsQueuedSpeakerReport(nextReport) &&
                     CanPresentFromTransportGate(primeRequired,
-                        reservoir.CountLeading(IsQueuedSpeakerReport),
+                        UsePairedAudioReports
+                            ? reservoir.CountLeading(IsQueuedSpeakerReport)
+                            : reservoir.CountMatching(IsQueuedSpeakerReport),
                         nextReport.Report,
                         GetPrimeReportCount(useMeasuredTransportAudioTransport));
             }
@@ -4030,8 +4032,9 @@ namespace DS4Windows.InputDevices
                             }
                             int speakerReportCount = nextReport != null &&
                                 IsSpeakerAudioReport(nextReport.Report) ?
-                                    reservoir.CountLeading(
-                                        IsQueuedSpeakerReport) : 0;
+                                    (UsePairedAudioReports
+                                        ? reservoir.CountLeading(IsQueuedSpeakerReport)
+                                        : reservoir.CountMatching(IsQueuedSpeakerReport)) : 0;
                             nativeTransportStartupBurstPresentation =
                                 useV5PresentationCadence &&
                                 nativeTransportStartupBurstReportsRemaining > 0 &&
@@ -6745,6 +6748,28 @@ namespace DS4Windows.InputDevices
                     }
 
                     matches++;
+                }
+
+                return matches;
+            }
+        }
+
+        public int CountMatching(Predicate<T> predicate)
+        {
+            if (predicate == null)
+            {
+                throw new ArgumentNullException(nameof(predicate));
+            }
+
+            lock (syncRoot)
+            {
+                int matches = 0;
+                for (int index = 0; index < count; index++)
+                {
+                    if (predicate(entries[(head + index) % entries.Length]))
+                    {
+                        matches++;
+                    }
                 }
 
                 return matches;

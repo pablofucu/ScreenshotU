@@ -9,7 +9,10 @@ namespace DS4Windows;
 // silence packet, never an empty speaker TLV or arbitrary zero padding.
 internal static class NexusBluetoothHapticsCarrier
 {
-    internal const int MaximumPendingFrames = 8;
+    // Must exceed DualSenseBluetoothAudioPacer.NativePrimeReportCount (8) so
+    // interleaved control reports during startup prime cannot deadlock the
+    // producer and helper waiting on each other.
+    internal const int MaximumPendingFrames = 16;
     internal static bool ShouldBackpressure(bool realSpeakerClock, int pendingMedia, int pendingRear)
         => !realSpeakerClock && Math.Max(pendingMedia, pendingRear) >= MaximumPendingFrames;
     private static readonly Lazy<byte[]> silence = new(CreateSilence);

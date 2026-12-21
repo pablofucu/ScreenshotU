@@ -1492,7 +1492,12 @@ namespace DS4Windows.InputDevices
             DualSensePhysicalOutputSnapshot outputState =
                 physicalOutputStateMailbox.ReadLatest();
             if (hapticsCarrierOnly)
-                outputState = outputState with { EnableSpeakerOutput = true, SpeakerVolume = 0, HeadsetOnlyAudio = false };
+                outputState = outputState with
+                {
+                    EnableSpeakerOutput = true,
+                    SpeakerVolume = outputState.SpeakerVolume > 0 ? outputState.SpeakerVolume : (byte)128,
+                    HeadsetOnlyAudio = false
+                };
             if (frame == null || length <= 0)
             {
                 return false;
