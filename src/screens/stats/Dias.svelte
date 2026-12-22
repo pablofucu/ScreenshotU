@@ -186,10 +186,10 @@
   .sk .num small{font-size:var(--t-l);color:var(--ink-2);font-weight:700;margin-left:4px}
   .sk .sside{display:flex;flex-direction:column;gap:var(--s-1);align-items:flex-end;font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2);white-space:nowrap}
   .sk .sside b{font:800 var(--t-l)/1 var(--round);color:var(--ink)}
-  .today{display:flex;align-items:center;gap:var(--s-2);margin-top:2px}
-  .today .bar{flex:1;max-width:160px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--v1) 18%,transparent);overflow:hidden}
+  .today{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:2px;min-width:0}
+  .today .bar{flex:none;width:100%;max-width:220px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--v1) 18%,transparent);overflow:hidden}
   .today .bar i{display:block;height:100%;border-radius:inherit;background:var(--v1);transition:width var(--d-3) var(--e-soft)}
-  .today .tt{font:700 var(--t-s)/1 var(--round);color:var(--ink);white-space:nowrap}
+  .today .tt{font:700 var(--t-s)/1.15 var(--round);color:var(--ink);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .moons{display:flex;gap:6px;margin-top:2px}
   .moon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--am) 16%,transparent);animation:pop .35s var(--e-bounce) var(--d) both}
   .moon.off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}

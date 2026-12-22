@@ -315,9 +315,10 @@
   .nxc-self { align-self: flex-start; }
   .nxc-ink { color: var(--ink); font-weight: 700; }
 
-  .nxc-pad { position: relative; overflow: hidden; padding-left: var(--s-5); }
+  .nxc-pad { position: relative; flex: none; padding-left: var(--s-5); }
   .nxc-strip {
     position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
+    border-radius: var(--r-m) 0 0 var(--r-m);
     background: var(--pad-col);
     box-shadow: 0 0 16px color-mix(in srgb, var(--pad-col) 65%, transparent);
   }
@@ -333,8 +334,10 @@
   .nxc-id strong { font: 800 var(--t-xl)/1.15 var(--round); color: var(--ink); }
 
   .nxc-bat { display: inline-flex; align-items: center; gap: var(--s-2); font: 700 var(--t-s)/1 var(--round); color: var(--ink); }
-  .nxc-bat.low { color: var(--bad); }
-  .nxc-bat.chg { color: var(--ok); }
+  .nxc-bat.low { color: var(--bad-f); }
+  .nxc-bat.chg { color: var(--ok-f); }
+  :global(#stage[data-theme="dark"]) .nxc-bat.low { color: color-mix(in srgb, var(--bad) 76%, white); }
+  :global(#stage[data-theme="dark"]) .nxc-bat.chg { color: color-mix(in srgb, var(--ok) 76%, white); }
   .nxc-bars { display: inline-flex; gap: 3px; align-items: flex-end; height: 14px; }
   .nxc-bars i { width: 4px; border-radius: 2px; background: var(--line-2); display: block; }
   .nxc-bars i:nth-child(1) { height: 5px; }

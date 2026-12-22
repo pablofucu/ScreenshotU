@@ -900,7 +900,7 @@
 
   .dtag {
     position: absolute;
-    top: -28px;
+    top: -38px;
     left: 50%;
     transform: translateX(-50%);
     height: 22px;

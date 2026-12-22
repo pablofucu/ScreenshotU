@@ -91,8 +91,8 @@ img{user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
 
 /* ---------- dock inferior ---------- */
 .tabs{position:fixed;left:10px;right:10px;bottom:calc(var(--sab) + 10px);height:62px;border-radius:24px;display:flex;align-items:stretch;padding:5px;gap:2px;z-index:20}
-.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:19px;font-size:10.5px;font-weight:800;color:var(--dim);transition:background .2s,color .2s}
-.tabs button i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+.tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:19px;font-size:10.5px;font-weight:800;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .2s,color .2s}
+.tabs button i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;
   background:linear-gradient(180deg,color-mix(in srgb,var(--dc) 45%,white),var(--dc));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--dc) 70%,black),0 2px 4px rgba(0,0,0,.18);transition:transform .2s}
 .tabs button i svg{width:17px;height:17px}
 .tabs button.on{color:var(--ink);background:linear-gradient(180deg,color-mix(in srgb,var(--dc) 18%,white),color-mix(in srgb,var(--dc) 30%,white));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 45%,white)}

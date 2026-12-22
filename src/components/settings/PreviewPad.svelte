@@ -15,8 +15,8 @@
   <!-- Cuerpo -->
   <path class="body" d="M92 52h176c46 0 70 27 79 72l12 56c6 31-27 47-50 25l-32-30H83l-32 30c-23 22-56 6-50-25l12-56c9-45 33-72 79-72z" />
   <!-- Palancas -->
-  <circle class="k" class:on={on.has('l3')} cx="100" cy="96" r="22" /><circle class="cap" cx="100" cy="96" r="13" /><text class:on={on.has('l3')} x="100" y="100">L3</text>
-  <circle class="k" class:on={on.has('r3')} cx="230" cy="142" r="20" /><circle class="cap" cx="230" cy="142" r="12" /><text class:on={on.has('r3')} x="230" y="146">R3</text>
+  <circle class="cap" cx="100" cy="96" r="13" /><circle class="k" class:on={on.has('l3')} cx="100" cy="96" r="22" /><text class:on={on.has('l3')} x="100" y="100">L3</text>
+  <circle class="cap" cx="230" cy="142" r="12" /><circle class="k" class:on={on.has('r3')} cx="230" cy="142" r="20" /><text class:on={on.has('r3')} x="230" y="146">R3</text>
   <!-- Cruceta -->
   <path class="cap" d="M139 120h12v14h14v12h-14v14h-12v-14h-14v-12h14z" />
   {#each dpad as [id, d] (id)}<path class="k dp" class:on={on.has(id)} d={d} />{/each}
@@ -24,8 +24,8 @@
   <circle class="k" class:on={on.has('back')} cx="156" cy="92" r="9" />
   <circle class="k" class:on={on.has('start')} cx="204" cy="92" r="9" />
   <circle class="k" class:on={on.has('guide')} cx="180" cy="68" r="12" />
-  <text class="lbl" class:on={on.has('back')} x="156" y="114">View</text>
-  <text class="lbl" class:on={on.has('start')} x="204" y="114">Menú</text>
+  <text class="lbl" class:on={on.has('back')} x="156" y="117">View</text>
+  <text class="lbl" class:on={on.has('start')} x="204" y="117">Menú</text>
   <text class="lbl" class:on={on.has('guide')} x="180" y="44">Xbox</text>
   <!-- A B X Y -->
   {#each face as [id, cx, cy, t] (id)}
@@ -53,6 +53,7 @@
   text.on { fill: var(--on); }
   text.lbl { fill: var(--ink-3); font-size: 11px; }
   text.lbl.on { fill: var(--f1); font-size: 13px; }
+  :global(#stage[data-theme="dark"]) text.lbl.on { fill: var(--g1); }
   @keyframes glow { 50% { opacity: .68; } }
   @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2.5px); } 75% { transform: translateX(2.5px); } }
   @keyframes rpulse { from { opacity: .45; } to { opacity: 1; } }

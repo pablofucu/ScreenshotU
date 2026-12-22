@@ -96,7 +96,7 @@
               {#each ser.bars as b, i (uid + app.gsScale + i)}
                 <div class={b.cur ? 'x-top' : ''}>
                   <em>{b.ms > 0 ? `${hrTxt(b.ms)} ${hrU(b.ms)}` : ''}</em>
-                  <i style="--h:{b.ms > 0 ? Math.max(4, (b.ms / smax) * 100) : 2}%;--i:{i}"></i>
+                  <b class="bar-slot"><i style="--h:{b.ms > 0 ? Math.max(4, (b.ms / smax) * 100) : 2}%;--i:{i}"></i></b>
                   <span>{b.label}</span>
                 </div>
               {/each}
@@ -176,7 +176,7 @@
             <div class="x-s">{#if D && D.peakKpm > 0}Pico: {D.peakKpm} por minuto{:else if !app.config.inputKeys}Desactivado en Ajustes{/if}</div>
           </StatChip>
         </div>
-        <div class="x-s note">Solo se cuentan las pulsaciones, nunca qué tecla es. Se mide desde que se instaló esta versión.</div>
+        <div class="x-s io-note">Solo se cuentan las pulsaciones, nunca qué tecla es. Se mide desde que se instaló esta versión.</div>
       {/if}
     </div>
   </div>
@@ -208,14 +208,15 @@
   .gtl :global(.ser .x-bars){flex:1;min-height:0;height:auto;gap:4px}
   .gtl :global(.ser .x-bars div){position:relative}
   .gtl :global(.ser .x-bars em){font:800 var(--t-xs)/1 var(--round);font-style:normal;color:var(--ink);min-height:10px}
-  .gtl :global(.ser .x-bars i){flex:none;height:var(--h);min-height:2px}
+  .gtl :global(.ser .x-bars .bar-slot){flex:1;min-height:0;width:100%;display:flex;align-items:flex-end}
+  .gtl :global(.ser .x-bars .bar-slot i){flex:none;width:100%;height:var(--h);min-height:2px}
   .gtl :global(.ser .x-bars div){justify-content:flex-end}
   .scl{position:absolute;top:8px;right:12px;display:flex;align-items:center;gap:var(--s-2);font:800 var(--t-s)/1 var(--round);color:var(--ink)}
   .scl .chev{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--glass-in);cursor:pointer}
   .scl .chev svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .scl .chev.dis{opacity:.35}
   .cap2{text-align:center}
-  .note{margin-top:var(--s-2)}
+  .io-note{margin-top:var(--s-2)}
   .gtl :global(.row4 .st),.gtl :global(.row3 .st),.gtl :global(.st.ser){animation:gtrise .5s var(--e-bounce) backwards}
   .gtl :global(.row4 .st:nth-child(2)){animation-delay:55ms}
   .gtl :global(.row4 .st:nth-child(3)){animation-delay:110ms}

@@ -184,7 +184,7 @@
 
 <style>
   .bz-card { gap: var(--s-3); }
-  .bz-body { display: grid; grid-template-columns: 204px 1fr; gap: var(--s-4); align-items: center; }
+  .bz-body { display: grid; grid-template-columns: 1fr; justify-items: center; gap: var(--s-3); align-items: center; }
   .bz-svg { width: 204px; height: 204px; touch-action: none; user-select: none; cursor: crosshair; }
   .bz-bg { fill: var(--face); stroke: var(--line); stroke-width: 1; }
   .bz-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }

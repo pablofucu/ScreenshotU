@@ -244,6 +244,7 @@
   .nxhm-status-line {
     font: 600 var(--t-s)/1.4 ui-monospace, Consolas, monospace;
     color: var(--ink-2);
+    overflow-wrap: anywhere;
     padding: var(--s-2) var(--s-3);
     border-radius: var(--r-s);
     background: var(--face);

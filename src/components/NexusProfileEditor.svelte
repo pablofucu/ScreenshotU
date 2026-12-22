@@ -75,10 +75,10 @@
   }
 
   const HOTSPOTS: PadHotspot[] = [
-    { id: 'L2', label: 'L2', x: 95, y: 26 },
-    { id: 'L1', label: 'L1', x: 95, y: 54 },
-    { id: 'R2', label: 'R2', x: 325, y: 26 },
-    { id: 'R1', label: 'R1', x: 325, y: 54 },
+    { id: 'L2', label: 'L2', x: 95, y: 18 },
+    { id: 'L1', label: 'L1', x: 95, y: 56 },
+    { id: 'R2', label: 'R2', x: 325, y: 18 },
+    { id: 'R1', label: 'R1', x: 325, y: 56 },
     { id: 'Share', label: 'Cre.', x: 140, y: 80 },
     { id: 'Options', label: 'Opt.', x: 280, y: 80 },
     { id: 'TouchLeft', label: 'T.Izq', x: 184, y: 86, models: ['dualsense', 'edge', 'ds4'] },
@@ -980,8 +980,10 @@
   .nxe-spot.mapped circle { stroke: var(--f1); stroke-width: 2; }
   .nxe-spot.sel circle { fill: var(--f1); stroke: var(--on); stroke-width: 2.5; }
   .nxe-spot.sel text { fill: var(--on); }
-  .nxe-spot.pressed circle { fill: var(--warn); stroke: var(--ink); }
-  .nxe-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); max-height: 112px; overflow-y: auto; }
-  .nxe-item { justify-content: space-between; }
+  .nxe-spot.pressed circle { fill: var(--warn); stroke: var(--on-warn); }
+  .nxe-spot.pressed text { fill: var(--on-warn); }
+  .nxe-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); max-height: 112px; overflow-y: auto; padding: 4px; }
+  .nxe-item { justify-content: space-between; min-width: 0; overflow: hidden; }
+  .nxe-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nxe-seq { min-height: 52px; justify-content: center; }
 </style>

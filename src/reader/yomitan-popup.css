@@ -38,7 +38,8 @@ body {
   border-radius: 20px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(246, 248, 251, 0.94));
   box-shadow: inset 0 1.5px 0 #fff, inset 0 0 0 1px rgba(95, 110, 135, 0.26);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 /* Entradas */
@@ -102,3 +103,7 @@ button.action-button[data-action='add-note'] ,
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 :root[data-theme='dark'] button.action-button { background: linear-gradient(180deg, #3a4252, #2b313d); }
+:root[data-theme='dark'] .tag[data-category='frequent'] .tag-label,
+:root[data-theme='dark'] .tag[data-category='popular'] .tag-label { color: #7bd8ff; }
+:root[data-theme='dark'] .tag[data-category='name'] .tag-label { color: #c7a8ff; }
+:root[data-theme='dark'] .tag[data-category='expression'] .tag-label { color: #9eb8ff; }

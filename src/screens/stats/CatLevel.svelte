@@ -148,7 +148,7 @@
 
 <style>
   /* Todo en una pantalla (1280×720): a la izquierda seis chips y las horas del día; a la derecha, la clasificación. */
-  .sx .cats{max-width:calc(100% - 330px);overflow:hidden}
+  .sx .cats{max-width:calc(100% - 330px);overflow-x:auto;scrollbar-width:none}
   .cl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--s-4);height:476px}
   .lf{display:flex;flex-direction:column;gap:var(--s-4);min-width:0}
   .cg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-4)}
@@ -164,13 +164,14 @@
 
   /* Clasificación */
   .rkp{position:relative;display:flex;flex-direction:column;padding:14px 14px 10px;min-width:0;box-sizing:border-box}
+  .rkp::before,.rkp::after{display:none}
   .rkh{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);height:40px;margin-bottom:6px}
   .rkh h3{margin:0;font:800 var(--t-l)/1 var(--round);color:var(--ink)}
   .sc{display:flex;align-items:center;gap:var(--s-2);height:32px;padding:0 12px 0 4px;border-radius:var(--r-pill);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;font:800 var(--t-s)/1 var(--round);color:var(--ink)}
   .sc .btn{height:24px;min-width:0}
   .rkv{overflow:hidden;margin:0 -4px;padding:0 4px}
   .rki{transition:transform .18s ease-out}
-  .rk{display:grid;grid-template-columns:26px 26px minmax(0,1fr) 78px 70px;align-items:center;gap:10px;margin-bottom:6px;padding:0 12px;border-radius:var(--r-m);box-sizing:border-box;cursor:pointer;background:var(--glass-in);
+  .rk{display:grid;grid-template-columns:26px 26px minmax(0,1fr) 64px minmax(92px,auto);align-items:center;gap:10px;margin-bottom:6px;padding:0 12px;border-radius:var(--r-m);box-sizing:border-box;cursor:pointer;background:var(--glass-in);
     animation:gsrow .4s var(--e-bounce) backwards;animation-delay:calc(var(--i) * 40ms + 380ms)}
   .rk.f{background:color-mix(in srgb,var(--v1) 14%,var(--tint-base));box-shadow:inset 0 0 0 3px var(--v1),0 8px 16px -10px var(--v1)}
   .rk .p{font:800 var(--t-s)/1 var(--round);color:var(--ink-2);text-align:center}

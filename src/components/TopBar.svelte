@@ -198,10 +198,13 @@
   .batt-pct { font: 800 12px/1 var(--round); color: var(--ink-2); }
   .netpill {
     display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px;
+    max-width: 240px; overflow: hidden;
     border: 1px solid var(--line); border-radius: 999px; background: var(--glass-in);
     color: var(--ink-2); font: 700 var(--t-s)/1 var(--round); cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
   }
+  .netpill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :global(.top:has(~ .ttabs)) .netpill, :global(.top:has(.pagep)) .netpill { max-width: 136px; }
   .netpill i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
   .netpill.off { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
   .netpill.off i { background: var(--warn); }

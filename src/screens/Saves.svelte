@@ -178,7 +178,7 @@
   <!-- Izquierda: espacio y lista por días -->
   <div class="panel lst">
     <div class="stor">
-      <div class="top">{copies.length} {copies.length === 1 ? 'copia' : 'copias'}<small>{fmtBytes(total)} en disco</small></div>
+      <div class="stor-top">{copies.length} {copies.length === 1 ? 'copia' : 'copias'}<small>{fmtBytes(total)} en disco</small></div>
       <div class="ubar">
         {#each ['auto', 'manual', 'antes'] as const as k}
           {#if total > 0 && byKind(k) > 0}<i style="width:{(byKind(k) / total) * 100}%;background:{KCOL[k]}"></i>{/if}
@@ -406,8 +406,8 @@
 
   /* espacio ocupado */
   .stor { flex: none; padding: 0 12px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
-  .stor .top { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-m); font-weight: 800; }
-  .stor .top small { font-size: var(--t-s); font-weight: 700; color: var(--ink-3); }
+  .stor .stor-top { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-m); font-weight: 800; }
+  .stor .stor-top small { font-size: var(--t-s); font-weight: 700; color: var(--ink-3); }
   .ubar { display: flex; height: 10px; border-radius: var(--r-xs); overflow: hidden; margin: 8px 0 6px; background: var(--line); }
   .stor .sub { font-size: var(--t-s); font-weight: 700; color: var(--ink-3); }
   .lbtns { display: flex; gap: 8px; margin-top: 10px; }

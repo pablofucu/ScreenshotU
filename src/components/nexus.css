@@ -181,12 +181,13 @@ details.nxm-adv {
   border-radius: var(--r-m);
   background: var(--glass-in);
   box-shadow: inset 0 1px 0 var(--hl-ring), inset 0 0 0 1px var(--line);
-  overflow: hidden;
+  flex: none;
 }
 details.nxm-adv > summary {
   list-style: none;
   cursor: pointer;
   padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-m);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -217,9 +218,10 @@ details.nxm-adv > summary .nxm-chev {
 }
 details.nxm-adv[open] > summary {
   border-bottom: 1px solid var(--line);
+  border-radius: var(--r-m) var(--r-m) 0 0;
 }
 details.nxm-adv[open] > summary .nxm-chev {
-  transform: rotate(180deg);
+  transform: rotate(90deg);
 }
 .nxm-adv-body {
   padding: var(--s-4);
@@ -238,6 +240,7 @@ details.nxm-adv[open] > summary .nxm-chev {
   padding: 0 var(--s-4);
   border: 0;
   border-radius: var(--r-pill);
+  flex: none;
   font: 700 var(--t-s)/1 var(--round);
   color: var(--ink);
   background: var(--glass-chip);

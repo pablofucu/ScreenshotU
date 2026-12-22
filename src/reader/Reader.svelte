@@ -679,7 +679,7 @@
 {/if}
 
 {#if hOpen}
-  {#key game}<HookPanel api={hookApi} onclose={() => (hOpen = false)} />{/key}
+  {#key game}<HookPanel api={hookApi} theme="light" onclose={() => (hOpen = false)} />{/key}
 {/if}
 
 {#if toastMsg}<div class="toast" class:bad={toastMsg.bad}><i>{toastMsg.bad ? '!' : '✓'}</i><span>{toastMsg.msg}</span></div>{/if}

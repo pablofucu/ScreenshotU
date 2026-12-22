@@ -223,8 +223,8 @@
     {:else if kind === 'gm_main'}
       {@const on = app.config.gameMode?.enabled ?? true}
       <div class="card-stack">
-        <div class="pcard"><b>Juego actual</b><span class="chip" class:on={on}>{on ? 'Prioridad +' : 'Sin cambios'}</span></div>
-        <div class="pcard"><b>Programas de fondo</b><span class="chip" class:ok={on}>{on ? (gmTotalMb ? `~${gmTotalMb} MB vigilados` : 'Controlados') : 'Sin tocar'}</span></div>
+        <div class="pcard"><b>Juego actual</b><span class="pv-chip" class:on={on}>{on ? 'Prioridad +' : 'Sin cambios'}</span></div>
+        <div class="pcard"><b>Programas de fondo</b><span class="pv-chip" class:ok={on}>{on ? (gmTotalMb ? `~${gmTotalMb} MB vigilados` : 'Controlados') : 'Sin tocar'}</span></div>
         <div class="pcard col">
           <div class="pcard-row"><span>Margen libre</span><span>{on ? '86 %' : '62 %'}</span></div>
           <div class="meter"><i style="width:{on ? 86 : 62}%"></i></div>
@@ -234,7 +234,7 @@
     {:else if kind === 'gm_wall'}
       {@const on = app.config.gameMode?.stopWallpaper ?? true}
       <div class="card-stack">
-        <div class="pcard"><b>Wallpaper Engine</b><span class="chip" class:ok={on}>{on ? 'Detenido al jugar' : 'Sigue animado'}</span></div>
+        <div class="pcard"><b>Wallpaper Engine</b><span class="pv-chip" class:ok={on}>{on ? 'Detenido al jugar' : 'Sigue animado'}</span></div>
         <div class="pcard"><span>{on ? 'Libera ~600 MB RAM y ~600 MB VRAM; vuelve al salir.' : 'Sigue consumiendo GPU durante la partida.'}</span></div>
       </div>
 
@@ -242,33 +242,33 @@
       {@const on = app.config.gameMode?.boostGame ?? true}
       <div class="card-stack">
         {#each [['Baja', false, false], ['Normal', !on, false], ['Por encima (segura)', on, false], ['Alta (evitada)', false, true]] as [n, a, dim] (n)}
-          <div class="pcard compact" class:dim={dim}><b>{n}</b><span class="chip" class:on={a}>{a ? 'Activa' : dim ? 'Protege audio' : '—'}</span></div>
+          <div class="pcard compact" class:dim={dim}><b>{n}</b><span class="pv-chip" class:on={a}>{a ? 'Activa' : dim ? 'Protege audio' : '—'}</span></div>
         {/each}
       </div>
 
     {:else if kind === 'gm_relaunch'}
       {@const on = app.config.gameMode?.relaunchClosed ?? true}
       <div class="card-stack">
-        <div class="pcard"><b>1 · Al abrir el juego</b><span class="chip">Cierre amable</span></div>
-        <div class="pcard"><b>2 · Al cerrar el juego</b><span class="chip" class:on={on}>{on ? 'Reabre solos' : 'Siguen cerrados'}</span></div>
+        <div class="pcard"><b>1 · Al abrir el juego</b><span class="pv-chip">Cierre amable</span></div>
+        <div class="pcard"><b>2 · Al cerrar el juego</b><span class="pv-chip" class:on={on}>{on ? 'Reabre solos' : 'Siguen cerrados'}</span></div>
       </div>
 
     {:else if kind === 'gm_win'}
       <div class="card-stack">
-        <div class="pcard"><b>Modo Juego de Windows</b><span class="chip" class:ok={gm.win?.gameModeEnabled === true}>{gm.win?.gameModeEnabled === true ? 'Activado' : gm.win?.gameModeEnabled === false ? 'Desactivado' : 'Comprobar'}</span></div>
-        <div class="pcard"><b>No molestar</b><span class="chip" class:on={gm.win?.quietNotifications}>{gm.win ? (gm.win.quietNotifications ? 'Silenciadas' : 'Activas') : '—'}</span></div>
-        <div class="pcard"><b>Procesos detectados</b><span class="chip">{gm.candidates.length}</span></div>
+        <div class="pcard"><b>Modo Juego de Windows</b><span class="pv-chip" class:ok={gm.win?.gameModeEnabled === true}>{gm.win?.gameModeEnabled === true ? 'Activado' : gm.win?.gameModeEnabled === false ? 'Desactivado' : 'Comprobar'}</span></div>
+        <div class="pcard"><b>No molestar</b><span class="pv-chip" class:on={gm.win?.quietNotifications}>{gm.win ? (gm.win.quietNotifications ? 'Silenciadas' : 'Activas') : '—'}</span></div>
+        <div class="pcard"><b>Procesos detectados</b><span class="pv-chip">{gm.candidates.length}</span></div>
       </div>
 
     {:else if kind === 'gm_app' && gmApp}
       <div class="card-stack">
-        <div class="pcard"><b>{gmApp.name}{gmApp.ramTxt ? ` · ${gmApp.ramTxt}` : ''}</b><span class="chip {gmApp.lvCls}">{gmApp.lvLabel}</span></div>
+        <div class="pcard"><b>{gmApp.name}{gmApp.ramTxt ? ` · ${gmApp.ramTxt}` : ''}</b><span class="pv-chip {gmApp.lvCls}">{gmApp.lvLabel}</span></div>
         <div class="pcard"><span>{gmApp.lvDesc}</span></div>
       </div>
 
     {:else if kind === 'fg_gpu'}
       <div class="card-stack">
-        <div class="pcard"><b>{fgGpu ? fgGpu.name : 'Tarjeta gráfica DXGI'}</b><span class="chip on">{fgVramGb ? `${fgVramGb} GB VRAM` : 'Detectando'}</span></div>
+        <div class="pcard"><b>{fgGpu ? fgGpu.name : 'Tarjeta gráfica DXGI'}</b><span class="pv-chip on">{fgVramGb ? `${fgVramGb} GB VRAM` : 'Detectando'}</span></div>
         <div class="pcard col">
           <div class="pcard-row"><span>HAGS en Windows</span><span>{fgGlobal.hw?.hagsEnabled === true ? 'Activado' : fgGlobal.hw?.hagsEnabled === false ? 'SpoofHAGS auto' : 'Por defecto'}</span></div>
           <div class="meter"><i style="width:{fgGlobal.hw?.hagsEnabled === false ? 55 : 78}%"></i></div>
@@ -277,8 +277,8 @@
 
     {:else if kind === 'fg_mon'}
       <div class="card-stack">
-        <div class="pcard"><b>{fgMon ? `${fgMon.width}×${fgMon.height} · ${fgMon.refreshHz} Hz` : 'Monitor objetivo'}</b><span class="chip ok">{fgMon ? `${fgMon.vrrSupported ? 'VRR' : 'Sin VRR'} · ${fgMon.hdrActive ? 'HDR' : 'SDR'}` : 'Leyendo'}</span></div>
-        <div class="pcard"><b>Cálculo automático</b><span class="chip on">{Math.floor(fgCap / 2)} → {fgCap} FPS · Flow {fgFlow}</span></div>
+        <div class="pcard"><b>{fgMon ? `${fgMon.width}×${fgMon.height} · ${fgMon.refreshHz} Hz` : 'Monitor objetivo'}</b><span class="pv-chip ok">{fgMon ? `${fgMon.vrrSupported ? 'VRR' : 'Sin VRR'} · ${fgMon.hdrActive ? 'HDR' : 'SDR'}` : 'Leyendo'}</span></div>
+        <div class="pcard"><b>Cálculo automático</b><span class="pv-chip on">{Math.floor(fgCap / 2)} → {fgCap} FPS · Flow {fgFlow}</span></div>
       </div>
 
     {:else if kind === 'fg_ls'}
@@ -297,8 +297,8 @@
     {:else if kind === 'fg_opti'}
       {@const opti = fgGlobal.packages?.optiscaler}
       <div class="card-stack">
-        <div class="pcard"><b>OptiScaler {opti ? opti.version : 'oficial'}</b><span class="chip" class:ok={!!opti}>{opti ? 'SHA-256 OK' : 'Sin descargar'}</span></div>
-        <div class="pcard"><b>Inyección limpia</b><span class="chip on">dxgi.dll · HUDfix</span></div>
+        <div class="pcard"><b>OptiScaler {opti ? opti.version : 'oficial'}</b><span class="pv-chip" class:ok={!!opti}>{opti ? 'SHA-256 OK' : 'Sin descargar'}</span></div>
+        <div class="pcard"><b>Inyección limpia</b><span class="pv-chip on">dxgi.dll · HUDfix</span></div>
       </div>
 
     {:else if kind === 'nx_overview'}
@@ -311,14 +311,14 @@
       {@const modeTxt = defMode === 'native' ? 'Nativo directo' : defMode === 'playstation' ? 'PlayStation / DSX' : 'Inmersivo'}
       <div class="nx-ov">
         <div class="nx-ov-bar">
-          <span class="chip" class:ok={alive} class:warn={!alive}>
+          <span class="pv-chip" class:ok={alive} class:warn={!alive}>
             {alive ? 'Motor activo' : 'Motor detenido'}
           </span>
-          <span class="chip" class:ok={drvBadge.tone === 'ok'} class:warn={drvBadge.tone === 'warn'} class:bad={drvBadge.tone === 'bad'}>
+          <span class="pv-chip" class:ok={drvBadge.tone === 'ok'} class:warn={drvBadge.tone === 'warn'} class:bad={drvBadge.tone === 'bad'}>
             {drvBadge.text}
           </span>
           {#if extraCount > 0}
-            <span class="chip on">+{extraCount} más</span>
+            <span class="pv-chip on">+{extraCount} más</span>
           {/if}
         </div>
 
@@ -375,25 +375,25 @@
       <div class="card-stack">
         <div class="pcard">
           <b>Alia5 VIIPER</b>
-          <span class="chip" class:ok={!!d?.viiperRunning} class:bad={!!d?.citrixConflict} class:warn={!!d && !d.citrixConflict && !d.viiperRunning}>
+          <span class="pv-chip" class:ok={!!d?.viiperRunning} class:bad={!!d?.citrixConflict} class:warn={!!d && !d.citrixConflict && !d.viiperRunning}>
             {!d ? 'Comprobando…' : d.citrixConflict ? 'Conflicto Citrix' : d.viiperRunning ? 'Activo' : d.viiperVerified ? 'Detenido' : 'Falta'}
           </span>
         </div>
         <div class="pcard">
           <b>usbip-win2</b>
-          <span class="chip" class:ok={!!d?.usbipReady} class:warn={!!d && !d.usbipReady}>
+          <span class="pv-chip" class:ok={!!d?.usbipReady} class:warn={!!d && !d.usbipReady}>
             {!d ? '…' : d.usbipRebootRequired ? 'Reiniciar PC' : d.usbipReady ? (d.usbipVersion || 'Listo') : 'Falta'}
           </span>
         </div>
         <div class="pcard">
           <b>HidHide + Steam</b>
-          <span class="chip" class:ok={!!d?.hidHideInstalled && !!d?.hidePhysicalEnabled} class:on={!!d && !d.hidHideInstalled}>
+          <span class="pv-chip" class:ok={!!d?.hidHideInstalled && !!d?.hidePhysicalEnabled} class:on={!!d && !d.hidHideInstalled}>
             {!d ? '…' : d.hidHideInstalled ? (d.hidePhysicalEnabled ? 'Activo' : 'Pausado') : 'Recomendado'}
           </span>
         </div>
         <div class="pcard">
           <b>FakerInput</b>
-          <span class="chip" class:ok={!!d?.fakerInputInstalled}>
+          <span class="pv-chip" class:ok={!!d?.fakerInputInstalled}>
             {!d ? '…' : d.fakerInputInstalled ? (d.fakerInputVersion || 'Instalado') : 'Opcional'}
           </span>
         </div>
@@ -447,7 +447,7 @@
         <div class="nx-suite">
           <div class="nx-shead">
             <b>Suite de comprobación segura</b>
-            <span class="chip" class:ok={!!nx.selftest?.ok && !testing} class:warn={!!nx.selftest && !nx.selftest.ok && !testing} class:on={testing}>
+            <span class="pv-chip" class:ok={!!nx.selftest?.ok && !testing} class:warn={!!nx.selftest && !nx.selftest.ok && !testing} class:on={testing}>
               {testing
                 ? (nx.busy === 'restart' ? 'Reiniciando…' : 'Comprobando…')
                 : nx.selftest
@@ -567,7 +567,7 @@
             <b>{nat?.dualSenseConnected ? (nat.dualSenseModel || 'DualSense físico') : 'DualSense físico'}</b>
             <small>{nat?.dualSenseConnected ? (nat.connectionType === 'BT' ? 'Conectado por Bluetooth' : 'Conectado por USB') : 'Conecta un mando para verlo en vivo'}</small>
           </div>
-          <span class="chip" class:ok={!!nat?.dualSenseConnected}>
+          <span class="pv-chip" class:ok={!!nat?.dualSenseConnected}>
             {nat?.dualSenseConnected ? (nat.connectionType === 'BT' ? 'BT' : 'USB') : 'En espera'}
           </span>
         </div>
@@ -576,21 +576,21 @@
             <b>Puente compartido pad.rs</b>
             <small>Sin bloquear al juego · sin doble pulsación</small>
           </div>
-          <span class="chip" class:ok={bridge} class:warn={!bridge}>{bridge ? 'Activo' : 'Solo XInput'}</span>
+          <span class="pv-chip" class:ok={bridge} class:warn={!bridge}>{bridge ? 'Activo' : 'Solo XInput'}</span>
         </div>
         <div class="pcard">
           <div>
             <b>Modo por defecto (Juegos PC)</b>
             <small>{defMode === 'native' ? 'Libera HidHide y VIIPER al lanzar' : defMode === 'playstation' ? 'DualSense virtual + puente pad.rs' : 'Xbox 360 + efectos Nexus'}</small>
           </div>
-          <span class="chip on">{defMode === 'native' ? 'Nativo' : defMode === 'playstation' ? 'PS / DSX' : 'Inmersivo'}</span>
+          <span class="pv-chip on">{defMode === 'native' ? 'Nativo' : defMode === 'playstation' ? 'PS / DSX' : 'Inmersivo'}</span>
         </div>
         <div class="pcard">
           <div>
             <b>Al cerrar el juego</b>
             <small>Restaura HidHide y checkpoint seguro</small>
           </div>
-          <span class="chip ok">Auto</span>
+          <span class="pv-chip ok">Auto</span>
         </div>
       </div>
 
@@ -608,9 +608,9 @@
         <div class="pcard">
           {@html I(connCur?.kind === 'pc' ? 'pc' : 'tablet')}
           <div><b>{connCur?.name || clientMode?.hostName || 'Dispositivo emparejado'}</b><small>{connCur ? deviceLine(connCur) : 'Streaming Apollo / Moonlight'}</small></div>
-          <span class="chip ok">{connCur || clientMode ? 'Emparejado' : 'Listo'}</span>
+          <span class="pv-chip ok">{connCur || clientMode ? 'Emparejado' : 'Listo'}</span>
         </div>
-        <div class="pcard"><b>Streaming Apollo / Moonlight</b><span class="chip on">{connView.apollo?.installed ? 'Disponible' : 'Listo'}</span></div>
+        <div class="pcard"><b>Streaming Apollo / Moonlight</b><span class="pv-chip on">{connView.apollo?.installed ? 'Disponible' : 'Listo'}</span></div>
       </div>
 
     {:else if kind === 'conn_pair'}
@@ -650,20 +650,20 @@
 
     {:else if kind === 'lib_saves'}
       <div class="card-stack">
-        <div class="pcard"><b>Al cerrar el juego</b><span class="chip" class:on={app.config.savesAuto}>{app.config.savesAuto ? 'Automática' : 'Desactivada'}</span></div>
-        <div class="pcard"><b>Antes del jefe final</b><span class="chip ok">Fijada</span></div>
+        <div class="pcard"><b>Al cerrar el juego</b><span class="pv-chip" class:on={app.config.savesAuto}>{app.config.savesAuto ? 'Automática' : 'Desactivada'}</span></div>
+        <div class="pcard"><b>Antes del jefe final</b><span class="pv-chip ok">Fijada</span></div>
       </div>
 
     {:else if kind === 'lib_backup'}
       <div class="card-stack">
-        <div class="pcard"><b>visor-copia.zip</b><span class="chip on">{app.backupMedia ? 'Con medios' : 'Solo datos'}</span></div>
+        <div class="pcard"><b>visor-copia.zip</b><span class="pv-chip on">{app.backupMedia ? 'Con medios' : 'Solo datos'}</span></div>
         <div class="pcard"><span>visor.db · config.json{app.backupMedia ? ' · Glosario/' : ''}</span></div>
       </div>
 
     {:else if kind === 'lib_input'}
       <div class="card-stack">
-        <div class="pcard"><b>Ratón en partida</b><span class="chip" class:on={app.config.inputMouse}>{app.config.inputMouse ? 'Activo' : 'Desactivado'}</span></div>
-        <div class="pcard"><b>Teclado en partida</b><span class="chip" class:on={app.config.inputKeys}>{app.config.inputKeys ? 'Activo' : 'Desactivado'}</span></div>
+        <div class="pcard"><b>Ratón en partida</b><span class="pv-chip" class:on={app.config.inputMouse}>{app.config.inputMouse ? 'Activo' : 'Desactivado'}</span></div>
+        <div class="pcard"><b>Teclado en partida</b><span class="pv-chip" class:on={app.config.inputKeys}>{app.config.inputKeys ? 'Activo' : 'Desactivado'}</span></div>
       </div>
 
     {:else if kind === 'anki'}
@@ -679,8 +679,8 @@
 
     {:else if kind === 'stalled'}
       <div class="card-stack" style="opacity:{app.config.listStalled ? 1 : .45}">
-        <div class="pcard"><b>Juego en «Jugando»</b><span class="chip warn">Hace {stalledDays + 5} d</span></div>
-        <div class="pcard"><span>Acción: <b>{stalledAct}</b></span><span class="chip on">{stalledDays} días</span></div>
+        <div class="pcard"><b>Juego en «Jugando»</b><span class="pv-chip warn">Hace {stalledDays + 5} d</span></div>
+        <div class="pcard"><span>Acción: <b>{stalledAct}</b></span><span class="pv-chip on">{stalledDays} días</span></div>
       </div>
 
     {:else if kind === 'autoplay'}
@@ -702,7 +702,7 @@
       <div class="card-stack">
         {#each [['Tetris 99', 20], ['Pikmin 4', 45], ['Celeste', 95], ['Zelda TotK', 840]] as [n, m] (n)}
           {@const pass = (m as number) >= ntMinLim}
-          <div class="pcard compact" class:dim={!pass}><b>{n}</b><span class="chip" class:ok={pass}>{(m as number) < 60 ? `${m} min` : `${((m as number) / 60).toFixed(1).replace('.', ',')} h`}</span></div>
+          <div class="pcard compact" class:dim={!pass}><b>{n}</b><span class="pv-chip" class:ok={pass}>{(m as number) < 60 ? `${m} min` : `${((m as number) / 60).toFixed(1).replace('.', ',')} h`}</span></div>
         {/each}
       </div>
 
@@ -716,8 +716,8 @@
 
     {:else if kind === 'about_upd'}
       <div class="card-stack">
-        <div class="pcard"><b>Visor de capturas</b><span class="chip on">{up.phase === 'available' && up.version ? `Nueva ${up.version}` : 'Actualizado'}</span></div>
-        <div class="pcard"><b>{id === 'quit' ? 'Cierre completo' : 'Estado'}</b><span class="chip" class:ok={up.phase === 'available' || up.phase === 'none'}>{id === 'quit' ? (value || 'Cierra visor y bandeja') : up.phase === 'checking' ? 'Consultando GitHub…' : up.phase === 'available' ? 'Lista para instalar' : up.phase === 'none' ? 'Estás al día' : 'Sin comprobar'}</span></div>
+        <div class="pcard"><b>Visor de capturas</b><span class="pv-chip on">{up.phase === 'available' && up.version ? `Nueva ${up.version}` : 'Actualizado'}</span></div>
+        <div class="pcard"><b>{id === 'quit' ? 'Cierre completo' : 'Estado'}</b><span class="pv-chip" class:ok={up.phase === 'available' || up.phase === 'none'}>{id === 'quit' ? (value || 'Cierra visor y bandeja') : up.phase === 'checking' ? 'Consultando GitHub…' : up.phase === 'available' ? 'Lista para instalar' : up.phase === 'none' ? 'Estás al día' : 'Sin comprobar'}</span></div>
       </div>
 
     {:else if kind === 'about_tray'}
@@ -831,10 +831,13 @@
   .pv-cap { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-s); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
   .live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); flex: none; }
   .pv-tag { margin-left: auto; font-size: 11px; padding: 2px 9px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--v1) 16%, transparent); color: var(--f1); }
+  :global(#stage[data-theme="dark"]) .pv-tag,
+  :global(#stage[data-theme="dark"]) .state.val,
+  :global(#stage[data-theme="dark"]) .pv-foot b { color: var(--g1); }
   .box { position: relative; flex: none; height: 256px; margin: var(--s-3) 0 var(--s-4); border-radius: var(--r-m); overflow: hidden; background: var(--glass-in); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; padding: 14px; }
   .box.plain { height: 120px; }
   h4 { margin: 0 0 var(--s-2); font-size: var(--t-xl); font-weight: 800; color: var(--ink); }
-  .state { align-self: flex-start; display: flex; align-items: center; gap: var(--s-2); height: 30px; padding: 0 var(--s-3); border-radius: var(--r-pill); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--t-m); font-weight: 700; color: var(--ink-2); margin-bottom: var(--s-3); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .state { align-self: flex-start; display: flex; align-items: center; gap: var(--s-2); min-height: 30px; padding: 4px 14px; border-radius: var(--r-pill); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--t-s); font-weight: 700; color: var(--ink-2); margin-bottom: var(--s-3); max-width: 100%; line-height: 1.25; }
   .state i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); flex: none; }
   .state.on { color: var(--ink); } .state.on i { background: var(--v1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--v1) 30%, transparent); }
   .state.val { color: var(--f1); font-weight: 800; }
@@ -877,11 +880,11 @@
   .pcard b { display: block; color: var(--ink); font-size: 13.5px; font-weight: 800; }
   .pcard small { display: block; font-size: 11px; color: var(--ink-2); }
   .pcard-row { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: var(--ink); }
-  .chip { margin-left: auto; padding: 3px 9px; border-radius: var(--r-pill); font-size: 11px; font-weight: 800; background: var(--glass-in); color: var(--ink-2); white-space: nowrap; }
-  .chip.on { background: var(--gf); color: var(--on); }
-  .chip.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
-  .chip.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--amk); }
-  .chip.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+  .pv-chip { margin-left: auto; display: inline-flex; align-items: center; height: auto; min-height: 22px; padding: 3px 9px; border-radius: var(--r-pill); font-size: 11px; font-weight: 800; background: var(--glass-in); color: var(--ink-2); white-space: nowrap; flex: none; cursor: default; box-shadow: none; }
+  .pv-chip.on { background: var(--gf); color: var(--on); }
+  .pv-chip.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+  .pv-chip.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--amk); }
+  .pv-chip.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
   .meter { width: 100%; height: 9px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
   .meter i { display: block; height: 100%; border-radius: 99px; background: var(--gv); transition: width 260ms var(--e-soft); }
 
@@ -1015,14 +1018,14 @@
   .tcar .c0 { scale: 1.2; z-index: 3; box-shadow: 0 0 0 3px var(--f1), 0 10px 24px rgba(0, 0, 0, .25); }
   .tcar .c1 { translate: calc(-50% - 112px) -50%; z-index: 2; } .tcar .c2 { translate: calc(-50% + 112px) -50%; z-index: 2; }
   .tcar .c3 { translate: calc(-50% - 204px) -50%; scale: .85; opacity: .7; } .tcar .c4 { translate: calc(-50% + 204px) -50%; scale: .85; opacity: .7; }
-  .sgrid { display: grid; grid-template-columns: repeat(4, 92px); gap: 6px; margin-bottom: 28px; }
+  .sgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; margin-bottom: 28px; }
   .sgrid .sh, .srow .sh { height: 52px; }
-  .sdays { display: flex; flex-direction: column; gap: 4px; width: 386px; margin-bottom: 28px; }
+  .sdays { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-bottom: 28px; }
   .sday { font-size: var(--t-s); font-weight: 800; color: var(--ink-2); }
-  .srow { display: grid; grid-template-columns: repeat(4, 92px); gap: 6px; }
+  .srow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; }
 
   /* Colecciones */
-  .coll { width: 380px; border-radius: var(--r-s); overflow: hidden; box-shadow: 0 6px 16px rgba(0, 0, 0, .14); }
+  .coll { width: 100%; max-width: 372px; border-radius: var(--r-s); overflow: hidden; box-shadow: 0 6px 16px rgba(0, 0, 0, .14); }
   .ctab { display: flex; align-items: baseline; gap: var(--s-2); padding: 10px 14px; color: var(--on); background: var(--gf); }
   .ctab b { font-size: var(--t-l); font-weight: 800; } .ctab small { font-size: var(--t-s); font-weight: 700; opacity: .85; }
   .cbody { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px; overflow: hidden; background: var(--panel); }
@@ -1049,8 +1052,8 @@
   .out { display: flex; align-items: center; gap: var(--s-2); height: 42px; padding: 0 var(--s-3); border-radius: var(--r-s); background: var(--panel); font-size: var(--t-m); font-weight: 700; color: var(--ink-2); }
   .out span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .out.on { color: var(--on); background: var(--gf); }
-  .mons { display: flex; align-items: flex-end; gap: var(--s-4); }
-  .mon { width: 112px; height: 74px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 2.5px var(--line-2); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; transition: transform 240ms var(--e-bounce), background 200ms; }
+  .mons { display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; gap: var(--s-3); width: 100%; }
+  .mon { flex: 1 1 82px; max-width: 112px; min-width: 64px; height: 74px; border-radius: 10px; background: var(--panel); box-shadow: inset 0 0 0 2.5px var(--line-2); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; transition: transform 240ms var(--e-bounce), background 200ms; }
   .mon::after { content: ''; position: absolute; bottom: -13px; width: 32px; height: 9px; border-radius: 0 0 6px 6px; background: var(--line-2); }
   .mon b { font-size: var(--t-xl); font-weight: 800; color: var(--ink-2); }
   .mon.on { background: var(--gf); transform: translateY(-4px) scale(1.05); box-shadow: 0 10px 20px color-mix(in srgb, var(--v1) 35%, transparent); } .mon.on b, .mon.on small { color: var(--on); }
@@ -1123,12 +1126,12 @@
   :global(#stage[data-theme="dark"]) .nx-ov-foot b { color: var(--g1); }
 
   /* Vista previa viva de barra de luz (PYP-5) */
-  .nx-lb { width: 100%; display: flex; flex-direction: column; gap: var(--s-3); }
+  .nx-lb { width: 100%; display: flex; flex-direction: column; gap: var(--s-2); }
   .nx-lb-stage {
-    position: relative; overflow: hidden; padding: var(--s-4);
+    position: relative; overflow: hidden; padding: var(--s-3);
     border-radius: var(--r-m); background: var(--panel);
     box-shadow: inset 0 0 0 1px var(--line);
-    display: flex; flex-direction: column; align-items: center; gap: var(--s-3); text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: var(--s-2); text-align: center;
   }
   .nx-lb-glow {
     position: absolute; left: 24px; right: 24px; top: 14px; height: 48px; border-radius: var(--r-pill);
@@ -1138,7 +1141,7 @@
   .nx-lb-glow.pass { opacity: 0; }
   .nx-lb-shell {
     position: relative; z-index: 1; display: flex; align-items: center; gap: var(--s-2);
-    padding: 8px 16px; border-radius: var(--r-pill);
+    padding: 6px 14px; border-radius: var(--r-pill);
     background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line-2);
   }
   .nx-lb-pad {
@@ -1181,7 +1184,7 @@
   .nx-pnode { padding: 7px 6px; border-radius: var(--r-s); background: var(--glass-in); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
   .nx-pico { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--gv); color: var(--on); }
   .nx-pico :global(svg) { width: 14px; height: 14px; }
-  .nx-pnode.warn .nx-pico { background: var(--warn); color: var(--ink); }
+  .nx-pnode.warn .nx-pico { background: var(--warn); color: var(--on-warn); }
   .nx-pnode.bad .nx-pico { background: var(--bad-f); color: var(--on); }
   .nx-pnode b { font-size: 11px; font-weight: 800; color: var(--ink); line-height: 1.1; }
   .nx-pnode small { font-size: 9.5px; font-weight: 700; color: var(--ink-2); line-height: 1.1; }
@@ -1207,7 +1210,7 @@
   .nx-sdot { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 800; color: var(--on); background: var(--ink-3); flex: none; }
   .nx-sdot.ok { background: var(--ok-f); }
   .nx-sdot.run { background: var(--f1); }
-  .nx-sdot.warn { background: var(--warn); color: var(--ink); }
+  .nx-sdot.warn { background: var(--warn); color: var(--on-warn); }
   .nx-sdot.bad { background: var(--bad-f); }
   .nx-sms { font-size: 10.5px; font-weight: 800; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 

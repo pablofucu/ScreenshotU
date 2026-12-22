@@ -508,11 +508,12 @@ svg.ch {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 10px;
-  max-height: 420px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  padding-right: 4px;
+  padding: 6px 8px;
 }
 
 .vshots {
@@ -1196,11 +1197,12 @@ svg.ch {
 
 .toptoast {
   position: absolute;
-  top: 20px;
+  top: 90px;
   left: 50%;
   transform: translateX(-50%);
   animation: fadeup .3s;
   z-index: 20;
+  pointer-events: none;
 }
 
 /* Base de la vista del menú (A) */
@@ -1244,17 +1246,29 @@ svg.ch {
   padding: 0 22px 0 16px;
   font-size: var(--t-xl);
   --r: 999px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.gname b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gname small {
   font-size: var(--t-s);
   font-weight: 700;
   opacity: .7;
+  flex: none;
+  white-space: nowrap;
 }
 
 .gname svg {
   width: 24px;
   height: 24px;
+  flex: none;
 }
 
 .paused {
@@ -1263,6 +1277,8 @@ svg.ch {
   gap: 8px;
   height: 34px;
   padding: 0 14px;
+  flex: none;
+  white-space: nowrap;
   border-radius: var(--r-pill);
   font-size: var(--t-s);
   font-weight: 800;
@@ -1289,6 +1305,7 @@ svg.ch {
   color: #fff;
   cursor: pointer;
   white-space: nowrap;
+  flex: none;
 }
 
 .qjp svg {
@@ -1508,7 +1525,8 @@ svg.ch {
 
 .strip .th {
   flex: 1;
-  height: 100%;
+  height: auto;
+  align-self: center;
 }
 
 .capbtn {
@@ -1579,6 +1597,8 @@ svg.ch {
   gap: 8px;
   flex-wrap: nowrap;
   margin-top: auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .qchip {
@@ -1587,8 +1607,18 @@ svg.ch {
   font-size: var(--t-s);
   --r: 999px;
   border-radius: var(--r-pill);
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.qchip.mic,
+.qchip.more {
+  flex: none;
+  max-width: none;
 }
 
 .qchip svg {
@@ -1689,7 +1719,7 @@ svg.ch {
 .holdban {
   position: absolute;
   left: 50%;
-  top: 22px;
+  top: 90px;
   transform: translateX(-50%);
   width: 520px;
   height: 58px;
@@ -2243,6 +2273,9 @@ svg.ch {
 .sh-b {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
   overflow: hidden;
 }
 

@@ -90,7 +90,7 @@ export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
     case 'readermode': {
       const m = READER_MODES.find((x) => x.id === app.config.readerMode) ?? READER_MODES[0];
       return {
-        l: 'Modo del lector japonés',
+        l: 'Modo de lectura',
         v: m.label,
         d: 'Dónde se abre la lectura al lanzar una novela japonesa. Automático usa el overlay nativo sobre el juego en 1 monitor y el navegador en 2 o más monitores. «Siempre overlay» funciona también en la tele con varios monitores. ‹ › o A para cambiar.',
       };

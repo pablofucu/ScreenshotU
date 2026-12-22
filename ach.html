@@ -11,11 +11,11 @@
       /* Tarjeta ahumada Forja eléctrica aurora con descongelado por plasma en icono rectángulo. */
       .card {
         --v: #00a0d8; --v2: #6be0ff; --alt: #3f63e0; --rgb: 0, 160, 216; --alt-rgb: 63, 99, 224;
-        position: absolute; inset: 6px; box-sizing: border-box;
+        position: absolute; inset: 8px; box-sizing: border-box;
         border-radius: 20px; overflow: hidden; opacity: 0; transform-origin: 100% 0;
-        display: flex; align-items: center; gap: 14px; padding: 11px 18px 11px 13px;
+        display: flex; align-items: center; gap: 14px; padding: 8px 16px 8px 12px;
         background: linear-gradient(125deg, rgba(13, 16, 28, 0.94), rgba(22, 24, 40, 0.90));
-        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(var(--rgb), 0.34), 0 4px 12px rgba(0, 0, 0, 0.42);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(var(--rgb), 0.34), 0 4px 10px rgba(0, 0, 0, 0.42);
       }
 
       .aurora {
@@ -72,7 +72,7 @@
       .tag {
         font-size: 9.5px; font-weight: 800; line-height: 1.15; letter-spacing: 0.06em; text-transform: uppercase;
         padding: 2px 8px; border-radius: 999px; color: #fff; white-space: nowrap;
-        background: linear-gradient(115deg, rgba(var(--rgb), 0.80), rgba(var(--alt-rgb), 0.80));
+        background: linear-gradient(115deg, color-mix(in srgb, var(--v) 52%, #0e1018), color-mix(in srgb, var(--alt) 52%, #0e1018));
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
       }
       .nm { font-size: 16px; font-weight: 800; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.42); }

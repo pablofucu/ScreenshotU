@@ -165,7 +165,7 @@
   .st.big{grid-column:1/-1}
   .st .face{display:flex;flex-direction:column;gap:4px;padding:12px 14px;min-height:108px}
   .lab{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
-  .lab i{width:16px;height:16px;border-radius:50%;background:var(--acc);display:grid;place-items:center;padding:2px}
+  .lab i{width:16px;height:16px;border-radius:50%;background:var(--acc);color:var(--acc-ink,#fff);display:grid;place-items:center;padding:2px}
   .lab i :global(svg){width:12px;height:12px}
   .counter{display:flex;align-items:center;gap:4px;margin:4px 0}
   .counter b{width:34px;height:46px;border-radius:9px;display:grid;place-items:center;font-size:30px;font-weight:800;color:#fff;

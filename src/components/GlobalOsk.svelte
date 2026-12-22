@@ -182,6 +182,7 @@
     border: 1px solid var(--line); box-shadow: var(--sh-3);
     display: flex; flex-direction: column; gap: 12px; color: var(--ink);
   }
+  .gosk-card::before, .gosk-card::after { display: none; }
   .gosk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .gosk-head h3 { margin: 0; font: 800 var(--t-l)/1.1 var(--round); }
   .gosk-buf { font-size: var(--t-s); color: var(--ink-2); }

@@ -208,10 +208,10 @@
 
 <style>
   /* Lienzo 1280×720: riel de 248 px y, a su derecha, el bloque grande arriba y dos paneles debajo. */
-  .wkp{position:absolute;left:48px;right:48px;top:144px;bottom:64px;padding:0;transition:none;display:grid;grid-template-columns:248px 1fr;gap:var(--s-4)}
+  .wkp{position:absolute;left:48px;right:48px;top:144px;bottom:76px;padding:0;transition:none;display:grid;grid-template-columns:248px 1fr;gap:var(--s-4)}
 
   /* Riel de categorías */
-  .rail{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r-m);overflow:hidden;min-height:0}
+  .rail{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r-m);overflow-y:auto;scrollbar-width:none;min-height:0}
   .rh{padding:2px 8px 4px;font:800 var(--t-xs)/1 var(--round);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
   .ri{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 10px;border-radius:var(--r-s);cursor:pointer;color:var(--ink);
     transition:background .2s,box-shadow .2s,transform .25s var(--e-bounce);animation:railIn .4s var(--e-bounce) both;animation-delay:calc(var(--i)*35ms)}
@@ -220,15 +220,17 @@
   .ri .ic :global(svg){width:19px;height:19px;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
   .ri .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
   .ri .nm{font:700 var(--t-m)/1.15 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ri .tm{font:600 var(--t-s)/1.1 var(--round);color:var(--ink-2);white-space:nowrap}
+  .ri .tm{font:600 var(--t-s)/1.1 var(--round);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ri .bar{margin-left:auto;flex:none;width:6px;align-self:stretch;border-radius:3px;background:var(--c);opacity:.25;transition:opacity .2s}
   .ri.zero .ic{opacity:.55}
   .ri.on{background:var(--face-hi);box-shadow:0 0 0 3px var(--c),0 10px 22px -10px var(--c);transform:scale(1.03)}
   .ri.on .bar{opacity:1}
   @keyframes railIn{from{opacity:0;transform:translateX(-14px)}}
 
-  .main{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:256px minmax(0,1fr);gap:var(--s-4);min-height:0}
+  .main{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:244px minmax(0,1fr);gap:var(--s-4);min-height:0}
   .main :global(.st.st){position:relative;height:auto;min-height:0;animation:cardIn .42s var(--e-bounce) both}
+  .main :global(.st.f),.main :global(.st:hover){transform:scale(1.018)}
+  .main :global(.hero.f),.main :global(.hero:hover){transform:scale(1.012)}
   .main :global(.st:nth-child(2)){animation-delay:80ms}
   .main :global(.st:nth-child(3)){animation-delay:140ms}
   .main :global(.st .face){padding:14px 18px;gap:10px;height:100%;box-sizing:border-box}

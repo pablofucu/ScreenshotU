@@ -612,6 +612,7 @@
   .si { flex: none; display: grid; color: var(--ink-3); }
   .si :global(svg) { width: var(--i-m); height: var(--i-m); }
   .st-row.f .si { color: var(--f1); }
+  :global(#stage[data-theme="dark"]) .st-row.f .si { color: var(--g1); }
   .sl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sv { flex: none; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-m); font-weight: 700; color: var(--ink-2); }
   .st-row.f .sv { color: var(--ink); }
@@ -625,14 +626,17 @@
   .sarr { display: grid; place-items: center; width: 26px; height: 32px; border-radius: var(--r-s); color: var(--ink-3); }
   .sarr :global(svg) { width: 18px; height: 18px; }
   .st-row.f .sarr { color: var(--f1); }
+  :global(#stage[data-theme="dark"]) .st-row.f .sarr { color: var(--g1); }
   .sarr:hover { background: var(--glass-chip); }
   .act { flex: none; height: 32px; padding: 0 14px; border-radius: var(--r-pill); display: flex; align-items: center; font-size: var(--t-m); font-weight: 800; color: var(--f1); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+  :global(#stage[data-theme="dark"]) .act:not(.danger) { color: var(--g1); }
+  .st-row:has(.act) .sv { max-width: 140px; }
   .st-row.f .act { color: var(--on); background: var(--gf); box-shadow: none; }
   .act.danger { color: var(--bad-f); } .st-row.f .act.danger { color: var(--on); background: var(--bad); }
   :global(#stage[data-theme="dark"]) .act.danger { color: color-mix(in srgb, var(--bad) 80%, white); }
   .act.dis { opacity: .45; }
   .seg { flex: none; display: flex; gap: 3px; padding: 3px; border-radius: var(--r-pill); background: var(--line); }
-  .seg span { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--t-s); font-weight: 800; color: var(--ink-2); }
+  .seg span { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--t-s); font-weight: 800; color: var(--ink-2); white-space: nowrap; }
   .seg span :global(svg) { width: var(--i-s); height: var(--i-s); }
   .seg span.on { background: var(--gf); color: var(--on); }
 

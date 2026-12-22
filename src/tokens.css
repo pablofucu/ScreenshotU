@@ -18,7 +18,7 @@
   --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:var(--on);--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
 
   /* Significados reservados; --ok-f y --bad-f son los rellenos con texto blanco encima (AA) */
-  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
   /* Ámbar de días libres / lunas (compartido entre Racha y Días) */
   --am:var(--warn);--amk:color-mix(in srgb,var(--warn) 58%,black);
 

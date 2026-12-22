@@ -189,12 +189,18 @@
     --hatch: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--warn) 42%, transparent) 0 4px, transparent 4px 8px);
   }
 
-  /* Pestañas de categoría centradas en el hueco libre entre migas y reloj */
+  /* Limita la miga cuando la categoría es larga ("Novelas visuales") para no chocar con .cats */
+  .streak :global(.crumb) {
+    max-width: 300px;
+  }
+  /* Pestañas de categoría en el hueco libre entre migas y reloj */
   .cats {
     position: absolute;
-    left: 790px;
-    top: 18px;
-    transform: translateX(-50%);
+    left: 414px;
+    top: 20px;
+    max-width: 430px;
+    overflow-x: auto;
+    scrollbar-width: none;
     display: flex;
     gap: 4px;
     padding: 4px;
@@ -206,16 +212,17 @@
   }
   .cats .t {
     height: 36px;
-    padding: 0 14px;
+    padding: 0 10px;
     border-radius: var(--r-pill);
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    font-size: var(--t-m);
+    gap: 6px;
+    font-size: var(--t-s);
     font-weight: 700;
     color: var(--ink-2);
     cursor: pointer;
     white-space: nowrap;
+    flex: none;
     transition: transform var(--d-2) var(--e-bounce), background var(--d-2) var(--e-soft), color var(--d-2) var(--e-soft);
   }
   .cats .t:hover:not(.on) {

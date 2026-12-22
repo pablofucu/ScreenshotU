@@ -404,7 +404,7 @@
   .det-acts .b-main{height:40px}
 
   .shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s-3);min-width:0}
-  .shot{position:relative;width:100%;min-width:0;aspect-ratio:16/9;overflow:hidden;--r:var(--r-m);--bw:4px;border:0;padding:var(--bw);cursor:pointer;
+  .shot{position:relative;width:100%;height:auto;min-width:0;aspect-ratio:16/9;overflow:hidden;--r:var(--r-m);--bw:4px;border:0;padding:var(--bw);cursor:pointer;
     -webkit-backdrop-filter:none;backdrop-filter:none}
   .shot .face{border-radius:var(--r-s);background:var(--face)}
   .shot:hover{transform:scale(1.04);z-index:4;box-shadow:var(--sh-2)}

@@ -1670,7 +1670,7 @@ export function nexusSettingRow(id: NexusSettingId): { l: string; v: string; d: 
       if (net?.config.dsxEnabled) active.push(`DSX:${net.config.dsxPort}`);
       if (net?.config.sunshineBridgeEnabled) active.push('Sunshine');
       return {
-        l: 'Servidores de red, emuladores y streaming',
+        l: 'Red, emuladores y streaming',
         v: active.length ? active.join(' · ') : 'DSU · DSX · Sunshine',
         d: 'Servidor DSU/Cemuhook UDP (26760) con suavizado OneEuro para emuladores, DSX UDP (6969) para mods de gatillos, puente Sunshine/Moonlight y extras (OSC, OpenRGB, Game Bar, vJoy).',
       };

@@ -150,7 +150,7 @@
       </div>
       {#each TIER_PLURAL as name, i (i)}
         <div class="ah-med" style="--c:var(--rar-{i})">
-          <AchMedal level={i} size={38} dim={!levelGot[i]} />
+          <AchMedal level={i} size={32} dim={!levelGot[i]} />
           <b>{levelGot[i].toLocaleString('es-ES')}</b>
           <span>{name}</span>
           <em>{TIER_RANGE[i]}</em>
@@ -244,7 +244,7 @@
                       </span>
                     </div>
                   </div>
-                  <b class="ah-gn">{c.ref.title.name}{#if c.complete}<span class="ah-plat"><AchMedal plat size={13} />Platino</span>{/if}</b>
+                  <b class="ah-gn"><span class="ah-gt">{c.ref.title.name}</span>{#if c.complete}<span class="ah-plat"><AchMedal plat size={13} />Platino</span>{/if}</b>
                   <small class="ah-gm">{c.ov.unlocked} de {c.ov.total} logros</small>
                 </div>
               {/each}
@@ -326,23 +326,23 @@
     position: absolute;
     left: 48px;
     right: 48px;
-    top: 80px;
-    height: 190px;
+    top: 76px;
+    height: 184px;
     --r: var(--r-l);
   }
   .ah-mface {
     display: flex;
     gap: 12px;
-    padding: 14px 14px 14px 26px;
+    padding: 12px 14px 12px 24px;
     box-sizing: border-box;
   }
   .ah-msum {
-    width: 230px;
+    width: 274px;
     flex: none;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 4px;
+    gap: 2px;
   }
   .ah-lbl {
     display: flex;
@@ -359,11 +359,14 @@
     height: 16px;
   }
   .ah-big {
-    font-size: 52px;
+    font-size: 40px;
     font-weight: 800;
     line-height: 1;
     color: var(--ink);
-    margin: 4px 0 6px;
+    margin: 2px 0 3px;
+    white-space: nowrap;
+    display: flex;
+    align-items: baseline;
   }
   .ah-big small {
     font-size: var(--t-m);
@@ -481,7 +484,7 @@
     position: absolute;
     left: 48px;
     right: 48px;
-    top: 282px;
+    top: 270px;
     height: 44px;
     display: flex;
     align-items: center;
@@ -514,15 +517,18 @@
     text-overflow: ellipsis;
   }
   .ahub :global(.cvp) {
-    top: 332px;
-    bottom: calc(var(--stage-h) - var(--content-end));
+    top: 320px;
+    bottom: 94px;
+    -webkit-mask: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent);
+    mask: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent);
   }
   .ahub :global(.cbar) {
-    top: 346px;
-    bottom: calc(var(--stage-h) - var(--content-end) + 14px);
+    top: 332px;
+    bottom: 100px;
   }
   .ahub :global(.cmore) {
-    bottom: calc(var(--stage-h) - var(--content-end) + 10px);
+    bottom: 66px;
+    height: 24px;
   }
   .ahub :global(.cpane) {
     padding-top: 10px;
@@ -644,6 +650,11 @@
     font-size: var(--t-m);
     font-weight: 800;
     color: var(--ink);
+    min-width: 0;
+  }
+  .ah-gt {
+    flex: 0 1 auto;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

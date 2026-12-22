@@ -381,7 +381,11 @@
       list.push(['A', zone === 'rail' ? 'Entrar' : 'Elegir', 'a']);
     }
     list.push(['X', xHintLabel, 'x']);
-    list.push(['Y', activeSection === 'luz' || activeSection === 'sensaciones' ? 'Restablecer' : 'Actualizar', 'y']);
+    if (activeSection === 'luz' || activeSection === 'sensaciones') {
+      list.push(['Y', 'Restablecer', 'y']);
+    } else if (xHintLabel !== 'Actualizar') {
+      list.push(['Y', 'Actualizar', 'y']);
+    }
     list.push(['B', zone === 'body' ? 'Menú' : 'Cerrar', 'b']);
     return list;
   });
@@ -440,8 +444,9 @@
             class="nxh-eng-btn"
             onclick={() => void toggleNexusEngine()}
             title={engineOn ? 'Detener motor Nexus' : 'Activar motor Nexus'}
+            aria-label={engineOn ? 'Detener motor Nexus' : 'Activar motor Nexus'}
           >
-            <span>{engineOn ? 'Motor activo' : 'Motor detenido'}</span>
+            <span>{engineOn ? 'Activo' : 'Activar'}</span>
             <span class="nxm-sw" class:on={engineOn} aria-hidden="true"><i></i></span>
           </button>
 
@@ -546,6 +551,8 @@
   .nxh-face {
     position: relative;
     height: 100%;
+    padding: 0;
+    gap: 0;
     display: flex;
     flex-direction: column;
     background: var(--face-hi);

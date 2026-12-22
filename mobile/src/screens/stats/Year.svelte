@@ -313,8 +313,8 @@
               <span class="cdt {r.d > 0 ? 'up' : r.d < 0 ? 'down' : 'eq'}">{r.dt}</span>
             </div>
             <div class="cmpbars">
-              <div class="cbar ca"><i style="width:{r.wa}%"></i><span>{r.f(r.a)}</span></div>
-              <div class="cbar cb"><i style="width:{r.wb}%"></i><span>{r.f(r.b)}</span></div>
+              <div class="cmprow-bar"><div class="cbar ca"><i style="width:{r.wa}%"></i></div><span>{r.f(r.a)}</span></div>
+              <div class="cmprow-bar"><div class="cbar cb"><i style="width:{r.wb}%"></i></div><span>{r.f(r.b)}</span></div>
             </div>
           </div>
         {/each}
@@ -355,13 +355,13 @@
   .bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 55%,white),var(--acc))}
   .mv{width:58px;text-align:right;font-size:12px;font-weight:800;color:var(--ink2)}
   .list{display:flex;flex-direction:column;gap:8px;padding:0 14px}
-  .podium{--r:20px;--bw:6px;height:96px;text-align:left;width:100%}
+  .podium{--r:20px;--bw:6px;min-height:116px;text-align:left;width:100%}
   .podium .face{background:linear-gradient(90deg,#f7f9fc 30%,color-mix(in srgb,var(--acc) 30%,#f7f9fc))}
-  .pinfo{position:absolute;z-index:2;left:12px;top:8px;bottom:8px;display:flex;flex-direction:column;justify-content:center;gap:1px}
+  .pinfo{position:absolute;z-index:2;left:12px;right:48%;top:8px;bottom:8px;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0}
   .pos{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:800;color:#fff;margin-bottom:2px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 4px rgba(0,0,0,.25)}
   .p1{background:linear-gradient(180deg,#ffe07a,#e2a911)}.p2{background:linear-gradient(180deg,#e6ebf2,#9aa5b5)}.p3{background:linear-gradient(180deg,#f2b98a,#c0723a)}
-  .pinfo b{font-size:18px;font-weight:800;color:var(--ink)}
-  .pinfo small{font-size:11.5px;font-weight:700;color:var(--dim)}
+  .pinfo b{font-size:18px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pinfo small{font-size:11.5px;font-weight:700;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pinfo .pn{color:var(--dim2)}
   .row{--r:18px;--bw:5px;text-align:left;width:100%}
   .row .face{display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -397,14 +397,15 @@
   .ck{color:var(--ink2)}
   .cdt{font-size:11.5px}
   .cmpbars{display:flex;flex-direction:column;gap:3px}
+  .cmprow-bar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+  .cmprow-bar span{font-size:10.5px;font-weight:800;color:var(--ink2);white-space:nowrap;text-align:right;min-width:52px}
   .cbar{display:flex;align-items:center;height:14px;border-radius:7px;background:rgba(160,168,182,.2);overflow:hidden;position:relative}
   .cbar i{height:100%;border-radius:7px;display:block}
   .cbar.ca i{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 50%,white),var(--acc))}
   .cbar.cb i{background:linear-gradient(90deg,#ccd3de,#9aa5b5)}
-  .cbar span{position:absolute;right:8px;font-size:10px;font-weight:800;color:var(--ink)}
   .empty{margin:16px 14px}
   .empty .face{display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px;text-align:center}
-  .empty i{width:46px;height:46px;border-radius:14px;padding:9px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 40%,white),var(--acc))}
+  .empty i{width:46px;height:46px;border-radius:14px;padding:9px;color:var(--acc-ink,#fff);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 40%,white),var(--acc))}
   .empty i :global(svg){width:100%;height:100%}
   .empty b{font-size:17px}
   .empty p{margin:0;color:var(--dim);font-weight:600}

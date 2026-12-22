@@ -149,6 +149,7 @@
   .crumb .sep { color: var(--ink-3); font-weight: 500; }
   .crumb .cur { color: var(--acc); }
   .wiz { left: 130px; top: 46px; width: 1020px; height: 600px; }
+  .wiz::before, .wiz::after, .upmodal::before, .upmodal::after { display: none; }
   .wc { position: absolute; inset: 0; padding: 34px 56px 0; display: flex; flex-direction: column; overflow: hidden; }
   .wc.mid { align-items: center; text-align: center; }
   h1 { margin: 0 0 10px; font-size: var(--t-2xl); font-weight: 800; line-height: 1.2; color: var(--ink); }

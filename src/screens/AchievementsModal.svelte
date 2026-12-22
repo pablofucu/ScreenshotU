@@ -295,7 +295,7 @@
                 {#if !a.earned && !secret}<span class="ac-lk">{@html lockSvg}</span>{/if}
               </div>
               <div class="ac-tx">
-                <b>{secret ? 'Logro secreto' : a.displayName}{#if a.hidden && !a.earned && !secret}<span class="ac-rev">Secreto revelado</span>{/if}</b>
+                <b><span class="ac-t">{secret ? 'Logro secreto' : a.displayName}</span>{#if a.hidden && !a.earned && !secret}<span class="ac-rev">Secreto revelado</span>{/if}</b>
                 <span>{secret ? 'Pulsa X para ver la descripción.' : (a.description || 'Sin descripción')}</span>
               </div>
               <div class="ac-rr">
@@ -612,6 +612,12 @@
     gap: var(--s-2);
     padding: var(--s-3) var(--s-3) var(--s-2);
     flex: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chips :global(.chip) {
+    padding: 0 var(--s-3);
+    flex: none;
   }
   .ac-ord {
     margin-left: auto;
@@ -633,7 +639,7 @@
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: none;
-    padding: 4px var(--s-3) var(--s-4);
+    padding: 8px var(--s-3) var(--s-4);
   }
   .ac-grp {
     display: flex;
@@ -742,6 +748,14 @@
     gap: 8px;
     font-size: var(--t-m);
     font-weight: 800;
+    min-width: 0;
+  }
+  .ac-t {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .ac-rev {
     padding: 1px 8px;

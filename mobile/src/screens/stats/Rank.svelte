@@ -95,13 +95,13 @@
   .k .vs{font-size:11px;font-weight:700;color:var(--dim2)}
   .up{color:#2f9a3c}.down{color:#d6334a}.eq{color:var(--dim)}
   .list{display:flex;flex-direction:column;gap:8px;padding:0 14px}
-  .podium{--r:20px;--bw:6px;height:96px;text-align:left}
+  .podium{--r:20px;--bw:6px;min-height:116px;text-align:left}
   .podium .face{background:linear-gradient(90deg,#f7f9fc 30%,color-mix(in srgb,var(--acc) 30%,#f7f9fc))}
-  .pinfo{position:absolute;z-index:2;left:12px;top:8px;bottom:8px;display:flex;flex-direction:column;justify-content:center;gap:1px}
+  .pinfo{position:absolute;z-index:2;left:12px;right:48%;top:8px;bottom:8px;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0}
   .pos{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:800;color:#fff;margin-bottom:2px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 4px rgba(0,0,0,.25)}
   .p1{background:linear-gradient(180deg,#ffe07a,#e2a911)}.p2{background:linear-gradient(180deg,#e6ebf2,#9aa5b5)}.p3{background:linear-gradient(180deg,#f2b98a,#c0723a)}
-  .pinfo b{font-size:18px;font-weight:800;color:var(--ink)}
-  .pinfo small{font-size:11.5px;font-weight:700;color:var(--dim)}
+  .pinfo b{font-size:18px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pinfo small{font-size:11.5px;font-weight:700;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pinfo .pn{color:var(--dim2)}
   .row{--r:18px;--bw:5px;text-align:left}
   .row .face{display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -113,6 +113,7 @@
   .tm{text-align:right;font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap}
   .tm small{display:block;font-size:10.5px;font-weight:700;color:var(--dim)}
   .empty{margin:16px 14px}
+  .empty i{color:var(--acc-ink,#fff)}
   .empty .face{display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px;text-align:center}
   .empty i{width:46px;height:46px;border-radius:14px;padding:9px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 40%,white),var(--acc))}
   .empty i :global(svg){width:100%;height:100%}

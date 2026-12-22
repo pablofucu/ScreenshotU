@@ -36,8 +36,8 @@
   const base = (ci: number, gi: number) =>
     colRows.slice(0, ci).reduce((a, b) => a + b, 0) + lay[ci].slice(0, gi).reduce((n, g) => n + g.items.length, 0);
   const pitch = $derived(grouped
-    ? Math.min(54, ...colRows.map((r, k) => Math.floor((558 - colHeads[k] * HH) / r)))
-    : Math.min(per > 11 ? 44 : per > 9 ? 50 : 58, Math.floor(558 / per)));
+    ? Math.min(54, ...colRows.map((r, k) => Math.floor((470 - colHeads[k] * HH) / r)))
+    : Math.min(per > 11 ? 44 : per > 9 ? 50 : 58, Math.floor(470 / per)));
   const squeeze = $derived(pitch < 44);
   const H = $derived(28 + 100 + Math.max(...colRows.map((r, k) => r * pitch + colHeads[k] * HH)) + 18);
   const sel = $derived(app.sel.size);
@@ -133,7 +133,7 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) closeOverlay(); }}>
-  <div class="glass modal menupanel" class:tight={!grouped && per > 9} class:tighter={!grouped && per > 11} class:squeeze={squeeze || grouped} class:two={cols > 1} style="--mrh:{pitch - 4}px;top:{(720 - H) / 2}px;height:{H}px">
+  <div class="glass modal menupanel" class:tight={!grouped && per > 9} class:tighter={!grouped && per > 11} class:squeeze={squeeze || grouped} class:two={cols > 1} style="--mrh:{pitch - 4}px;top:{Math.max(14, (644 - H) / 2)}px;height:{H}px">
     <div class="face">
       <h2>{list ? (app.menu.items[0]?.startsWith('flt:') ? 'Filtrar' : (t ? t.name : 'Lista de juegos')) : shots ? 'Capturas' : 'Opciones'}</h2>
       <p class="msub">{sub}</p>

@@ -423,8 +423,8 @@
           <div class="srch" style="flex:none">
             <div><p class="lbl">Texto que sale en pantalla</p><input class="inp jp-in" placeholder="Escribe una frase que se vea ahora en el juego" bind:value={searchText} onkeydown={e => e.key === 'Enter' && !searching && startSearch()} /></div>
             <div><p class="lbl">Codificación</p><select class="inp" bind:value={codepage}>{#each CODEPAGES as [v, n]}<option value={v}>{n}</option>{/each}</select></div>
-            <div class="opt" style="padding-top:20px"><button class="tg" class:on={deep} aria-label="Búsqueda profunda" aria-pressed={deep} onclick={() => (deep = !deep)}></button>Búsqueda profunda</div>
-            <div style="padding-top:20px">{#if searching}<button class="ub danger" onclick={cancelSearch}>Cancelar</button>{:else}<button class="ub acc" disabled={!searchText.trim()} onclick={startSearch}>Buscar</button>{/if}</div>
+            <div class="opt"><button class="tg" class:on={deep} aria-label="Búsqueda profunda" aria-pressed={deep} onclick={() => (deep = !deep)}></button>Búsqueda profunda</div>
+            <div style="justify-self:end">{#if searching}<button class="ub danger" onclick={cancelSearch}>Cancelar</button>{:else}<button class="ub acc" disabled={!searchText.trim()} onclick={startSearch}>Buscar</button>{/if}</div>
           </div>
           <div class="scroll">
             {#if searching && !hits.length}<div class="note">Buscando… mantén el texto visible en el juego.</div>{/if}

@@ -118,7 +118,7 @@
 
 <style>
   .years,.board,.cap{flex:none}
-  .years{display:flex;gap:var(--s-2);margin-bottom:var(--s-3);overflow-x:auto;scrollbar-width:none;padding:4px 2px}
+  .years{display:flex;gap:var(--s-2);margin-bottom:var(--s-3);overflow-x:auto;scrollbar-width:none;padding:4px 8px}
   .years::-webkit-scrollbar{display:none}
   .fyr{flex:1 0 88px;height:48px;padding:7px 12px;border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform var(--d-2) var(--e-bounce)}
   .yh{display:flex;justify-content:space-between;align-items:baseline;font:800 var(--t-s)/1 var(--round);color:var(--ink-2)}
@@ -127,17 +127,17 @@
   .mix i{background:var(--c)}
   .fyr.on{background:var(--panel);box-shadow:inset 0 0 0 2px var(--ink);transform:scale(1.04)}
 
-  .board{border-radius:var(--r-l);background:var(--panel);padding:12px 14px;overflow-y:auto;max-height:410px}
+  .board{border-radius:var(--r-l);background:var(--panel);padding:12px 14px;overflow-y:auto;max-height:360px}
   .yg{display:grid;align-items:center}
   .tot{font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
   .tot b{font:800 var(--t-l)/1 var(--round);color:var(--ink)}
   .mh{font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);text-align:center;padding-bottom:2px}
   .mh.now{color:var(--ink)}
   .l{display:flex;align-items:center;gap:8px;font:800 var(--t-s)/1.1 var(--round);color:var(--ink);padding-left:10px;border-left:4px solid var(--v1);border-radius:2px}
-  .l span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .l span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .l :global(svg){width:20px;height:20px;flex:none;color:var(--v1);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .l em{margin-left:auto;font:800 var(--t-m)/1 var(--round);font-style:normal;color:var(--ink);font-variant-numeric:tabular-nums}
-  .cell{border-radius:10px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:3px;background:color-mix(in srgb,var(--v1) 7%,transparent)}
+  .cell{border-radius:10px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:3px;background:color-mix(in srgb,var(--v1) 7%,transparent);box-shadow:none}
   .cell.has{background:color-mix(in srgb,var(--v1) 16%,transparent)}
   .cell.fut{background:transparent;opacity:.5}
   .yg :global(.cvf){border-radius:6px;background-color:color-mix(in srgb,var(--v1) 45%,var(--panel));background-size:cover;background-position:center;cursor:pointer;box-shadow:0 4px 10px -5px rgba(20,30,50,.55);transition:transform .25s var(--e-bounce),box-shadow .2s;animation:drop .5s var(--e-bounce) both;animation-delay:calc(var(--i) * 30ms)}

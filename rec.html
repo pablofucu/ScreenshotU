@@ -6,16 +6,16 @@
     <title>REC</title>
     <style>
       html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-      body { font-family: 'M PLUS Rounded 1c', 'Segoe UI', system-ui, sans-serif; position: relative; }
+      body { font-family: 'M PLUS Rounded 1c', 'Segoe UI', system-ui, sans-serif; position: relative; box-sizing: border-box; padding: 4px; }
 
       /* Pastilla de grabación / audio */
       .pill {
-        box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 0 18px;
+        box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 0 16px;
         border-radius: 999px; font-size: 18px; font-weight: 800; color: #fff; letter-spacing: 0.02em;
-        background: rgba(30, 36, 48, 0.88); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 6px 18px rgba(0, 0, 0, 0.45);
+        background: rgba(30, 36, 48, 0.88); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
       }
       .pill.goal { display: none; }
-      .pill i { width: 14px; height: 14px; border-radius: 50%; background: #ff3b4f; box-shadow: 0 0 10px #ff3b4f; animation: p 1s infinite; }
+      .pill i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #ff3b4f; box-shadow: 0 0 10px #ff3b4f; animation: p 1s infinite; }
       .done i { background: #3bd35a; box-shadow: 0 0 10px #3bd35a; animation: none; }
       .error i { background: #f2b807; box-shadow: 0 0 10px #f2b807; animation: none; }
       .audio i { background: #4aa8ff; box-shadow: 0 0 10px #4aa8ff; animation: none; }
@@ -25,8 +25,8 @@
       /* Meta cumplida: Forja eléctrica aurora (pareja ordenada del arcoíris --v / --alt). */
       .gc {
         --v: #e8384f; --v2: #ff758a; --alt: #f27a1a; --rgb: 232, 56, 79; --alt-rgb: 242, 122, 26;
-        position: absolute; inset: 0; display: none; align-items: center; gap: 12px; padding: 0 18px 0 12px;
-        box-sizing: border-box; border-radius: 18px; overflow: hidden; color: #fff;
+        position: absolute; inset: 4px; display: none; align-items: center; gap: 12px; padding: 0 18px 0 12px;
+        box-sizing: border-box; border-radius: 18px; overflow: visible; color: #fff;
         transform-origin: 100% 0; opacity: 0;
         background: linear-gradient(125deg, rgba(13, 16, 28, 0.94), rgba(22, 24, 40, 0.90));
         box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(var(--rgb), 0.34);
@@ -34,13 +34,13 @@
       .gc.on { display: flex; }
 
       .gc .aurora {
-        position: absolute; inset: -24px; pointer-events: none; filter: blur(18px); opacity: 0.22;
+        position: absolute; inset: 0; border-radius: 18px; pointer-events: none; opacity: 0.28;
         background:
           radial-gradient(ellipse 62% 96% at 18% 112%, var(--v), transparent 64%),
           radial-gradient(ellipse 60% 92% at 86% 86%, var(--alt), transparent 64%);
       }
       .gc .wave {
-        position: absolute; top: -12px; bottom: -12px; left: 0; width: 48%; pointer-events: none; z-index: 4; opacity: 0;
+        position: absolute; top: 0; bottom: 0; left: 0; width: 48%; border-radius: 18px; pointer-events: none; z-index: 4; opacity: 0;
         background: linear-gradient(90deg, transparent, var(--alt), #fff 50%, var(--v), transparent);
         filter: blur(8px); will-change: transform, opacity;
       }
@@ -50,7 +50,7 @@
       .gc .neon .core { stroke-width: 2.2; }
       .gc .neon .comet { stroke: #fff; stroke-width: 2.6; filter: drop-shadow(0 0 5px var(--alt)); }
 
-      .gc .fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+      .gc .fx { position: absolute; inset: 0; border-radius: 18px; pointer-events: none; overflow: hidden; z-index: 5; }
       .gc .fx i, .gc .fx div { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
 
       .gc .badge {

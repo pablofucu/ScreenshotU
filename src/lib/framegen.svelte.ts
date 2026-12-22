@@ -1081,7 +1081,7 @@ export function fgSettingRow(id: FgSettingId): { l: string; v: string; d: string
       };
     case 'fg_refresh':
       return {
-        l: 'Actualizar diagnóstico de Frame Generation',
+        l: 'Actualizar diagnóstico',
         v: fgGlobal.loading ? 'Leyendo…' : '',
         d: 'Vuelve a inspeccionar GPU, monitor, HAGS, Lossless Scaling, NVAPI DRS, overlays abiertos y paquetes locales.',
       };

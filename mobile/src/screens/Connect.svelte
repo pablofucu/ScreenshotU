@@ -405,7 +405,7 @@
   .input-box input { width: 100%; border: 0; outline: 0; background: transparent; font-size: 15px; font-weight: 700; color: var(--ink); }
   .input-box input::placeholder { color: var(--dim2); font-weight: 600; }
   .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  .num { display: inline-block; padding: 4px 18px 8px 34px; border-radius: 24px; margin: 16px 0 12px; font-size: 76px; line-height: 1.05; font-weight: 800; letter-spacing: 14px; font-family: ui-monospace, Consolas, monospace; color: var(--ink); background: rgba(247, 249, 252, 0.94); box-shadow: inset 0 0 0 1px rgba(95, 110, 135, 0.24), inset 0 3px 8px -4px rgba(40, 50, 70, 0.25); }
+  .num { display: inline-block; max-width: 100%; padding: 6px clamp(12px, 4vw, 28px); border-radius: 24px; margin: 16px 0 12px; font-size: clamp(42px, 14vw, 76px); line-height: 1.05; font-weight: 800; letter-spacing: clamp(6px, 2.5vw, 14px); font-family: ui-monospace, Consolas, monospace; color: var(--ink); background: rgba(247, 249, 252, 0.94); box-shadow: inset 0 0 0 1px rgba(95, 110, 135, 0.24), inset 0 3px 8px -4px rgba(40, 50, 70, 0.25); }
   .dots { display: flex; gap: 8px; justify-content: center; margin: 2px 0 14px; }
   .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--acc); opacity: 0.25; animation: dd 1.2s infinite; }
   .dots i:nth-child(2) { animation-delay: 0.2s; } .dots i:nth-child(3) { animation-delay: 0.4s; }
