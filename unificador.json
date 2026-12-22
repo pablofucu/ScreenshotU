@@ -17181,6 +17181,159 @@
           }
         }
       ]
+    },
+    {
+      "key": "SLD",
+      "name": "Sincronizacion libre de partidas",
+      "goal": "Arreglar sobrescritura en PC principal, no bloquear el lanzamiento y dar libertad total al resolver conflictos",
+      "icon": "🔄",
+      "color": 6,
+      "created": "2026-12-22T14:16:22+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Nucleo y servidor",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SLD-1",
+              "title": "Arreglar mapeo logical_key y sobrescritura en host_receive_zip_file",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-22T14:16:29+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-22T14:17:18+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "host_receive_zip_file y host_latest_zip usan env y game_dir para logical_key, antes se fecha antes que la copia recibida y host_saves_summary ignora copias antes"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-22T14:17:18+01:00",
+              "result": "host_receive_zip_file y host_latest_zip usan env y game_dir para logical_key, antes se fecha antes que la copia recibida y host_saves_summary ignora copias antes"
+            },
+            {
+              "id": "SLD-2",
+              "title": "Arreglar client_sync_save, payload SAVE_CONFLICT y create_local_zip",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-22T14:17:18+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-22T14:18:01+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "client_launch devuelve JSON en SAVE_CONFLICT, create_local_zip incluye env/game_dir y skip_if_same=!forced, client_sync_save corrige force"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-22T14:18:01+01:00",
+              "result": "client_launch devuelve JSON en SAVE_CONFLICT, create_local_zip incluye env/game_dir y skip_if_same=!forced, client_sync_save corrige force"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-22T14:18:01+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz y libertad",
+          "icon": "",
+          "steps": [
+            {
+              "id": "SLD-3",
+              "title": "Crear SaveConflictModal global con mando y opcion de jugar sin sincronizar",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-22T14:18:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-22T14:18:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "SaveConflictModal global montado en App.svelte con mando, opcion Jugar sin sincronizar, y botones Subir/Bajar directos en Saves.svelte"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-22T14:18:49+01:00",
+              "result": "SaveConflictModal global montado en App.svelte con mando, opcion Jugar sin sincronizar, y botones Subir/Bajar directos en Saves.svelte"
+            },
+            {
+              "id": "SLD-4",
+              "title": "Conectar playTitle, botones libres en Saves y ajuste prelaunch sync",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-22T14:18:50+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-22T14:19:31+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "playTitle captura SAVE_CONFLICT y abre SaveConflictModal global con mando, y Ajustes › Partidas expone savesPrelaunchSync"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-22T14:19:31+01:00",
+              "result": "playTitle captura SAVE_CONFLICT y abre SaveConflictModal global con mando, y Ajustes › Partidas expone savesPrelaunchSync"
+            },
+            {
+              "id": "SLD-5",
+              "title": "Verificar npm run check y cargo test",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-22T14:19:31+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-22T14:20:32+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "npm run check (0 errores, 0 avisos), cargo check en src-tauri y cargo test -p visor-core (475 passed)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-22T14:20:32+01:00",
+              "result": "npm run check (0 errores, 0 avisos), cargo check en src-tauri y cargo test -p visor-core (475 passed)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-22T14:20:32+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -19445,6 +19598,20 @@
       "by": "ia",
       "at": "2026-12-21T23:48:28+01:00",
       "ref": "CPM/Cliente PC local"
+    },
+    {
+      "text": "🔄 Sincronizacion libre de partidas: Nucleo y servidor",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-22T14:18:01+01:00",
+      "ref": "SLD/Nucleo y servidor"
+    },
+    {
+      "text": "🔄 Sincronizacion libre de partidas: Interfaz y libertad",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-22T14:20:32+01:00",
+      "ref": "SLD/Interfaz y libertad"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

@@ -65,6 +65,7 @@ export const DEFAULT_CONFIG: Config = {
   openOnCursor: false,
   keepInTray: false,
   savesAuto: true,
+  savesPrelaunchSync: true,
   savesDir: '',
   goalVn: 60,
   goalJvn: 30,

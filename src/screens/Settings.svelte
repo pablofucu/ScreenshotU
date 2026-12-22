@@ -129,6 +129,7 @@
     oncursor: () => ({ l: 'Abrir en el monitor del cursor', v: yn(app.config.openOnCursor), d: 'Al arrancar, el visor se abre en el monitor donde está el cursor (normalmente el del icono que pulsaste). Si está en No, se abre en el último monitor usado.' }),
     autobackup: () => ({ l: 'Copia automática', v: yn(app.config.autoBackup), d: 'Al arrancar, si la última copia automática tiene 7 días o más, guarda la base de datos en la carpeta «Copias de la base» de la biblioteca (visor-AAAA-MM-DD.db) y conserva las 5 últimas.' }),
     savesauto: () => ({ l: 'Copiar partidas al cerrar el juego', v: yn(app.config.savesAuto), d: 'Al cerrar un juego lanzado desde el visor, guarda en un .zip sus partidas si cambiaron desde la última copia. Se conservan las 10 últimas automáticas de cada juego; las manuales no se borran. Las ubicaciones de cada juego se revisan en su ficha (Y › Partidas guardadas).' }),
+    savesprelaunch: () => ({ l: 'Sincronizar partidas antes de jugar', v: yn(app.config.savesPrelaunchSync), d: 'En un PC cliente, comprueba si hay una partida más reciente en el PC principal antes de abrir el juego. Si lo desactivas, el juego abre al instante con tu partida local y puedes sincronizar al cerrar o manualmente cuando quieras.' }),
     playtime_suspend: () => ({
       l: 'Descontar suspensión y reposo',
       v: yn(app.config.playtimeIgnoreSuspend),

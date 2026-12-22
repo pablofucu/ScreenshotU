@@ -152,6 +152,11 @@ fn exe_of(g: &Game) -> Option<PathBuf> {
     }
 }
 
+/// Carpeta raíz del juego (directorio del ejecutable), para emparejar `logical_key` (`<base>/...`).
+pub fn game_dir_of(g: &Game) -> Option<PathBuf> {
+    exe_of(g).and_then(|p| p.parent().map(PathBuf::from))
+}
+
 fn detect(db: &visor_core::db::Db, manifest: Option<&Manifest>, g: &Game) -> core::Detection {
     let rows = crate::state::log_db("partidas", db.with(|c| core::rows_load(c, &g.id)));
     core::detect(&g.name, exe_of(g).as_deref(), manifest, &sys_env(), &rows)
@@ -1267,7 +1272,12 @@ pub fn host_saves_summary(
     };
     for g in targets {
         let dir = archive::game_dir(&root, &g.id, &g.name);
-        let item = match archive::list(&dir).into_iter().next() {
+        let copies = archive::list(&dir);
+        let latest = copies
+            .iter()
+            .find(|c| c.kind != CopyKind::Antes)
+            .or_else(|| copies.first());
+        let item = match latest {
             Some(c) => {
                 let p = PathBuf::from(&c.file);
                 let man = archive::read_manifest(&p).ok();
@@ -1298,6 +1308,8 @@ pub fn host_latest_zip(state: &AppState, id: &str) -> Result<Option<visor_core::
         let locs = local_enabled_locs(state, &g);
         if !locs.is_empty() {
             let s = stamp();
+            let env = sys_env();
+            let gdir = game_dir_of(&g);
             let req = CopyReq {
                 dir: &dir,
                 game_id: &g.id,
@@ -1308,7 +1320,13 @@ pub fn host_latest_zip(state: &AppState, id: &str) -> Result<Option<visor_core::
                 stamp: &s,
                 skip_if_same: true,
             };
-            match archive::create(&req) {
+            let opts = archive::CopyOptions {
+                exclusions: &[],
+                zstd: true,
+                env: Some(&env),
+                game_dir: gdir.as_deref(),
+            };
+            match archive::create_with_options(&req, &opts) {
                 Ok(Some(_)) => {
                     archive::prune(&dir, archive::KEEP_AUTO);
                 }
@@ -1343,8 +1361,11 @@ pub fn host_receive_zip_file(app: &AppHandle, device_name: &str, id: &str, tmp: 
         let dir = archive::game_dir(&saves_root(&st), &g.id, &g.name);
         std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo preparar la carpeta de partidas: {e}"))?;
 
+        let env = sys_env();
+        let gdir = game_dir_of(&g);
         let here = local_here_locs(&st, &g);
-        let plan = archive::plan_import(tmp, &here).map_err(|e| format!("La copia recibida no es válida: {e:#}"))?;
+        let plan = archive::plan_import_with_env(tmp, &here, Some(&env), gdir.as_deref())
+            .map_err(|e| format!("La copia recibida no es válida: {e:#}"))?;
         let can_map = plan.locs.iter().any(|l| l.mapped);
 
         // Si hay conflicto y no viene con `force`, no se archiva todavia para no duplicar copias ni envenenar `host_latest_zip`.
@@ -1361,10 +1382,11 @@ pub fn host_receive_zip_file(app: &AppHandle, device_name: &str, id: &str, tmp: 
 
         let running = restore && st.active.lock().unwrap().as_ref().is_some_and(|a| a.id == g.id);
 
-        // Deduplica por huella de contenido (o huella legacy) para no guardar el mismo .zip dos veces.
+        // Deduplica solo contra la copia mas reciente (no contra copias viejas enterradas bajo un respaldo `antes`).
         let fp = archive::content_fingerprint_of(tmp).or_else(|| archive::fingerprint_of(tmp));
+        let newest_non_antes = archive::list(&dir).into_iter().find(|c| c.kind != CopyKind::Antes);
         let existing = fp.as_deref().and_then(|f| {
-            archive::list(&dir).into_iter().find(|c| {
+            newest_non_antes.filter(|c| {
                 let cp = Path::new(&c.file);
                 archive::content_fingerprint_of(cp).or_else(|| archive::fingerprint_of(cp)).as_deref() == Some(f)
             })
@@ -1420,8 +1442,10 @@ pub fn host_receive_zip_file(app: &AppHandle, device_name: &str, id: &str, tmp: 
             }));
         }
 
-        let env = sys_env();
-        let rep = archive::restore_import_with_options(&dest, &dir, &here, now_ms(), &stamp(), true, Some(&env)).map_err(|e| format!("{e:#}"))?;
+        // El respaldo `antes` lleva marca anterior a la copia recibida para no desplazarla como la más reciente.
+        let before_ms = plan.created_ms.min(now_ms()).saturating_sub(1000);
+        let rep = archive::restore_import_with_env(&dest, &dir, &here, before_ms, &stamp(), true, Some(&env), gdir.as_deref())
+            .map_err(|e| format!("{e:#}"))?;
         let _ = app.emit(
             "saves-copied",
             SavesCopied {

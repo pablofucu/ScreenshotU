@@ -60,6 +60,7 @@
   import AudioMenu from './components/AudioMenu.svelte';
   import ResumePill from './components/ResumePill.svelte';
   import CopyModal from './components/CopyModal.svelte';
+  import SaveConflictModal from './components/SaveConflictModal.svelte';
   import { copying, copyPct, fmtSpeed, openCopyModal } from './lib/clientsync.svelte';
 
   let w = $state(1280);
@@ -307,7 +308,7 @@
   {/if}
   {#if error}<div class="note pill" style="left:50%;top:330px">No se pudo iniciar: {error}</div>{/if}
   {#if IS_TABLET}<ResumePill />{/if}
-  {#if !IS_TABLET}<PairRequest /><UseOtherPc />{/if}
+  {#if !IS_TABLET}<PairRequest /><UseOtherPc /><SaveConflictModal />{/if}
   {#if !IS_TABLET && copying.id && app.overlay !== 'copy'}
     <button
       type="button"

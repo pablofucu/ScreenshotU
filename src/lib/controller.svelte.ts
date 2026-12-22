@@ -6,7 +6,7 @@ import { app, SORT_LABEL, SORT_ORDER, TITLE_FILTERS, TITLE_ORDERS, TITLE_ORDER_L
 import { backend, initBackend, IS_TABLET } from './backend';
 import { SPACE_IDS, orderedPlatforms, firstHomePlat } from './sections';
 import { canCopyHere, installedHere, isClient, launchLocal, removeLocal, syncNow } from './clientgames';
-import { copyModalCmd, copying, openCopyModal, syncGameSave } from './clientsync.svelte';
+import { closeConflictModal, conflictModal, conflictModalCmd, copyModalCmd, copying, openConflictModal, openCopyModal, saveSync, syncGameSave } from './clientsync.svelte';
 import { clearServer } from './remote/config';
 import { blip, sfx } from './sound';
 import { haptic, notePadInput, notePointerOrKeyInput } from './haptics';
@@ -709,14 +709,46 @@ export async function playTitle(t: Title) {
     toast(app.playing.id === t.gameId ? `Ya estás jugando a ${t.name}` : 'Ya hay un juego en marcha', 2200);
     return;
   }
-  try {
-    const here = installedHere(t);
-    if (here) await launchLocal(t.id); else await backend.launch(t.gameId);
-    if (!app.playing) app.playing = { id: t.gameId, since: Date.now() };
+  const finishLaunch = () => {
+    if (!app.playing) app.playing = { id: t.gameId!, since: Date.now() };
     onLaunched(t);
     sfx.play();
     toast(backend.isTauri ? `Iniciando ${t.name}…` : `Jugar: ${t.name} (simulado en el navegador)`, 2400);
+  };
+  try {
+    const here = installedHere(t);
+    if (here) await launchLocal(t.id); else await backend.launch(t.gameId);
+    finishLaunch();
   } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e);
+    const idx = raw.indexOf('SAVE_CONFLICT:');
+    if (idx >= 0) {
+      const rest = raw.slice(idx + 'SAVE_CONFLICT:'.length).trim();
+      let parsed: Partial<{
+        conflictReason: string;
+        conflictSide: string;
+        newestHostMs: number;
+        newestLocalMs: number;
+        files: number;
+        hostName: string;
+        message: string;
+      }> | null = null;
+      try { parsed = JSON.parse(rest); } catch { parsed = null; }
+      const entry = saveSync.games[t.id];
+      openConflictModal({
+        id: t.id,
+        name: t.name,
+        fromLaunch: true,
+        reason: (parsed?.conflictReason || parsed?.conflictSide || entry?.conflictReason || entry?.conflictSide || 'diverged') as 'local_newer' | 'host_newer' | 'diverged' | '',
+        hostMs: parsed?.newestHostMs ?? entry?.hostCreatedMs ?? 0,
+        localMs: parsed?.newestLocalMs ?? entry?.dirtySinceMs ?? 0,
+        files: parsed?.files ?? 0,
+        hostName: parsed?.hostName,
+        message: parsed?.message || rest || 'Hay cambios distintos en este PC y en el PC principal.',
+        onLaunched: finishLaunch,
+      });
+      return;
+    }
     toastErr('No se pudo iniciar el juego', e, 3600);
   }
 }
@@ -1569,6 +1601,7 @@ function setAchHubTab(tab: 'games' | 'recent' | 'rarest') {
 }
 
 export function back() {
+  if (conflictModal.open) { closeConflictModal(); return; }
   if (app.audioMenu) { closeAudioMenu(); return; }
   if (app.osk.open) { oskCmd('b'); return; }
   if (app.overlay) { overlayCmd('b'); return; }
@@ -2060,7 +2093,7 @@ export type SettingId =
   | 'ntaccount' | 'ntmin' | 'ntimport'
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
   | 'backup' | 'backupmedia' | 'restore' | 'autobackup'
-  | 'savesauto' | 'ludusavi' | 'savesscan' | 'playtime_suspend' | 'playtime_idle' | 'inputmouse' | 'inputkeys' | 'update'
+  | 'savesauto' | 'savesprelaunch' | 'ludusavi' | 'savesscan' | 'playtime_suspend' | 'playtime_idle' | 'inputmouse' | 'inputkeys' | 'update'
   | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
   | 'tabpc' | 'tabstate' | 'tabdisc'
   | SubmenuId
@@ -2110,7 +2143,7 @@ export function submenuRows(id: SubmenuId): SettingId[] {
     case 'sub_milista': return app.config.listStalled ? ['listautoplay', 'liststalled', 'liststalleddays', 'liststalledact'] : ['listautoplay', 'liststalled'];
     case 'sub_goals': return ['goalvn', 'goaljvn', 'goalpc', 'goalswitch'];
     case 'sub_input': return ['playtime_suspend', 'playtime_idle', 'inputmouse', 'inputkeys'];
-    case 'sub_saves': return ['savesauto', 'ludusavi', 'savesscan'];
+    case 'sub_saves': return ['savesauto', 'savesprelaunch', 'ludusavi', 'savesscan'];
     case 'sub_backup': return ['autobackup', 'backupmedia', 'backup', 'restore'];
     case 'sub_qm_shortcuts': return ['qmpad', 'qmkey', 'qmmouse'];
     case 'sub_cap_shortcuts': return ['combo', 'hotkey', 'mouse'];
@@ -2247,7 +2280,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
   }]),
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'uihaptics', 'padspeaker', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'playtime_suspend', 'playtime_idle', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'uihaptics', 'padspeaker', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'savesprelaunch', 'playtime_suspend', 'playtime_idle', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || NEXUS_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
 /** Secciones visibles de Ajustes. */
 export const settingSections = () => SETTING_SECTIONS;
@@ -2564,6 +2597,7 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'inputmouse') { void patchConfig({ inputMouse: !app.config.inputMouse }); blip(1320); }
   else if (id === 'inputkeys') { void patchConfig({ inputKeys: !app.config.inputKeys }); blip(1320); }
   else if (id === 'savesauto') { void patchConfig({ savesAuto: !app.config.savesAuto }); blip(1320); }
+  else if (id === 'savesprelaunch') { void patchConfig({ savesPrelaunchSync: !app.config.savesPrelaunchSync }); blip(1320); }
   else if (id === 'liststalled') { void patchConfig({ listStalled: !app.config.listStalled }); blip(1320); }
   else if (id === 'liststalleddays') {
     // ‹ › de uno en uno (mantener pulsado acelera); A suma una semana y da la vuelta al llegar a 180.
@@ -2914,6 +2948,7 @@ export function cmd(c: string) {
   app.inputAt = Date.now();
   if (HINT_KEYS.has(c)) app.hintPulse = { key: c, n: app.hintPulse.n + 1 };
   if (pairCmd(c)) return;
+  if (conflictModal.open) { conflictModalCmd(c); return; }
   if (weekNewCmd(c)) return;
   if (app.audioMenu) { audioCmd(c); return; }
   if (app.osk.open) { oskCmd(c); return; }

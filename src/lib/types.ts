@@ -88,6 +88,8 @@ export interface Config {
   keepInTray: boolean;
   /** Copiar las partidas guardadas de un juego al cerrarlo (si cambiaron). */
   savesAuto: boolean;
+  /** En un PC cliente, comprobar y sincronizar partidas con el PC principal antes de abrir el juego. */
+  savesPrelaunchSync: boolean;
   /** Carpeta de las copias de partidas ("" = la de la configuración). */
   savesDir: string;
   /** Meta diaria de lectura en minutos: novelas visuales y novelas japonesas (anillos de Inicio). */

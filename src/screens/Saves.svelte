@@ -6,7 +6,7 @@
   import { IS_TABLET } from '../lib/backend';
   import { installedHere, isClient } from '../lib/clientgames';
   import {
-    clientSync, closeConflictModal, conflictModal, pickConflictResolution, playAnywayWithoutSync, saveSync, saveSyncView, syncGameSave,
+    clientSync, saveSync, saveSyncView, syncGameSave,
   } from '../lib/clientsync.svelte';
   import { fmtBytes } from '../lib/controller.svelte';
   import { fmtHM } from '../lib/stats';
@@ -29,9 +29,9 @@
   const title = $derived(info ? app.lib.platforms.flatMap((p) => p.titles).find((t) => t.gameId === info.gameId || t.id === info.gameId) : undefined);
   const canClientSync = $derived.by(() => { void clientSync.localVer; return isClient() && !IS_TABLET && !!title && installedHere(title); });
   const syncView = $derived(saveSyncView(title?.id, saveSync.nowMs));
-  async function doClientSync() {
+  async function doClientSync(resolution?: 'push' | 'pull') {
     if (!title) return;
-    const ok = await syncGameSave(title.id, title.name);
+    const ok = await syncGameSave(title.id, title.name, resolution);
     if (ok) await reloadSaves();
   }
   const DAY = 864e5;
@@ -196,8 +196,16 @@
       </div>
       {#if canClientSync}
         <div class="lbtns csync">
-          <button class="bt sm" class:pri={!syncView.pending} class:dan={syncView.conflict || saveSync.confirmId === title?.id} disabled={saveSync.busy} title={syncView.detail} onclick={() => void doClientSync()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5M3 21v-5h5" /></svg>{saveSync.busy && saveSync.id === title?.id ? 'Sincronizando…' : saveSync.confirmId === title?.id ? '¿Sobrescribir?' : 'Sincronizar partida'}
+          <button class="bt sm" class:pri={!syncView.pending} class:dan={syncView.conflict} disabled={saveSync.busy} title={syncView.detail} onclick={() => void doClientSync()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5M3 21v-5h5" /></svg>{saveSync.busy && saveSync.id === title?.id ? 'Sincronizando…' : 'Sincronizar partida'}
+          </button>
+        </div>
+        <div class="lbtns csync">
+          <button class="bt sm" disabled={saveSync.busy} title="Sobrescribe la partida en el PC principal con la de este equipo (guarda copia previa allí)" onclick={() => void doClientSync('push')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0l-5 5m5-5l5 5" /></svg>Subir al principal
+          </button>
+          <button class="bt sm" disabled={saveSync.busy} title="Trae la partida del PC principal a este equipo (guarda copia previa aquí)" onclick={() => void doClientSync('pull')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m0 0l-5-5m5 5l5-5" /></svg>Bajar del principal
           </button>
         </div>
         <div class="csync-msg" class:warn={syncView.pending}>{syncView.detail}</div>
@@ -362,37 +370,6 @@
     </div>
   {/if}
 
-  <!-- Inspector de Conflictos de sincronización -->
-  {#if conflictModal.open}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="cmodal-scrim" onclick={() => closeConflictModal()}>
-      <div class="cmodal" onclick={(e) => e.stopPropagation()}>
-        <h3>Conflicto de partidas · {conflictModal.name}</h3>
-        <p class="cmodal-msg">{conflictModal.message}</p>
-        <div class="cmodal-cols">
-          <div class="cmodal-card">
-            <div class="cmodal-k">Este PC</div>
-            <div class="cmodal-v">{conflictModal.localMs > 0 ? when(conflictModal.localMs) : 'Sin fecha conocida'}</div>
-          </div>
-          <div class="cmodal-card">
-            <div class="cmodal-k">{conflictModal.hostName}</div>
-            <div class="cmodal-v">{conflictModal.hostMs > 0 ? when(conflictModal.hostMs) : 'Sin fecha conocida'}</div>
-            {#if conflictModal.files > 0}<div class="cmodal-sub">{conflictModal.files} archivos en copia</div>{/if}
-          </div>
-        </div>
-        <div class="cmodal-acts">
-          <button class="bt pri sm" onclick={() => void pickConflictResolution('push')}>Usar copia de este PC (Subir)</button>
-          <button class="bt pri sm" onclick={() => void pickConflictResolution('pull')}>Usar copia de {conflictModal.hostName} (Bajar)</button>
-          <button class="bt sm" onclick={() => void pickConflictResolution('keep_both_pull')}>Conservar ambas y bajar</button>
-          <button class="bt sm" onclick={() => void pickConflictResolution('keep_both_push')}>Conservar ambas y subir</button>
-          {#if conflictModal.fromLaunch}
-            <button class="bt sm" onclick={() => void playAnywayWithoutSync()}>Jugar de todas formas sin sincronizar</button>
-          {/if}
-          <button class="bt sm" onclick={() => closeConflictModal()}>Cancelar</button>
-        </div>
-      </div>
-    </div>
-  {/if}
   <Hints list={hints} />
 </div>
 
@@ -547,14 +524,4 @@
   .emutpl-lbl { font-size: var(--t-xs); font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
   .emutpl-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .emutpl-bt.missing { opacity: 0.5; }
-  .cmodal-scrim { position: absolute; inset: 0; z-index: 60; background: var(--scrim); display: grid; place-items: center; }
-  .cmodal { width: 580px; max-width: 90%; padding: 22px 24px; border-radius: var(--r-l); background: linear-gradient(180deg, var(--face-hi), var(--face)); box-shadow: inset 0 1.5px 0 var(--glass-top), 0 0 0 1px var(--line), 0 24px 48px -18px var(--scrim); display: flex; flex-direction: column; gap: 14px; }
-  .cmodal h3 { margin: 0; font-size: var(--t-xl); font-weight: 800; color: var(--ink); }
-  .cmodal-msg { margin: 0; font-size: var(--t-s); font-weight: 600; color: var(--ink-2); line-height: 1.4; }
-  .cmodal-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .cmodal-card { padding: 12px 14px; border-radius: var(--r-m); background: var(--glass-in); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
-  .cmodal-k { font-size: var(--t-xs); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
-  .cmodal-v { font-size: var(--t-m); font-weight: 700; color: var(--ink); }
-  .cmodal-sub { font-size: var(--t-xs); font-weight: 600; color: var(--ink-3); }
-  .cmodal-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

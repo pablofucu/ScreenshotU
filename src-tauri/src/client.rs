@@ -1072,7 +1072,8 @@ pub async fn client_launch(app: AppHandle, state: State<'_, AppState>, id: Strin
         let id_bg = id.clone();
         if let Ok(Some(res)) = blocking(move || prelaunch_sync_check(&app_bg, &id_bg)).await {
             if res.status == "conflict" {
-                return Err(format!("SAVE_CONFLICT:{}", res.message));
+                let payload = serde_json::to_string(&res).unwrap_or_else(|_| res.message.clone());
+                return Err(format!("SAVE_CONFLICT:{payload}"));
             }
         }
     }
@@ -1728,9 +1729,16 @@ fn local_save_stats(state: &AppState, game: &visor_core::games::Game) -> (bool, 
     (local_exists, local_newest_ms, enabled)
 }
 
-fn create_local_zip(saves_root: &Path, game: &visor_core::games::Game, locs: &[(String, visor_core::saves::LocKind)]) -> Result<visor_core::saves::archive::SaveCopy, String> {
+fn create_local_zip(
+    saves_root: &Path,
+    game: &visor_core::games::Game,
+    locs: &[(String, visor_core::saves::LocKind)],
+    skip_if_same: bool,
+) -> Result<visor_core::saves::archive::SaveCopy, String> {
     let dir = visor_core::saves::archive::game_dir(saves_root, &game.id, &game.name);
     let stp = crate::saves::local_stamp();
+    let env = crate::saves::sys_env();
+    let gdir = crate::saves::game_dir_of(game);
     let req = visor_core::saves::archive::CopyReq {
         dir: &dir,
         game_id: &game.id,
@@ -1739,9 +1747,15 @@ fn create_local_zip(saves_root: &Path, game: &visor_core::games::Game, locs: &[(
         kind: visor_core::saves::archive::CopyKind::Manual,
         now_ms: crate::saves::local_now_ms(),
         stamp: &stp,
-        skip_if_same: true,
+        skip_if_same,
     };
-    match visor_core::saves::archive::create(&req).map_err(|e| format!("{e:#}"))? {
+    let opts = visor_core::saves::archive::CopyOptions {
+        exclusions: &[],
+        zstd: true,
+        env: Some(&env),
+        game_dir: gdir.as_deref(),
+    };
+    match visor_core::saves::archive::create_with_options(&req, &opts).map_err(|e| format!("{e:#}"))? {
         Some(c) => Ok(c),
         None => visor_core::saves::archive::list(&dir)
             .into_iter()
@@ -1884,7 +1898,9 @@ fn sync_game_saves_inner(
     }
 
     if has_host_zip {
-        match archive::plan_import(&tmp_zip, &here) {
+        let env = crate::saves::sys_env();
+        let gdir = crate::saves::game_dir_of(&game);
+        match archive::plan_import_with_env(&tmp_zip, &here, Some(&env), gdir.as_deref()) {
             Ok(p) => {
                 host_newest_ms = p.newest_copy_ms;
                 local_newest_ms = local_newest_ms.max(p.newest_local_ms);
@@ -2057,7 +2073,8 @@ fn sync_game_saves_inner(
             }
             let dir = archive::game_dir(&saves_root, &game.id, &game.name);
             let env = crate::saves::sys_env();
-            let rep = archive::restore_import_with_options(&tmp_zip, &dir, &here, now, &crate::saves::local_stamp(), true, Some(&env))
+            let gdir = crate::saves::game_dir_of(&game);
+            let rep = archive::restore_import_with_env(&tmp_zip, &dir, &here, now, &crate::saves::local_stamp(), true, Some(&env), gdir.as_deref())
                 .map_err(|e| format!("{e:#}"))?;
             let synced_cfp = (!host_cfp.is_empty()).then(|| host_cfp.clone()).or_else(|| {
                 let (_, _, locs_after) = local_save_stats(&st, &game);
@@ -2114,7 +2131,7 @@ fn sync_game_saves_inner(
                 record_sync_pending(app, &host_id, id, "error", &msg, false, 0);
                 return Err(msg);
             }
-            let copy = create_local_zip(&saves_root, &game, &enabled_locs)?;
+            let copy = create_local_zip(&saves_root, &game, &enabled_locs, !forced)?;
             let copy_path = PathBuf::from(&copy.file);
             let (local_fp, local_cfp_zip) = archive::manifest_fingerprints(&copy_path).unwrap_or_default();
             let final_cfp = local_cfp_zip.or(local_content_fp);
@@ -2482,8 +2499,8 @@ pub async fn client_sync_save(
         if force.unwrap_or(false) {
             let e = save_sync_entry(&state.config_dir, &cfg.host_id, &id);
             match e.conflict_side.as_str() {
-                "local_newer" => Some(SyncResolution::Pull),
-                "host_newer" => Some(SyncResolution::Push),
+                "local_newer" => Some(SyncResolution::Push),
+                "host_newer" => Some(SyncResolution::Pull),
                 _ => None,
             }
         } else {

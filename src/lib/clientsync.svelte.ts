@@ -245,6 +245,10 @@ function applyStore(s: SaveSyncStore | null | undefined) {
   saveSync.games = s.games ?? {};
 }
 
+export type ConflictModalAction = 'play_local' | 'push' | 'pull' | 'keep_both_push' | 'keep_both_pull' | 'cancel';
+
+let conflictOnLaunched: (() => void) | null = null;
+
 export const conflictModal = $state({
   open: false,
   id: '',
@@ -256,6 +260,7 @@ export const conflictModal = $state({
   files: 0,
   message: '',
   hostName: 'PC principal',
+  row: 0,
 });
 
 export function openConflictModal(opts: {
@@ -267,7 +272,10 @@ export function openConflictModal(opts: {
   localMs?: number;
   files?: number;
   message?: string;
+  hostName?: string;
+  onLaunched?: () => void;
 }) {
+  conflictOnLaunched = opts.onLaunched ?? null;
   Object.assign(conflictModal, {
     open: true,
     id: opts.id,
@@ -278,33 +286,75 @@ export function openConflictModal(opts: {
     localMs: opts.localMs ?? 0,
     files: opts.files ?? 0,
     message: opts.message ?? 'Hay cambios distintos en este PC y en el PC principal.',
-    hostName: clientMode?.hostName ?? 'PC principal',
+    hostName: opts.hostName || clientMode?.hostName || 'PC principal',
+    row: 0,
   });
+  blip(520);
 }
 
 export function closeConflictModal() {
   conflictModal.open = false;
+  conflictOnLaunched = null;
+}
+
+export function conflictModalActions(): ConflictModalAction[] {
+  return conflictModal.fromLaunch
+    ? ['play_local', 'push', 'pull', 'keep_both_push', 'keep_both_pull', 'cancel']
+    : ['push', 'pull', 'keep_both_push', 'keep_both_pull', 'cancel'];
 }
 
 export async function pickConflictResolution(resolution: SyncResolution): Promise<boolean> {
   const { id, name, fromLaunch } = conflictModal;
+  const onDone = conflictOnLaunched;
   if (!id) return false;
   closeConflictModal();
   const ok = await resolveGameSaveConflict(id, name, resolution);
   if (ok && fromLaunch) {
-    try { await launchLocal(id, true); } catch (e) { toastErr(`No se pudo iniciar «${name}»`, e, 3600); }
+    try {
+      await launchLocal(id, true);
+      onDone?.();
+    } catch (e) {
+      toastErr(`No se pudo iniciar «${name}»`, e, 3600);
+    }
   }
   return ok;
 }
 
 export async function playAnywayWithoutSync(): Promise<void> {
   const { id, name } = conflictModal;
+  const onDone = conflictOnLaunched;
   closeConflictModal();
   if (!id) return;
   try {
     await launchLocal(id, true);
+    onDone?.();
   } catch (e) {
     toastErr(`No se pudo iniciar «${name}»`, e, 3600);
+  }
+}
+
+export function runConflictModalAction(act: ConflictModalAction) {
+  if (act === 'play_local') { void playAnywayWithoutSync(); return; }
+  if (act === 'cancel') { closeConflictModal(); blip(520); return; }
+  void pickConflictResolution(act);
+}
+
+export function conflictModalCmd(c: string) {
+  const acts = conflictModalActions();
+  if (c === 'b' || c === 'menu') {
+    closeConflictModal();
+    blip(520);
+    return;
+  }
+  if (c === 'up' || c === 'left') {
+    conflictModal.row = (conflictModal.row - 1 + acts.length) % acts.length;
+    blip(880);
+  } else if (c === 'down' || c === 'right') {
+    conflictModal.row = (conflictModal.row + 1) % acts.length;
+    blip(880);
+  } else if (c === 'a') {
+    const act = acts[conflictModal.row];
+    if (act) runConflictModalAction(act);
   }
 }
 
