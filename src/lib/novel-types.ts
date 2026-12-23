@@ -41,6 +41,64 @@ export interface NovelPrefs {
 }
 export interface ChainPiece { kind: 'v' | 'g' | 'n'; piece: string; meaning: string }
 export interface Explanation { translation: string; literal: string; chain: ChainPiece[]; notes: string[] }
+export type GraphColor = 'base' | 'voice' | 'voice2' | 'desire' | 'neg' | 'past' | 'tone' | 'focus';
+export type ParticleColor = 'voice' | 'past' | 'desire' | 'tone' | 'focus';
+export type ArcColor = 'base' | 'voice' | 'desire' | 'neg' | 'past' | 'tone' | 'focus';
+export type BandKind = 'main' | 'contrast' | 'result' | 'thought' | 'question' | 'intense';
+export type GroupKind = 'desc' | 'contrast' | 'quote';
+export interface GraphPiece {
+  jp: string;
+  color: GraphColor;
+  mini: string;
+  kind: string;
+  hint: string;
+  es: string;
+  why: string;
+}
+export interface GraphDecomp {
+  base_jp: string;
+  base_es: string;
+  pieces: GraphPiece[];
+}
+export interface GraphChunk {
+  id: number;
+  jp: string;
+  omitted: boolean;
+  omitted_es: string | null;
+  particle: string | null;
+  particle_color: ParticleColor | null;
+  color: GraphColor;
+  gloss: string | null;
+  explain: string | null;
+  group: number | null;
+  target: number | null;
+  rel: string | null;
+  arc_color: ArcColor | null;
+  core: boolean;
+  decomp: GraphDecomp | null;
+}
+export interface GraphGroup {
+  id: number;
+  kind: GroupKind;
+  label: string;
+}
+export interface GraphBand {
+  id: string;
+  kind: BandKind;
+  role: string;
+  raw: string;
+  es: string;
+  groups: GraphGroup[];
+  chunks: GraphChunk[];
+  notes: string[];
+}
+export interface TranslationGraph {
+  version: number;
+  translation: string;
+  scene: string;
+  bands: GraphBand[];
+  model?: string | null;
+}
 export type RecState = 'idle' | 'recording' | 'done';
 /** Estado de AnkiConnect para la cabecera y la ventana de envio. */
 export interface AnkiState { ok: boolean; deck: string; model: string; decks: string[]; models: string[]; error?: string }
@@ -52,7 +110,7 @@ export interface Phrase {
   toks: Tok[]; words: WordInfo[]; grammar: GrammarHit[];
   context: { who: string | null; text: string }[];
   createdAt: number; lastSeenAt: number; seen: number;
-  translation: string | null; explanation: Explanation | null;
+  translation: string | null; explanation: Explanation | null; graph?: TranslationGraph | null;
   starred: boolean; note: string; tags: string[];
   shot: string | null; audio: string | null; synth: string | null; ankiNoteId: number | null;
   review: { due: number; intervalDays: number; ease: number; reps: number; lapses: number };
@@ -77,8 +135,8 @@ export type ReaderMsg =
   | { type: 'prefs'; prefs: NovelPrefs }
   | { type: 'dicts'; dicts: DictState }
   | { type: 'known'; list: string[] }
-  | { type: 'ai'; lineId: number; kind: 'translate' | 'explain'; text?: string; explanation?: Explanation; done: boolean; error?: string }
-  | { type: 'phrase'; lineId: number; starred: boolean; inAnki: boolean; hasAudio: boolean; hasSynth: boolean; translation?: string | null; explanation?: Explanation | null }
+  | { type: 'ai'; lineId: number; kind: 'translate' | 'explain' | 'graph'; text?: string; explanation?: Explanation; graph?: TranslationGraph; model?: string | null; switchedFrom?: string | null; done: boolean; error?: string }
+  | { type: 'phrase'; lineId: number; starred: boolean; inAnki: boolean; hasAudio: boolean; hasSynth: boolean; translation?: string | null; explanation?: Explanation | null; graph?: TranslationGraph | null }
   | { type: 'rec'; state: RecState; secs: number; lineId?: number }
   | { type: 'anki'; state: AnkiState }
   | { type: 'shots'; shots: ShotRef[] }
@@ -87,4 +145,5 @@ export type ReaderMsg =
   | { type: 'glossary'; phrases: Phrase[]; dueCount: number }
   | { type: 'hookRes'; id: number; ok: boolean; value?: unknown; error?: string }
   | { type: 'hookEvt'; event: string; payload: unknown }
+  | { type: 'tAction'; action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' }
   | { type: 'bye' };

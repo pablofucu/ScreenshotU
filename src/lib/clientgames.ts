@@ -2,7 +2,10 @@
 // instalado aquí se guarda con el id del título del host, así que casan por `Title.id`. Un título instalado aquí se
 // juega aquí (las partidas se suben solas al host); el resto se juega por streaming desde el PC principal.
 import { clientMode, invoke, ready } from './ipc';
+import { mergePendingShots, type PendingShot } from './pending_shots';
 import type { Library, MagpieMode, Title } from './types';
+
+export type { PendingShot };
 
 export interface LocalGame {
   id: string;
@@ -28,12 +31,14 @@ export interface LocalAdd {
 }
 
 let local = new Map<string, LocalGame>();
+let pendingShotPaths = new Set<string>();
 const localHooks = new Set<() => void>();
 const notifyLocal = () => { localHooks.forEach((fn) => fn()); };
 export const onLocalGamesChanged = (fn: () => void) => { localHooks.add(fn); };
 
 export const isClient = () => !!clientMode;
 export const installedHere = (t: Pick<Title, 'id'> | undefined) => !!clientMode && !!t && local.has(t.id);
+export const isPendingShotPath = (path: string) => pendingShotPaths.has(path);
 /** `true` si el juego puede descargarse del PC principal a este equipo (ejecutable propio; excluye Steam y emuladores). */
 export const canCopyHere = (
   t: Pick<Title, 'id' | 'gameId' | 'launchable' | 'source' | 'launcher' | 'members'> | undefined,
@@ -51,10 +56,14 @@ export async function refreshLocal(): Promise<void> {
   }
 }
 
-/** Marca como jugables los títulos instalados en este equipo (aunque en el host solo sean «capturas»). */
+/** Marca como jugables los títulos instalados en este equipo (aunque en el host solo sean «capturas»)
+ *  y mezcla las capturas locales pendientes (`pending-shots`) para que se vean en la galería incluso sin conexión. */
 export async function markLocal(lib: Library | null): Promise<Library | null> {
   if (!lib || !clientMode) return lib;
-  await refreshLocal();
+  const [, pending] = await Promise.all([
+    refreshLocal(),
+    invoke<PendingShot[]>('client_pending_shots').catch(() => [] as PendingShot[]),
+  ]);
   for (const p of lib.platforms) for (const t of p.titles) {
     const g = local.get(t.id);
     if (!g) continue;
@@ -64,6 +73,7 @@ export async function markLocal(lib: Library | null): Promise<Library | null> {
     t.magpieMode = (g.magpieMode ?? 'off') as MagpieMode;
     t.magpieSummary = g.magpieSummary ?? null;
   }
+  pendingShotPaths = mergePendingShots(lib, pending);
   return lib;
 }
 

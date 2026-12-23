@@ -1625,6 +1625,11 @@ pub fn run() {
                 remote_error: Mutex::new(None),
             });
             let is_client = client::ClientCfg::load(&app.state::<AppState>().config_dir).is_some();
+            if is_client {
+                client::refresh_local_games_cache(&app.state::<AppState>());
+                let pending_dir = client::pending_shots_root(&app.state::<AppState>());
+                let _ = app.asset_protocol_scope().allow_directory(&pending_dir, true);
+            }
             // Servidor para la app movil y servicios del host: solo cuando este equipo no esta en modo cliente.
             stream::init(app.handle());
             if !is_client {
@@ -1862,6 +1867,7 @@ pub fn run() {
             client::client_local_saves_remove,
             client::client_thumb_local,
             client::client_thumb_mirror,
+            client::client_pending_shots,
             magpie_status,
             fg::fg_hardware_info,
             fg::fg_scan_game,
@@ -1964,6 +1970,7 @@ pub fn run() {
             anki::anki_apply_style,
             anki::anki_fields,
             anki::anki_guess_map,
+            ai::ai_list_gemini_models,
             novel::novel_get_prefs,
             novel::novel_save_prefs,
             novel::novel_open_reader,

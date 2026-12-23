@@ -164,7 +164,6 @@ fn build(app: &AppHandle, state: &str, secs: u64, text: &str) -> Option<tauri::W
         .build()
         .map_err(|e| eprintln!("No se pudo crear el indicador de grabacion: {e}"))
         .ok()?;
-    let _ = w.set_ignore_cursor_events(true);
     no_activate(&w);
     Some(w)
 }
@@ -183,17 +182,33 @@ fn sync_capture_affinity(hwnd: windows::Win32::Foundation::HWND) {
     }
 }
 
-/// Estilos de Windows para que nunca robe el foco ni salga en Alt+Tab, y que no salga en las capturas (salvo
-/// durante el streaming, para que Apollo/Sunshine capture el overlay y los paneles).
+/// Estilos de Windows para que nunca robe el foco ni salga en Alt+Tab, sea 100% click-through sin usar
+/// `w.set_ignore_cursor_events` (que en `tao` oculta ventanas creadas con `visible(false)`), y quede fuera
+/// de las capturas locales (salvo en streaming).
 #[cfg(windows)]
 pub(crate) fn no_activate(w: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_NOZORDER, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    };
     if let Ok(h) = w.hwnd() {
         let hwnd = HWND(h.0);
         unsafe {
-            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0) as isize);
+            let old_ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let ex = old_ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0) as isize;
+            if ex != old_ex {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
         }
         sync_capture_affinity(hwnd);
     }
@@ -385,20 +400,46 @@ pub(crate) fn to_top(w: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 pub(crate) fn to_top(_w: &tauri::WebviewWindow) {}
 
-/// Muestra la ventana encima de todo sin activarla. `WebviewWindow::show` usa `SW_SHOW`, que la activa: como el
-/// atajo de captura da permiso de primer plano, le quitaba el foco al juego y uno a pantalla completa (emuladores)
-/// salia y volvia a entrar en ella, con un segundo de pantalla en negro.
-/// Se oculta con [`hide_quiet`]: Tauri no se entera de este `show` y su `hide` no haria nada.
+/// Muestra la ventana encima de todo sin activarla. Reaplica `no_activate` antes de mostrar por si `tao`
+/// reinicio `GWL_EXSTYLE` al mover/redimensionar la ventana.
 #[cfg(windows)]
 pub(crate) fn show_quiet(w: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_SHOWWINDOW};
+    no_activate(w);
     if let Ok(h) = w.hwnd() {
         let hwnd = HWND(h.0);
         sync_capture_affinity(hwnd);
         unsafe {
             let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
         }
+    }
+}
+
+/// Re-eleva todos los avisos visibles (`recindicator` racha/audio/REC, `shotpeek` capturas, `achpop` logros,
+/// `quickmenu` y HUD nativo) por encima de `reader-overlay` en modo una pantalla.
+pub(crate) fn raise_overlays_above_reader(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+        for label in ["recindicator", "shotpeek", "achpop", "quickmenu"] {
+            if let Some(w) = app.get_webview_window(label) {
+                let vis = w
+                    .hwnd()
+                    .ok()
+                    .map(|h| unsafe { IsWindowVisible(HWND(h.0)).as_bool() })
+                    .unwrap_or(false);
+                if vis {
+                    to_top(&w);
+                }
+            }
+        }
+        crate::hud::raise_if_visible();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
     }
 }
 

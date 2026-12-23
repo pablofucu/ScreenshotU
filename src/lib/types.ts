@@ -53,6 +53,16 @@ export interface Config {
   sgdbKey: string;
   /** Descargar solos los grafismos que falten. */
   sgdbAuto: boolean;
+  /** Proveedor de IA para traducción gráfica ("gemini" | "deepseek"). */
+  aiProvider?: 'gemini' | 'deepseek';
+  /** Clave de Gemini (Google AI Studio) para el gráfico de traducción v2. Solo la usa la app. */
+  geminiKey?: string;
+  /** Modelo principal de Gemini elegido. */
+  geminiModel?: string;
+  /** Saltar automáticamente al siguiente modelo de Gemini cuando se agote la cuota gratuita. */
+  geminiAutoFallback?: boolean;
+  /** Modelos de Gemini descubiertos en vivo para esta clave. */
+  geminiModels?: string[];
   /** Clave de DeepSeek (traducir y explicar frases bajo demanda). Solo la usa la app. */
   deepseekKey: string;
   deepseekModel: string;
@@ -729,6 +739,7 @@ export type BackendEvent =
   | { type: 'audio-outputs'; outputs: AudioOutput[] }
   | { type: 'capture-saved'; name: string }
   | { type: 'capture-error'; message: string }
+  | { type: 'pending-shots-synced'; count: number }
   | { type: 'shots-trashed'; paths: string[] }
   | { type: 'learn-pad'; combo: string; connected: boolean; done: boolean }
   | { type: 'main-pad'; connected: boolean; focused: boolean; buttons: number; lx: number; ly: number; rx: number; ry: number }

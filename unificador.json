@@ -17334,6 +17334,445 @@
           }
         }
       ]
+    },
+    {
+      "key": "CEP",
+      "name": "Capturas en PC cliente y offline",
+      "goal": "Recuperar las capturas atrapadas en fuyocomputadora, corregir los bugs de cola y subida de capturas en PC cliente y mostrarlas en la galeria incluso sin conexion",
+      "icon": "📸",
+      "color": 7,
+      "created": "2026-12-23T04:21:38+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Recuperar capturas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CEP-1",
+              "title": "Subir las 22 capturas atrapadas de fuyocomputadora a PC-Computer y verificar galeria",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-23T04:21:56+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-23T04:23:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Subidas las 22 capturas atrapadas (12 Summer Pockets, 8 Ef, 2 Dressmaker) desde fuyocomputadora a PC-Computer via /api/v1/shots/upload y verificadas en disco con integridad SHA-256"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-23T04:23:09+01:00",
+              "result": "Subidas las 22 capturas atrapadas (12 Summer Pockets, 8 Ef, 2 Dressmaker) desde fuyocomputadora a PC-Computer via /api/v1/shots/upload y verificadas en disco con integridad SHA-256"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-23T04:23:09+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Cola y sincronizacion",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CEP-2",
+              "title": "Arreglar snap.rs, client.rs y mouse.rs para encolar siempre en cliente sin race conditions",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-23T04:23:09+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-23T04:26:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "snap.rs encola siempre en pending-shots en PC cliente aunque exista cfg.root y tambien sin clasificar; client.rs serializa escritura atomica y subida con mutex sin borrar game_id.txt en carrera, aisla errores en sync_once, rescata huerfanas y expone client_pending_shots; mouse.rs y trigger_remote_capture arreglados para Moonlight"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-23T04:26:48+01:00",
+              "result": "snap.rs encola siempre en pending-shots en PC cliente aunque exista cfg.root y tambien sin clasificar; client.rs serializa escritura atomica y subida con mutex sin borrar game_id.txt en carrera, aisla errores en sync_once, rescata huerfanas y expone client_pending_shots; mouse.rs y trigger_remote_capture arreglados para Moonlight"
+            },
+            {
+              "id": "CEP-3",
+              "title": "Pruebas de cola y sincronizacion de capturas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-23T04:23:09+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-23T04:26:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "cargo test -p visor-core (475 ok) y cargo test --lib pending_shots (ok)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-23T04:26:48+01:00",
+              "result": "cargo test -p visor-core (475 ok) y cargo test --lib pending_shots (ok)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-23T04:26:48+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Galeria offline y despliegue",
+          "icon": "",
+          "steps": [
+            {
+              "id": "CEP-4",
+              "title": "Mostrar capturas pendientes locales en la galeria cliente y sincronizar al volver online",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-23T04:26:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-23T04:27:32+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Mezcladas las capturas pendientes locales (client_pending_shots) en la galeria del PC cliente via pending_shots.ts/clientgames.ts/backend.ts con servicio local offline, refresco al llegar pending-shots-synced y disparo inmediato de client_sync al evento online; pruebas en tests/pendingshots.test.ts"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-23T04:27:32+01:00",
+              "result": "Mezcladas las capturas pendientes locales (client_pending_shots) en la galeria del PC cliente via pending_shots.ts/clientgames.ts/backend.ts con servicio local offline, refresco al llegar pending-shots-synced y disparo inmediato de client_sync al evento online; pruebas en tests/pendingshots.test.ts"
+            },
+            {
+              "id": "CEP-5",
+              "title": "Comprobar npm run check, tests y actualizar ejecutable en fuyocomputadora",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-23T04:26:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-23T04:38:10+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "npm run check (0 errores), npm run test:unit (133/133 ok), cargo test -p visor-core (475 ok) y cargo test --lib client/stream/apollo/magpie (23 ok); compilado visor-capturas.exe release, desplegado por SSH/SCP en fuyocomputadora y relanzado en la sesion interactiva"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-23T04:38:10+01:00",
+              "result": "npm run check (0 errores), npm run test:unit (133/133 ok), cargo test -p visor-core (475 ok) y cargo test --lib client/stream/apollo/magpie (23 ok); compilado visor-capturas.exe release, desplegado por SSH/SCP en fuyocomputadora y relanzado en la sesion interactiva"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-23T04:38:10+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "GDT",
+      "name": "Gráfico de traducción v2 y Gemini",
+      "goal": "Implementar pantalla de traducción visual v7 con Diseño A, Gemini con cascada automática viva, tecla T global y avisos visibles en 1 pantalla",
+      "icon": "🌐",
+      "color": 0,
+      "created": "2026-12-24T00:24:38+01:00",
+      "by": "antigravity",
+      "next_id": 10,
+      "phases": [
+        {
+          "name": "Motor IA y esquema",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDT-1",
+              "title": "Esquema JSON v2 y migración SQLite",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:24:52+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:32:01+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Schema v2 en phrases.rs, migracion 28 graph_json en db.rs/data.rs y campos Gemini en config.rs; 480 tests visor-core en verde"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-24T00:32:01+01:00",
+              "result": "Schema v2 en phrases.rs, migracion 28 graph_json en db.rs/data.rs y campos Gemini en config.rs; 480 tests visor-core en verde"
+            },
+            {
+              "id": "GDT-2",
+              "title": "Cliente Gemini con cascada viva y DeepSeek",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:32:01+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:32:01+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Cliente Gemini con responseSchema v2, descubrimiento vivo de modelos y cooldown automatico ante 429/503/404, mas DeepSeek v2 en ai.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-24T00:32:01+01:00",
+              "result": "Cliente Gemini con responseSchema v2, descubrimiento vivo de modelos y cooldown automatico ante 429/503/404, mas DeepSeek v2 en ai.rs"
+            },
+            {
+              "id": "GDT-3",
+              "title": "Pruebas unitarias de esquema y fallback",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:32:01+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:32:02+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Pruebas unitarias de schema v2, parseo, migracion 28 y cascada Gemini en visor-core (480 passed)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-24T00:32:02+01:00",
+              "result": "Pruebas unitarias de schema v2, parseo, migracion 28 y cascada Gemini en visor-core (480 passed)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-24T00:32:02+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Gráfico y ajustes",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDT-4",
+              "title": "Componente gráfico v7 con Diseño A y arcos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:32:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:32:02+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Componente TranslationGraphView.svelte y helpers puros translation-graph.ts con Diseno A, arcos SVG y furigana local"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-24T00:32:02+01:00",
+              "result": "Componente TranslationGraphView.svelte y helpers puros translation-graph.ts con Diseno A, arcos SVG y furigana local"
+            },
+            {
+              "id": "GDT-5",
+              "title": "Ajustes de Gemini y modelos en Lectura",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:32:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:33:55+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Ajustes de IA en Lectura con selector Gemini/DeepSeek, modelo principal editable, interruptor de cambio automatico y boton de actualizacion viva"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-24T00:33:55+01:00",
+              "result": "Ajustes de IA en Lectura con selector Gemini/DeepSeek, modelo principal editable, interruptor de cambio automatico y boton de actualizacion viva"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-24T00:33:55+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Controles y modos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDT-6",
+              "title": "Atajo global T pulsar/mantener y mando",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:33:55+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:34:30+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Hook global WH_KEYBOARD_LL en reader/hotkey.rs (T abrir/cerrar rapido/mantener verbos + Esc/Tab/1/2) y puente de mando en pad.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-24T00:34:30+01:00",
+              "result": "Hook global WH_KEYBOARD_LL en reader/hotkey.rs (T abrir/cerrar rapido/mantener verbos + Esc/Tab/1/2) y puente de mando en pad.rs"
+            },
+            {
+              "id": "GDT-7",
+              "title": "Integrar en 1 pantalla, 2 pantallas y Glosario",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:34:30+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:36:16+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Integracion completa de TranslationGraphView en Overlay (1 pantalla), Reader (2 pantallas), Glossary y Phrases + demo"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-24T00:36:16+01:00",
+              "result": "Integracion completa de TranslationGraphView en Overlay (1 pantalla), Reader (2 pantallas), Glossary y Phrases + demo"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-24T00:36:16+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Avisos en una pantalla",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDT-8",
+              "title": "Arreglar orden Z de avisos sobre overlay y Magpie",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:36:16+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:38:37+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Orden Z corregido: reader-overlay ignora ventanas topmost propias (shotpeek, achpop, recindicator, quickmenu, hud) y re-eleva avisos visibles al subir sobre Magpie; no_activate sin set_ignore_cursor_events y monitor alineado"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-24T00:38:37+01:00",
+              "result": "Orden Z corregido: reader-overlay ignora ventanas topmost propias (shotpeek, achpop, recindicator, quickmenu, hud) y re-eleva avisos visibles al subir sobre Magpie; no_activate sin set_ignore_cursor_events y monitor alineado"
+            },
+            {
+              "id": "GDT-9",
+              "title": "Verificación cargo test y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T00:38:37+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T00:39:56+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "svelte-check 0 errores/0 avisos, 16/16 tests TS en verde, 480 tests visor-core en verde y cargo check limpio sin avisos"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-24T00:39:56+01:00",
+              "result": "svelte-check 0 errores/0 avisos, 16/16 tests TS en verde, 480 tests visor-core en verde y cargo check limpio sin avisos"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-24T00:39:56+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -20732,6 +21171,62 @@
           "kind": "arreglo",
           "by": "ia",
           "at": "2026-12-22T23:06:02+01:00"
+        }
+      ]
+    },
+    {
+      "version": "3.7.0",
+      "at": "2026-12-24T00:42:03+01:00",
+      "by": "antigravity",
+      "news": [
+        {
+          "text": "📸 Capturas en PC cliente y offline: Recuperar capturas",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-23T04:23:09+01:00",
+          "ref": "CEP/Recuperar capturas"
+        },
+        {
+          "text": "📸 Capturas en PC cliente y offline: Cola y sincronizacion",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-23T04:26:48+01:00",
+          "ref": "CEP/Cola y sincronizacion"
+        },
+        {
+          "text": "📸 Capturas en PC cliente y offline: Galeria offline y despliegue",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-23T04:38:10+01:00",
+          "ref": "CEP/Galeria offline y despliegue"
+        },
+        {
+          "text": "🌐 Gráfico de traducción v2 y Gemini: Motor IA y esquema",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-24T00:32:02+01:00",
+          "ref": "GDT/Motor IA y esquema"
+        },
+        {
+          "text": "🌐 Gráfico de traducción v2 y Gemini: Gráfico y ajustes",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-24T00:33:55+01:00",
+          "ref": "GDT/Gráfico y ajustes"
+        },
+        {
+          "text": "🌐 Gráfico de traducción v2 y Gemini: Controles y modos",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-24T00:36:16+01:00",
+          "ref": "GDT/Controles y modos"
+        },
+        {
+          "text": "🌐 Gráfico de traducción v2 y Gemini: Avisos en una pantalla",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-24T00:39:56+01:00",
+          "ref": "GDT/Avisos en una pantalla"
         }
       ]
     }

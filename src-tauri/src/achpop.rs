@@ -88,7 +88,6 @@ fn build(app: &AppHandle, data: &serde_json::Value) -> Option<tauri::WebviewWind
         .build()
         .map_err(|e| eprintln!("No se pudo crear el aviso de logro: {e}"))
         .ok()?;
-    let _ = w.set_ignore_cursor_events(true);
     overlay::no_activate(&w);
     Some(w)
 }

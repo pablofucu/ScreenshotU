@@ -3,14 +3,14 @@
   // las palabras en acordeon (nuevas, gramatica, conocidas) y un pie con las estadisticas de la sesion.
   // Todo lo que usa IA, Anki o audio lo hace la app: aqui solo se piden cosas por WebSocket y se pintan las respuestas.
   import { onMount, tick } from 'svelte';
-  import type { AnkiState, DictState, Explanation, NovelPrefs, Phrase, ReadLive, ReadStats, ReaderLine, ReaderMsg, RecState, ShotRef, WordInfo } from '../lib/novel-types';
+  import type { AnkiState, DictState, Explanation, NovelPrefs, Phrase, ReadLive, ReadStats, ReaderLine, ReaderMsg, RecState, ShotRef, TranslationGraph, WordInfo } from '../lib/novel-types';
   import { connect, type Link } from './ws';
   import { createDemoLink, demoPrefs } from './demo';
   import { lineHtml } from './render';
   import { ICON, demo, fmtDur, fmtNum, mmss } from './util';
   import WordList from './WordList.svelte';
   import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
-  import ExplainView from './ExplainView.svelte';
+  import TranslationGraphView from './TranslationGraphView.svelte';
   import Glossary from './Glossary.svelte';
   import Stats from './Stats.svelte';
   import HookPanel from './HookPanel.svelte';
@@ -23,12 +23,14 @@
 
   /** Estado de una linea: lo que la app ha respondido (IA, glosario, audio). */
   interface LineSt {
-    translation: string | null; tText: string; tLoading: boolean; tError: string;
-    explanation: Explanation | null; eLoading: boolean; eError: string;
+    translation: string | null;
+    explanation: Explanation | null;
+    graph: TranslationGraph | null; gLoading: boolean; gError: string; gModel: string | null; gSwitchedFrom: string | null;
     starred: boolean; inAnki: boolean; hasAudio: boolean; hasSynth: boolean; audioVer: number;
   }
   const BLANK: LineSt = {
-    translation: null, tText: '', tLoading: false, tError: '', explanation: null, eLoading: false, eError: '',
+    translation: null, explanation: null,
+    graph: null, gLoading: false, gError: '', gModel: null, gSwitchedFrom: null,
     starred: false, inAnki: false, hasAudio: false, hasSynth: false, audioVer: 0,
   };
 
@@ -54,11 +56,14 @@
   let wordList: WordList | undefined = $state();
   let ankiDone = $state(new Set<string>());
 
-  // ayuda
+  // ayuda (gráfico de traducción v2 unificado en T)
   let st = $state<Record<number, LineSt>>({});
-  let trShown = $state(false);
-  let lost = $state(false);
-  let heldT = false;
+  let trOpen = $state(false);
+  let trScreen = $state<'map' | 'verbs'>('map');
+  let localTDown = false;
+  let localTOpenedThisPress = false;
+  let localTHoldFired = false;
+  let localTHoldTimer: number | undefined;
 
   // Anki / grabacion
   let anki = $state<AnkiState | null>(null);
@@ -127,6 +132,13 @@
 
   const latest = $derived(lines.length ? lines[lines.length - 1] : null);
   const current = $derived((selId !== null && lines.find((l) => l.id === selId)) || latest);
+  const prevLine = $derived.by(() => {
+    if (!current) return null;
+    const idx = lines.findIndex((l) => l.id === current.id);
+    if (idx <= 0) return null;
+    const prev = lines[idx - 1];
+    return { who: prev.who, text: prev.text };
+  });
   const cur = $derived<LineSt>((current && st[current.id]) || BLANK);
   const hasDict = $derived(!!dicts?.names.length);
   // Altura de la franja de frases: la de la ultima frase; al subir por el historial (o con una anterior elegida) se amplia.
@@ -208,8 +220,8 @@
       lines = [];
       st = {};
       selId = null;
-      lost = false;
-      trShown = false;
+      trOpen = false;
+      trScreen = 'map';
       (m.history ?? []).forEach(addLine);
       stick = true;
       if (m.needHook && m.game) hOpen = true; // primera vez con este juego: hay que elegir el hilo de texto
@@ -226,27 +238,27 @@
       known = new Set(m.list);
     } else if (m.type === 'ai') {
       const s = lineSt(m.lineId);
-      if (m.kind === 'translate') {
-        if (m.error) {
-          s.tLoading = false;
-          s.tError = m.error;
-        } else {
-          s.tText = m.text ?? '';
-          s.tError = '';
-          if (m.done) {
-            s.tLoading = false;
-            s.translation = m.text ?? s.tText;
-          }
+      if (m.error) {
+        s.gLoading = false;
+        s.gError = m.error;
+      } else if (m.graph) {
+        s.gLoading = false;
+        s.gError = '';
+        s.graph = m.graph;
+        s.translation = m.text ?? m.graph.translation ?? s.translation;
+        if (m.explanation) s.explanation = m.explanation;
+        s.gModel = m.model ?? m.graph.model ?? null;
+        s.gSwitchedFrom = m.switchedFrom ?? null;
+        if (m.switchedFrom && s.gModel) {
+          toast(`Cuota agotada en ${m.switchedFrom} → usando ${s.gModel}`);
         }
-      } else if (m.error) {
-        s.eLoading = false;
-        s.eError = m.error;
-      } else if (m.explanation) {
-        s.eLoading = false;
-        s.eError = '';
-        s.explanation = m.explanation;
-        s.translation ??= m.explanation.translation;
+      } else if (m.done) {
+        s.gLoading = false;
+        if (m.text) s.translation = m.text;
+        if (m.explanation) s.explanation = m.explanation;
       }
+    } else if (m.type === 'tAction') {
+      handleTAction(m.action);
     } else if (m.type === 'phrase') {
       const s = lineSt(m.lineId);
       s.starred = m.starred;
@@ -256,6 +268,10 @@
       s.hasSynth = m.hasSynth;
       if (m.translation) s.translation = m.translation;
       if (m.explanation) s.explanation = m.explanation;
+      if (m.graph) {
+        s.graph = m.graph;
+        s.gModel = m.graph.model ?? s.gModel;
+      }
     } else if (m.type === 'anki') {
       anki = m.state;
     } else if (m.type === 'shots') {
@@ -349,20 +365,25 @@
     if (stick) toBottom();
   });
 
-  // Al cambiar de frase: se tapa la traduccion, se cierra la explicacion y el acordeon.
+  // Al cambiar de frase: se cierra el gráfico de traducción y el acordeón.
   let lastId: number | null = null;
   $effect(() => {
     const id = current?.id ?? null;
     if (id !== lastId) {
       lastId = id;
-      trShown = false;
-      lost = false;
+      trOpen = false;
+      trScreen = 'map';
       openKey = null;
       hoverTok = -1;
       hoverRow = null;
       wordList?.scrollTop();
       send({ type: 'current', lineId: selId ?? 0 }); // la grabacion con atajo va a la frase elegida
     }
+  });
+
+  // Sincroniza el estado abierto/cerrado con el hook global T de la app (modo 2 pantallas).
+  $effect(() => {
+    send({ type: 'translationState', open: trOpen });
   });
 
   /** Mide la ultima frase (`active`) para ajustar la altura de la franja. */
@@ -416,26 +437,34 @@
     toast(n.has(base) ? `${base} marcada como conocida` : `${base} vuelve a la lista`);
   }
 
-  function requestTranslate() {
-    if (!current || cur.translation || cur.tLoading) return;
+  function openTranslation(force = false) {
+    if (!current) return;
+    trOpen = true;
+    trScreen = 'map';
     const s = lineSt(current.id);
-    if (!send({ type: 'translate', lineId: current.id })) { s.tError = NOLINK; return; }
-    s.tLoading = true;
-    s.tError = '';
-    s.tText = '';
-  }
-  function toggleTrans() {
-    trShown = !trShown;
-    if (trShown) requestTranslate();
-  }
-  function toggleLost() {
-    lost = !lost;
-    if (lost && current && !cur.explanation && !cur.eLoading) {
-      const s = lineSt(current.id);
-      if (!send({ type: 'explain', lineId: current.id })) { s.eError = NOLINK; return; }
-      s.eLoading = true;
-      s.eError = '';
+    if (!force && (s.graph || s.gLoading)) return;
+    if (!send({ type: 'translateGraph', lineId: current.id, force })) {
+      s.gError = NOLINK;
+      return;
     }
+    s.gLoading = true;
+    s.gError = '';
+  }
+
+  function closeTranslation() {
+    trOpen = false;
+    trScreen = 'map';
+  }
+
+  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs') {
+    if (ankiFor || hOpen || gOpen || sOpen) return;
+    if (action === 'open') openTranslation(false);
+    else if (action === 'close') closeTranslation();
+    else if (action === 'holdStart') { if (trOpen) trScreen = 'verbs'; }
+    else if (action === 'holdEnd') { if (trOpen) trScreen = 'map'; }
+    else if (action === 'toggleScreen') { if (trOpen) trScreen = trScreen === 'map' ? 'verbs' : 'map'; }
+    else if (action === 'screenMap') { if (trOpen) trScreen = 'map'; }
+    else if (action === 'screenVerbs') { if (trOpen) trScreen = 'verbs'; }
   }
   function toggleStar() {
     if (!current) return;
@@ -472,22 +501,43 @@
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     if (e.ctrlKey || e.altKey || e.metaKey || ankiFor || hOpen || gOpen || sOpen) return;
     const k = e.key.toLowerCase();
+    if (k === 'escape' && trOpen) {
+      e.preventDefault();
+      closeTranslation();
+      return;
+    }
     if (k === 't') {
-      if (!e.repeat && !trShown) {
-        heldT = true;
-        trShown = true;
-        requestTranslate();
+      if (e.repeat || localTDown) return;
+      localTDown = true;
+      localTHoldFired = false;
+      if (!trOpen) {
+        localTOpenedThisPress = true;
+        openTranslation(false);
+      } else {
+        localTOpenedThisPress = false;
+        clearTimeout(localTHoldTimer);
+        localTHoldTimer = window.setTimeout(() => {
+          if (localTDown && trOpen) {
+            localTHoldFired = true;
+            trScreen = 'verbs';
+          }
+        }, 240);
       }
-    } else if (k === 'e') {
-      if (!e.repeat) toggleLost();
-    } else if (k === 'a') {
+    } else if (k === 'a' && !trOpen) {
       if (!e.repeat) openAnki(openKey?.startsWith('w:') ? (current?.words?.find((w) => `w:${w.tok}` === openKey) ?? null) : null);
     }
   }
   function onKeyUp(e: KeyboardEvent) {
-    if (e.key.toLowerCase() === 't' && heldT) {
-      heldT = false;
-      trShown = false;
+    if (e.key.toLowerCase() === 't' && localTDown) {
+      localTDown = false;
+      clearTimeout(localTHoldTimer);
+      const wasOpenPress = localTOpenedThisPress;
+      const wasHold = localTHoldFired;
+      localTOpenedThisPress = false;
+      localTHoldFired = false;
+      if (wasOpenPress) return;
+      if (wasHold) trScreen = 'map';
+      else if (trOpen) closeTranslation();
     }
   }
 
@@ -501,6 +551,7 @@
     } else link = connect(onMsg, onLinkState);
     return () => {
       clearInterval(tick);
+      clearTimeout(localTHoldTimer);
       link?.close();
     };
   });
@@ -584,40 +635,28 @@
   </section>
 
   {#if current}
-    <!-- Ayuda bajo la frase: nada se traduce solo; cada boton pide a la app (y la app cachea en el glosario) -->
+    <!-- Ayuda bajo la frase: pulsar T abre en grande el gráfico de traducción v2 (unifica traducción y explicación) -->
     <div class="help">
-      <button class="trans" class:show={trShown && !cur.tError} class:err={trShown && !!cur.tError} onclick={toggleTrans}
-        title="Clic o mantén T para ver la traducción">
-        {#if trShown && cur.tError}
-          <span>{cur.tError}</span>
-        {:else if trShown && cur.tLoading && !cur.tText}
-          <i class="spin"></i><em style="display:inline">Traduciendo…</em>
+      <button class="trans" class:show={!!cur.translation && !cur.gError} class:err={!!cur.gError} onclick={() => openTranslation(false)}
+        title="Clic o pulsa T para abrir en grande el gráfico de traducción v2 (mantén T dentro para Verbos)">
+        {#if cur.gError}
+          <span>{cur.gError}</span>
+        {:else if cur.gLoading}
+          <i class="spin"></i><em style="display:inline">Generando gráfico…</em>
+        {:else if cur.translation}
+          <em>Traducción <span class="kbd">T</span></em>
+          <span>{cur.translation}</span>
         {:else}
-          <em>Traducción</em>
-          <span>{cur.translation ?? (cur.tText || 'Aquí aparece la traducción de la frase')}</span>
+          <em>Traducción gráfica <span class="kbd">T</span></em>
+          <span>Pulsa T para abrir el gráfico completo (traducción, mapa y verbos)</span>
         {/if}
       </button>
-      <button class="btn lost" class:on={lost} onclick={toggleLost}>{@html ICON.help}Estoy perdido <span class="kbd">E</span></button>
       <button class="btn star" class:on={cur.starred} onclick={toggleStar} title="Guardar la frase en el glosario">{@html cur.starred ? ICON.star : ICON.starO}{cur.starred ? 'Guardada' : 'Guardar'}</button>
       <button class="btn rec" class:on={rec.state === 'recording'} onclick={() => toggleRec()} title="Grabar el audio del juego (también con el atajo global)">
         {@html ICON.mic}{rec.state === 'recording' ? `Parar ${mmss(rec.secs)}` : cur.hasAudio ? 'Regrabar' : 'Grabar'}
       </button>
       <button class="btn anki" onclick={() => openAnki(null)}>{@html ICON.camera}{cur.inAnki ? 'Frase en Anki' : 'Frase a Anki'} <span class="kbd">A</span></button>
     </div>
-
-    {#if lost}
-      <div class="explain">
-        <div class="eh">Explicación de la frase <span class="ai">IA · sólo cuando la pides</span><span class="sp"></span>
-          <button class="ib" onclick={() => (lost = false)} aria-label="Cerrar">✕</button></div>
-        {#if cur.explanation}
-          <ExplainView e={cur.explanation} />
-        {:else if cur.eError}
-          <div class="err">{cur.eError}</div>
-        {:else}
-          <div class="wait"><i class="spin"></i>Analizando la frase…</div>
-        {/if}
-      </div>
-    {/if}
   {/if}
 
   <!-- Palabras de la frase en acordeon -->
@@ -661,6 +700,22 @@
     </section>
   {/if}
 </div>
+
+<TranslationGraphView
+  open={trOpen}
+  mode="browser"
+  line={current}
+  {prevLine}
+  graph={cur.graph}
+  loading={cur.gLoading}
+  error={cur.gError}
+  modelUsed={cur.gModel}
+  switchedFrom={cur.gSwitchedFrom}
+  furigana={reader.furigana === 'all'}
+  bind:activeScreen={trScreen}
+  onclose={closeTranslation}
+  onretry={() => openTranslation(true)}
+/>
 
 {#if ankiFor && current}
   {@const fl = lines.find((l) => l.id === ankiFor!.lineId) ?? current}

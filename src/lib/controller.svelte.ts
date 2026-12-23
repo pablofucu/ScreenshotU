@@ -2120,7 +2120,7 @@ export const SUBMENU_TITLE: Record<SubmenuId, string> = {
   sub_fg_ls: 'Lossless Scaling',
   sub_fg_opti: 'OptiScaler',
   sub_magpie: 'Escalado con Magpie',
-  sub_deepseek: 'Traducción (DeepSeek)',
+  sub_deepseek: 'Traducción con IA',
   sub_anki: 'Anki',
   sub_anki_map: 'Asignación de campos',
   sub_conn_devs: 'Dispositivos vinculados',
@@ -2134,6 +2134,8 @@ export const isSubmenuId = (id: string): id is SubmenuId => id in SUBMENU_TITLE;
 export function submenuRows(id: SubmenuId): SettingId[] {
   const hasSgdb = !!app.config.sgdbKey;
   const hasDs = !!app.config.deepseekKey;
+  const hasGemini = !!app.config.geminiKey;
+  const aiProv = app.config.aiProvider || 'gemini';
   const ownAnki = !app.config.ankiModel || app.config.ankiModel === 'Visor · Japonés (propio)';
   const hasDevs = connView.list.some((d) => !d.revoked);
   switch (id) {
@@ -2159,7 +2161,11 @@ export function submenuRows(id: SubmenuId): SettingId[] {
     case 'sub_fg_ls': return ['fg_lsexe', 'fg_lstask', 'fg_lsrestore'];
     case 'sub_fg_opti': return fgSettingsRows().filter((r) => r === 'fg_optipkg' || r === 'fg_optipatcher' || r === 'fg_opticompat' || r === 'fg_optiremove');
     case 'sub_magpie': return ['magpiebackend', 'magpieexe', 'magpie'];
-    case 'sub_deepseek': return hasDs ? ['dskey', 'dsmodel'] : ['dskey'];
+    case 'sub_deepseek':
+      if (aiProv === 'deepseek') return hasDs ? ['aiprovider', 'dskey', 'dsmodel'] : ['aiprovider', 'dskey'];
+      return hasGemini
+        ? ['aiprovider', 'geminikey', 'geminimodel', 'geminiauto', 'geminirefresh']
+        : ['aiprovider', 'geminikey'];
     case 'sub_anki': {
       const r: SettingId[] = ['ankitest', 'ankiurl', 'ankiauto'];
       if (app.config.ankiAutostart) r.push('ankiexe');
@@ -2832,6 +2838,8 @@ async function refreshOnce() {
 function onBackendEvent(e: BackendEvent) {
   if (e.type === 'capture-saved') {
     toast(`Captura guardada: ${e.name}`, 2200);
+    void softRefresh();
+  } else if (e.type === 'pending-shots-synced') {
     void softRefresh();
   } else if (e.type === 'capture-error') {
     toast(e.message, 3600);

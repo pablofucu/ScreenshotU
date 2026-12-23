@@ -21,6 +21,8 @@ pub const LABEL: &str = "reader-overlay";
 static VISIBLE: AtomicBool = AtomicBool::new(false);
 static WATCHER: AtomicBool = AtomicBool::new(false);
 static INTERACTIVE_OPEN: AtomicBool = AtomicBool::new(false);
+static ALLOW_FOCUS: AtomicBool = AtomicBool::new(false);
+static OVERLAY_HWND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[derive(Debug, Clone)]
 struct OverlayState {
@@ -108,6 +110,8 @@ pub struct InteractivePayload {
     pub allow_focus: bool,
     #[serde(default)]
     pub panel_open: bool,
+    #[serde(default)]
+    pub translation_open: bool,
 }
 
 /// El overlay de lectura japonesa esta visible ahora mismo.
@@ -115,9 +119,29 @@ pub fn is_visible() -> bool {
     VISIBLE.load(Ordering::Relaxed)
 }
 
+/// Monitor fisico actual sobre el que vive `reader-overlay` mientras esta visible.
+pub fn active_monitor() -> Option<ScreenRect> {
+    if !is_visible() {
+        return None;
+    }
+    let m = state().lock().ok()?.monitor;
+    m.is_valid().then_some(m)
+}
+
 /// Hay un popover, cajon o modal abierto en el overlay (para interceptar botones de mando en Fase 3).
 pub fn is_panel_open() -> bool {
     INTERACTIVE_OPEN.load(Ordering::Relaxed)
+}
+
+/// El overlay tiene un cuadro de texto o modal que requiere foco de teclado (p. ej. Anki o Código H).
+pub fn is_allow_focus() -> bool {
+    ALLOW_FOCUS.load(Ordering::Relaxed)
+}
+
+/// HWND de la ventana `reader-overlay` si está creada y visible.
+pub fn window_hwnd_u64() -> Option<u64> {
+    let h = OVERLAY_HWND.load(Ordering::Relaxed);
+    (h != 0).then_some(h)
 }
 
 /// Resuelve si esta sesion debe usar el overlay nativo (1 pantalla / streaming) o el navegador (doble pantalla).
@@ -174,7 +198,9 @@ pub fn show(app: &AppHandle, pids: Vec<u32>) -> Result<(), String> {
         };
         imp::place_and_show(&win, monitor);
         imp::apply_window_styles(&win, true, false);
+        crate::overlay::raise_overlays_above_reader(&app2);
         let hwnd_u64 = imp::window_hwnd_u64(&win);
+        OVERLAY_HWND.store(hwnd_u64, Ordering::SeqCst);
         crate::magpie::set_reader_overlay_state(true, hwnd_u64);
         let real_dpi = imp::window_dpi_scale(&win).unwrap_or(dpi_scale);
         {
@@ -193,6 +219,9 @@ pub fn show(app: &AppHandle, pids: Vec<u32>) -> Result<(), String> {
 pub fn hide(app: &AppHandle) {
     VISIBLE.store(false, Ordering::SeqCst);
     INTERACTIVE_OPEN.store(false, Ordering::Relaxed);
+    ALLOW_FOCUS.store(false, Ordering::Relaxed);
+    OVERLAY_HWND.store(0, Ordering::SeqCst);
+    crate::reader::hotkey::set_translation_open(false);
     crate::magpie::set_reader_overlay_state(false, 0);
     let restore_hwnd = {
         let mut st = state().lock().unwrap();
@@ -358,9 +387,10 @@ fn start_watcher(app: AppHandle) {
                             let hidden = !imp::is_window_visible(&w);
                             if changed || rect_mismatch || hidden {
                                 imp::place_and_show(&w, mon);
+                                crate::overlay::raise_overlays_above_reader(&a);
                                 need_emit = true;
-                            } else {
-                                imp::keep_topmost(&w);
+                            } else if imp::keep_topmost(&w) {
+                                crate::overlay::raise_overlays_above_reader(&a);
                             }
                             // Reconcilia GWL_EXSTYLE real contra Windows por si tao sobrescribio bits en reposicionamientos.
                             imp::apply_window_styles(&w, cur_ct, cur_focus);
@@ -408,7 +438,12 @@ pub fn reader_overlay_get_state(app: AppHandle) -> OverlayInitState {
 
 #[tauri::command]
 pub fn reader_overlay_set_interactive(app: AppHandle, payload: InteractivePayload) {
-    INTERACTIVE_OPEN.store(payload.panel_open || payload.calibrating || payload.allow_focus, Ordering::Relaxed);
+    INTERACTIVE_OPEN.store(
+        payload.panel_open || payload.calibrating || payload.allow_focus || payload.translation_open,
+        Ordering::Relaxed,
+    );
+    ALLOW_FOCUS.store(payload.allow_focus, Ordering::Relaxed);
+    crate::reader::hotkey::set_translation_open(payload.translation_open);
     let (want_ct, allow_focus, should_restore, restore_hwnd) = {
         let mut st = state().lock().unwrap();
         let mon = st.monitor;
@@ -548,7 +583,7 @@ mod imp {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
     use windows::Win32::UI::WindowsAndMessaging::{
         FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
-        GetWindowRect, IsWindow, IsWindowVisible, RemovePropW, SetForegroundWindow, SetPropW,
+        GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, RemovePropW, SetForegroundWindow, SetPropW,
         SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV,
         HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
         SWP_SHOWWINDOW, SW_HIDE, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
@@ -688,16 +723,41 @@ mod imp {
         }
     }
 
-    pub fn keep_topmost(w: &tauri::WebviewWindow) {
-        let Ok(h) = w.hwnd() else { return };
+    /// Devuelve `true` solo si hay una ventana topmost **ajena** (p. ej. Magpie o el juego) por encima de
+    /// `reader-overlay`. Ignora ventanas del propio proceso (`shotpeek`, `achpop`, `recindicator`, `hud`, `quickmenu`)
+    /// para no tapar nunca los avisos de captura, logro, audio/pantalla o racha.
+    unsafe fn has_foreign_topmost_above(hwnd: HWND) -> bool {
+        let own_pid = std::process::id();
+        let mut cur = hwnd;
+        for _ in 0..64 {
+            let Ok(prev) = GetWindow(cur, GW_HWNDPREV) else { break };
+            if prev.0.is_null() {
+                break;
+            }
+            cur = prev;
+            let ex = GetWindowLongPtrW(prev, GWL_EXSTYLE) as u32;
+            if (ex & WS_EX_TOPMOST.0) == 0 {
+                break;
+            }
+            if !IsWindowVisible(prev).as_bool() {
+                continue;
+            }
+            let mut pid = 0u32;
+            let _ = GetWindowThreadProcessId(prev, Some(&mut pid));
+            if pid != 0 && pid != own_pid {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Mantiene `reader-overlay` por encima de Magpie/juego sin pisar nuestros avisos. Devuelve `true` si tuvo que subir.
+    pub fn keep_topmost(w: &tauri::WebviewWindow) -> bool {
+        let Ok(h) = w.hwnd() else { return false };
         let hwnd = HWND(h.0);
         sync_affinity(hwnd);
         unsafe {
-            let already_top = match GetWindow(hwnd, GW_HWNDPREV) {
-                Ok(prev) if !prev.0.is_null() => (GetWindowLongPtrW(prev, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0) == 0,
-                _ => true,
-            };
-            if !already_top {
+            if has_foreign_topmost_above(hwnd) {
                 let _ = SetWindowPos(
                     hwnd,
                     Some(HWND_TOPMOST),
@@ -707,8 +767,10 @@ mod imp {
                     0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
                 );
+                return true;
             }
         }
+        false
     }
 
     pub fn hide_quiet(w: &tauri::WebviewWindow) {
@@ -869,7 +931,7 @@ mod imp {
     pub fn window_dpi_scale(_: &tauri::WebviewWindow) -> Option<f64> { Some(1.0) }
     pub fn apply_window_styles(_: &tauri::WebviewWindow, _: bool, _: bool) {}
     pub fn place_and_show(_: &tauri::WebviewWindow, _: ScreenRect) {}
-    pub fn keep_topmost(_: &tauri::WebviewWindow) {}
+    pub fn keep_topmost(_: &tauri::WebviewWindow) -> bool { false }
     pub fn hide_quiet(_: &tauri::WebviewWindow) {}
     pub fn restore_focus(_: isize) {}
     pub fn visual_cursor_and_shift(_: bool) -> Option<(i32, i32, bool, bool, Option<bool>)> { None }

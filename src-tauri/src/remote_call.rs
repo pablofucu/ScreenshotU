@@ -57,6 +57,7 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
             let mut c = crate::get_config(st());
             c.sgdb_key.clear();
             c.deepseek_key.clear();
+            c.gemini_key.clear();
             c.remote_token.clear();
             val(c)
         }

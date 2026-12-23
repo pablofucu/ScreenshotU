@@ -900,7 +900,10 @@ pub fn spawn(app: AppHandle) {
     use std::time::{Duration, Instant};
     use tauri::{Emitter, Manager};
     use crate::quickmenu::{self, Src};
-    use visor_core::capture::{combo_id, pad_mask, ComboDetector, ComboLearner, EdgeDetector, XI_LT, XI_MUTE, XI_RT};
+    use visor_core::capture::{
+        combo_id, pad_mask, ComboDetector, ComboLearner, EdgeDetector, XI_B, XI_DOWN, XI_LB, XI_LT, XI_MUTE, XI_RB,
+        XI_RT, XI_UP,
+    };
 
     const MAIN_TRIG_ON: u8 = 128;
     const MAIN_TRIG_OFF: u8 = 55;
@@ -924,6 +927,9 @@ pub fn spawn(app: AppHandle) {
         let mut main_rt = false;
         let mut last_main: Option<MainPad> = None;
         let mut prev_ov_buttons = 0u32;
+        let mut tr_up_down_at: Option<Instant> = None;
+        let mut tr_up_opened = false;
+        let mut tr_up_hold_fired = false;
         loop {
             std::thread::sleep(Duration::from_millis(12));
             let st = app.state::<crate::state::AppState>();
@@ -1128,7 +1134,7 @@ pub fn spawn(app: AppHandle) {
                 }
             }
 
-            // Puente de mando al overlay de lectura japonesa (`Visor-Lectura-JP`, ODL-8).
+            // Puente de mando al overlay de lectura japonesa (`Visor-Lectura-JP`, ODL-8 + gráfico v2).
             if reader_ov_visible && !crate::platform::own_window_focused() && !quickmenu::is_open() {
                 let mut ov_btns = buttons;
                 // Si se esta pulsando una combinacion de captura/menu/audio, no disparamos atajos del overlay.
@@ -1138,18 +1144,78 @@ pub fn spawn(app: AppHandle) {
                     }
                 }
                 let newly = ov_btns & !prev_ov_buttons;
+                let released = prev_ov_buttons & !ov_btns;
                 prev_ov_buttons = ov_btns;
-                if let Some(act) = visor_core::jp::overlay::map_overlay_pad_action(
-                    newly,
-                    crate::reader::overlay::is_panel_open(),
-                ) {
-                    crate::reader::overlay::emit_pad_action(&app, act);
-                    if act == "anki" || act == "known" {
-                        rumble_tick(connected_mask());
+
+                let tr_open = crate::reader::hotkey::is_translation_open();
+                if tr_open {
+                    // Con el gráfico abierto: ↑ rápido cierra, mantener ↑ abre Verbos y al soltar vuelve al Mapa;
+                    // ↓ alterna Mapa/Verbos; LB = Mapa; RB = Verbos; B cierra.
+                    if newly & XI_UP != 0 {
+                        tr_up_down_at = Some(Instant::now());
+                        tr_up_opened = false;
+                        tr_up_hold_fired = false;
+                    } else if ov_btns & XI_UP != 0 {
+                        if !tr_up_opened && !tr_up_hold_fired {
+                            if let Some(t0) = tr_up_down_at {
+                                if t0.elapsed() >= Duration::from_millis(crate::reader::hotkey::HOLD_MS) {
+                                    tr_up_hold_fired = true;
+                                    crate::reader::overlay::emit_pad_action(&app, "verbsHoldStart");
+                                }
+                            }
+                        }
+                    } else if released & XI_UP != 0 {
+                        let was_open = tr_up_opened;
+                        let was_hold = tr_up_hold_fired;
+                        tr_up_down_at = None;
+                        tr_up_opened = false;
+                        tr_up_hold_fired = false;
+                        if was_open {
+                            // Acaba de abrir con esta pulsación: no cerrar al soltar.
+                        } else if was_hold {
+                            crate::reader::overlay::emit_pad_action(&app, "verbsHoldEnd");
+                        } else {
+                            crate::reader::overlay::emit_pad_action(&app, "close");
+                        }
+                    }
+
+                    if newly & XI_B != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "close");
+                    } else if newly & XI_DOWN != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "verbsToggle");
+                    } else if newly & XI_LB != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "screenMap");
+                    } else if newly & XI_RB != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "screenVerbs");
+                    }
+                } else {
+                    if released & XI_UP != 0 {
+                        tr_up_down_at = None;
+                        tr_up_opened = false;
+                        tr_up_hold_fired = false;
+                    }
+                    if let Some(act) = visor_core::jp::overlay::map_overlay_pad_action(
+                        newly,
+                        crate::reader::overlay::is_panel_open(),
+                    ) {
+                        if act == "translate" || act == "explain" {
+                            tr_up_down_at = Some(Instant::now());
+                            tr_up_opened = true;
+                            tr_up_hold_fired = false;
+                            crate::reader::overlay::emit_pad_action(&app, "translate");
+                        } else {
+                            crate::reader::overlay::emit_pad_action(&app, act);
+                            if act == "anki" || act == "known" {
+                                rumble_tick(connected_mask());
+                            }
+                        }
                     }
                 }
             } else {
                 prev_ov_buttons = buttons;
+                tr_up_down_at = None;
+                tr_up_opened = false;
+                tr_up_hold_fired = false;
             }
         }
     });

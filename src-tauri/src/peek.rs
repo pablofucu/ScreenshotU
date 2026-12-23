@@ -51,11 +51,7 @@ pub fn show(app: &AppHandle, jpeg: &[u8], width: u32, height: u32, pid: Option<u
             if !is_new {
                 let _ = win.eval(format!("window.__peek&&window.__peek('{url}')"));
             }
-            if !win.is_visible().unwrap_or(false) {
-                overlay::show_quiet(&win);
-            } else {
-                overlay::to_top(&win);
-            }
+            overlay::show_quiet(&win);
         });
 
         // Se mantiene encima (al hacer clic en el juego Windows lo bajaria) y se oculta al acabar.
@@ -96,7 +92,6 @@ fn build(app: &AppHandle, data_url: &str) -> Option<tauri::WebviewWindow> {
         .build()
         .map_err(|e| eprintln!("No se pudo crear la miniatura de captura: {e}"))
         .ok()?;
-    let _ = w.set_ignore_cursor_events(true);
     overlay::no_activate(&w);
     Some(w)
 }

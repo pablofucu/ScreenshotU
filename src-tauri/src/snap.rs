@@ -120,6 +120,21 @@ fn fallback_dir(app: &AppHandle) -> Option<PathBuf> {
     app.path().picture_dir().ok().or_else(|| app.path().home_dir().ok()).map(|d| d.join("Visor de capturas"))
 }
 
+/// Devuelve la lista de juegos conocidos en este PC; en modo cliente la recarga desde la base local si aún no se pobló.
+fn known_games(app: &AppHandle, st: &AppState) -> Vec<games::Game> {
+    {
+        let games_list = st.games.lock().unwrap();
+        if !games_list.is_empty() {
+            return games_list.clone();
+        }
+    }
+    if crate::client::is_paired(app) {
+        crate::client::refresh_local_games_cache(st);
+        return st.games.lock().unwrap().clone();
+    }
+    Vec::new()
+}
+
 fn run(app: &AppHandle, pads: u8) -> Result<Option<Saved>, String> {
     let at = chrono::Local::now().naive_local();
     let st = app.state::<AppState>();
@@ -131,7 +146,7 @@ fn run(app: &AppHandle, pads: u8) -> Result<Option<Saved>, String> {
         let fg = platform::foreground_info().map(|(pid, mut info)| {
             if !info.own {
                 if let Some(exe) = exe_of(pid) {
-                    let games_list = st.games.lock().unwrap();
+                    let games_list = known_games(app, &st);
                     info.known_game = games::game_for_exe(&games_list, &exe).is_some();
                 }
             }
@@ -183,7 +198,7 @@ fn save_grabbed(app: &AppHandle, cfg: &visor_core::config::Config, active: Optio
     let (game_id, platform_id, wanted, display) = match active {
         Some(a) => (Some(a.id), a.platform, a.folder, a.name),
         None => {
-            let games_list = st.games.lock().unwrap();
+            let games_list = known_games(app, &st);
             let hit = g.fg_pid.and_then(exe_of).and_then(|exe| games::game_for_exe(&games_list, &exe).cloned());
             match hit {
                 Some(game) => (Some(game.id), game.platform, game.folder, game.name),
@@ -192,15 +207,16 @@ fn save_grabbed(app: &AppHandle, cfg: &visor_core::config::Config, active: Optio
         }
     };
 
-    // En un PC cliente jugando en local: guardar en cola local y subir automaticamente al PC principal.
-    if crate::client::is_paired(app) && cfg.root.as_deref().is_none_or(|r| r.trim().is_empty()) {
-        if let Some(gid) = game_id.as_deref() {
-            let (width, height, rgba) = (g.width, g.height, g.rgba);
-            let saved_path = crate::client::queue_local_shot(app, gid, &wanted, at, width, height, rgba)?;
-            let shown = saved_path.to_string_lossy().into_owned();
-            remember(&shown);
-            return Ok(Saved { path: shown, name: display, platform_id, folder: wanted });
-        }
+    // En un PC cliente emparejado: TODA captura local va a la cola `pending-shots` para mostrarse en la
+    // galeria offline y subirse automaticamente al PC principal (aunque este equipo conserve una carpeta
+    // local de `biblioteca.json` / `cfg.root` donde vive su `visor.db`).
+    if crate::client::is_paired(app) {
+        let gid = game_id.as_deref().unwrap_or(crate::client::UNCLASSIFIED_GAME_ID);
+        let (width, height, rgba) = (g.width, g.height, g.rgba);
+        let saved_path = crate::client::queue_local_shot(app, gid, &wanted, at, width, height, rgba)?;
+        let shown = saved_path.to_string_lossy().into_owned();
+        remember(&shown);
+        return Ok(Saved { path: shown, name: display, platform_id, folder: wanted });
     }
 
     // Destino en la biblioteca: Raiz/<Plataforma>/<Juego>.

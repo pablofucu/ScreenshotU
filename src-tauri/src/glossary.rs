@@ -91,7 +91,7 @@ pub fn update_line<R>(app: &AppHandle, line_id: u64, f: impl FnOnce(&mut Phrase)
     Some((out, r))
 }
 
-/// Mensaje `phrase` para la pagina: estado de la frase de una linea (y su traduccion/explicacion guardadas).
+/// Mensaje `phrase` para la pagina: estado de la frase de una linea (y su traduccion/explicacion/grafico guardados).
 pub fn push_state(p: &Phrase, line_id: u64) {
     crate::reader::server::send(json!({
         "type": "phrase",
@@ -102,6 +102,7 @@ pub fn push_state(p: &Phrase, line_id: u64) {
         "hasSynth": p.synth.is_some(),
         "translation": p.translation,
         "explanation": p.explanation,
+        "graph": p.graph,
     }));
 }
 

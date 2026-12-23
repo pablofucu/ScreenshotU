@@ -302,6 +302,8 @@ pub const MIGRATIONS: &[&str] = &[
     crate::saves::activity::SCHEMA,
     // 27: Filtros de exclusion glob por juego o globales para partidas guardadas (MDP-8).
     crate::saves::EXCLUSIONS_SCHEMA,
+    // 28: Grafico de traduccion v2 (Schema v2 + Diseno A) cacheado por frase en el glosario (GDT-1).
+    "ALTER TABLE phrases ADD COLUMN graph_json TEXT;",
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -1171,6 +1173,52 @@ mod tests {
             assert!(crate::saves::exclusion_remove(c, "manual:g1", "CrashDumps/**").unwrap());
             let list2 = crate::saves::exclusions_load(c, "manual:g1").unwrap();
             assert_eq!(list2, vec!["*.log".to_string()]);
+        });
+    }
+
+    #[test]
+    fn migration_28_adds_phrase_graph_json() {
+        use crate::jp::phrases::{GraphBand, Phrase, TranslationGraph};
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..27]).unwrap();
+            c.execute(
+                "INSERT INTO phrases(game_id, id, game_name, text, translation) VALUES ('jvn:1', 'abc', 'Demo', '雪が降る', 'Nieva.')",
+                [],
+            )
+            .unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let old = phrase_get(c, "jvn:1", "abc").unwrap().expect("frase previa conservada");
+            assert_eq!(old.translation.as_deref(), Some("Nieva."));
+            assert!(old.graph.is_none());
+
+            let graph = TranslationGraph {
+                version: 2,
+                translation: "Nieva.".into(),
+                scene: "Narración breve.".into(),
+                bands: vec![GraphBand {
+                    id: "1".into(),
+                    kind: "main".into(),
+                    role: "Idea central".into(),
+                    raw: "雪が降る".into(),
+                    es: "Nieva.".into(),
+                    ..Default::default()
+                }],
+                model: Some("gemini-3.8-flash".into()),
+            };
+            let mut updated = Phrase { graph: Some(graph.clone()), ..old };
+            updated.translation = Some("Nieva.".into());
+            phrase_save(c, &updated).unwrap();
+            let loaded = phrase_get(c, "jvn:1", "abc").unwrap().unwrap();
+            assert_eq!(loaded.graph, Some(graph));
         });
     }
 }

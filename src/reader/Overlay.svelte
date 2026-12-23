@@ -19,6 +19,7 @@
     ShotRef,
     ThStatus,
     ThreadInfo,
+    TranslationGraph,
     WordInfo,
   } from '../lib/novel-types';
   import type { HookApi } from '../hook/api';
@@ -41,7 +42,7 @@
   } from './overlay-helpers';
   import WordList from './WordList.svelte';
   import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
-  import ExplainView from './ExplainView.svelte';
+  import TranslationGraphView from './TranslationGraphView.svelte';
   import Glossary from './Glossary.svelte';
   import Stats from './Stats.svelte';
   import HookPanel from './HookPanel.svelte';
@@ -52,12 +53,12 @@
 
   interface LineSt {
     translation: string | null;
-    tText: string;
-    tLoading: boolean;
-    tError: string;
     explanation: Explanation | null;
-    eLoading: boolean;
-    eError: string;
+    graph: TranslationGraph | null;
+    gLoading: boolean;
+    gError: string;
+    gModel: string | null;
+    gSwitchedFrom: string | null;
     starred: boolean;
     inAnki: boolean;
     hasAudio: boolean;
@@ -66,12 +67,12 @@
   }
   const BLANK: LineSt = {
     translation: null,
-    tText: '',
-    tLoading: false,
-    tError: '',
     explanation: null,
-    eLoading: false,
-    eError: '',
+    graph: null,
+    gLoading: false,
+    gError: '',
+    gModel: null,
+    gSwitchedFrom: null,
     starred: false,
     inAnki: false,
     hasAudio: false,
@@ -118,8 +119,13 @@
   // Interfaz overlay
   let calibrating = $state(false);
   let boxHidden = $state(false);
-  let trShown = $state(false);
-  let lostOpen = $state(false);
+  let trOpen = $state(false);
+  let trScreen = $state<'map' | 'verbs'>('map');
+  let trFrameEl = $state<HTMLElement | undefined>();
+  let localTHoldTimer: number | undefined;
+  let localTDown = false;
+  let localTOpenedThisPress = false;
+  let localTHoldFired = false;
   let drawerOpen = $state(false);
   let drawerPinned = $state(false);
   let drawerTab = $state<'study' | 'words' | 'history'>('study');
@@ -191,6 +197,13 @@
 
   const latest = $derived(lines.length ? lines[lines.length - 1] : null);
   const current = $derived((selId !== null && lines.find((l) => l.id === selId)) || latest);
+  const prevLine = $derived.by(() => {
+    if (!current) return null;
+    const idx = lines.findIndex((l) => l.id === current.id);
+    if (idx <= 0) return null;
+    const prev = lines[idx - 1];
+    return { who: prev.who, text: prev.text };
+  });
   const cur = $derived<LineSt>((current && st[current.id]) || BLANK);
 
   const uiScale = $derived(computeOverlayUiScale(gameLogical.h || viewH));
@@ -328,8 +341,8 @@
     // Comportamiento automatico del plan: al llegar una frase nueva se ocultan popover y traduccion.
     selId = null;
     closePopoverImmediate();
-    trShown = false;
-    lostOpen = false;
+    trOpen = false;
+    trScreen = 'map';
   }
 
   function upsertHookThread(t: ThreadInfo) {
@@ -443,14 +456,30 @@
       showToast(m.msg, !!m.bad);
     } else if (m.type === 'ai') {
       const prev = st[m.lineId] ?? BLANK;
-      if (m.kind === 'translate') {
-        if (m.error) patchLineSt(m.lineId, { tLoading: false, tError: m.error });
-        else if (m.done) patchLineSt(m.lineId, { tLoading: false, translation: m.text ?? prev.tText, tText: '' });
-        else patchLineSt(m.lineId, { tLoading: true, tError: '', tText: prev.tText + (m.text ?? '') });
-      } else {
-        if (m.error) patchLineSt(m.lineId, { eLoading: false, eError: m.error });
-        else if (m.done) patchLineSt(m.lineId, { eLoading: false, explanation: m.explanation ?? prev.explanation });
+      if (m.error) {
+        patchLineSt(m.lineId, { gLoading: false, gError: m.error });
+      } else if (m.graph) {
+        patchLineSt(m.lineId, {
+          gLoading: false,
+          gError: '',
+          graph: m.graph,
+          translation: m.text ?? m.graph.translation ?? prev.translation,
+          explanation: m.explanation ?? prev.explanation,
+          gModel: m.model ?? m.graph.model ?? null,
+          gSwitchedFrom: m.switchedFrom ?? null,
+        });
+        if (m.switchedFrom && (m.model ?? m.graph.model)) {
+          showToast(`Cuota agotada en ${m.switchedFrom} → usando ${m.model ?? m.graph.model}`);
+        }
+      } else if (m.done) {
+        patchLineSt(m.lineId, {
+          gLoading: false,
+          translation: m.text ?? prev.translation,
+          explanation: m.explanation ?? prev.explanation,
+        });
       }
+    } else if (m.type === 'tAction') {
+      handleTAction(m.action);
     } else if (m.type === 'phrase') {
       const prev = st[m.lineId] ?? BLANK;
       patchLineSt(m.lineId, {
@@ -461,6 +490,7 @@
         audioVer: m.hasAudio || m.hasSynth ? prev.audioVer + 1 : prev.audioVer,
         ...(m.translation !== undefined ? { translation: m.translation } : {}),
         ...(m.explanation !== undefined ? { explanation: m.explanation } : {}),
+        ...(m.graph !== undefined ? { graph: m.graph, gModel: m.graph?.model ?? prev.gModel } : {}),
       });
     } else if (m.type === 'ankiResult') {
       sending = false;
@@ -526,25 +556,45 @@
     send({ type: 'known', base, known: mark });
   }
 
-  function requestTranslate() {
+  function openTranslation(force = false) {
     if (!current) return;
-    trShown = !trShown;
-    if (trShown && !cur.translation && !cur.tLoading) {
-      patchLineSt(current.id, { tLoading: true, tError: '', tText: '' });
-      send({ type: 'translate', lineId: current.id });
+    closePopoverImmediate();
+    drawerOpen = false;
+    drawerPinned = false;
+    trOpen = true;
+    trScreen = 'map';
+    if (force || (!cur.graph && !cur.gLoading)) {
+      patchLineSt(current.id, { gLoading: true, gError: '' });
+      send({ type: 'translateGraph', lineId: current.id, force });
     }
   }
 
-  function requestExplain() {
-    if (!current) return;
-    lostOpen = !lostOpen;
-    if (lostOpen) {
-      drawerOpen = true;
-      drawerTab = 'study';
-      if (!cur.explanation && !cur.eLoading) {
-        patchLineSt(current.id, { eLoading: true, eError: '' });
-        send({ type: 'explain', lineId: current.id });
-      }
+  function closeTranslation() {
+    trOpen = false;
+    trScreen = 'map';
+  }
+
+  function requestTranslate() {
+    if (trOpen) closeTranslation();
+    else openTranslation(false);
+  }
+
+  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs') {
+    if (modalOpen || hookInputFocused) return;
+    if (action === 'open') {
+      openTranslation(false);
+    } else if (action === 'close') {
+      closeTranslation();
+    } else if (action === 'holdStart') {
+      if (trOpen) trScreen = 'verbs';
+    } else if (action === 'holdEnd') {
+      if (trOpen) trScreen = 'map';
+    } else if (action === 'toggleScreen') {
+      if (trOpen) trScreen = trScreen === 'map' ? 'verbs' : 'map';
+    } else if (action === 'screenMap') {
+      if (trOpen) trScreen = 'map';
+    } else if (action === 'screenVerbs') {
+      if (trOpen) trScreen = 'verbs';
     }
   }
 
@@ -679,9 +729,9 @@
     const overPop = !!(activeWord && pRect && rectContains(pRect, x, y, 14));
     const overAnyOverlay = overBox || overDrawer || overPop || overHookFloat || toolsHot;
 
-    // Si estamos calibrando o con modal abierto, no abrimos hover de diccionario.
-    if (calibrating || modalOpen || boxHidden) {
-      swCursor = { x, y, visible: softwareCursor && overAnyOverlay, onWord: false };
+    // Si estamos calibrando, con traduccion abierta o con modal abierto, no abrimos hover de diccionario.
+    if (calibrating || modalOpen || boxHidden || trOpen) {
+      swCursor = { x, y, visible: softwareCursor && (overAnyOverlay || trOpen), onWord: false };
       return;
     }
 
@@ -758,7 +808,9 @@
         });
       };
 
-      if (calibrating) {
+      if (trOpen && trFrameEl) {
+        addEl(trFrameEl, 12);
+      } else if (calibrating) {
         addEl(boxEl, 12);
         addEl(calibBannerEl, 8);
       } else {
@@ -766,13 +818,13 @@
         // Nota: `.ov-hot-edge` NO entra en interactive_rects para evitar ping-pong con Magpie antes de abrir el cajon.
         addEl(toolsEl, 10);
       }
-      if (drawerOpen) addEl(drawerEl, 10);
-      if (hookFloatOpen && !modalOpen) addEl(hookFloatEl, 10);
-      if (activeWord && popEl) {
+      if (!trOpen && drawerOpen) addEl(drawerEl, 10);
+      if (!trOpen && hookFloatOpen && !modalOpen) addEl(hookFloatEl, 10);
+      if (!trOpen && activeWord && popEl) {
         addEl(popEl, 10);
       }
 
-      const panelOpen = !!activeWord || drawerOpen || modalOpen || hookFloatOpen;
+      const panelOpen = trOpen || !!activeWord || drawerOpen || modalOpen || hookFloatOpen;
       void import('@tauri-apps/api/core')
         .then(({ invoke }) =>
           invoke('reader_overlay_set_interactive', {
@@ -781,6 +833,7 @@
               calibrating,
               allowFocus,
               panelOpen,
+              translationOpen: trOpen,
             },
           }),
         )
@@ -790,6 +843,8 @@
 
   $effect(() => {
     void calibrating;
+    void trOpen;
+    void trFrameEl;
     void drawerOpen;
     void drawerPinned;
     void activeWord;
@@ -893,18 +948,18 @@
         const next = stepWordInLine(current, activeWord?.tok ?? null, action === 'wordNext' ? 1 : -1, known);
         if (next) openWordAtTok(next.tok, true);
       }
-    } else if (action === 'translate') {
-      if (drawerOpen && !activeWord && drawerBodyEl) {
-        drawerBodyEl.scrollBy({ top: -110, behavior: 'smooth' });
+    } else if (action === 'translate' || action === 'explain') {
+      if (drawerOpen && !activeWord && !trOpen && drawerBodyEl) {
+        drawerBodyEl.scrollBy({ top: action === 'translate' ? -110 : 110, behavior: 'smooth' });
       } else {
-        requestTranslate();
+        openTranslation(false);
       }
-    } else if (action === 'explain') {
-      if (drawerOpen && !activeWord && drawerBodyEl) {
-        drawerBodyEl.scrollBy({ top: 110, behavior: 'smooth' });
-      } else {
-        requestExplain();
-      }
+    } else if (action === 'verbsHoldStart' || action === 'screenVerbs') {
+      if (trOpen) trScreen = 'verbs';
+    } else if (action === 'verbsHoldEnd' || action === 'screenMap') {
+      if (trOpen) trScreen = 'map';
+    } else if (action === 'verbsToggle') {
+      if (trOpen) trScreen = trScreen === 'map' ? 'verbs' : 'map';
     } else if (action === 'anki') {
       if (activeWord) openAnki(activeWord);
       else if (drawerOpen && current) openAnki(null);
@@ -925,7 +980,9 @@
       boxHidden = !boxHidden;
       if (boxHidden) closePopoverImmediate();
     } else if (action === 'close') {
-      if (modalOpen) {
+      if (trOpen) {
+        closeTranslation();
+      } else if (modalOpen) {
         hOpen = false;
         gOpen = false;
         sOpen = false;
@@ -955,13 +1012,40 @@
       drawerOpen = !drawerOpen;
       drawerPinned = drawerOpen;
       if (drawerOpen) drawerOpenedAt = Date.now();
-    } else if (e.key === 't' || e.key === 'T') {
-      requestTranslate();
-    } else if (e.key === 'e' || e.key === 'E') {
-      requestExplain();
+    } else if (!isTauri && (e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.repeat || localTDown) return;
+      localTDown = true;
+      localTHoldFired = false;
+      if (!trOpen) {
+        localTOpenedThisPress = true;
+        openTranslation(false);
+      } else {
+        localTOpenedThisPress = false;
+        clearTimeout(localTHoldTimer);
+        localTHoldTimer = window.setTimeout(() => {
+          if (localTDown && trOpen) {
+            localTHoldFired = true;
+            trScreen = 'verbs';
+          }
+        }, 240);
+      }
     } else if (e.key === 'h' || e.key === 'H') {
       hookFloatOpen = !hookFloatOpen;
       if (hookFloatOpen) refreshHookStatus();
+    }
+  }
+
+  function onKeyup(e: KeyboardEvent) {
+    if (!isTauri && (e.key === 't' || e.key === 'T') && localTDown) {
+      localTDown = false;
+      clearTimeout(localTHoldTimer);
+      const wasOpenPress = localTOpenedThisPress;
+      const wasHold = localTHoldFired;
+      localTOpenedThisPress = false;
+      localTHoldFired = false;
+      if (wasOpenPress) return;
+      if (wasHold) trScreen = 'map';
+      else if (trOpen) closeTranslation();
     }
   }
 
@@ -1051,6 +1135,7 @@
     clearTimeout(closePopTimer);
     clearTimeout(closeDrawerTimer);
     clearTimeout(saveRectTimer);
+    clearTimeout(localTHoldTimer);
     link?.close();
     for (const u of unsubs) u();
   });
@@ -1060,6 +1145,7 @@
   onpointermove={onWindowPointerMove}
   onpointerup={onWindowPointerUp}
   onkeydown={onKeydown}
+  onkeyup={onKeyup}
 />
 
 <div class="ov-stage" class:couch={couchMode} data-theme={theme} style="--ov-s:{uiScale}">
@@ -1151,8 +1237,8 @@
         >
           Furi
         </button>
-        <button type="button" class="ov-btn" class:on={trShown} onclick={requestTranslate}>
-          Traducir
+        <button type="button" class="ov-btn" class:on={trOpen} onclick={requestTranslate}>
+          Traducir (T)
         </button>
         <button
           type="button"
@@ -1251,19 +1337,7 @@
       {/if}
     </div>
 
-    {#if trShown && current}
-      <div class="ov-trans">
-        {#if cur.tError}
-          {cur.tError}
-        {:else if cur.translation || cur.tText}
-          {cur.translation || cur.tText}
-        {:else}
-          Traduciendo…
-        {/if}
-      </div>
-    {/if}
-
-    {#if couchMode && !calibrating}
+    {#if couchMode && !calibrating && !trOpen}
       <div class="ov-couch-hints" aria-hidden="true">
         {#if activeWord}
           <span><b>X</b> Anki</span>
@@ -1280,7 +1354,6 @@
           <span><b>RB</b> Diccionario</span>
           <span><b>←→</b> Palabra</span>
           <span><b>↑</b> Traducir</span>
-          <span><b>↓</b> Explicar</span>
           <span><b>R3</b> Panel</span>
           <span><b>L3</b> Ocultar</span>
         {/if}
@@ -1441,8 +1514,7 @@
       {#if drawerTab === 'study'}
         <div class="ov-card">
           <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <button type="button" class="ov-btn" class:on={trShown} onclick={requestTranslate}>Traducción (T)</button>
-            <button type="button" class="ov-btn ov-mini-lost" onclick={requestExplain}>Estoy perdido (E)</button>
+            <button type="button" class="ov-btn" class:on={trOpen} onclick={() => openTranslation(false)}>Traducción gráfica (T)</button>
             <button type="button" class="ov-btn ov-mini-anki" onclick={() => openAnki(null)}>Frase a Anki</button>
             <button type="button" class="ov-btn ov-mini-star" class:on={cur.starred} onclick={toggleStar}>
               {cur.starred ? '★ Guardada' : '☆ Guardar'}
@@ -1451,30 +1523,18 @@
               {rec.state === 'recording' ? `● REC ${rec.secs}s` : 'Grabar audio'}
             </button>
           </div>
-          <button type="button" class="ov-trans-btn" class:shown={trShown} onclick={requestTranslate}>
+          <button type="button" class="ov-trans-btn" class:shown={!!cur.translation} onclick={() => openTranslation(false)}>
             <span class="blurred">
-              {#if cur.tError}
-                {cur.tError}
-              {:else if cur.translation || cur.tText}
-                {cur.translation || cur.tText}
+              {#if cur.gError}
+                {cur.gError}
+              {:else if cur.translation}
+                {cur.translation}
               {:else}
-                Pulsa para traducir la frase actual con DeepSeek
+                Pulsa T para abrir el gráfico de traducción v2
               {/if}
             </span>
           </button>
         </div>
-
-        {#if lostOpen}
-          <div class="ov-card">
-            {#if cur.eError}
-              <p class="ov-empty">{cur.eError}</p>
-            {:else if cur.explanation}
-              <ExplainView e={cur.explanation} />
-            {:else}
-              <p class="ov-empty">Analizando frase…</p>
-            {/if}
-          </div>
-        {/if}
 
         <div class="ov-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -1575,6 +1635,25 @@
       <span style="margin-left:auto">{dicts?.names.length ? `${dicts.names.length} dicc.` : 'Sin diccionarios'}</span>
     </footer>
   </aside>
+
+  <!-- Pantalla completa de traducción visual v7 + Diseño A -->
+  <TranslationGraphView
+    open={trOpen}
+    mode="overlay"
+    line={current}
+    {prevLine}
+    graph={cur.graph}
+    loading={cur.gLoading}
+    error={cur.gError}
+    modelUsed={cur.gModel}
+    switchedFrom={cur.gSwitchedFrom}
+    furigana={reader.furigana === 'all'}
+    {couchMode}
+    bind:activeScreen={trScreen}
+    bind:frameEl={trFrameEl}
+    onclose={closeTranslation}
+    onretry={() => openTranslation(true)}
+  />
 
   <!-- Modales reutilizados (piden foco temporalmente y lo devuelven al juego al cerrar) -->
   {#if hOpen}

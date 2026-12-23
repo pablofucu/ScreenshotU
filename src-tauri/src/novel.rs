@@ -336,6 +336,9 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
     if !session_is(&game.id) {
         return;
     }
+    // Atajo global `T` para el gráfico de traducción v2 (activo tanto en 1 pantalla como en 2 pantallas).
+    crate::reader::hotkey::start(pids.clone());
+
     let use_overlay = crate::reader::overlay::should_use_overlay(&app.state::<AppState>());
     if use_overlay {
         if !prefs.out.reader {
@@ -379,6 +382,7 @@ pub fn on_exit(app: &AppHandle, game_id: &str) {
     readstats::finish(app);
     // Una grabacion a medias no pasa a la partida siguiente.
     crate::audio::cancel(app);
+    crate::reader::hotkey::stop();
     crate::reader::overlay::hide(app);
     crate::texthook::detach_all(app);
     crate::reader::server::bye();
@@ -783,14 +787,20 @@ pub fn init(app: &AppHandle) {
                 ensure_base_tokenizer(&app_tok, true);
             });
         }
-        Some("translate") => {
+        Some("translate" | "translateGraph") => {
             if let Some(id) = v.get("lineId").and_then(|x| x.as_u64()) {
-                crate::ai::translate(&app3, id);
+                let force = v.get("force").and_then(|x| x.as_bool()).unwrap_or(false);
+                crate::ai::translate_graph(&app3, id, force);
             }
         }
         Some("explain") => {
             if let Some(id) = v.get("lineId").and_then(|x| x.as_u64()) {
-                crate::ai::explain(&app3, id);
+                crate::ai::translate_graph(&app3, id, false);
+            }
+        }
+        Some("translationState") => {
+            if let Some(open) = v.get("open").and_then(|x| x.as_bool()) {
+                crate::reader::hotkey::set_translation_open(open);
             }
         }
         Some("star") => {

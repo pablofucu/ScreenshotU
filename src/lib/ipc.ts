@@ -100,6 +100,7 @@ async function detect() {
   if (typeof window !== 'undefined') {
     window.addEventListener('online', () => {
       void refreshEp(true).then(() => {
+        void core.invoke('client_sync').catch(() => {});
         void core.invoke('client_sync_all_saves').catch(() => {});
       });
     });

@@ -769,7 +769,16 @@ pub async fn client_add_game(app: AppHandle, state: State<'_, AppState>, game: L
             visor_core::db::data::manual_add(c, &entry)
         })
         .map_err(|e| e.to_string())?;
+    refresh_local_games_cache(&state);
     Ok(id)
+}
+
+/// Recarga en memoria `state.games` con los juegos instalados en este PC cliente (para reconocer ejecutables al capturar).
+pub fn refresh_local_games_cache(state: &AppState) {
+    if let Ok(manual) = state.db.with(visor_core::db::data::manual_load) {
+        let found = visor_core::games::all_games(&manual);
+        *state.games.lock().unwrap() = found;
+    }
 }
 
 /// Juegos instalados en este equipo (con sus preferencias locales de Magpie).
@@ -1107,6 +1116,7 @@ pub async fn client_remove_game(app: AppHandle, state: State<'_, AppState>, id: 
         }
     }
     state.db.with(|c| visor_core::db::data::manual_remove(c, &id)).map_err(|e| e.to_string())?;
+    refresh_local_games_cache(&state);
     if let Ok(cfg) = current(&state) {
         let ver = version(&app);
         let args = serde_json::json!({ "gameId": id });
@@ -1115,7 +1125,8 @@ pub async fn client_remove_game(app: AppHandle, state: State<'_, AppState>, id: 
     Ok(())
 }
 
-/// Sube al host las partidas jugadas aqui que falten. Devuelve cuantas se subieron.
+/// Sube al host las partidas, lecturas, capturas y partidas guardadas locales que falten. Devuelve cuantas se subieron.
+/// Cada paso va aislado: un fallo al subir sesiones o lecturas nunca impide que suban las capturas pendientes.
 fn sync_once(app: &AppHandle) -> Result<usize, String> {
     let st = app.state::<AppState>();
     let Some(cfg) = ClientCfg::load(&st.config_dir) else { return Ok(0) };
@@ -1126,17 +1137,50 @@ fn sync_once(app: &AppHandle) -> Result<usize, String> {
     let pend: Vec<_> = pend.into_iter().filter(|s| mine.contains(&s.game_id)).take(200).collect();
     let ver = version(app);
     let now = chrono::Utc::now().timestamp_millis();
-    let mut n = 0;
+    let mut n = 0usize;
+    let mut first_err: Option<String> = None;
     if !pend.is_empty() {
-        let res = host_call(&cfg, &ver, "sessions_upload", serde_json::json!({ "sessions": pend }))?;
-        let uids: Vec<String> = serde_json::from_value(res).map_err(|e| e.to_string())?;
-        st.db.with(|c| visor_core::installs::mark_synced(c, &uids, now)).map_err(|e| e.to_string())?;
-        n += uids.len();
+        match host_call(&cfg, &ver, "sessions_upload", serde_json::json!({ "sessions": pend })) {
+            Ok(res) => match serde_json::from_value::<Vec<String>>(res) {
+                Ok(uids) => {
+                    if let Err(e) = st.db.with(|c| visor_core::installs::mark_synced(c, &uids, now)) {
+                        first_err.get_or_insert_with(|| e.to_string());
+                    } else {
+                        n += uids.len();
+                    }
+                }
+                Err(e) => {
+                    first_err.get_or_insert_with(|| e.to_string());
+                }
+            },
+            Err(e) => {
+                eprintln!("cliente: fallo sessions_upload: {e}");
+                first_err.get_or_insert(e);
+            }
+        }
     }
-    n += sync_reading(&st, &cfg, &ver, &mine, now)?;
-    n += sync_pending_shots(&st, &cfg, &ver)?;
+    match sync_reading(&st, &cfg, &ver, &mine, now) {
+        Ok(k) => n += k,
+        Err(e) => {
+            eprintln!("cliente: fallo sync_reading: {e}");
+            first_err.get_or_insert(e);
+        }
+    }
+    match sync_pending_shots(app, &st, &cfg, &ver) {
+        Ok(k) => n += k,
+        Err(e) => {
+            eprintln!("cliente: fallo sync_pending_shots: {e}");
+            first_err.get_or_insert(e);
+        }
+    }
     n += sync_pending_saves(&app, &cfg, &ver);
-    Ok(n)
+    if n > 0 {
+        Ok(n)
+    } else if let Some(e) = first_err {
+        Err(e)
+    } else {
+        Ok(0)
+    }
 }
 
 /// Sube las sesiones de lectura y las frases del glosario de los juegos de este equipo (fase 4), con su media.
@@ -1243,9 +1287,11 @@ pub fn trigger_remote_capture(app: &AppHandle) {
     let dir = app.state::<AppState>().config_dir.clone();
     let Some(cfg) = ClientCfg::load(&dir) else { return };
     let ver = version(app);
+    let app = app.clone();
     std::thread::spawn(move || {
         if let Err(e) = with_host_failover(&cfg, |a| rc::capture(a, &cfg.token, &ver)) {
             eprintln!("cliente (captura remota): {e}");
+            let _ = app.emit("capture-error", format!("No se pudo capturar en {}: {e}", cfg.host_name));
         }
     });
 }
@@ -2573,8 +2619,167 @@ pub fn client_local_saves_remove(state: State<'_, AppState>, id: String, path: S
 /* Capturas locales del cliente -> subida al PC principal (Ola 3 · M3)  */
 /* ------------------------------------------------------------------ */
 
-fn pending_shots_root(st: &AppState) -> PathBuf {
+/// Identificador centinela para capturas locales sin juego reconocido: el host las clasifica en «Sin clasificar».
+pub const UNCLASSIFIED_GAME_ID: &str = "__unclassified__";
+
+/// Serializa escrituras/limpiezas en disco dentro de `pending-shots` (evita carreras entre `queue_local_shot` y `sync_pending_shots`).
+static PENDING_SHOTS_FS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Evita dos pasadas de subida de capturas en paralelo.
+static PENDING_SHOTS_SYNC_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Se activa cuando llega una captura nueva mientras hay una subida en curso (obliga a otra pasada inmediata).
+static PENDING_SHOTS_DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PENDING_PART_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingShot {
+    pub game_id: String,
+    pub path: String,
+    pub name: String,
+    pub mtime: i64,
+    pub date: i64,
+    pub width: u32,
+    pub height: u32,
+    pub size: u64,
+}
+
+pub fn pending_shots_root(st: &AppState) -> PathBuf {
     st.config_dir.join("pending-shots")
+}
+
+fn is_pending_image_ext(path: &Path) -> bool {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp")
+}
+
+fn is_pending_image_or_part(path: &Path) -> bool {
+    if is_pending_image_ext(path) {
+        return true;
+    }
+    path.file_name()
+        .map(|n| n.to_string_lossy().ends_with(".part"))
+        .unwrap_or(false)
+}
+
+/// Guarda en disco una captura pendiente de forma atómica (`.part` -> `.png`) y asegurando `game_id.txt`.
+fn write_pending_shot_file(root: &Path, game_id: &str, folder: &str, at: chrono::NaiveDateTime, width: u32, height: u32, rgba: Vec<u8>) -> Result<PathBuf, String> {
+    let key = visor_core::catalog::sha256_bytes(game_id.as_bytes());
+    let dir = root.join(&key[..16]);
+    let seq = PENDING_PART_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp_path = {
+        let _fs = PENDING_SHOTS_FS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear la cola local de capturas: {e}"))?;
+        let id_file = dir.join("game_id.txt");
+        if !id_file.exists() {
+            let _ = std::fs::write(&id_file, game_id.as_bytes());
+        }
+        dir.join(format!(".shot-{}-{seq}.part", std::process::id()))
+    };
+    if let Err(e) = visor_core::capture::save_rgba_png(&tmp_path, width, height, rgba) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!("No se pudo guardar la captura local: {e}"));
+    }
+    let final_path = {
+        let _fs = PENDING_SHOTS_FS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear la cola local de capturas: {e}"))?;
+        let id_file = dir.join("game_id.txt");
+        if !id_file.exists() {
+            let _ = std::fs::write(&id_file, game_id.as_bytes());
+        }
+        let target = visor_core::capture::unique_path(&dir, &visor_core::capture::capture_filename(folder, at));
+        if let Err(e) = std::fs::rename(&tmp_path, &target) {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(format!("No se pudo finalizar la captura local: {e}"));
+        }
+        target
+    };
+    Ok(final_path)
+}
+
+/// Borra `game_id.txt` y `dir` SOLO si, bajo `PENDING_SHOTS_FS_LOCK`, no queda ninguna imagen ni `.part` dentro.
+fn cleanup_pending_dir_if_empty(dir: &Path) -> bool {
+    let _fs = PENDING_SHOTS_FS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let Ok(rd) = std::fs::read_dir(dir) else { return false };
+    let still_has_files = rd.flatten().any(|e| is_pending_image_or_part(&e.path()));
+    if still_has_files {
+        return false;
+    }
+    let _ = std::fs::remove_file(dir.join("game_id.txt"));
+    let _ = std::fs::remove_dir(dir);
+    true
+}
+
+/// Recoge las capturas listas en `pending-shots` bajo `PENDING_SHOTS_FS_LOCK`.
+/// Si una carpeta perdió `game_id.txt` (versión anterior), asigna `UNCLASSIFIED_GAME_ID` para no dejarla huérfana.
+fn snapshot_pending_shots(root: &Path) -> Vec<(PathBuf, String, PathBuf, String)> {
+    let _fs = PENDING_SHOTS_FS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let Ok(rd) = std::fs::read_dir(root) else { return Vec::new() };
+    let mut out = Vec::new();
+    for entry in rd.flatten() {
+        let dir = entry.path();
+        if !dir.is_dir() {
+            continue;
+        }
+        let game_id = std::fs::read_to_string(dir.join("game_id.txt"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| UNCLASSIFIED_GAME_ID.to_string());
+        let Ok(files) = std::fs::read_dir(&dir) else { continue };
+        for fe in files.flatten() {
+            let fp = fe.path();
+            if !is_pending_image_ext(&fp) {
+                continue;
+            }
+            let Some(fname) = fp.file_name().map(|f| f.to_string_lossy().into_owned()) else { continue };
+            out.push((dir.clone(), game_id.clone(), fp, fname));
+        }
+    }
+    out
+}
+
+/// Lista las capturas pendientes en `root` con sus metadatos (para pintarlas en la galería offline del cliente).
+fn list_pending_shots_in(root: &Path) -> Vec<PendingShot> {
+    let items = snapshot_pending_shots(root);
+    let mut out: Vec<PendingShot> = items
+        .into_iter()
+        .filter_map(|(_, game_id, fp, fname)| {
+            let md = std::fs::metadata(&fp).ok()?;
+            let mtime = md
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            let date = visor_core::dates::parse_date_from_filename(&fname).unwrap_or(mtime);
+            let (width, height) = visor_core::capture::image_dimensions(&fp);
+            Some(PendingShot {
+                game_id,
+                path: fp.to_string_lossy().into_owned(),
+                name: fname,
+                mtime,
+                date,
+                width,
+                height,
+                size: md.len(),
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.mtime.cmp(&a.mtime)).then_with(|| b.name.cmp(&a.name)));
+    out
+}
+
+/// Capturas locales hechas en este PC cliente aún pendientes de subir al PC principal (visibles offline en la galería).
+#[tauri::command]
+pub fn client_pending_shots(app: AppHandle, state: State<'_, AppState>) -> Vec<PendingShot> {
+    if ClientCfg::load(&state.config_dir).is_none() {
+        return Vec::new();
+    }
+    let root = pending_shots_root(&state);
+    if root.is_dir() {
+        let _ = app.asset_protocol_scope().allow_directory(&root, true);
+    }
+    list_pending_shots_in(&root)
 }
 
 /// Guarda en cola una captura hecha mientras se juega en local en un PC cliente y lanza la subida al host.
@@ -2588,15 +2793,10 @@ pub fn queue_local_shot(
     rgba: Vec<u8>,
 ) -> Result<PathBuf, String> {
     let st = app.state::<AppState>();
-    let key = visor_core::catalog::sha256_bytes(game_id.as_bytes());
-    let dir = pending_shots_root(&st).join(&key[..16]);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear la cola local de capturas: {e}"))?;
-    let id_file = dir.join("game_id.txt");
-    if !id_file.exists() {
-        let _ = std::fs::write(&id_file, game_id.as_bytes());
-    }
-    let path = visor_core::capture::unique_path(&dir, &visor_core::capture::capture_filename(folder, at));
-    visor_core::capture::save_rgba_png(&path, width, height, rgba).map_err(|e| format!("No se pudo guardar la captura local: {e}"))?;
+    let root = pending_shots_root(&st);
+    let path = write_pending_shot_file(&root, game_id, folder, at, width, height, rgba)?;
+    let _ = app.asset_protocol_scope().allow_directory(&root, true);
+    PENDING_SHOTS_DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
     let app_sync = app.clone();
     std::thread::spawn(move || {
         let _ = sync_once(&app_sync);
@@ -2605,48 +2805,48 @@ pub fn queue_local_shot(
 }
 
 /// Sube al host las capturas pendientes hechas jugando en local (deduplicadas por SHA-256).
-fn sync_pending_shots(st: &AppState, cfg: &ClientCfg, ver: &str) -> Result<usize, String> {
+/// Serializada con `PENDING_SHOTS_SYNC_LOCK` para evitar subidas duplicadas o borrados en carrera.
+fn sync_pending_shots(app: &AppHandle, st: &AppState, cfg: &ClientCfg, ver: &str) -> Result<usize, String> {
+    let Ok(_guard) = PENDING_SHOTS_SYNC_LOCK.try_lock() else {
+        PENDING_SHOTS_DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
+        return Ok(0);
+    };
     let root = pending_shots_root(st);
-    let Ok(rd) = std::fs::read_dir(&root) else { return Ok(0) };
-    let mut uploaded = 0usize;
-    for entry in rd.flatten() {
-        let dir = entry.path();
-        if !dir.is_dir() {
-            continue;
+    let mut total_uploaded = 0usize;
+    loop {
+        PENDING_SHOTS_DIRTY.store(false, std::sync::atomic::Ordering::SeqCst);
+        let items = snapshot_pending_shots(&root);
+        if items.is_empty() {
+            break;
         }
-        let Ok(game_id) = std::fs::read_to_string(dir.join("game_id.txt")) else { continue };
-        let game_id = game_id.trim().to_string();
-        if game_id.is_empty() {
-            continue;
-        }
-        let mut remaining = 0usize;
-        let Ok(files) = std::fs::read_dir(&dir) else { continue };
-        for fe in files.flatten() {
-            let fp = fe.path();
-            let ext = fp.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-            if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp") {
-                continue;
-            }
-            let Some(fname) = fp.file_name().map(|f| f.to_string_lossy().into_owned()) else { continue };
+        let mut touched_dirs = std::collections::BTreeSet::<PathBuf>::new();
+        let mut had_error = false;
+        for (dir, game_id, fp, fname) in items {
+            touched_dirs.insert(dir);
             let Ok(bytes) = std::fs::read(&fp) else { continue };
             let sha = visor_core::catalog::sha256_bytes(&bytes);
             match with_host_failover_val(cfg, |addr| rc::upload_shot(addr, &cfg.token, ver, &game_id, &fname, &sha, &bytes)) {
                 Ok(_) => {
                     let _ = std::fs::remove_file(&fp);
-                    uploaded += 1;
+                    total_uploaded += 1;
                 }
                 Err(e) => {
                     eprintln!("cliente: no se pudo subir captura {fname}: {e}");
-                    remaining += 1;
+                    had_error = true;
                 }
             }
         }
-        if remaining == 0 {
-            let _ = std::fs::remove_file(dir.join("game_id.txt"));
-            let _ = std::fs::remove_dir(&dir);
+        for dir in touched_dirs {
+            cleanup_pending_dir_if_empty(&dir);
+        }
+        if had_error || !PENDING_SHOTS_DIRTY.load(std::sync::atomic::Ordering::SeqCst) {
+            break;
         }
     }
-    Ok(uploaded)
+    if total_uploaded > 0 {
+        let _ = app.emit("pending-shots-synced", total_uploaded);
+    }
+    Ok(total_uploaded)
 }
 
 /* ------------------------------------------------------------------ */
@@ -2766,5 +2966,45 @@ mod tests {
         assert_eq!(ya_libre.step(true, "idle"), WatchAction::Continue);
         assert_eq!(ya_libre.step(true, "idle"), WatchAction::Continue);
         assert_eq!(ya_libre.step(true, "idle"), WatchAction::CloseAndReturn);
+    }
+
+    #[test]
+    fn pending_shots_escritura_limpieza_segura_y_rescate_huerfanas() {
+        let tmp = std::env::temp_dir().join(format!("visor-pending-shots-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let at1 = chrono::NaiveDate::from_ymd_opt(2026, 12, 23).unwrap().and_hms_opt(4, 10, 0).unwrap();
+        let at2 = chrono::NaiveDate::from_ymd_opt(2026, 12, 23).unwrap().and_hms_opt(4, 10, 5).unwrap();
+        let rgba = vec![255u8; 4 * 4 * 4];
+
+        // 1. Escribe dos capturas del mismo juego y verifica listado con dimensiones y fecha.
+        let p1 = write_pending_shot_file(&tmp, "manual:ef", "Ef", at1, 4, 4, rgba.clone()).unwrap();
+        let p2 = write_pending_shot_file(&tmp, "manual:ef", "Ef", at2, 4, 4, rgba.clone()).unwrap();
+        let dir = p1.parent().unwrap().to_path_buf();
+        assert!(dir.join("game_id.txt").is_file());
+
+        let listed = list_pending_shots_in(&tmp);
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[0].game_id, "manual:ef");
+        assert_eq!((listed[0].width, listed[0].height), (4, 4));
+        assert!(listed[0].date >= listed[1].date);
+
+        // 2. Si se borra p1 pero queda p2, cleanup_pending_dir_if_empty NO borra game_id.txt ni dir.
+        std::fs::remove_file(&p1).unwrap();
+        assert!(!cleanup_pending_dir_if_empty(&dir));
+        assert!(dir.join("game_id.txt").is_file());
+        assert!(p2.is_file());
+
+        // 3. Si faltara game_id.txt (huerfana de version anterior), snapshot la rescata como UNCLASSIFIED_GAME_ID.
+        std::fs::remove_file(dir.join("game_id.txt")).unwrap();
+        let rescued = snapshot_pending_shots(&tmp);
+        assert_eq!(rescued.len(), 1);
+        assert_eq!(rescued[0].1, UNCLASSIFIED_GAME_ID);
+
+        // 4. Al borrar p2, cleanup_pending_dir_if_empty limpia la carpeta vacia.
+        std::fs::remove_file(&p2).unwrap();
+        assert!(cleanup_pending_dir_if_empty(&dir));
+        assert!(!dir.exists());
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

@@ -112,6 +112,14 @@ pub fn update(perf: &PerfState) {
     }
 }
 
+/// Re-eleva el HUD nativo encima de `reader-overlay` si esta visible ahora mismo.
+pub fn raise_if_visible() {
+    if is_visible() {
+        #[cfg(windows)]
+        imp::raise_topmost();
+    }
+}
+
 /// Reinicia el HUD a desactivado al empezar o terminar una partida (mantiene esquina y densidad guardadas).
 pub fn reset_for_new_game() {
     PINNED.store(false, Ordering::SeqCst);
@@ -403,6 +411,15 @@ mod imp {
         if raw != 0 {
             unsafe {
                 let _ = PostMessageW(Some(HWND(raw as *mut _)), WM_APP_REPAINT, WPARAM(0), LPARAM(0));
+            }
+        }
+    }
+
+    pub fn raise_topmost() {
+        let raw = HUD_HWND.load(Ordering::SeqCst);
+        if raw != 0 {
+            unsafe {
+                ensure_topmost(HWND(raw as *mut _));
             }
         }
     }

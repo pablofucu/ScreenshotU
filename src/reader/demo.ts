@@ -300,31 +300,41 @@ export function createDemoLink(onMsg: (m: ReaderMsg) => void, onState: (o: boole
       case 'star':
         upd(id, (p) => (p.starred = !p.starred));
         break;
-      case 'translate': {
-        const p = ensure(id);
-        if (p.translation) return pushPhrase(id);
-        const full = TRANS[id - 1] ?? 'Traducción de ejemplo.';
-        const ws = full.split(' ');
-        let n = 0;
-        const step = () => {
-          n++;
-          const done = n >= ws.length;
-          onMsg({ type: 'ai', lineId: id, kind: 'translate', text: ws.slice(0, n).join(' '), done });
-          if (done) upd(id, (q) => (q.translation = full));
-          else later(90, step);
-        };
-        later(500, step);
-        break;
-      }
+      case 'translateGraph':
+      case 'translate':
       case 'explain': {
         const p = ensure(id);
-        if (p.explanation) return onMsg({ type: 'ai', lineId: id, kind: 'explain', explanation: p.explanation, done: true });
-        later(1100, () => {
-          const e = EXPL[id - 1] ?? { translation: 'Explicación de ejemplo.', literal: '', chain: [], notes: [] };
-          onMsg({ type: 'ai', lineId: id, kind: 'explain', explanation: e, done: true });
+        if (!m.force && p.graph) {
+          return onMsg({ type: 'ai', lineId: id, kind: 'graph', graph: p.graph, text: p.graph.translation, model: p.graph.model ?? 'demo', done: true });
+        }
+        later(650, () => {
+          const line = lineOf(id);
+          const tr = TRANS[id - 1] ?? 'Traducción de ejemplo.';
+          const graph = {
+            version: 2,
+            translation: tr,
+            scene: `${line.who || 'Narración'} comenta la escena actual en tono natural.`,
+            model: 'gemini-3.8-flash (demo)',
+            bands: [
+              {
+                id: '1',
+                kind: 'main' as const,
+                role: 'Idea central',
+                raw: line.text,
+                es: tr,
+                groups: [],
+                chunks: [
+                  { id: 0, jp: '私は', omitted: true, omitted_es: '(Yo)', particle: null, particle_color: null, color: 'voice' as const, gloss: null, explain: null, group: null, target: 1, rel: '¿quién?', arc_color: 'voice' as const, core: false, decomp: null },
+                  { id: 1, jp: line.text, omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base' as const, gloss: tr, explain: null, group: null, target: null, rel: null, arc_color: null, core: true, decomp: null },
+                ],
+                notes: [],
+              },
+            ],
+          };
+          onMsg({ type: 'ai', lineId: id, kind: 'graph', graph, text: tr, model: graph.model, done: true });
           upd(id, (q) => {
-            q.explanation = e;
-            q.translation ??= e.translation;
+            q.graph = graph;
+            q.translation = tr;
           });
         });
         break;

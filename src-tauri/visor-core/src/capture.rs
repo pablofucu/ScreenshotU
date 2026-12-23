@@ -21,6 +21,11 @@ pub fn destination_dir(root: &Path, platform_folder: &str, folder: &str) -> Path
     root.join(platform_folder).join(folder)
 }
 
+/// Dimensiones de una imagen en disco leyendo solo la cabecera (`(0, 0)` si no se puede leer).
+pub fn image_dimensions(path: &Path) -> (u32, u32) {
+    imagesize::size(path).map(|s| (s.width as u32, s.height as u32)).unwrap_or((0, 0))
+}
+
 /// Ruta libre: si ya existe `nombre.png` (dos capturas en el mismo segundo) usa `nombre_2.png`, etc.
 /// Nunca sobrescribe.
 pub fn unique_path(dir: &Path, file_name: &str) -> PathBuf {

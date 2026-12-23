@@ -165,6 +165,17 @@ mod imp {
     }
 
     pub fn game_monitor(game_pid: Option<u32>) -> Rect {
+        if let Some(ov_mon) = crate::reader::overlay::active_monitor() {
+            let detected = Rect {
+                x: ov_mon.left,
+                y: ov_mon.top,
+                w: ov_mon.width().max(1) as u32,
+                h: ov_mon.height().max(1) as u32,
+            };
+            let vm = crate::display::virtual_monitor().map(|m| Rect { x: m.x, y: m.y, w: m.w, h: m.h });
+            let streaming = crate::stream::is_streaming() || vm.is_some();
+            return pick_game_monitor(detected, vm, streaming);
+        }
         let win = crate::platform::magpie_window()
             .map(|h| HWND(h as _))
             .or_else(|| game_pid.and_then(game_window));

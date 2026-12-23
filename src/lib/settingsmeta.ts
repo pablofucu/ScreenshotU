@@ -70,7 +70,7 @@ put('Escalado con Magpie', ['magpiebackend', 'magpieexe', 'magpie']);
 put('Estudio y repaso', ['readermode', 'phrasesreview', 'rechotkey']);
 put('Traducción y tarjetas', ['sub_deepseek', 'sub_anki']);
 // Submenús de Lectura
-put('Traducción · DeepSeek', ['dskey', 'dsmodel']);
+put('Traducción con IA', ['aiprovider', 'geminikey', 'geminimodel', 'geminiauto', 'geminirefresh', 'dskey', 'dsmodel']);
 put('Conexión y programa', ['ankitest', 'ankiurl', 'ankiauto', 'ankiexe']);
 put('Mazo y plantilla', ['ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'sub_anki_map']);
 put('Asignación de campos', ['map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio']);
@@ -137,6 +137,7 @@ const ICONS: Record<string, string> = {
   sub_nx_light: 'spark', sub_nx_profiles: 'sliders', sub_nx_hidhide: 'shield', sub_nx_diag: 'checks',
   sub_gm_config: 'sliders', sub_gm_apps: 'layers', sub_fg: 'fg', sub_fg_ls: 'fg', sub_fg_opti: 'download', sub_magpie: 'expand',
   sub_deepseek: 'chip', sub_anki: 'cards', sub_anki_map: 'note',
+  aiprovider: 'chip', geminikey: 'key', geminimodel: 'spark', geminiauto: 'reload', geminirefresh: 'reload',
   sub_conn_devs: 'tablet', sub_conn_net: 'plug', sub_conn_apollo: 'play', sub_nintendo: 'console',
 };
 export const iconOf = (id: string): string => ICONS[id] ?? (id.startsWith('map_') ? 'note' : id.startsWith('gmapp:') ? 'layers' : 'sliders');
@@ -146,7 +147,7 @@ const ACTION: Record<string, string> = {
   rescan: 'Escanear', addgame: 'Añadir', backup: 'Crear copia', restore: 'Elegir copia', sgdbnow: 'Buscar', sgdbgame: 'Elegir juego',
   connadd: 'Añadir', connrename: 'Renombrar', connrevoke: 'Quitar', conncredsclear: 'Olvidar', connapp: 'Crear',
   pcuse: 'Elegir PC', pcmode: 'Reconectar', pcaddr: 'Añadir', pcstream: 'Emparejar', pcsync: 'Sincronizar', pcwake: 'Encender', pcunpair: 'Desconectar',
-  ankitest: 'Probar', ankicreate: 'Crear', phrasesreview: 'Repasar',
+  ankitest: 'Probar', ankicreate: 'Crear', phrasesreview: 'Repasar', geminirefresh: 'Actualizar',
   ntimport: 'Importar', ntalbumnow: 'Traer', minimize: 'Minimizar', quit: 'Salir', tabdisc: 'Desconectar',
   gmrefresh: 'Actualizar', gmwinmode: 'Abrir', gmwinquiet: 'Abrir',
   fg_lstask: 'Crear tarea', fg_lsrestore: 'Restaurar', fg_optipkg: 'Descargar', fg_optipatcher: 'Descargar',

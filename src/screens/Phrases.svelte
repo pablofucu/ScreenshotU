@@ -3,6 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { FILTER_LABEL, closePhrases, mediaUrl, ph, phrasesCmd, pickRow, readSummary } from '../lib/phrases.svelte';
   import { lineHtml } from '../reader/render';
+  import TranslationGraphView from '../reader/TranslationGraphView.svelte';
   import type { Phrase, ReaderLine } from '../lib/novel-types';
   import Hints from '../components/Hints.svelte';
   import { makeMoved } from '../lib/pointer';
@@ -23,6 +24,8 @@
       : ph.revealed ? [['X', 'Otra vez', 'x'], ['LB', 'Difícil', 'lb'], ['A', 'Bien', 'a'], ['Y', 'Fácil', 'y'], ['RB', 'Audio', 'rb'], ['B', 'Salir', 'b']]
       : [['A', 'Mostrar', 'a'], ['Y', 'Furigana', 'y'], ['RB', 'Audio', 'rb'], ['B', 'Salir', 'b']],
   );
+  let graphPhrase = $state<Phrase | null>(null);
+  let graphScreen = $state<'map' | 'verbs'>('map');
   const moved = makeMoved();
   function hover(e: MouseEvent, i: number) {
     if (moved(e)) { pickRow(i); }
@@ -56,6 +59,9 @@
                 {#if sel.shot && mediaUrl(sel.shot)}<img class="phshot" src={mediaUrl(sel.shot)} alt="" />{/if}
                 <p class="phbig jp" lang="ja">{@html lineHtml(asLine(sel), ph.furi, {})}</p>
                 <p class="phtr">{sel.translation ?? 'Sin traducción guardada.'}</p>
+                {#if sel.graph}
+                  <button type="button" class="b-soft pill" style="align-self:flex-start" onclick={() => { graphPhrase = sel; graphScreen = 'map'; }}>Abrir gráfico de traducción</button>
+                {/if}
                 {#if sel.note}<p class="phnote">{sel.note}</p>{/if}
                 <p class="phmeta">Vista {sel.seen} {sel.seen === 1 ? 'vez' : 'veces'} · {dueNow(sel) ? 'toca repasar' : 'repaso en ' + Math.max(1, Math.ceil((sel.review.due - Date.now()) / 864e5)) + ' d'}</p>
               {/if}
@@ -84,6 +90,20 @@
   </div>
   <Hints list={hints} />
 </div>
+
+{#if graphPhrase && graphPhrase.graph}
+  <TranslationGraphView
+    open={true}
+    mode="glossary"
+    line={asLine(graphPhrase)}
+    prevLine={graphPhrase.context.length ? graphPhrase.context[graphPhrase.context.length - 1] : null}
+    graph={graphPhrase.graph}
+    modelUsed={graphPhrase.graph.model ?? null}
+    furigana={ph.furi}
+    bind:activeScreen={graphScreen}
+    onclose={() => (graphPhrase = null)}
+  />
+{/if}
 
 <style>
   .phrpanel { left: 90px; top: 40px; width: 1100px; height: 604px; }

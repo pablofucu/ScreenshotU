@@ -783,7 +783,7 @@ pub fn known_set(c: &Connection, word: &str, on: bool) -> Result<()> {
 /* ------------------------------------------------------------------ */
 
 const PHRASE_COLS: &str = "game_id, id, game_name, who, text, toks_json, words_json, grammar_json, context_json, created_at, last_seen_at, seen, \
-     translation, explanation_json, starred, note, shot, audio, synth, anki_note_id, due_ms, interval_days, ease, reps, lapses";
+     translation, explanation_json, graph_json, starred, note, shot, audio, synth, anki_note_id, due_ms, interval_days, ease, reps, lapses";
 
 fn json_col<T: serde::de::DeserializeOwned + Default>(s: Option<String>) -> T {
     s.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
@@ -805,14 +805,15 @@ fn phrase_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Phrase> {
         seen: r.get::<_, i64>(11)?.max(0) as u32,
         translation: r.get(12)?,
         explanation: r.get::<_, Option<String>>(13)?.and_then(|s| serde_json::from_str(&s).ok()),
-        starred: r.get::<_, i64>(14)? != 0,
-        note: r.get(15)?,
+        graph: r.get::<_, Option<String>>(14)?.and_then(|s| serde_json::from_str(&s).ok()),
+        starred: r.get::<_, i64>(15)? != 0,
+        note: r.get(16)?,
         tags: Vec::new(),
-        shot: r.get(16)?,
-        audio: r.get(17)?,
-        synth: r.get(18)?,
-        anki_note_id: r.get(19)?,
-        review: Review { due: r.get(20)?, interval_days: r.get::<_, f64>(21)? as f32, ease: r.get::<_, f64>(22)? as f32, reps: r.get::<_, i64>(23)?.max(0) as u32, lapses: r.get::<_, i64>(24)?.max(0) as u32 },
+        shot: r.get(17)?,
+        audio: r.get(18)?,
+        synth: r.get(19)?,
+        anki_note_id: r.get(20)?,
+        review: Review { due: r.get(21)?, interval_days: r.get::<_, f64>(22)? as f32, ease: r.get::<_, f64>(23)? as f32, reps: r.get::<_, i64>(24)?.max(0) as u32, lapses: r.get::<_, i64>(25)?.max(0) as u32 },
     })
 }
 
@@ -881,15 +882,19 @@ pub fn phrase_save(c: &Connection, p: &Phrase) -> Result<()> {
         Some(e) => Some(serde_json::to_string(e)?),
         None => None,
     };
+    let graph = match &p.graph {
+        Some(g) => Some(serde_json::to_string(g)?),
+        None => None,
+    };
     atomic(c, || {
         c.execute(
             &format!(
-                "INSERT INTO phrases({PHRASE_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)
+                "INSERT INTO phrases({PHRASE_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)
                  ON CONFLICT(game_id, id) DO UPDATE SET game_name = excluded.game_name, who = excluded.who, text = excluded.text,
                     toks_json = excluded.toks_json, words_json = excluded.words_json, grammar_json = excluded.grammar_json,
                     context_json = excluded.context_json, created_at = excluded.created_at, last_seen_at = excluded.last_seen_at,
                     seen = excluded.seen, translation = excluded.translation, explanation_json = excluded.explanation_json,
-                    starred = excluded.starred, note = excluded.note, shot = excluded.shot, audio = excluded.audio,
+                    graph_json = excluded.graph_json, starred = excluded.starred, note = excluded.note, shot = excluded.shot, audio = excluded.audio,
                     synth = excluded.synth, anki_note_id = excluded.anki_note_id, due_ms = excluded.due_ms,
                     interval_days = excluded.interval_days, ease = excluded.ease, reps = excluded.reps, lapses = excluded.lapses,
                     synced_ms = NULL"
@@ -909,6 +914,7 @@ pub fn phrase_save(c: &Connection, p: &Phrase) -> Result<()> {
                 p.seen as i64,
                 p.translation,
                 explanation,
+                graph,
                 p.starred as i64,
                 p.note,
                 p.shot,

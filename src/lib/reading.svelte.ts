@@ -12,6 +12,7 @@ import { goalAt, goalCfgKey, goalHistOf, groupOf, localDay, type GoalHist, type 
 export type MapSlot = keyof AnkiMap;
 export type ReadingId =
   | 'readermode'
+  | 'aiprovider' | 'geminikey' | 'geminimodel' | 'geminiauto' | 'geminirefresh'
   | 'dskey' | 'dsmodel'
   | 'ankiurl' | 'ankitest' | 'ankiauto' | 'ankiexe' | 'ankideck' | 'ankicreate' | 'ankimodel' | 'ankistyle'
   | 'rechotkey' | 'phrasesreview' | 'goalvn' | 'goaljvn' | 'goalpc' | 'goalswitch'
@@ -20,13 +21,14 @@ export type ReadingId =
 export const READING_ROWS: ReadingId[] = [
   'readermode',
   'goalvn', 'goaljvn', 'goalpc', 'goalswitch',
+  'aiprovider', 'geminikey', 'geminimodel', 'geminiauto', 'geminirefresh',
   'dskey', 'dsmodel',
   'ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle',
   'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio',
   'rechotkey', 'phrasesreview',
 ];
 export const isReadingId = (id: string): id is ReadingId => (READING_ROWS as string[]).includes(id);
-export const READING_CYCLE = new Set<ReadingId>(['readermode', 'dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+export const READING_CYCLE = new Set<ReadingId>(['readermode', 'aiprovider', 'geminimodel', 'geminiauto', 'dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
 
 const READER_MODES: Array<{ id: 'auto' | 'overlay' | 'browser'; label: string }> = [
   { id: 'auto', label: 'Automático (1 pantalla: overlay · 2: doble pantalla)' },
@@ -56,6 +58,26 @@ const goalValue = (gk: GoalKey) => {
 const REC_PRESETS = ['F9', 'F8', 'F7', 'Ctrl+F9', 'Alt+F9', ''];
 
 const DS_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
+const GEMINI_DEFAULT_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-4-hydrogen',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+];
+const AI_PROVIDERS: Array<{ id: 'gemini' | 'deepseek'; label: string }> = [
+  { id: 'gemini', label: 'Gemini (gratis · cambio automático)' },
+  { id: 'deepseek', label: 'DeepSeek' },
+];
+const geminiModelList = () => {
+  const live = app.config.geminiModels?.filter((m) => m.trim()) ?? [];
+  const base = live.length ? live : GEMINI_DEFAULT_MODELS;
+  const cur = app.config.geminiModel?.trim();
+  return cur && !base.includes(cur) ? [cur, ...base] : base;
+};
 
 /** Tipo de nota propio de la app (se crea solo en Anki) y sus diseños de tarjeta. */
 export const OWN_MODEL = 'Visor · Japonés';
@@ -78,7 +100,7 @@ const SLOT: Record<string, { slot: MapSlot; l: string; d: string }> = {
 };
 
 /** Lo ultimo que Anki ha contestado: mazos, tipos de nota y campos del tipo elegido. */
-const rd = $state({ decks: [] as string[], models: [] as string[], fields: [] as string[], status: '' });
+const rd = $state({ decks: [] as string[], models: [] as string[], fields: [] as string[], status: '', geminiStatus: '' });
 
 const secret = (k: string | undefined) => {
   const v = k?.trim() ?? '';
@@ -103,8 +125,44 @@ export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
       return { l: 'Meta diaria · juegos de PC', v: goalValue('pc'), d: 'Minutos al día de juegos de PC para el anillo naranja de «Juego de hoy» en Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. Desactivada: sin anillo. ‹ › la cambia.' };
     case 'goalswitch':
       return { l: 'Meta diaria · Switch', v: goalValue('switch'), d: 'Minutos al día de Switch para el anillo rojo de «Juego de hoy» en Inicio. Cada día que la cumples suma a la racha. Puedes tener 2 días libres cada 7 si recuperas lo que faltó. Los cambios valen desde mañana. Desactivada: sin anillo. ‹ › la cambia.' };
+    case 'aiprovider': {
+      const p = AI_PROVIDERS.find((x) => x.id === (app.config.aiProvider || 'gemini')) ?? AI_PROVIDERS[0];
+      return {
+        l: 'Proveedor de IA',
+        v: p.label,
+        d: 'Servicio usado al pulsar T para generar el gráfico de traducción v2. Gemini ofrece cuota gratuita y rotación automática de modelos; DeepSeek sigue disponible como alternativa. ‹ › o A para cambiar.',
+      };
+    }
+    case 'geminikey':
+      return {
+        l: 'Clave de Gemini',
+        v: secret(app.config.geminiKey),
+        d: 'Clave gratuita de Google AI Studio (aistudio.google.com/apikey). Se guarda solo en la aplicación: la página de lectura nunca la recibe. Al guardarla se consultan solos los modelos disponibles para tu clave. Pulsa A para pegarla con Ctrl+V.',
+      };
+    case 'geminimodel': {
+      const list = geminiModelList();
+      return {
+        l: 'Modelo principal de Gemini',
+        v: app.config.geminiModel || list[0],
+        d: `Modelo que se intenta primero al pulsar T (${list.length} modelos en cascada). ‹ › recorre los modelos disponibles y A te deja escribir cualquier nombre exacto de modelo.`,
+      };
+    }
+    case 'geminiauto':
+      return {
+        l: 'Cambio automático si se acaba la cuota',
+        v: app.config.geminiAutoFallback !== false ? 'Sí' : 'No',
+        d: 'Si el modelo principal agota su cuota gratuita (429), está saturado (503) o fue retirado (404), salta automáticamente al siguiente modelo disponible de la cascada sin interrumpir tu lectura.',
+      };
+    case 'geminirefresh': {
+      const n = app.config.geminiModels?.length ?? 0;
+      return {
+        l: 'Actualizar modelos de Gemini',
+        v: rd.geminiStatus || (n ? `${n} modelos cargados` : 'Lista por defecto'),
+        d: 'Consulta en vivo los modelos actuales de tu clave en Google AI Studio para mantener la cascada siempre actualizada con los últimos modelos gratuitos.',
+      };
+    }
     case 'dskey':
-      return { l: 'Clave de DeepSeek', v: secret(app.config.deepseekKey), d: 'Clave de API de platform.deepseek.com. Sirve para traducir y explicar frases en la página de lectura, SOLO cuando tú lo pides (traducción tapada, «Estoy perdido»). La clave se queda en la aplicación: la página de lectura nunca la recibe. Pulsa A para escribirla o pegarla con Ctrl+V.' };
+      return { l: 'Clave de DeepSeek', v: secret(app.config.deepseekKey), d: 'Clave de API de platform.deepseek.com. Sirve para generar el gráfico de traducción v2 al pulsar T. La clave se queda en la aplicación: la página de lectura nunca la recibe. Pulsa A para escribirla o pegarla con Ctrl+V.' };
     case 'dsmodel':
       return { l: 'Modelo de DeepSeek', v: app.config.deepseekModel || 'deepseek-chat', d: 'Pulsa A para escribir otro nombre de modelo, o ‹ › para alternar entre deepseek-chat (rápido y barato, recomendado) y deepseek-reasoner.' };
     case 'ankiurl':
@@ -140,6 +198,7 @@ export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
 /* ---------- acceso al nucleo (o simulado en el navegador) ---------- */
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!IS_TAURI) {
+    if (cmd === 'ai_list_gemini_models') return GEMINI_DEFAULT_MODELS as T;
     if (cmd === 'anki_test') return { ok: true, deck: 'Japonés::Minado', model: 'Lapis', decks: ['Japonés::Minado', 'Japonés::Novelas'], models: ['Lapis', 'Básico'] } as T;
     if (cmd === 'anki_create_deck') return app.config.ankiDeck as T;
     if (cmd === 'anki_apply_style') return styleOf(app.config.ankiStyle).name as T;
@@ -154,6 +213,25 @@ const errText = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error 
 
 async function loadFields(model: string) {
   try { rd.fields = model ? await call<string[]>('anki_fields', { model }) : []; } catch { rd.fields = []; }
+}
+
+async function refreshGeminiModels(keyOverride?: string) {
+  rd.geminiStatus = 'Consultando…';
+  try {
+    const models = await call<string[]>('ai_list_gemini_models', keyOverride ? { key: keyOverride } : {});
+    if (models?.length) {
+      const cur = app.config.geminiModel?.trim();
+      const nextModel = cur && models.some((m) => m.toLowerCase() === cur.toLowerCase()) ? cur : models[0];
+      await patchConfig({ geminiModels: models, geminiModel: nextModel });
+      rd.geminiStatus = `${models.length} modelos actualizados`;
+      toast(`Gemini: ${models.length} modelos disponibles (${nextModel})`, 2800);
+    } else {
+      rd.geminiStatus = 'Sin modelos';
+    }
+  } catch (e) {
+    rd.geminiStatus = 'Error';
+    toast(errText(e), 4200);
+  }
 }
 
 async function testAnki() {
@@ -217,7 +295,47 @@ export function readingAct(id: ReadingId, dir: number) {
     blip(880);
     return;
   }
-  if (id === 'dskey' && dir === 0) {
+  if (id === 'aiprovider') {
+    const step = dir < 0 ? -1 : 1;
+    const ids = AI_PROVIDERS.map((p) => p.id);
+    const cur = app.config.aiProvider || 'gemini';
+    const next = cycle(ids, cur, step) as 'gemini' | 'deepseek';
+    void patchConfig({ aiProvider: next });
+    blip(880);
+  } else if (id === 'geminikey' && dir === 0) {
+    openOsk({
+      label: 'Clave de API de Gemini',
+      hint: 'aistudio.google.com/apikey (gratuita). Puedes pegarla con Ctrl+V.',
+      value: app.config.geminiKey ?? '',
+      maxLen: 120,
+      onDone: (v) => {
+        const key = v.replace(/\s+/g, '');
+        void patchConfig({ geminiKey: key }).then(() => {
+          toast(key ? 'Clave de Gemini guardada · buscando modelos…' : 'Clave de Gemini quitada');
+          if (key) void refreshGeminiModels(key);
+        });
+      },
+    });
+  } else if (id === 'geminimodel') {
+    const list = geminiModelList();
+    if (dir === 0) {
+      openOsk({
+        label: 'Modelo principal de Gemini',
+        value: app.config.geminiModel ?? list[0],
+        maxLen: 80,
+        hint: `Por ejemplo ${list[0]}`,
+        onDone: (v) => void patchConfig({ geminiModel: v.trim() || list[0] }),
+      });
+    } else {
+      void patchConfig({ geminiModel: cycle(list, app.config.geminiModel || list[0], dir) });
+      blip(880);
+    }
+  } else if (id === 'geminiauto') {
+    void patchConfig({ geminiAutoFallback: app.config.geminiAutoFallback === false });
+    blip(1320);
+  } else if (id === 'geminirefresh' && dir === 0) {
+    void refreshGeminiModels();
+  } else if (id === 'dskey' && dir === 0) {
     openOsk({
       label: 'Clave de API de DeepSeek',
       hint: 'platform.deepseek.com → API keys. Puedes pegarla con Ctrl+V.',

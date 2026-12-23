@@ -272,11 +272,21 @@
         : (app.magpieStatus?.exe ? 'Integrado' : 'Sin sidecar'),
       d: 'Elige entre el motor integrado (por defecto) o Magpie.exe externo, y cómo se guardan las capturas escaladas.',
     }),
-    sub_deepseek: () => ({
-      l: 'Traducción (DeepSeek)',
-      v: app.config.deepseekKey ? 'Configurado' : 'Sin clave',
-      d: 'Configura tu clave y el modelo de IA para traducciones y análisis de frases.',
-    }),
+    sub_deepseek: () => {
+      const prov = app.config.aiProvider || 'gemini';
+      if (prov === 'deepseek') {
+        return {
+          l: 'Traducción con IA',
+          v: app.config.deepseekKey ? `DeepSeek · ${app.config.deepseekModel || 'deepseek-chat'}` : 'DeepSeek · Sin clave',
+          d: 'Configura Gemini (gratuito con cambio automático) o DeepSeek para el gráfico de traducción v2 al pulsar T.',
+        };
+      }
+      return {
+        l: 'Traducción con IA',
+        v: app.config.geminiKey ? `Gemini · ${app.config.geminiModel || 'gemini-3.8-flash'}` : 'Gemini · Sin clave',
+        d: 'Configura tu clave gratuita de Gemini (Google AI Studio), el modelo principal y el cambio automático de modelo.',
+      };
+    },
     sub_anki: () => ({
       l: 'Anki',
       v: app.config.ankiDeck || 'Sin configurar',

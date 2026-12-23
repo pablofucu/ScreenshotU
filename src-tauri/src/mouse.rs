@@ -60,6 +60,8 @@ pub fn spawn(app: AppHandle) {
             if menu != 0 && button == menu {
                 if released {
                     crate::quickmenu::trigger_up(&app, crate::quickmenu::Src::Mouse);
+                } else if crate::client::is_paired(&app) && crate::client::moonlight_in_foreground() {
+                    crate::client::toggle_remote_overlay(&app);
                 } else if crate::quickmenu::idle_trigger(&app) {
                     // sin partida: trae o minimiza el visor
                 } else if !crate::platform::own_window_focused() || crate::quickmenu::is_open() {
@@ -69,7 +71,11 @@ pub fn spawn(app: AppHandle) {
             }
             // Con el visor delante el raton es para los menus.
             if !released && want != 0 && button == want && !crate::platform::own_window_focused() && !crate::quickmenu::is_open() {
-                crate::snap::trigger(&app);
+                if crate::client::is_paired(&app) && crate::client::moonlight_in_foreground() {
+                    crate::client::trigger_remote_capture(&app);
+                } else {
+                    crate::snap::trigger(&app);
+                }
             }
         }
     });

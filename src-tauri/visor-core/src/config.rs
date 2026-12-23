@@ -102,6 +102,16 @@ pub struct Config {
     pub nintendo_album_auto: bool,
     /// La persona ha leido y aceptado el aviso del servicio externo (nxapi) del album.
     pub nintendo_album_ack: bool,
+    /// Proveedor de IA para traduccion grafica ("gemini" | "deepseek").
+    pub ai_provider: String,
+    /// Clave de Gemini (Google AI Studio) para el grafico de traduccion v2. Solo la usa la app, nunca la pagina.
+    pub gemini_key: String,
+    /// Modelo principal de Gemini elegido (vacio = por defecto de la cascada).
+    pub gemini_model: String,
+    /// Saltar automaticamente al siguiente modelo de Gemini cuando se agote la cuota (429/503/404).
+    pub gemini_auto_fallback: bool,
+    /// Lista viva de modelos de Gemini consultados con la clave del usuario (vacio = cascada por defecto).
+    pub gemini_models: Vec<String>,
     /// Clave de DeepSeek para traducir y explicar frases ("" = sin IA). Solo la usa la app, nunca la pagina.
     pub deepseek_key: String,
     pub deepseek_model: String,
@@ -287,6 +297,11 @@ impl Default for Config {
             nintendo_min_minutes: 60,
             nintendo_album_auto: false,
             nintendo_album_ack: false,
+            ai_provider: crate::jp::prompt::PROVIDER_GEMINI.into(),
+            gemini_key: String::new(),
+            gemini_model: crate::jp::prompt::DEFAULT_GEMINI_MODEL.into(),
+            gemini_auto_fallback: true,
+            gemini_models: Vec::new(),
             deepseek_key: String::new(),
             deepseek_model: "deepseek-chat".into(),
             anki_url: "http://127.0.0.1:8765".into(),
@@ -426,6 +441,16 @@ impl Config {
         }
         c.reader_mode = crate::jp::overlay::normalize_reader_mode(&c.reader_mode).into();
         c.sgdb_key = c.sgdb_key.trim().to_string();
+        c.ai_provider = crate::jp::prompt::normalize_provider(&c.ai_provider).into();
+        c.gemini_key = c.gemini_key.trim().to_string();
+        c.gemini_model = c.gemini_model.trim().to_string();
+        if c.gemini_model.is_empty() {
+            c.gemini_model = crate::jp::prompt::DEFAULT_GEMINI_MODEL.into();
+        }
+        c.gemini_models.retain(|m| !m.trim().is_empty());
+        for m in &mut c.gemini_models {
+            *m = m.trim().to_string();
+        }
         c.deepseek_key = c.deepseek_key.trim().to_string();
         c.deepseek_model = c.deepseek_model.trim().to_string();
         c.anki_url = c.anki_url.trim().trim_end_matches('/').to_string();

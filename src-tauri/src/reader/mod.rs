@@ -6,6 +6,7 @@
 //! - `monitor`: `reading_monitor` (monitor a la izquierda del juego).
 #![allow(dead_code)]
 pub mod browser;
+pub mod hotkey;
 pub mod monitor;
 pub mod overlay;
 pub mod server;

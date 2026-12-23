@@ -99,7 +99,7 @@ export function decodeImg(url: string): Promise<void> {
 
 async function tauriBackend(): Promise<Backend> {
   const { invoke, invokeLocal, convertFileSrc, localConvertFileSrc, listen, ready, remoteThumbUrl, remotePreviewUrl, onEndpointChanged } = await import('./ipc');
-  const { installedHere, markLocal } = await import('./clientgames');
+  const { installedHere, isPendingShotPath, markLocal } = await import('./clientgames');
   await ready; // `convertFileSrc` cambia si este equipo es cliente de otro PC
   const isRemoteClient = !!remoteThumbUrl('x');
   directThumbFn = null;
@@ -135,6 +135,12 @@ async function tauriBackend(): Promise<Backend> {
     async thumb(path, signal) {
       const hit = cache.get(path);
       if (hit) return hit;
+      // Captura local pendiente de subir en PC cliente: leer directamente del disco local (funciona offline).
+      if (isRemoteClient && isPendingShotPath(path)) {
+        const url = localConvertFileSrc(path);
+        cache.set(path, url);
+        return url;
+      }
       // En modo PC cliente, usar espejo local por SHA-256 (<cache>/remote-thumbs): instantáneo offline e independiente de IP.
       if (isRemoteClient) {
         try {
@@ -157,12 +163,12 @@ async function tauriBackend(): Promise<Backend> {
       cache.set(path, url);
       return url;
     },
-    fullUrl: (path) => convertFileSrc(path),
-    previewUrl: (path) => remotePreviewUrl(path) ?? convertFileSrc(path),
+    fullUrl: (path) => (isRemoteClient && isPendingShotPath(path) ? localConvertFileSrc(path) : convertFileSrc(path)),
+    previewUrl: (path) => (isRemoteClient && isPendingShotPath(path) ? localConvertFileSrc(path) : (remotePreviewUrl(path) ?? convertFileSrc(path))),
     artUrl: (path) => { const u = convertFileSrc(path); return artVer ? u + (u.includes('?') ? '&' : '?') + `v=${artVer}` : u; },
     bustArt() { artVer = Date.now(); },
     prefetch(paths) {
-      const todo = paths.filter((p) => !cache.has(p));
+      const todo = paths.filter((p) => !cache.has(p) && !(isRemoteClient && isPendingShotPath(p)));
       if (!todo.length) return;
       if (isRemoteClient) {
         // Rellena el espejo local en segundo plano con baja concurrencia (sin saturar la red ni la vista activa).
@@ -302,6 +308,7 @@ async function tauriBackend(): Promise<Backend> {
     onEvent(cb) {
       void listen<{ path: string; name: string }>('capture-saved', (e) => cb({ type: 'capture-saved', name: e.payload.name }));
       void listen<string>('capture-error', (e) => cb({ type: 'capture-error', message: String(e.payload) }));
+      void listen<number>('pending-shots-synced', (e) => cb({ type: 'pending-shots-synced', count: Number(e.payload) || 0 }));
       void listen<string[]>('shots-trashed', (e) => cb({ type: 'shots-trashed', paths: e.payload }));
       void listen<AudioOutput[]>('audio-outputs', (e) => cb({ type: 'audio-outputs', outputs: e.payload }));
       void listen<{ combo: string; connected: boolean; done: boolean }>('learn-pad', (e) => cb({ type: 'learn-pad', ...e.payload }));

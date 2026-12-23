@@ -40,6 +40,128 @@ pub struct Explanation {
     pub notes: Vec<String>,
 }
 
+/// Pieza de desglose vertical (Diseño A) de un verbo o construcción difícil.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GraphPiece {
+    pub jp: String,
+    pub color: String,
+    pub mini: String,
+    pub kind: String,
+    pub hint: String,
+    pub es: String,
+    pub why: String,
+}
+
+/// Desglose Diseño A de un bloque verbal o construcción.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GraphDecomp {
+    pub base_jp: String,
+    pub base_es: String,
+    pub pieces: Vec<GraphPiece>,
+}
+
+/// Pieza de una banda en el mapa de la frase (orden japonés de izquierda a derecha).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GraphChunk {
+    pub id: i32,
+    pub jp: String,
+    pub omitted: bool,
+    pub omitted_es: Option<String>,
+    pub particle: Option<String>,
+    pub particle_color: Option<String>,
+    pub color: String,
+    pub gloss: Option<String>,
+    pub explain: Option<String>,
+    pub group: Option<i32>,
+    pub target: Option<i32>,
+    pub rel: Option<String>,
+    pub arc_color: Option<String>,
+    pub core: bool,
+    pub decomp: Option<GraphDecomp>,
+}
+
+/// Caja envolvente para cláusulas relativas, bloques de contraste o citas.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GraphGroup {
+    pub id: i32,
+    pub kind: String,
+    pub label: String,
+}
+
+/// Una banda (frase o cláusula principal) dentro del gráfico de traducción v2.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GraphBand {
+    pub id: String,
+    pub kind: String,
+    pub role: String,
+    pub raw: String,
+    pub es: String,
+    pub groups: Vec<GraphGroup>,
+    pub chunks: Vec<GraphChunk>,
+    pub notes: Vec<String>,
+}
+
+/// Gráfico completo de traducción (Schema v2 · Diseño v7 + Diseño A).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct TranslationGraph {
+    pub version: u32,
+    pub translation: String,
+    pub scene: String,
+    pub bands: Vec<GraphBand>,
+    /// Modelo que generó el gráfico (metadato opcional para mostrar en la interfaz).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+impl TranslationGraph {
+    /// Deriva una `Explanation` clásica para mantener compatibilidad con Anki y vistas antiguas.
+    pub fn to_explanation(&self) -> Explanation {
+        let mut chain = Vec::new();
+        let mut notes = Vec::new();
+        if !self.scene.trim().is_empty() {
+            notes.push(self.scene.trim().to_string());
+        }
+        for band in &self.bands {
+            for ch in &band.chunks {
+                if ch.omitted {
+                    continue;
+                }
+                if let Some(d) = &ch.decomp {
+                    let meaning = d.pieces.last().map(|p| p.es.replace("**", "")).unwrap_or_else(|| d.base_es.clone());
+                    chain.push(ChainPiece { kind: "g".into(), piece: ch.jp.clone(), meaning });
+                    for p in &d.pieces {
+                        if !p.why.trim().is_empty() {
+                            notes.push(format!("**{}** ({}): {}", p.jp, p.kind, p.why));
+                        }
+                    }
+                } else {
+                    let piece = match &ch.particle {
+                        Some(p) if !p.is_empty() => format!("{}{p}", ch.jp),
+                        _ => ch.jp.clone(),
+                    };
+                    let meaning = ch.gloss.clone().unwrap_or_default();
+                    let kind = if ch.particle.is_some() || ch.color != "base" { "g" } else { "v" };
+                    if !piece.is_empty() {
+                        chain.push(ChainPiece { kind: kind.into(), piece, meaning });
+                    }
+                }
+            }
+            for n in &band.notes {
+                if !n.trim().is_empty() {
+                    notes.push(n.trim().to_string());
+                }
+            }
+        }
+        Explanation { translation: self.translation.clone(), literal: String::new(), chain, notes }
+    }
+}
+
 /// Estado de repaso (SM-2 simplificado). `due` en milisegundos desde epoch.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -133,6 +255,7 @@ pub struct Phrase {
     pub seen: u32,
     pub translation: Option<String>,
     pub explanation: Option<Explanation>,
+    pub graph: Option<TranslationGraph>,
     pub starred: bool,
     pub note: String,
     pub tags: Vec<String>,
@@ -162,6 +285,7 @@ impl Default for Phrase {
             seen: 1,
             translation: None,
             explanation: None,
+            graph: None,
             starred: false,
             note: String::new(),
             tags: Vec::new(),

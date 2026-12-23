@@ -7,6 +7,7 @@
   import { demo, ICON } from './util';
   import { demoShot } from './demo';
   import ExplainView from './ExplainView.svelte';
+  import TranslationGraphView from './TranslationGraphView.svelte';
 
   let { phrases, dueCount, furigana, onclose, send }: {
     phrases: Phrase[]; dueCount: number; furigana: boolean; onclose: () => void; send: (m: Record<string, unknown>) => void;
@@ -15,6 +16,8 @@
   let filter = $state<PhraseFilter>({ query: '', starred: false, audio: false, anki: false, due: false });
   let selId = $state<string | null>(null);
   let confirmDel = $state(false);
+  let graphPhrase = $state<Phrase | null>(null);
+  let graphScreen = $state<'map' | 'verbs'>('map');
   let review = $state<{ queue: string[]; i: number; revealed: boolean } | null>(null);
   let timer: number | undefined;
   // Nota a medio escribir: se guarda al cerrar aunque no llegue el blur.
@@ -91,6 +94,7 @@
   function onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;
     if (e.key === 'Escape') {
+      if (graphPhrase) { graphPhrase = null; e.stopPropagation(); return; }
       if (t?.tagName === 'TEXTAREA' || t?.tagName === 'INPUT') { t.blur(); e.stopPropagation(); return; } // escribiendo: solo quita el foco
       if (review) review = null;
       else onclose();
@@ -134,6 +138,11 @@
             <button class="btn anki" onclick={() => review && (review = { ...review, revealed: true })}>Mostrar respuesta <span class="kbd">Espacio</span></button>
           {:else}
             <div class="rvans">
+              {#if rv.graph}
+                <div style="margin-bottom:8px">
+                  <button class="btn lost" onclick={() => { graphPhrase = rv; graphScreen = 'map'; }}>Ver gráfico de traducción</button>
+                </div>
+              {/if}
               {#if rv.explanation}<ExplainView e={rv.explanation} />
               {:else if rv.translation}<div class="nat">{rv.translation}</div>
               {:else}<div class="mut">Esta frase no tiene traducción guardada.</div>{/if}
@@ -191,6 +200,11 @@
               <div class="audrow">{#if mediaUrl(sel, 'audio')}<audio bind:this={player} controls src={mediaUrl(sel, 'audio')}></audio>{:else}<span>Audio guardado (demo)</span>{/if}
                 <span class="mut">{sel.audio ? 'Grabado del juego' : 'Voz sintética'}</span></div>
             {/if}
+            {#if sel.graph}
+              <div style="margin:6px 0 8px">
+                <button class="btn lost" onclick={() => { graphPhrase = sel; graphScreen = 'map'; }}>Abrir gráfico de traducción</button>
+              </div>
+            {/if}
             {#if sel.explanation}<div class="explain gdex"><ExplainView e={sel.explanation} /></div>
             {:else if sel.translation}<div class="nat gdnat">{sel.translation}</div>
             {:else}<div class="mut" style="margin:8px 0">Sin traducción guardada: pídela desde la frase en la lectura.</div>{/if}
@@ -209,3 +223,17 @@
     {/if}
   </div>
 </div>
+
+{#if graphPhrase && graphPhrase.graph}
+  <TranslationGraphView
+    open={true}
+    mode="glossary"
+    line={asLine(graphPhrase)}
+    prevLine={graphPhrase.context.length ? graphPhrase.context[graphPhrase.context.length - 1] : null}
+    graph={graphPhrase.graph}
+    modelUsed={graphPhrase.graph.model ?? null}
+    {furigana}
+    bind:activeScreen={graphScreen}
+    onclose={() => (graphPhrase = null)}
+  />
+{/if}
