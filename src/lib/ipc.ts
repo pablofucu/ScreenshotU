@@ -19,6 +19,7 @@ const LOCAL = new Set([
 const isLocal = (cmd: string) =>
   LOCAL.has(cmd) ||
   cmd === 'magpie_status' ||
+  cmd === 'ai_list_gemini_models' ||
   cmd === 'novel_open_reader' ||
   cmd === 'novel_reader_url' ||
   cmd === 'novel_yomitan_css' ||

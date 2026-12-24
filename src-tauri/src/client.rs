@@ -703,7 +703,7 @@ pub struct LocalGame {
     pub magpie_summary: Option<String>,
 }
 
-/// Ajustes propios de cada PC cliente (motor/ruta de Magpie, capturas escaladas, modo de lector JP y atajos locales).
+/// Ajustes propios de cada PC cliente (motor/ruta de Magpie, capturas escaladas, modo de lector JP, IA y atajos locales).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LocalSettings {
@@ -711,6 +711,13 @@ pub struct LocalSettings {
     pub magpie_exe: Option<String>,
     pub capture_magpie: Option<String>,
     pub reader_mode: Option<String>,
+    pub ai_provider: Option<String>,
+    pub gemini_key: Option<String>,
+    pub gemini_model: Option<String>,
+    pub gemini_auto_fallback: Option<bool>,
+    pub gemini_models: Option<Vec<String>>,
+    pub deepseek_key: Option<String>,
+    pub deepseek_model: Option<String>,
     pub capture_hotkey: Option<String>,
     pub capture_combo: Option<String>,
     pub capture_mouse: Option<String>,
@@ -805,7 +812,7 @@ pub fn client_local_games(state: State<'_, AppState>) -> Result<Vec<LocalGame>, 
         .collect())
 }
 
-/// Lee los ajustes propios de este PC cliente (Magpie y lector japonés).
+/// Lee los ajustes propios de este PC cliente (Magpie, lector japonés, IA y atajos locales).
 #[tauri::command]
 fn snapshot_local_settings(c: &visor_core::config::Config) -> LocalSettings {
     LocalSettings {
@@ -813,6 +820,13 @@ fn snapshot_local_settings(c: &visor_core::config::Config) -> LocalSettings {
         magpie_exe: Some(c.magpie_exe.clone()),
         capture_magpie: Some(c.capture_magpie.clone()),
         reader_mode: Some(c.reader_mode.clone()),
+        ai_provider: Some(c.ai_provider.clone()),
+        gemini_key: Some(c.gemini_key.clone()),
+        gemini_model: Some(c.gemini_model.clone()),
+        gemini_auto_fallback: Some(c.gemini_auto_fallback),
+        gemini_models: Some(c.gemini_models.clone()),
+        deepseek_key: Some(c.deepseek_key.clone()),
+        deepseek_model: Some(c.deepseek_model.clone()),
         capture_hotkey: Some(c.capture_hotkey.clone()),
         capture_combo: Some(c.capture_combo.clone()),
         capture_mouse: Some(c.capture_mouse.clone()),
@@ -825,25 +839,7 @@ fn snapshot_local_settings(c: &visor_core::config::Config) -> LocalSettings {
     }
 }
 
-#[tauri::command]
-pub fn client_local_settings(state: State<'_, AppState>) -> LocalSettings {
-    let c = state.config.lock().unwrap();
-    snapshot_local_settings(&c)
-}
-
-/// Guarda solo los ajustes propios de este PC cliente sin enviárselos al PC principal.
-#[tauri::command]
-pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, patch: LocalSettings) -> Result<LocalSettings, String> {
-    let (old_hotkey, old_record, old_audio, old_overlay, mut next) = {
-        let c = state.config.lock().unwrap_or_else(|e| e.into_inner());
-        (
-            c.capture_hotkey.clone(),
-            c.record_hotkey.clone(),
-            c.audio_hotkey.clone(),
-            c.overlay_hotkey.clone(),
-            c.clone(),
-        )
-    };
+fn apply_local_settings_patch(next: &mut visor_core::config::Config, patch: LocalSettings) -> Result<(), String> {
     if let Some(b) = patch.magpie_backend {
         if ![visor_core::magpie::BACKEND_SIDECAR, visor_core::magpie::BACKEND_EXTERNAL].contains(&b.as_str()) {
             return Err(format!("Motor de Magpie no válido: {b}"));
@@ -861,6 +857,41 @@ pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, pa
     }
     if let Some(rm) = patch.reader_mode {
         next.reader_mode = visor_core::jp::overlay::normalize_reader_mode(&rm).to_string();
+    }
+    if let Some(p) = patch.ai_provider {
+        next.ai_provider = visor_core::jp::prompt::normalize_provider(&p).to_string();
+    }
+    if let Some(k) = patch.gemini_key {
+        next.gemini_key = k.trim().to_string();
+    }
+    if let Some(m) = patch.gemini_model {
+        let m = m.trim();
+        next.gemini_model = if m.is_empty() {
+            visor_core::jp::prompt::DEFAULT_GEMINI_MODEL.to_string()
+        } else {
+            m.to_string()
+        };
+    }
+    if let Some(af) = patch.gemini_auto_fallback {
+        next.gemini_auto_fallback = af;
+    }
+    if let Some(models) = patch.gemini_models {
+        next.gemini_models = models
+            .into_iter()
+            .map(|m| m.trim().to_string())
+            .filter(|m| !m.is_empty())
+            .collect();
+    }
+    if let Some(k) = patch.deepseek_key {
+        next.deepseek_key = k.trim().to_string();
+    }
+    if let Some(m) = patch.deepseek_model {
+        let m = m.trim();
+        next.deepseek_model = if m.is_empty() {
+            "deepseek-chat".to_string()
+        } else {
+            m.to_string()
+        };
     }
     if let Some(v) = patch.capture_hotkey {
         next.capture_hotkey = v;
@@ -889,6 +920,29 @@ pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, pa
     if let Some(v) = patch.overlay_mouse {
         next.overlay_mouse = v;
     }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn client_local_settings(state: State<'_, AppState>) -> LocalSettings {
+    let c = state.config.lock().unwrap();
+    snapshot_local_settings(&c)
+}
+
+/// Guarda solo los ajustes propios de este PC cliente sin enviárselos al PC principal.
+#[tauri::command]
+pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, patch: LocalSettings) -> Result<LocalSettings, String> {
+    let (old_hotkey, old_record, old_audio, old_overlay, mut next) = {
+        let c = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        (
+            c.capture_hotkey.clone(),
+            c.record_hotkey.clone(),
+            c.audio_hotkey.clone(),
+            c.overlay_hotkey.clone(),
+            c.clone(),
+        )
+    };
+    apply_local_settings_patch(&mut next, patch)?;
 
     let mut hotkey_err = None;
     if old_hotkey != next.capture_hotkey
@@ -3006,5 +3060,35 @@ mod tests {
         assert!(!dir.exists());
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn ajustes_ia_locales_en_cliente() {
+        let mut cfg = visor_core::config::Config::default();
+        apply_local_settings_patch(
+            &mut cfg,
+            LocalSettings {
+                ai_provider: Some("GEMINI".into()),
+                gemini_key: Some("  AIzaTest123  ".into()),
+                gemini_model: Some("   ".into()),
+                gemini_auto_fallback: Some(false),
+                gemini_models: Some(vec!["  gemini-2.5-flash ".into(), "".into(), "gemini-3.8-flash".into()]),
+                deepseek_key: Some(" sk-ds ".into()),
+                deepseek_model: Some("".into()),
+                ..LocalSettings::default()
+            },
+        )
+        .unwrap();
+        let snap = snapshot_local_settings(&cfg);
+        assert_eq!(snap.ai_provider.as_deref(), Some("gemini"));
+        assert_eq!(snap.gemini_key.as_deref(), Some("AIzaTest123"));
+        assert_eq!(snap.gemini_model.as_deref(), Some(visor_core::jp::prompt::DEFAULT_GEMINI_MODEL));
+        assert_eq!(snap.gemini_auto_fallback, Some(false));
+        assert_eq!(
+            snap.gemini_models.as_deref(),
+            Some(&["gemini-2.5-flash".to_string(), "gemini-3.8-flash".to_string()][..])
+        );
+        assert_eq!(snap.deepseek_key.as_deref(), Some("sk-ds"));
+        assert_eq!(snap.deepseek_model.as_deref(), Some("deepseek-chat"));
     }
 }
