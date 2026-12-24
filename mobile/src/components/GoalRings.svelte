@@ -119,13 +119,13 @@
       {#each tracks as t (t.key)}
         {@const c = COL[t.key]}
         <div class="maprow" data-g={t.key} style="--c:{c.c};--edge:{c.edge}">
-          <span class="mlab" style="color:{c.ink}">{c.long}<small>{t.owe > 0 ? `Debes ${fmtMin(t.owe)}` : t.done ? '¡Meta cumplida!' : `Faltan ${fmtMin(left(t))}`} · meta {fmtMin(t.goal)}</small></span>
+          <span class="mlab" style="color:{c.ink}">{c.long}<small>{t.owe > 0 ? (t.holiday ? `Pausada · debes ${fmtMin(t.owe)}` : `Debes ${fmtMin(t.owe)}`) : t.done ? (t.holiday ? '¡+1 en Navidad!' : '¡Meta cumplida!') : t.holiday ? 'Tregua navideña' : `Faltan ${fmtMin(left(t))}`} · meta {fmtMin(t.goal)}</small></span>
           <div class="rmap">
             {#each t.weeks as w, wi}
               <div>
                 {#each w as d, di}
                   <span class="cell" class:st={d.streak && !(d.today && pending(t))} class:td={d.today} class:fu={d.future} class:fr={d.free && !d.owe} class:ow={d.owe}
-                    style="--k:{wi + di};background:{d.future ? 'transparent' : d.owe ? 'color-mix(in srgb, var(--warn, #E9A100) 45%, transparent)' : d.free ? 'var(--warn, #E9A100)' : cellBg(t, d.v, d.today)}"></span>
+                    style="--k:{wi + di};background:{d.future ? 'transparent' : d.owe ? 'color-mix(in srgb, var(--warn, #E9A100) 45%, transparent)' : d.free ? 'var(--warn, #E9A100)' : d.holiday && d.v <= 0 ? '#bae6fd' : cellBg(t, d.v, d.today)}"></span>
                 {/each}
               </div>
             {/each}

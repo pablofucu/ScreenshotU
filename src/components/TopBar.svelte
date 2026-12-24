@@ -10,6 +10,9 @@
   import { remoteStatus } from '../lib/remote/status.svelte';
   import { refreshSaveSyncAll, saveSync, saveSyncSummary } from '../lib/clientsync.svelte';
   import LogoAnimado from './LogoAnimado.svelte';
+  import IconoRacha from './racha/IconoRacha.svelte';
+  import { isHoliday, localDay } from '../lib/readgoals';
+  import { shortDate } from '../lib/readfmt';
   import { formatBatteryLabel, nx } from '../lib/nexus.svelte';
 
   // `pad`: el botón de audio entra en la navegación del mando (arriba desde el contenido de la pantalla).
@@ -66,6 +69,8 @@
   }
 
   const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const todayDay = $derived(localDay(app.now.getTime()));
+  const isChristmas = $derived(isHoliday(todayDay));
   const clock = $derived({
     d: `${z(app.now.getDate())}/${z(app.now.getMonth() + 1)}`,
     w: DAYS[app.now.getDay()],
@@ -150,7 +155,15 @@
         </button>
       </div>
     {/if}
-    <span>{clock.d} <small>({clock.w})</small></span><span>{clock.t}</span>
+    {#if isChristmas}
+      <span class="fest-date" title="Tregua navideña (20 dic – 7 ene)">
+        <IconoRacha name="snow" size={14} strokeWidth={2.2} />
+        {shortDate(todayDay)} · Navidad
+      </span>
+    {:else}
+      <span>{clock.d} <small>({clock.w})</small></span>
+    {/if}
+    <span>{clock.t}</span>
     <span class="batt" class:off={!app.padConnected && !primaryPad} class:pop={padBounce} class:low={!!primaryPad && primaryPad.battery <= 20 && !primaryPad.charging} class:chg={!!primaryPad?.charging} title={padTitle}>
       <svg width="30" height="20" viewBox="0 0 30 20"><rect x="1" y="3" width="28" height="14" rx="7" fill={(app.padConnected || primaryPad) ? 'var(--acc)' : 'var(--ink-3)'} /><circle cx="8" cy="10" r="3" fill="var(--on)" /><circle cx="22" cy="10" r="2" fill="var(--on)" /></svg>
       {#if primaryPad}
@@ -209,4 +222,12 @@
   .netpill.off { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
   .netpill.off i { background: var(--warn); }
   .netpill:hover { color: var(--ink); background: var(--face); }
+  .fest-date {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 11px; border-radius: var(--r-pill);
+    font-size: var(--t-s); font-weight: 800; color: var(--ice-ink);
+    background: var(--ice-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 45%, transparent);
+    white-space: nowrap;
+  }
 </style>

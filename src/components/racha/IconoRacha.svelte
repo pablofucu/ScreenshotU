@@ -1,7 +1,7 @@
 <script lang="ts">
   // Iconos de trazo para la pantalla de racha (rejilla 24, extremos redondos, sin emojis).
   // Con crystal={true} la llama lleva el trazo vivo de la categoría, relleno suave, brillo y vaivén (como la ficha de Inicio).
-  export type RachaIcon = 'flame' | 'moon' | 'check' | 'clock' | 'warn' | 'lock' | 'back' | 'star';
+  export type RachaIcon = 'flame' | 'moon' | 'check' | 'clock' | 'warn' | 'lock' | 'back' | 'star' | 'snow';
 
   let {
     name,
@@ -70,6 +70,10 @@
       <path d="M9 14l-4 -4l4 -4" /><path d="M5 10h11a4 4 0 1 1 0 8h-1" />
     {:else if name === 'star'}
       <path d="M12 3.5l2.5 5.2l5.7 .8l-4.1 4l1 5.7l-5.1 -2.7l-5.1 2.7l1 -5.7l-4.1 -4l5.7 -.8z" />
+    {:else if name === 'snow'}
+      <path d="M12 2.6v18.8M9.6 5.2L12 7.5l2.4-2.3M9.6 18.8L12 16.5l2.4 2.3" />
+      <path d="M12 2.6v18.8M9.6 5.2L12 7.5l2.4-2.3M9.6 18.8L12 16.5l2.4 2.3" transform="rotate(60 12 12)" />
+      <path d="M12 2.6v18.8M9.6 5.2L12 7.5l2.4-2.3M9.6 18.8L12 16.5l2.4 2.3" transform="rotate(120 12 12)" />
     {/if}
   </svg>
 {/if}

@@ -9,6 +9,8 @@
   import { lchToRgb } from './lib/oklch';
   import { syncLightbarAtmos } from './lib/nexus.svelte';
   import BgBlobs from './components/BgBlobs.svelte';
+  import NieveNavidad from './components/racha/NieveNavidad.svelte';
+  import { isHoliday, localDay } from './lib/readgoals';
   import { parallaxFor } from './lib/juice';
   import { LEAVE_MS, cancelAnims, fadeOut, hold, leave, menuIn, menuOut, motionOn } from './lib/motion';
   import { IS_TABLET } from './lib/backend';
@@ -78,6 +80,7 @@
   // una capa raíz compuesta de 3840×2160 píxeles físicos en WebView2.
   const stageTransform = $derived(ox === 0 && oy === 0 && sc === 1 ? '' : `transform:translate(${ox}px,${oy}px) scale(${sc});`);
   const bg = buildBackground();
+  const isChristmas = $derived(isHoliday(localDay(app.now.getTime())));
   let error = $state('');
 
   let atmosKey = -1;
@@ -254,6 +257,9 @@
     <div class="bg-layer bg-ghosts" style="transform:translate3d({bgPar.gx}px,{bgPar.gy}px,0)">{@html bg.ghosts}</div>
     <div class="bg-layer bg-bokeh" style="transform:translate3d({bgPar.bx}px,{bgPar.by}px,0)">{@html bg.bokeh}</div>
   </div>
+  {#if isChristmas && app.view !== 'viewer'}
+    <NieveNavidad plane="back" dark={app.config.theme === 'dark'} paused={!!(app.overlay || app.audioMenu || app.osk.open)} height={SH} />
+  {/if}
   {#if app.ready}
     {#key app.animKey}
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
@@ -328,4 +334,7 @@
     <div class="offpill" role="status" style="position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 16px;border-radius:var(--r-pill);background:rgba(40,46,58,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 24px -10px rgba(0,0,0,.5);color:var(--on);font-size:var(--t-m);font-weight:700;z-index:49;pointer-events:none;white-space:nowrap">Sin conexión{lastSyncLabel() ? ` · datos de ${lastSyncLabel()}` : ''}{remoteStatus.pending ? ` · ${remoteStatus.pending} cambio${remoteStatus.pending === 1 ? '' : 's'} por enviar` : ''}</div>
   {/if}
   <div id="toast" class:on={app.toastOn} onclick={hideToast} role="presentation">{app.toastMsg}</div>
+  {#if isChristmas && app.view !== 'viewer'}
+    <NieveNavidad plane="front" dark={app.config.theme === 'dark'} paused={!!(app.overlay || app.audioMenu || app.osk.open)} height={SH} />
+  {/if}
 </div>

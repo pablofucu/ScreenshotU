@@ -7,31 +7,40 @@
 
   let { track, today }: { track: GoalTrack; today: number } = $props();
 
-  // Solo cuentan las fichas gastadas en [hoy-6, hoy-1] (sin días libres extra ocultos).
-  const used = $derived(track.free.filter((f) => !f.bonus && f.day >= today - 6 && f.day <= today - 1));
+  // Solo cuentan las fichas gastadas cuya ventana aún no ha vuelto (en Navidad el plazo queda congelado).
+  const used = $derived(track.free.filter((f) => !f.bonus && f.day < today && f.deadline > today));
   const slots = $derived([used[0] ?? null, used[1] ?? null]);
 </script>
 
 <div class="bleft">
   <div class="ch">
     <b>Días libres</b>
-    <span>{FREE_MAX} cada {FREE_WINDOW} días</span>
+    <span>
+      {#if track.holiday}
+        <span class="ice-pill"><IconoRacha name="snow" size={11} strokeWidth={2.3} />Protegidos</span>
+      {/if}
+      {FREE_MAX} cada {FREE_WINDOW} días
+    </span>
   </div>
   <div class="cgrid">
     {#each slots as f, k (k)}
       {#if f}
         <div class="mc glass-in" title="Plazo hasta el {freeClose(f, true)}">
-          <div class="coin used">
+          <div class="coin used" class:paused={f.paused}>
             <IconoRacha name="moon" size={18} />
           </div>
           <div class="txt">
             <strong>Usado {freeDayName(f.day, false)}</strong>
-            <small>Vuelve {freeDayName(f.deadline, false)}</small>
+            {#if f.paused}
+              <small class="ice-txt">Plazo pausado</small>
+            {:else}
+              <small>Vuelve {freeDayName(f.deadline, false)}</small>
+            {/if}
           </div>
         </div>
       {:else}
         <div class="mc glass-in">
-          <div class="coin" style="--dl:{k * 0.4}s">
+          <div class="coin" class:fest={track.holiday} style="--dl:{k * 0.4}s">
             <IconoRacha
               name="moon"
               size={18}
@@ -41,7 +50,7 @@
           </div>
           <div class="txt">
             <strong>Disponible</strong>
-            <small>Cubre 1 fallo</small>
+            <small>{track.holiday ? 'Protegido en Navidad' : 'Cubre 1 fallo'}</small>
           </div>
         </div>
       {/if}
@@ -73,6 +82,24 @@
     font-weight: 700;
     line-height: 1.2;
     color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ice-pill {
+    padding: 2px 8px;
+    border-radius: var(--r-pill);
+    font-size: 11px;
+    font-weight: 800;
+    background: var(--ice-soft);
+    color: var(--ice-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 45%, transparent);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ice-txt {
+    color: var(--ice-ink) !important;
   }
   .cgrid {
     display: grid;
@@ -126,6 +153,9 @@
     box-shadow: inset 0 0 0 2px var(--am), 0 6px 14px -8px color-mix(in srgb, var(--am) 80%, transparent);
     animation: bob 3s ease-in-out var(--dl, 0s) infinite;
   }
+  .coin.fest {
+    box-shadow: inset 0 0 0 2px var(--am), 0 0 0 3px color-mix(in srgb, var(--ice) 26%, transparent), 0 6px 14px -8px color-mix(in srgb, var(--am) 80%, transparent);
+  }
   .coin.used {
     background: transparent;
     color: var(--ink-3);
@@ -133,6 +163,9 @@
     border: 2px dashed color-mix(in srgb, var(--ink-3) 55%, transparent);
     box-sizing: border-box;
     animation: none;
+  }
+  .coin.used.paused {
+    border-color: color-mix(in srgb, var(--ice) 58%, var(--ink-3));
   }
 
   @keyframes bob {

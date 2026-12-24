@@ -17986,6 +17986,196 @@
           }
         }
       ]
+    },
+    {
+      "key": "MFD",
+      "name": "Modo festivo de Navidad",
+      "goal": "Congelar rachas y plazos del 20 dic al 7 ene con bloque de hielo y ambiente invernal",
+      "icon": "❄",
+      "color": 2,
+      "created": "2026-12-24T12:21:40+01:00",
+      "by": "ia",
+      "next_id": 7,
+      "phases": [
+        {
+          "name": "Lógica festiva",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MFD-1",
+              "title": "Reglas de tregua navideña en readgoals y formatos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T12:22:45+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T12:22:53+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Implementada la lógica de tregua navideña (20 dic – 7 ene) en readgoals.ts y formatos festivos en readfmt.ts"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-24T12:22:53+01:00",
+              "result": "Implementada la lógica de tregua navideña (20 dic – 7 ene) en readgoals.ts y formatos festivos en readfmt.ts"
+            },
+            {
+              "id": "MFD-2",
+              "title": "Pruebas unitarias de congelación y plazos en Navidad",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T12:22:54+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T12:23:51+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadidas 4 pruebas de tregua navideña en tests/readgoals.test.ts (27/27 en verde)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-24T12:23:51+01:00",
+              "result": "Añadidas 4 pruebas de tregua navideña en tests/readgoals.test.ts (27/27 en verde)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-24T12:23:51+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Bloque de hielo y Racha",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MFD-3",
+              "title": "Tokens invernales, nieve y componente BloqueHielo con fractura",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T12:23:51+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T12:26:27+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Añadidos tokens invernales en tokens.css, icono snow en IconoRacha y componentes CopeteNieve, BloqueHielo, shatter.ts y NieveNavidad"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-24T12:26:27+01:00",
+              "result": "Añadidos tokens invernales en tokens.css, icono snow en IconoRacha y componentes CopeteNieve, BloqueHielo, shatter.ts y NieveNavidad"
+            },
+            {
+              "id": "MFD-4",
+              "title": "Integrar modo navideño en RachaHero, VelasSemana, DiasLibres, PorRecuperar y Streak",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T12:26:28+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T12:28:33+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Integrado modo navideño con BloqueHielo, fractura, velas escarchadas, copetes de nieve y plazos pausados en Racha"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-24T12:28:33+01:00",
+              "result": "Integrado modo navideño con BloqueHielo, fractura, velas escarchadas, copetes de nieve y plazos pausados en Racha"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-24T12:28:33+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Inicio y verificación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MFD-5",
+              "title": "Integrar modo navideño en ReadCard, ReadRings, VelasMini, Home y TopBar",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T12:28:33+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T12:28:43+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Integrado modo navideño en VelasMini, ReadRings (mini BloqueHielo), ReadCard, Home, TopBar y nieve en App.svelte"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-24T12:28:43+01:00",
+              "result": "Integrado modo navideño en VelasMini, ReadRings (mini BloqueHielo), ReadCard, Home, TopBar y nieve en App.svelte"
+            },
+            {
+              "id": "MFD-6",
+              "title": "Comprobar tipos, pruebas y revisión visual",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-24T12:28:43+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-24T12:29:05+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "npm run check limpio (0 errores, 0 avisos) y 27/27 pruebas en verde"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-24T12:29:05+01:00",
+              "result": "npm run check limpio (0 errores, 0 avisos) y 27/27 pruebas en verde"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "ia",
+            "at": "2026-12-24T12:29:05+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -19734,7 +19924,29 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "❄ Modo festivo de Navidad: Lógica festiva",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-24T12:23:51+01:00",
+      "ref": "MFD/Lógica festiva"
+    },
+    {
+      "text": "❄ Modo festivo de Navidad: Bloque de hielo y Racha",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-24T12:28:33+01:00",
+      "ref": "MFD/Bloque de hielo y Racha"
+    },
+    {
+      "text": "❄ Modo festivo de Navidad: Inicio y verificación",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-24T12:29:05+01:00",
+      "ref": "MFD/Inicio y verificación"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

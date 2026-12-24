@@ -5,10 +5,12 @@
   import { untrack } from 'svelte';
   import { fly, fade } from 'svelte/transition';
   import { app } from '../lib/store.svelte';
-  import { FREE_MAX, GOAL_COL, goalMin, type GoalKey, type GoalTrack } from '../lib/readgoals';
+  import { FREE_MAX, GOAL_COL, goalMin, holidayEndDay, isHoliday, type GoalKey, type GoalTrack } from '../lib/readgoals';
   import { createReadRings } from '../lib/readrings.svelte';
-  import { fmtGoal } from '../lib/readfmt';
+  import { fmtGoal, shortDate } from '../lib/readfmt';
   import ReadRings from './ReadRings.svelte';
+  import CopeteNieve from './racha/CopeteNieve.svelte';
+  import IconoRacha from './racha/IconoRacha.svelte';
 
   let { left, w }: { left: number; w: number } = $props();
 
@@ -63,10 +65,17 @@
     });
   });
   const activeGoal = $derived(k ? (rr.tracks.find((x) => x.key === k)?.goal ?? goalMin(app.config, k)) : 0);
+  const isChristmas = $derived(isHoliday(rr.today));
+  const xmasEnd = $derived(isChristmas ? shortDate(holidayEndDay(rr.today)) : '');
 </script>
 
 {#if k}
-  <div class="hsect" style="left:{left}px">Rachas</div>
+  <div class="hsect" style="left:{left}px">
+    Rachas
+    {#if isChristmas}
+      <span class="fest-mini-tag"><IconoRacha name="snow" size={12} strokeWidth={2.3} />Tregua</span>
+    {/if}
+  </div>
   {#if keys.length > 1}
     <div class="rind" style="right:{1280 - left - w}px">
       <span class="rdots">
@@ -76,7 +85,8 @@
       </span>
     </div>
   {/if}
-  <div class="glass rcard rread fx" class:f={app.focus === 'read'} data-k="read" data-act="read" style="left:{left}px;width:{w}px;--acc:var(--acc)">
+  <div class="glass rcard rread fx" class:frosted-rim={isChristmas} class:f={app.focus === 'read'} data-k="read" data-act="read" style="left:{left}px;width:{w}px;--acc:var(--acc)">
+    {#if isChristmas}<CopeteNieve variant="card" />{/if}
     <span class="card-glow" aria-hidden="true"></span>
     <div class="face">
       {#key k}
@@ -84,7 +94,9 @@
       {/key}
     </div>
   </div>
-  <div class="rmeta" style="left:{left + 4}px;width:{w - 4}px">{fmtGoal(activeGoal)} al día<span>&nbsp;· {FREE_MAX} días libres por semana</span></div>
+  <div class="rmeta" style="left:{left + 4}px;width:{w - 4}px">
+    {fmtGoal(activeGoal)} al día{#if isChristmas}<span>&nbsp;· </span><span class="ice-note">Tregua navideña hasta el {xmasEnd}</span>{:else}<span>&nbsp;· {FREE_MAX} días libres por semana</span>{/if}
+  </div>
 {/if}
 
 <style>
@@ -94,4 +106,6 @@
   .rdots i{display:block;position:relative;width:9px;height:9px;border-radius:var(--r-pill);cursor:pointer;background:var(--c);box-sizing:border-box;transition:width .3s ease}
   .rdots i.off{background:transparent;border:2px solid color-mix(in srgb,var(--c) 70%,var(--ink-3))}
   .rdots i.on{width:26px}
+  .fest-mini-tag{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:11px;font-weight:800;color:var(--ice-ink);background:var(--ice-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ice) 48%,transparent)}
+  .ice-note{color:var(--ice-ink);font-weight:800}
 </style>

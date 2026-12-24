@@ -2,9 +2,12 @@
   // Cara de la ficha de Inicio: racha de la categoría, mini velas de los últimos 7 días y fichas de días libres.
   // Al cumplir la meta de hoy «se enciende la racha» (una vez por día y categoría).
   import { GOAL_COL, groupOf, type GoalKey, type GoalTrack } from '../lib/readgoals';
-  import { fmtMin, freeDayName } from '../lib/readfmt';
+  import { fmtMin, freeDayName, shortDate } from '../lib/readfmt';
   import { createReadRings } from '../lib/readrings.svelte';
+  import { app } from '../lib/store.svelte';
   import VelasMini from './racha/VelasMini.svelte';
+  import BloqueHielo from './racha/BloqueHielo.svelte';
+  import IconoRacha from './racha/IconoRacha.svelte';
 
   let { keys, active = true }: { keys: GoalKey[]; active?: boolean } = $props();
 
@@ -61,6 +64,11 @@
 
   /** Frase de estado: texto llano con la cifra en negrita («Te faltan **12 min** para hoy.»). */
   function statusOf(t: GoalTrack): { cls: string; a: string; b: string; c: string } {
+    if (t.holiday) {
+      if (t.done && !pending(t)) return { cls: 'g', a: '', b: 'Hoy ya cuenta', c: ' (+1 en Navidad).' };
+      if (t.open.length > 0) return { cls: 'i', a: '', b: 'Tregua navideña', c: ` · deuda pausada hasta el ${shortDate(t.holidayEnd + 1)}.` };
+      return { cls: 'i', a: '', b: 'Congelada', c: ' · protegida hoy.' };
+    }
     if (t.state === 'urgent' && t.urgent) {
       return { cls: 'r', a: 'Debes ', b: fmtMin(t.urgent.owe, true), c: t.urgent.left <= 1 ? ' hoy.' : ' como tarde mañana.' };
     }
@@ -79,20 +87,26 @@
   {#each tracks as t (t.key)}
     {@const c = GOAL_COL[t.key]}
     {@const n = pending(t) ? t.streak - 1 : t.streak}
+    {@const isFrozen = t.holiday && !(t.done && !pending(t))}
     {@const st = statusOf(t)}
-    {@const usedFree = t.free.filter((f) => !f.bonus && f.day >= rr.today - 6 && f.day <= rr.today - 1)}
+    {@const usedFree = t.free.filter((f) => !f.bonus && f.day < rr.today && f.deadline > rr.today)}
     <div
       class="cv1"
       data-g={t.key}
       style="--c:{c.c};--c2:oklch(from {c.c} l c calc(h - 12));--ci:{c.ink};--am:var(--warn);--am2:color-mix(in srgb,var(--warn) 72%,#fde047);--amk:color-mix(in srgb,var(--warn) 55%,black);--am-soft:color-mix(in srgb,var(--warn) 22%,var(--tint-base));--hatch:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--warn) 55%,transparent) 0 3px,transparent 3px 7px)"
     >
+      {#if t.holiday}<div class="frost-corner" aria-hidden="true"></div>{/if}
       <div class="cl">
         <div class="nm">{c.full}</div>
-        <div class="cn">
-          <svg class="flm" width="26" height="32" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d={FLAME_D} />
-          </svg>
-          <span class="nw"><span class="rnum">{n}</span></span>
+        <div class="cn" class:frozen={isFrozen}>
+          {#if isFrozen}
+            <BloqueHielo num={n} size="mini" dark={app.config.theme === 'dark'} />
+          {:else}
+            <svg class="flm" width="26" height="32" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d={FLAME_D} />
+            </svg>
+            <span class="nw"><span class="rnum">{n}</span></span>
+          {/if}
           <small>{n === 1 ? 'día' : 'días'}</small>
         </div>
         <p class="cst {st.cls}">{st.a}<b>{st.b}</b>{st.c}</p>
@@ -101,17 +115,21 @@
       <VelasMini week={t.week} goal={t.goal} pending={pending(t)} />
 
       <div class="fch">
-        <span class="k">libres</span>
+        {#if t.holiday}
+          <span class="k ice-k" title="Días libres protegidos en Navidad"><IconoRacha name="snow" size={11} strokeWidth={2.3} /></span>
+        {:else}
+          <span class="k">libres</span>
+        {/if}
         {#each [0, 1] as ci}
           {#if ci < t.tokens}
-            <div class="coin" title="Día libre disponible">
+            <div class="coin" class:fest={t.holiday} title={t.holiday ? 'Protegido en Navidad' : 'Día libre disponible'}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d={MOON_D} style="fill:color-mix(in srgb,var(--am) 30%,transparent)" />
               </svg>
             </div>
           {:else}
             {@const fd = usedFree[ci - t.tokens]}
-            <div class="coin used" title={fd ? `Vuelve el ${freeDayName(fd.deadline, false)}` : 'Día libre usado'}>
+            <div class="coin used" class:paused={fd?.paused} title={fd ? (fd.paused ? 'Plazo pausado en Navidad' : `Vuelve el ${freeDayName(fd.deadline, false)}`) : 'Día libre usado'}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d={MOON_D} />
               </svg>
@@ -127,9 +145,11 @@
   .rrings{position:absolute;inset:0;background:linear-gradient(180deg,var(--face-hi),var(--face));color:var(--ink)}
   .cv1{position:absolute;inset:0;display:flex;align-items:center;padding:0 var(--s-4) 0 18px;gap:14px}
   :global(#stage[data-theme='dark']) .cv1{--ci:color-mix(in srgb,var(--c) 72%,white);--amk:color-mix(in srgb,var(--warn) 78%,white)}
-  .cl{width:150px;flex:none;min-width:0}
+  .cl{width:154px;flex:none;min-width:0;position:relative;z-index:2}
   .k{font-size:var(--t-xs);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cn{display:flex;align-items:flex-end;gap:var(--s-1);margin:2px 0 var(--s-2)}
+  .cn.frozen{align-items:center;gap:5px;margin:3px 0 4px}
+  .cn.frozen small{align-self:flex-end;padding-bottom:5px}
   .flm{width:26px;height:32px;margin:0 2px 6px 0;stroke:var(--c);fill:color-mix(in srgb,var(--c) 16%,transparent);transform-origin:50% 90%;
     animation:rflick 1.6s ease-in-out infinite;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--c) 55%,transparent))}
   .nw{display:inline-block;height:48px;overflow:hidden;vertical-align:bottom}
@@ -141,13 +161,17 @@
   .cst{margin:0;font-size:var(--t-s);font-weight:600;line-height:1.3;color:var(--ink-2)}
   .cst b{font-weight:800;color:var(--ink)}
   .cst.g b{color:var(--ci)}
+  .cst.i b{color:var(--ice-ink)}
   .cst.w b{color:var(--amk)}
   .cst.r b{color:var(--bad-f)}
-  .fch{display:flex;flex-direction:column;gap:6px;align-items:center;margin-left:auto}
+  .fch{display:flex;flex-direction:column;gap:6px;align-items:center;margin-left:auto;position:relative;z-index:2}
   .fch .k{font-size:9px}
+  .fch .ice-k{color:var(--ice-ink);display:grid;place-items:center}
   .coin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--amk);
     background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--am2) 30%,var(--tint-base)),var(--am-soft));
     box-shadow:inset 0 0 0 2px var(--am),0 6px 14px -8px color-mix(in srgb,var(--am) 80%,transparent)}
+  .coin.fest{box-shadow:inset 0 0 0 2px var(--am),0 0 0 3px color-mix(in srgb,var(--ice) 26%,transparent),0 6px 14px -8px color-mix(in srgb,var(--am) 80%,transparent)}
   .coin.used{background:transparent;color:var(--ink-3);box-shadow:none;border:2px dashed color-mix(in srgb,var(--ink-3) 55%,transparent);box-sizing:border-box}
+  .coin.used.paused{border-color:color-mix(in srgb,var(--ice) 58%,var(--ink-3))}
   @keyframes rflick{0%,100%{transform:scale(1,1) rotate(0)}25%{transform:scale(.94,1.08) rotate(-4deg)}50%{transform:scale(1.05,.95) rotate(2deg)}75%{transform:scale(.97,1.05) rotate(4deg)}}
 </style>

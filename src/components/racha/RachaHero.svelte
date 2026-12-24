@@ -2,8 +2,10 @@
   // Panel izquierdo (Altar): aura de categoría, llama cristalina con brasas, contador grande,
   // chips de estado, mensaje breve y tarjeta de progreso de hoy.
   import { dayDate, FREE_MAX, GOAL_COL, groupOf, type GoalTrack, type StreakState } from '../../lib/readgoals';
-  import { fmtGoal, fmtMin, freeDayName } from '../../lib/readfmt';
+  import { fmtGoal, fmtMin, freeDayName, holidayDayLabel, shortDate } from '../../lib/readfmt';
   import IconoRacha from './IconoRacha.svelte';
+  import BloqueHielo from './BloqueHielo.svelte';
+  import { triggerIceShatter } from './shatter';
 
   const MON_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const EMBERS = [
@@ -18,24 +20,47 @@
     pending,
     today,
     calm,
+    dark = false,
+    igniteTick = 0,
+    mx = 0,
+    my = 0,
   }: {
     track: GoalTrack;
     shownStreak: number;
     pending: boolean;
     today: number;
     calm: boolean;
+    dark?: boolean;
+    igniteTick?: number;
+    mx?: number;
+    my?: number;
   } = $props();
 
   const col = $derived(GOAL_COL[track.key]);
   const isPlay = $derived(groupOf(track.key) === 'play');
+  const isHoliday = $derived(track.holiday);
+  const isLitToday = $derived(track.done && !pending);
+  const isFrozen = $derived(isHoliday && !isLitToday);
   const effState: StreakState = $derived(pending && track.state === 'lit' ? 'ok' : track.state);
   const isRecord = $derived(shownStreak > 0 && shownStreak >= track.best && track.owe === 0);
+
+  let shatterEl: HTMLCanvasElement | undefined = $state();
+  let lastShatterTick = 0;
+  $effect(() => {
+    const t = igniteTick;
+    if (t > 0 && t !== lastShatterTick && isHoliday && !calm && shatterEl) {
+      triggerIceShatter(shatterEl, dark);
+    }
+    lastShatterTick = t;
+  });
 
   const sinceText = $derived.by(() => {
     const rec = `${track.best} ${track.best === 1 ? 'día' : 'días'}`;
     if (shownStreak > 0) {
-      const end = track.done && !pending ? today : today - 1;
-      const from = dayDate(end - shownStreak + 1);
+      const fromDay = Number.isFinite(track.streakFrom)
+        ? track.streakFrom
+        : (track.done && !pending ? today : today - 1) - shownStreak + 1;
+      const from = dayDate(fromDay);
       return `Desde el ${from.getUTCDate()} de ${MON_L[from.getUTCMonth()]} · Récord: ${rec}`;
     }
     if (track.best > 0) return `Récord: ${rec}`;
@@ -58,32 +83,78 @@
   const leftMeta = $derived(Math.max(1, Math.ceil(track.goal - track.today)));
 </script>
 
-<div class="aura" aria-hidden="true"></div>
+{#if isHoliday}
+  <div class="frost-corner" aria-hidden="true"></div>
+{/if}
+<div class="aura" class:sheltered={isFrozen} aria-hidden="true"></div>
 
 <div class="hero" data-g={track.key}>
   <span class="kicker">Racha de {col.name}</span>
-  <div class="anum">
-    <span class="flm-wrap">
-      {#if !calm}
-        {#each EMBERS as e}
-          <span
-            class="emb"
-            class:tip={e.tip}
-            style="left:{e.left}px;top:16px;--ex:{e.ex};--ed:{e.ed};--edl:{e.edl}"
-          ></span>
-        {/each}
+  {#if isHoliday}
+    <div class="ice-hero-host">
+      <canvas class="shatter-canvas" bind:this={shatterEl} width="340" height="260" aria-hidden="true"></canvas>
+      {#if isFrozen}
+        <BloqueHielo num={shownStreak} size="hero" {dark} {calm} {mx} {my} />
+      {:else}
+        <div class="anum thaw-pop">
+          <span class="flm-wrap">
+            {#if !calm}
+              {#each EMBERS as e}
+                <span
+                  class="emb"
+                  class:tip={e.tip}
+                  style="left:{e.left}px;top:16px;--ex:{e.ex};--ed:{e.ed};--edl:{e.edl}"
+                ></span>
+              {/each}
+            {/if}
+            <span class="flm">
+              <IconoRacha name="flame" size={60} crystal />
+            </span>
+          </span>
+          <span class="nw"><span class="nn">{shownStreak}</span></span>
+        </div>
       {/if}
-      <span class="flm">
-        <IconoRacha name="flame" size={62} crystal />
+    </div>
+  {:else}
+    <div class="anum">
+      <span class="flm-wrap">
+        {#if !calm}
+          {#each EMBERS as e}
+            <span
+              class="emb"
+              class:tip={e.tip}
+              style="left:{e.left}px;top:16px;--ex:{e.ex};--ed:{e.ed};--edl:{e.edl}"
+            ></span>
+          {/each}
+        {/if}
+        <span class="flm">
+          <IconoRacha name="flame" size={62} crystal />
+        </span>
       </span>
-    </span>
-    <span class="nw"><span class="nn">{shownStreak}</span></span>
-  </div>
+      <span class="nw"><span class="nn">{shownStreak}</span></span>
+    </div>
+  {/if}
   <div class="aunit">{shownStreak === 1 ? 'día seguido' : 'días seguidos'}</div>
   <div class="best">{sinceText}</div>
 
   <div class="chips">
-    {#if effState === 'urgent'}
+    {#if isHoliday}
+      <span class="stchip fest">
+        <IconoRacha name="snow" size={14} strokeWidth={2.3} />
+        Tregua navideña · hasta el {shortDate(track.holidayEnd)}
+      </span>
+      {#if isLitToday}
+        <span class="stchip lit">
+          <IconoRacha name="flame" size={13} stroke="var(--on)" fill="rgba(255,255,255,.24)" />
+          Encendida hoy
+        </span>
+      {:else if track.open.length > 0}
+        <span class="stchip warn">
+          <IconoRacha name="moon" size={14} />
+          Libre pausado
+        </span>
+      {/if}
+    {:else if effState === 'urgent'}
       <span class="stchip bad">
         <IconoRacha name="warn" size={15} stroke="var(--on)" />
         Plazo: {track.urgent && track.urgent.left <= 1 ? 'hoy' : 'mañana'}
@@ -109,7 +180,7 @@
         Al día · falta poco
       </span>
     {/if}
-    {#if isRecord}
+    {#if isRecord && !isHoliday}
       <span class="stchip rec">
         <IconoRacha name="star" size={14} stroke="var(--amk)" fill="var(--am)" />
         Récord
@@ -120,7 +191,18 @@
 
 <div class="msg glass-in">
   <div>
-    {#if effState === 'urgent' && track.urgent}
+    {#if isHoliday}
+      {#if isLitToday}
+        ¡Has roto el hielo en <b class="i">Navidad</b>! Cumpliste tu meta de <b>{fmtGoal(track.goal)}</b> y hoy suma <b>+1 día</b> aunque sigas en tregua hasta el <b class="i">{shortDate(track.holidayEnd)}</b>.
+      {:else if track.open.length > 0}
+        {@const f = track.open[0]}
+        Tu día libre del <b class="a">{freeDayName(f.day, true)}</b> está <b class="i">congelado</b> por Navidad: los días de plazo no corren hasta el <b class="i">{shortDate(track.holidayEnd + 1)}</b>. Si {isPlay ? 'juegas' : 'lees'} de más estos días, descuenta igual.
+      {:else if pending}
+        Meta de hoy alcanzada. Rompiendo el hielo en {col.name}…
+      {:else}
+        Del <b class="i">20 dic al 7 ene</b> tu racha está congelada y a salvo: no pierdes días ni gastas libres. Si hoy te apetece {isPlay ? 'jugar' : 'leer'} <b>{fmtGoal(track.goal)}</b>, rompe el hielo y suma <b>+1</b>.
+      {/if}
+    {:else if effState === 'urgent' && track.urgent}
       Te quedan <b class="r">{fmtMin(track.urgent.owe, true)}</b> para cubrir el día libre del <b class="a">{freeDayName(track.urgent.day, true)}</b>. El plazo acaba <b class="r">{track.urgent.left <= 1 ? 'hoy' : 'mañana'}</b>.
     {:else if effState === 'tope'}
       Has usado tus <b class="a">{FREE_MAX} días libres</b>. Si fallas antes del <b>{Number.isFinite(track.tokenBack) ? freeDayName(track.tokenBack, false) : ''}</b> la racha se corta. {#if track.owe > 0}Debes <b class="a">{fmtMin(track.owe, true)}</b> en total.{/if}
@@ -140,9 +222,15 @@
 <div class="tday glass-in">
   <div class="r1">
     <b class="big">{fmtMin(Math.round(track.today), true)} <small>de {fmtGoal(track.goal)}</small></b>
-    <span class="dt">Hoy · {freeDayName(today, false)}{#if track.nextGoal !== track.goal && track.nextGoal > 0}{' · '}mañana {fmtGoal(track.nextGoal)}{/if}</span>
+    <span class="dt" class:fest={isHoliday}>
+      {#if isHoliday}
+        {holidayDayLabel(today)}
+      {:else}
+        Hoy · {freeDayName(today, false)}{#if track.nextGoal !== track.goal && track.nextGoal > 0}{' · '}mañana {fmtGoal(track.nextGoal)}{/if}
+      {/if}
+    </span>
   </div>
-  <div class="tbar">
+  <div class="tbar" class:fest={isHoliday}>
     <div class="tbar-track">
       {#if tzWidthPct > 0.2}
         <i class="tz" style="left:{tzLeftPct.toFixed(2)}%;width:{tzWidthPct.toFixed(2)}%"></i>
@@ -152,7 +240,17 @@
     <i class="tm" style="left:{pct(goal)}"></i>
   </div>
   <div class="sub">
-    {#if track.done && !pending}
+    {#if isHoliday}
+      {#if isLitToday}
+        Meta cumplida en Navidad{#if gaveToday > 0}{' · '}<b>+{fmtMin(gaveToday, true)}</b> van al día libre{:else if extraToday > 0}{' · '}<b>+{fmtMin(extraToday, true)}</b> de más hoy{/if}
+      {:else if pending}
+        Meta de hoy cumplida en Navidad
+      {:else if track.open.length > 0}
+        Opcional en festivo · <b>{fmtMin(leftMeta, true)}</b> para sumar hoy (deuda en pausa)
+      {:else}
+        Sin prisa hoy · <b class="i">racha congelada</b> · faltan <b>{fmtMin(leftMeta, true)}</b> si quieres sumar +1
+      {/if}
+    {:else if track.done && !pending}
       Meta cumplida{#if gaveToday > 0}{' · '}<b>+{fmtMin(gaveToday, true)}</b> van al día libre{:else if track.open.length}{' · '}faltan <b>{fmtMin(track.owe, true)}</b> del día libre{:else if extraToday > 0}{' · '}<b>+{fmtMin(extraToday, true)}</b> de más hoy{/if}
     {:else if pending}
       Meta de hoy cumplida
@@ -186,6 +284,34 @@
       color-mix(in srgb, var(--v2) 14%, transparent) 50%,
       transparent 74%
     );
+  }
+  .aura.sheltered {
+    background:
+      radial-gradient(circle at 40% 45%, color-mix(in srgb, var(--ice) 26%, transparent), transparent 62%),
+      radial-gradient(circle at 65% 55%, color-mix(in srgb, var(--v1) 18%, transparent), transparent 68%);
+  }
+  .ice-hero-host {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    margin: 2px 0 0;
+    perspective: 700px;
+  }
+  .shatter-canvas {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 340px;
+    height: 260px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 20;
+  }
+  .thaw-pop {
+    animation: thawPop 420ms var(--e-bounce) both;
   }
 
   .hero {
@@ -316,6 +442,11 @@
     color: var(--amk);
     box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--am) 70%, transparent);
   }
+  .stchip.fest {
+    background: var(--ice-soft);
+    color: var(--ice-ink);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ice) 62%, transparent);
+  }
 
   .msg {
     position: relative;
@@ -339,6 +470,17 @@
   }
   .msg b.r {
     color: var(--badk);
+  }
+  .msg b.i,
+  .sub b.i {
+    color: var(--ice-ink);
+  }
+  .dt.fest {
+    color: var(--ice-ink);
+  }
+  .tbar.fest {
+    background: color-mix(in srgb, var(--ice) 14%, color-mix(in srgb, var(--ink-3) 14%, transparent));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 32%, transparent);
   }
 
   .tday {
@@ -434,6 +576,11 @@
   }
   @keyframes barin {
     from { transform: scaleX(0); }
+  }
+  @keyframes thawPop {
+    0% { transform: scale(0.86); opacity: 0.4; }
+    65% { transform: scale(1.06); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
   }
   @keyframes embr {
     0% { opacity: 0; transform: translate(0, 0) scale(0.9); }

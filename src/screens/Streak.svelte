@@ -12,6 +12,7 @@
   import VelasSemana from '../components/racha/VelasSemana.svelte';
   import DiasLibres from '../components/racha/DiasLibres.svelte';
   import PorRecuperar from '../components/racha/PorRecuperar.svelte';
+  import CopeteNieve from '../components/racha/CopeteNieve.svelte';
 
   const rr = createReadRings({ size: 22, stroke: 3, gap: 1.3, empty: '' });
   const now = $derived(rr.now);
@@ -32,6 +33,22 @@
   let igniteTick = $state(0);
   let litToast = $state<{ streak: number } | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  let iceMx = $state(0);
+  let iceMy = $state(0);
+
+  function onAltarMove(e: MouseEvent) {
+    if (!sel?.holiday || sel.done || calm()) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    iceMx = Math.max(-1, Math.min(1, nx));
+    iceMy = Math.max(-1, Math.min(1, ny));
+  }
+  function onAltarLeave() {
+    iceMx = 0;
+    iceMy = 0;
+  }
 
   function showLitToast(streak: number) {
     clearTimeout(toastTimer);
@@ -110,20 +127,40 @@
 
     <div class="zone">
       {#key sel.key}
-        <div class="glass altar">
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="glass altar"
+          class:frosted-rim={sel.holiday}
+          onmousemove={onAltarMove}
+          onmouseleave={onAltarLeave}
+        >
+          {#if sel.holiday}<CopeteNieve variant="altar" />{/if}
           <div class="face altar-f">
-            <RachaHero track={sel} {shownStreak} {pending} {today} calm={calm()} />
+            <RachaHero
+              track={sel}
+              {shownStreak}
+              {pending}
+              {today}
+              calm={calm()}
+              dark={app.config.theme === 'dark'}
+              {igniteTick}
+              mx={iceMx}
+              my={iceMy}
+            />
           </div>
         </div>
 
-        <div class="glass week">
+        <div class="glass week" class:frosted-rim={sel.holiday}>
+          {#if sel.holiday}<CopeteNieve variant="wide" />{/if}
           <div class="face week-f">
+            {#if sel.holiday}<div class="frost-corner" aria-hidden="true"></div>{/if}
             <VelasSemana track={sel} {pending} calm={calm()} {igniteTick} />
           </div>
         </div>
 
-        <div class="glass bank">
+        <div class="glass bank" class:frosted-rim={sel.holiday}>
           <div class="face bank-f">
+            {#if sel.holiday}<div class="frost-corner" aria-hidden="true"></div>{/if}
             <DiasLibres track={sel} {today} />
             <div class="bdiv" aria-hidden="true"></div>
             <PorRecuperar track={sel} />

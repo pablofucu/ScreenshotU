@@ -5,7 +5,8 @@
   import { orderedPlatforms, sectionRainbowIdx, type SpaceId } from '../lib/sections';
   import TopBar from '../components/TopBar.svelte';
   import { fmtAgo, fmtDur, fmtShort } from '../lib/format';
-  import { GOAL_COL, type GoalKey } from '../lib/readgoals';
+  import { GOAL_COL, isHoliday, localDay, type GoalKey } from '../lib/readgoals';
+  import CopeteNieve from '../components/racha/CopeteNieve.svelte';
   import Hints from '../components/Hints.svelte';
   import RecentCard from '../components/RecentCard.svelte';
   import ReadCard from '../components/ReadCard.svelte';
@@ -56,6 +57,7 @@
   });
 
   const totalTitles = $derived(plats.reduce((n, p) => n + p.titles.length, 0));
+  const isChristmas = $derived(isHoliday(localDay(app.now.getTime())));
 
   // «Seguir jugando»
   const CW = 350, CGAP = 34, RW = 440;
@@ -140,6 +142,7 @@
       data-act="plat:{i}"
       style="left:{x}px;top:{geo.catTop}px;width:{geo.catS}px;height:{geo.catS}px;--acc:{a.c};--accv:{accv(a)};--pc:{RAINBOW[rbIdx].c};--pg:{pf.g1};--pf:{pf.c};--g1:{pf.g1};--g2:{pf.g2};--f1:{pf.c};--f2:{pf.c2}"
     >
+      {#if isChristmas && k === 2}<CopeteNieve variant="altar" />{/if}
       <span class="plat-glow" aria-hidden="true"></span>
       <div class="face">{@html ICON[p.icon] ?? ICON.pc}</div>
     </div>

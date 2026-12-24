@@ -75,6 +75,18 @@
     if (track.paidDay === localDay(now)) {
       return `Día libre recuperado: el ${freeDayName(track.paidDay, true)} cuenta · ${track.streak} ${track.streak === 1 ? 'día' : 'días'}`;
     }
+    if (track.holiday) {
+      if (track.open.length) {
+        return `Tregua navideña · deuda de ${fmtMin(track.owe, true)} pausada hasta el 8 ene`;
+      }
+      if (track.done) {
+        const atStr = detail?.doneAt
+          ? new Date(detail.doneAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+          : '';
+        return `Cumplida en Navidad (+1)${atStr ? ` a las ${atStr}` : ''}`;
+      }
+      return 'Tregua navideña · racha congelada (sin prisa hoy)';
+    }
     if (track.urgent && track.urgent.left <= 1) {
       return `Último plazo: hoy · faltan ${fmtMin(track.urgent.owe, true)}`;
     }

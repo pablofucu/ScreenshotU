@@ -22,6 +22,13 @@
   /* Ámbar de días libres / lunas (compartido entre Racha y Días) */
   --am:var(--warn);--amk:color-mix(in srgb,var(--warn) 58%,black);
 
+  /* Tregua navideña (20 dic – 7 ene): cristal hielo y nieve */
+  --ice:#29b6f6;--ice-2:#0284c7;--ice-deep:#0369a1;--ice-hi:#bae6fd;--ice-ink:#0369a1;
+  --ice-soft:color-mix(in srgb,var(--ice) 16%,var(--tint-base));
+  --ice-tube:linear-gradient(180deg,rgba(186,230,253,.52),rgba(56,189,248,.24));
+  --ice-frost:repeating-linear-gradient(-38deg,rgba(255,255,255,.44) 0 4px,rgba(125,211,252,.14) 4px 10px);
+  --snow-top:#ffffff;--snow-bot:#dfeffb;--snow-sh:rgba(2,132,199,.18);
+
   /* Arcoíris de la app (RAINBOW en icons.ts): aros, barras y gráficos decorativos */
   --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
   --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
@@ -68,6 +75,11 @@
   --soft-top:rgba(52,57,70,.62);--soft-bot:rgba(30,34,43,.5);--bub-bg:rgba(40,44,56,.82);--bub-line:rgba(200,210,235,.16);--tile-bg:rgba(40,44,56,.62);
   --hl:rgba(255,255,255,.10);--hl-ring:rgba(255,255,255,.06);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
   --am:var(--warn);--amk:color-mix(in srgb,var(--warn) 76%,white);
+  --ice:#38bdf8;--ice-2:#0ea5e9;--ice-deep:#0284c7;--ice-hi:#e0f2fe;--ice-ink:#7dd3fc;
+  --ice-soft:color-mix(in srgb,var(--ice) 20%,var(--tint-base));
+  --ice-tube:linear-gradient(180deg,rgba(125,211,252,.34),rgba(14,165,233,.14));
+  --ice-frost:repeating-linear-gradient(-38deg,rgba(224,242,254,.24) 0 4px,rgba(56,189,248,.08) 4px 10px);
+  --snow-top:#eef7ff;--snow-bot:#a6cde8;--snow-sh:rgba(0,0,0,.55);
   --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
   --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 60%,transparent);
   --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
@@ -126,3 +138,24 @@
 .skel::after{content:'';position:absolute;inset:0;transform:translateX(-100%);
   background:linear-gradient(100deg,transparent 20%,var(--hl-ring) 50%,transparent 80%);animation:skel 1.4s var(--e-soft) infinite}
 @keyframes skel{to{transform:translateX(100%)}}
+
+/* Tregua navideña: borde escarchado para tarjetas .glass y bruma de escarcha en esquinas */
+.glass.frosted-rim{
+  box-shadow:
+    inset 0 1.5px 0 var(--hl),
+    inset 0 0 0 1px color-mix(in srgb,var(--ice-hi) 68%,var(--hl-ring)),
+    inset 0 -10px 14px -8px var(--hl-bot),
+    0 0 0 1px color-mix(in srgb,var(--ice) 32%,rgba(95,110,135,.24)),
+    0 18px 30px -16px rgba(24,62,102,.36);
+}
+.frost-corner{
+  position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(circle at 0% 0%,color-mix(in srgb,var(--ice-hi) 38%,transparent),transparent 34%),
+    radial-gradient(circle at 100% 0%,color-mix(in srgb,var(--ice) 20%,transparent),transparent 30%);
+}
+#stage[data-theme=dark] .frost-corner{
+  background:
+    radial-gradient(circle at 0% 0%,rgba(125,211,252,.16),transparent 34%),
+    radial-gradient(circle at 100% 0%,rgba(56,189,248,.12),transparent 30%);
+}

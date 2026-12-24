@@ -10,13 +10,16 @@ import {
   goalAt,
   goalHistOf,
   goalTrack,
+  holidayEndDay,
+  holidayResumeDay,
+  isHoliday,
   localDay,
   readDetail,
   type GoalHist,
   type GoalKey,
   type GoalTrack,
 } from '../src/lib/readgoals.ts';
-import { freeClose, freeDayName, freeLeft } from '../src/lib/readfmt.ts';
+import { freeClose, freeDayName, freeLeft, holidayDayLabel, shortDate } from '../src/lib/readfmt.ts';
 
 // «Hoy» es el martes 20 de octubre de 2026, 22:40; las partidas se colocan de día (entre las 10:00 y las 22:00).
 const NOW = new Date(2026, 9, 20, 22, 40).getTime();
@@ -437,4 +440,113 @@ test('readDetail.doneAt usa la meta vigente hoy de goalHist y no la meta cambiad
   ];
   const d = readDetail('vn', 60, lib('vn', p), null, NOW, hist);
   assert.notEqual(d.doneAt, null, 'doneAt debe reflejar el cumplimiento de la meta vigente hoy (30 min)');
+});
+
+// ---- Tregua navideña (20 dic – 7 ene) ----
+
+const xmasNow = (y: number, m: number, d: number, h = 21) => new Date(y, m - 1, d, h, 30).getTime();
+function xday(plays: Plays, y: number, m: number, d: number, dur: number, h = 12) {
+  const a = new Date(y, m - 1, d, h, 0).getTime();
+  plays.push([a, a + dur * 60000]);
+}
+
+test('isHoliday, holidayEndDay y holidayResumeDay delimitan exactamente 20 dic – 7 ene', () => {
+  assert.equal(isHoliday(localDay(xmasNow(2026, 12, 19))), false);
+  assert.equal(isHoliday(localDay(xmasNow(2026, 12, 20))), true);
+  assert.equal(isHoliday(localDay(xmasNow(2026, 12, 24))), true);
+  assert.equal(isHoliday(localDay(xmasNow(2026, 12, 31))), true);
+  assert.equal(isHoliday(localDay(xmasNow(2027, 1, 1))), true);
+  assert.equal(isHoliday(localDay(xmasNow(2027, 1, 7))), true);
+  assert.equal(isHoliday(localDay(xmasNow(2027, 1, 8))), false);
+
+  const jan7 = localDay(xmasNow(2027, 1, 7));
+  const jan8 = localDay(xmasNow(2027, 1, 8));
+  assert.equal(holidayEndDay(localDay(xmasNow(2026, 12, 24))), jan7);
+  assert.equal(holidayEndDay(localDay(xmasNow(2027, 1, 3))), jan7);
+  assert.equal(holidayResumeDay(localDay(xmasNow(2026, 12, 24))), jan8);
+  assert.equal(Number.isNaN(holidayEndDay(localDay(xmasNow(2026, 12, 19)))), true);
+
+  assert.equal(shortDate(localDay(xmasNow(2026, 12, 24))), '24 dic');
+  assert.equal(shortDate(jan7), '7 ene');
+  assert.equal(holidayDayLabel(localDay(xmasNow(2026, 12, 24))), 'Nochebuena · 24 dic');
+  assert.equal(holidayDayLabel(localDay(xmasNow(2027, 1, 6))), 'Reyes · 6 ene');
+});
+
+test('tregua navideña: congela la racha sin gastar libres y suma +1 si se cumple un festivo', () => {
+  const p: Plays = [];
+  xday(p, 2026, 12, 17, 60);
+  xday(p, 2026, 12, 18, 60);
+  xday(p, 2026, 12, 19, 60);
+  // dom 20: 0 min (festivo)
+  xday(p, 2026, 12, 21, 25); // lun 21: a medias en festivo (no gasta libre)
+  xday(p, 2026, 12, 22, 75); // mar 22: cumplido en festivo (+1)
+  // mié 23: 0 min (festivo)
+  xday(p, 2026, 12, 24, 20); // jue 24 (hoy): a medias en festivo
+
+  const t = goalTrack('vn', 60, lib('vn', p), null, xmasNow(2026, 12, 24), 10, []);
+  assert.equal(t.holiday, true);
+  assert.equal(t.done, false);
+  // 17, 18, 19 + 22 = 4 días (los festivos pausados 20, 21, 23 no suman ni rompen)
+  assert.equal(t.streak, 4);
+  assert.equal(t.streakFrom, localDay(xmasNow(2026, 12, 17)));
+  assert.equal(t.tokens, FREE_MAX);
+  assert.equal(t.free.length, 0);
+  assert.equal(t.week[6].holiday, true);
+  assert.equal(t.week[4].met, true);
+  assert.equal(t.week[4].holiday, true);
+
+  // Si hoy 24 cumple la meta, rompe el hielo y suma +1 (5 días)
+  xday(p, 2026, 12, 24, 45, 16);
+  const tLit = goalTrack('vn', 60, lib('vn', p), null, xmasNow(2026, 12, 24), 10, []);
+  assert.equal(tLit.done, true);
+  assert.equal(tLit.streak, 5);
+});
+
+test('tregua navideña: congela el plazo de un día libre previo y descuenta si se lee de más', () => {
+  const p: Plays = [];
+  xday(p, 2026, 12, 16, 60);
+  xday(p, 2026, 12, 17, 60);
+  xday(p, 2026, 12, 18, 35); // vie 18: libre, faltan 25 min
+  xday(p, 2026, 12, 19, 70); // sáb 19: +10 -> quedan 15 min
+  // dom 20..mié 23: festivos sin leer
+
+  const t24 = goalTrack('vn', 60, lib('vn', p), null, xmasNow(2026, 12, 24), 10, []);
+  assert.equal(t24.holiday, true);
+  assert.equal(t24.open.length, 1);
+  assert.equal(t24.open[0].owe, 15);
+  assert.equal(t24.open[0].paused, true);
+  // Plazo de 7 días no festivos tras vie 18: sáb 19 (1) + ene 8..13 (6) -> 13 ene
+  assert.equal(t24.open[0].deadline, localDay(xmasNow(2027, 1, 13)));
+  assert.equal(t24.open[0].left, 6);
+  assert.equal(t24.urgent, null);
+  assert.equal(t24.tokens, 1);
+
+  // Si en Navidad lee de más (75 min el 24 dic -> +15), salda la deuda igual
+  xday(p, 2026, 12, 24, 75);
+  const tPaid = goalTrack('vn', 60, lib('vn', p), null, xmasNow(2026, 12, 24), 10, []);
+  assert.equal(tPaid.open.length, 0);
+  assert.equal(tPaid.owe, 0);
+  assert.equal(tPaid.paidDay, localDay(xmasNow(2026, 12, 18)));
+});
+
+test('tregua navideña: el 8 de enero se reanuda el plazo y el 14 de enero caduca si no se pagó', () => {
+  const p: Plays = [];
+  xday(p, 2026, 12, 17, 60);
+  xday(p, 2026, 12, 18, 30); // vie 18: libre, debe 30 min -> deadline 13 ene
+  xday(p, 2026, 12, 19, 60);
+  // 20 dic..7 ene: nada (tregua)
+  // 8 ene..13 ene: cumple justo 60 min (sin pagar los 30 min)
+  for (let d = 8; d <= 13; d++) xday(p, 2027, 1, d, 60);
+
+  const t13 = goalTrack('vn', 60, lib('vn', p), null, xmasNow(2027, 1, 13), 10, []);
+  assert.equal(t13.holiday, false);
+  assert.equal(t13.open.length, 1);
+  assert.equal(t13.open[0].paused, false);
+  assert.equal(t13.open[0].left, 1);
+  assert.notEqual(t13.urgent, null);
+
+  // El 14 ene ya venció el plazo del 18 dic
+  const t14 = goalTrack('vn', 60, lib('vn', p), null, xmasNow(2027, 1, 14), 10, []);
+  assert.equal(t14.open.length, 0);
+  assert.equal(t14.streak, 7); // 19 dic + 8..13 ene
 });

@@ -13,7 +13,7 @@
   const MOON_D = 'M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z';
 
   interface Layer {
-    cls: 'b' | 'x' | 'xu' | 'p' | 'o';
+    cls: 'b' | 'x' | 'xu' | 'p' | 'o' | 'f';
     height: number;
     delay: number;
     topCap: boolean;
@@ -30,12 +30,15 @@
 
   const cols = $derived(week.map((w, i) => {
     const g = w.goal > 0 ? w.goal : refGoal;
+    const isLitPreview = w.met && !(w.today && pending);
+    const isPausedHol = w.holiday && !isLitPreview && !w.free;
     const raw: Array<{ cls: Layer['cls']; h: number; delay: number }> = [];
     if (scale > 0 && g > 0) {
       const bMin = Math.min(w.min, g);
       const exMin = Math.max(0, w.min - g);
       const usedMin = Math.min(exMin, Math.max(0, w.gave));
       const freeExMin = Math.max(0, exMin - usedMin);
+      const festIceMin = isPausedHol ? Math.max(0, g - bMin) : 0;
       raw.push({ cls: 'b', h: bMin * scale, delay: 0.16 + i * 0.045 });
       if (freeExMin > 0) raw.push({ cls: 'x', h: freeExMin * scale, delay: 0.36 + i * 0.045 });
       if (usedMin > 0) raw.push({ cls: 'xu', h: usedMin * scale, delay: 0.44 + i * 0.045 });
@@ -43,6 +46,7 @@
         if (w.free.paid > 0) raw.push({ cls: 'p', h: w.free.paid * scale, delay: 0.56 });
         if (w.free.owe > 0) raw.push({ cls: 'o', h: w.free.owe * scale, delay: 0.42 });
       }
+      if (festIceMin > 0) raw.push({ cls: 'f', h: festIceMin * scale, delay: 0.34 + i * 0.045 });
     }
     const kept: Array<{ cls: Layer['cls']; h: number; delay: number }> = [];
     let bot = 0;
@@ -62,7 +66,8 @@
     const topPx = bot;
     const lit = w.met && !(w.today && pending) && topPx >= 2;
     const moon = !lit && !!w.free;
-    const wait = !lit && !w.free && w.today;
+    const snow = !lit && !moon && isPausedHol;
+    const wait = !lit && !moon && !snow && w.today;
     const fd = (1.1 + ((i * 37) % 6) * 0.1).toFixed(2);
     const fdl = (((i * 23) % 10) * 0.1).toFixed(2);
     return {
@@ -75,7 +80,9 @@
       goalBot: Math.min(MAX_H, g * scale) + 4,
       lit,
       moon,
+      snow,
       wait,
+      isPausedHol,
       fd,
       fdl,
     };
@@ -84,8 +91,8 @@
 
 <div class="mt">
   {#each cols as c (c.w.day)}
-    <div class="col" class:td={c.w.today}>
-      <div class="mtb" class:met={c.lit} data-lit={c.w.today ? '' : undefined}>
+    <div class="col" class:td={c.w.today} class:fest={c.isPausedHol}>
+      <div class="mtb" class:met={c.lit} class:fest={c.isPausedHol} data-lit={c.w.today ? '' : undefined}>
         <div class="mtb-well">
           <div class="mstack">
             {#each c.layers as lay, li (li)}
@@ -109,6 +116,14 @@
               <path d={MOON_D} />
             </svg>
           </span>
+        {:else if c.snow}
+          <span class="top-ic snow on" style="bottom:{(2 + c.topPx + 3).toFixed(1)}px;--ig:{(0.52 + c.i * 0.05).toFixed(2)}s">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.6v18.8M9.6 5.2L12 7.5l2.4-2.3M9.6 18.8L12 16.5l2.4 2.3" />
+              <path d="M12 2.6v18.8M9.6 5.2L12 7.5l2.4-2.3M9.6 18.8L12 16.5l2.4 2.3" transform="rotate(60 12 12)" />
+              <path d="M12 2.6v18.8M9.6 5.2L12 7.5l2.4-2.3M9.6 18.8L12 16.5l2.4 2.3" transform="rotate(120 12 12)" />
+            </svg>
+          </span>
         {:else if c.wait}
           <span class="top-ic wait on" style="bottom:{(2 + c.goalBot).toFixed(1)}px;--ig:0.65s">
             <svg width="12" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -128,10 +143,14 @@
   .col{display:flex;flex-direction:column;align-items:center;gap:4px}
   .col span{font-size:10px;font-weight:800;line-height:14px;height:14px;color:var(--ink-3)}
   .col.td span{color:var(--ci)}
+  .col.td.fest span{color:var(--ice-ink)}
   .mtb{position:relative;width:20px;height:78px;border-radius:7px;background:color-mix(in srgb,var(--ink-3) 14%,transparent);
     overflow:visible;box-shadow:inset 0 0 0 1px var(--line)}
+  .mtb.fest{background:color-mix(in srgb,var(--ice) 12%,transparent);box-shadow:inset 0 0 0 1.4px color-mix(in srgb,var(--ice) 62%,transparent)}
   .col.td .mtb{box-shadow:inset 0 0 0 2px var(--c)}
+  .col.td.fest .mtb{box-shadow:inset 0 0 0 2px var(--ice)}
   .col.td .mtb::after{content:'';position:absolute;inset:-4px;border-radius:11px;border:2px solid var(--c);pointer-events:none;animation:vpulse 2.2s ease-in-out infinite}
+  .col.td.fest .mtb::after{border-color:var(--ice)}
   .mtb.met{box-shadow:inset 0 0 0 1px var(--line),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .col.td .mtb.met{box-shadow:inset 0 0 0 2px var(--c),inset 0 -18px 18px -12px color-mix(in srgb,var(--c) 35%,transparent)}
   .mtb-well{position:absolute;inset:2px;border-radius:5px;overflow:hidden}
@@ -144,6 +163,7 @@
   :global(#stage[data-theme='dark']) .mstack .x{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 62%,var(--tint-base)),color-mix(in srgb,var(--c) 44%,var(--tint-base)))}
   .mstack .xu,.mstack .p{background:linear-gradient(0deg,var(--am),var(--am2,var(--am)))}
   .mstack .o{background:var(--hatch);box-shadow:inset 0 2px 0 color-mix(in srgb,var(--am) 70%,transparent)}
+  .mstack .f{background:var(--ice-frost),var(--ice-tube);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8)}
   .meta{position:absolute;left:-4px;right:-4px;height:0;border-top:2px dashed color-mix(in srgb,var(--ink-2) 55%,transparent);z-index:2;pointer-events:none}
   .top-ic{position:absolute;left:50%;z-index:5;pointer-events:none;transform:translateX(-50%);transform-origin:50% 100%}
   .top-ic svg{display:block;overflow:visible}
@@ -151,6 +171,8 @@
     animation:vflick var(--fd,1.4s) ease-in-out var(--fdl,0s) infinite;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 65%,transparent))}
   .top-ic.moon svg{stroke:var(--am);fill:color-mix(in srgb,var(--am) 28%,var(--tint-base));
     animation:vbob 3s ease-in-out var(--fdl,0s) infinite;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--am) 55%,transparent))}
+  .top-ic.snow{color:var(--ice-ink);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ice) 68%,transparent))}
+  :global(#stage[data-theme='dark']) .top-ic.snow{color:var(--ice-hi)}
   .top-ic.wait svg{stroke:var(--c);fill:none;opacity:.55;stroke-dasharray:3 3;animation:vbreath 2.4s ease-in-out infinite}
   .top-ic.on{animation:vign .42s cubic-bezier(.34,1.32,.64,1) var(--ig,0s) both}
   @keyframes vgrow{from{transform:scaleY(0)}}

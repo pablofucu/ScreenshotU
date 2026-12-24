@@ -12,7 +12,7 @@
   const LABEL_OFFSET = 46; // .dlab 38px + margin-top 8px
 
   interface Layer {
-    kind: 'base' | 'extra' | 'gave' | 'free';
+    kind: 'base' | 'extra' | 'gave' | 'free' | 'fest';
     h: number;
     dl: number;
     dur: number;
@@ -84,6 +84,23 @@
   // (track se recalcula con app.now cada 20 s aunque no cambie nada).
   const flowSig = $derived(flowInfo.flows.map((f) => `${f.from}>${f.to}:${Math.round(f.amt)}`).join('|'));
 
+  const hasHoliday = $derived(track.week.some((d) => d.holiday));
+  const hasFreeOrDebt = $derived(track.open.length > 0 || track.week.some((d) => !!d.free || d.gave > 0));
+  const holBand = $derived.by(() => {
+    let first = -1;
+    let last = -1;
+    track.week.forEach((d, idx) => {
+      if (d.holiday) {
+        if (first < 0) first = idx;
+        last = idx;
+      }
+    });
+    if (first < 0) return null;
+    const left = Math.max(0, first * 99 - 10);
+    const rightEdge = last * 99 + 76 + 10;
+    return { left, width: Math.max(86, rightEdge - left) };
+  });
+
   const candles = $derived.by(() => {
     return track.week.map((d, i) => {
       const g = Math.max(1, d.goal || baseGoal);
@@ -100,6 +117,9 @@
       const needH = hasFree ? (paidMin + oweMin) * K : 0;
       const paidH = hasFree ? paidMin * K : 0;
 
+      const isPausedHol = d.holiday && (!d.met || isWaitToday) && !hasFree;
+      const festIceMin = isPausedHol ? Math.max(0, g - baseMin) : 0;
+
       // Parte que ya estaba pagada antes de los últimos 7 días (para no ocultar pagos anteriores).
       const inc = flowInfo.incoming[i] ?? 0;
       const prePaid = hasFree ? Math.max(0, paidMin - inc) : 0;
@@ -112,12 +132,13 @@
       if (freeExtra * K > 0.5) raw.push({ kind: 'extra', h: freeExtra * K, dl: 330 + i * 48, dur: 320 });
       if (gaveMin * K > 0.5) raw.push({ kind: 'gave', h: gaveMin * K, dl: (freeExtra > 0 ? 460 : 340) + i * 48, dur: 280 });
       if (hasFree && needH > 0.5) raw.push({ kind: 'free', h: needH, dl: 320 + i * 48, dur: 340 });
+      if (festIceMin * K > 0.5) raw.push({ kind: 'fest', h: festIceMin * K, dl: 240 + i * 48, dur: 340 });
 
       const layers: Layer[] = raw.map((l, idx) => ({ ...l, topCap: idx === raw.length - 1 }));
       const totH = layers.reduce((a, l) => a + l.h, 0);
       const finishMs = layers.length ? layers[layers.length - 1].dl + layers[layers.length - 1].dur - 90 : 300;
       const isLit = d.met && !isWaitToday && totH >= 2;
-      const isUrgent = !!d.free && !d.free.done && d.free.left <= 1;
+      const isUrgent = !!d.free && !d.free.done && !d.free.paused && d.free.left <= 1;
       const tagDelay = inc > 0 && d.free?.done ? 1500 : finishMs + 80;
 
       return {
@@ -125,6 +146,7 @@
         i,
         g,
         isWaitToday,
+        isPausedHol,
         gaveMin,
         hasFree,
         paidMin,
@@ -139,7 +161,7 @@
         tagDelay,
         flameBot: Math.min(TUBE_H - 12, 5 + totH + 3),
         moonBot: Math.min(TUBE_H - 14, 5 + Math.max(totH, baseMin * K) + 6),
-        waitBot: Math.min(TUBE_H - 16, 5 + g * K + 6),
+        waitBot: Math.min(TUBE_H - 16, 5 + Math.max(totH, g * K) + 6),
       };
     });
   });
@@ -153,7 +175,17 @@
     if (c.gaveMin > 0) parts.push(`Aporta +${fmtMin(Math.round(c.gaveMin), true)} al día libre`);
     else if (d.min > c.g && !c.isWaitToday) parts.push(`+${fmtMin(Math.round(d.min - c.g), true)} de más`);
     if (d.free) {
-      parts.push(d.free.done ? 'Día libre recuperado' : `Faltan ${fmtMin(Math.round(d.free.owe), true)} · ${freeLeft(d.free)}`);
+      parts.push(
+        d.free.done
+          ? 'Día libre recuperado'
+          : d.free.paused
+            ? `Día libre pausado por Navidad · faltan ${fmtMin(Math.round(d.free.owe), true)}`
+            : `Faltan ${fmtMin(Math.round(d.free.owe), true)} · ${freeLeft(d.free)}`,
+      );
+    } else if (d.holiday && c.isLit) {
+      parts.push('Meta cumplida en Navidad · suma +1 a la racha');
+    } else if (c.isPausedHol) {
+      parts.push('Día festivo · racha en pausa (sin gastar libre)');
     } else if (d.broken) {
       parts.push('Racha rota este día');
     }
@@ -454,8 +486,13 @@
     <div class="legend">
       <span><i class="sw sw-base"></i>Meta</span>
       <span><i class="sw sw-ex"></i>De más</span>
-      <span><i class="sw sw-paid"></i>Recuperado</span>
-      <span><i class="sw sw-owe"></i>Pendiente</span>
+      {#if hasHoliday}
+        <span><i class="sw sw-fest"></i>Festivo</span>
+      {/if}
+      {#if !hasHoliday || hasFreeOrDebt}
+        <span><i class="sw sw-paid"></i>Recuperado</span>
+        <span><i class="sw sw-owe"></i>{track.holiday ? 'Pausado' : 'Pendiente'}</span>
+      {/if}
     </div>
   {/if}
 </div>
@@ -463,6 +500,9 @@
 <div class="cbox" bind:this={boxEl}>
   <svg class="fx-layer" bind:this={svgEl}></svg>
   <div class="cols">
+    {#if holBand}
+      <div class="hol-band" style="left:{holBand.left}px;width:{holBand.width}px" aria-hidden="true"></div>
+    {/if}
     <div class="goal-line" style="bottom:{goalBottom.toFixed(1)}px">
       <span class="goal-pill"><i></i>Meta {fmtGoal(track.goal)}</span>
     </div>
@@ -480,12 +520,15 @@
           <span
             class="dtag"
             class:ok={c.d.free.done}
-            class:bad={!c.d.free.done && c.d.free.left <= 1}
-            class:warn={!c.d.free.done && c.d.free.left > 1}
+            class:paused={!c.d.free.done && c.d.free.paused}
+            class:bad={!c.d.free.done && !c.d.free.paused && c.d.free.left <= 1}
+            class:warn={!c.d.free.done && !c.d.free.paused && c.d.free.left > 1}
             style="--dl:{c.tagDelay}ms"
           >
             {#if c.d.free.done}
               <IconoRacha name="check" size={12} />Cubierto
+            {:else if c.d.free.paused}
+              <IconoRacha name="snow" size={12} strokeWidth={2.3} />Pausado
             {:else}
               {cap(freeLeft(c.d.free))}
             {/if}
@@ -493,6 +536,14 @@
         {:else if c.gaveMin > 0 && !c.isWaitToday}
           <span class="dtag warn" style="--dl:{c.finishMs + 60}ms">
             +{fmtMin(Math.round(c.gaveMin), true)}
+          </span>
+        {:else if c.d.holiday && c.isLit}
+          <span class="dtag lit-hol" style="--dl:{c.finishMs + 60}ms">
+            <IconoRacha name="star" size={11} fill="currentColor" strokeWidth={1.8} />+1 Navidad
+          </span>
+        {:else if c.isPausedHol}
+          <span class="dtag fest" style="--dl:{c.finishMs + 60}ms">
+            {#if c.d.today}<IconoRacha name="snow" size={11} strokeWidth={2.3} />Tregua{:else}En pausa{/if}
           </span>
         {:else if c.d.broken}
           <span class="dtag bad" style="--dl:{c.finishMs + 60}ms">
@@ -504,11 +555,18 @@
           class="tube"
           class:is-today={c.d.today}
           class:is-lit={c.isLit}
+          class:is-hol={c.d.holiday}
+          class:is-fest={c.isPausedHol}
           class:is-free={c.hasFree}
           class:is-urgent={c.isUrgent}
           class:is-broken={c.d.broken}
           data-lit={c.d.today ? '' : undefined}
         >
+          {#if c.isPausedHol}
+            <svg class="tube-snow" viewBox="0 0 68 13" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M 2,8 C 10,1 22,0 34,3 C 46,6 56,1 66,8 C 60,11 52,8 44,10 C 35,12 26,8 17,10 C 10,11 5,10 2,8 Z" fill="var(--snow-top)" />
+            </svg>
+          {/if}
           <div class="tube-well">
             <div class="bar-stack">
               {#each c.layers as l (l.kind)}
@@ -564,6 +622,12 @@
                 />
               </span>
             </span>
+          {:else if c.isPausedHol}
+            <span class="top-ic pop-in" style="bottom:{c.waitBot.toFixed(1)}px;--ig:{c.finishMs}ms">
+              <span class="moon-bob flake-glow" style="--fdl:{(c.i * 0.35).toFixed(1)}s">
+                <IconoRacha name="snow" size={22} strokeWidth={2.1} />
+              </span>
+            </span>
           {:else if c.d.today}
             <span class="top-ic wait pop-in" style="bottom:{c.waitBot.toFixed(1)}px;--ig:460ms">
               <IconoRacha name="flame" size={26} stroke="var(--v1)" fill="none" />
@@ -571,9 +635,9 @@
           {/if}
         </div>
 
-        <div class="dlab" class:is-today={c.d.today}>
+        <div class="dlab" class:is-today={c.d.today} class:is-fest={c.isPausedHol}>
           {c.d.today ? 'Hoy' : freeDayName(c.d.day, false)}
-          <small>{fmtMin(Math.round(c.d.min), true)}</small>
+          <small>{c.d.min > 0 ? fmtMin(Math.round(c.d.min), true) : c.d.holiday ? 'Festivo' : fmtMin(0, true)}</small>
         </div>
       </div>
     {/each}
@@ -628,6 +692,20 @@
   .sw-owe {
     background: var(--hatch);
     box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--am) 78%, transparent);
+  }
+  .sw-fest {
+    background: var(--ice-frost), var(--ice-tube);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ice) 72%, transparent);
+  }
+  .hol-band {
+    position: absolute;
+    bottom: 0;
+    height: 266px;
+    border-radius: 26px;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ice) 10%, transparent), color-mix(in srgb, var(--ice) 4%, transparent));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 24%, transparent);
   }
   .fpill {
     height: 30px;
@@ -739,6 +817,62 @@
     pointer-events: none;
     will-change: transform, opacity;
     animation: todayPulse 2.4s ease-in-out infinite;
+  }
+  .tube.is-today.is-fest {
+    box-shadow: inset 0 0 0 2.5px var(--ice), 0 0 18px -4px color-mix(in srgb, var(--ice) 52%, transparent);
+  }
+  .tube.is-today.is-fest::before {
+    border-color: var(--ice);
+  }
+  .tube.is-fest {
+    background: color-mix(in srgb, var(--ice) 9%, var(--tint-base));
+    box-shadow: inset 0 0 0 1.8px color-mix(in srgb, var(--ice) 58%, transparent), inset 0 -22px 26px -18px color-mix(in srgb, var(--ice) 32%, transparent);
+  }
+  :global(#stage[data-theme='dark']) .tube.is-fest {
+    background: rgba(14, 28, 42, 0.56);
+  }
+  .tube.is-lit.is-hol {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v1) 52%, var(--ice)), inset 0 -36px 34px -26px color-mix(in srgb, var(--v1) 42%, transparent);
+  }
+  .tube-snow {
+    position: absolute;
+    top: -5px;
+    left: 4px;
+    right: 4px;
+    height: 13px;
+    z-index: 5;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 2px var(--snow-sh));
+  }
+  .seg-fest {
+    background: var(--ice-frost), var(--ice-tube);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--ice-hi) 85%, white);
+  }
+  .flake-glow {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ice) 68%, transparent));
+    color: var(--ice-ink);
+  }
+  :global(#stage[data-theme='dark']) .flake-glow {
+    color: var(--ice-hi);
+  }
+  .dtag.fest {
+    background: var(--ice-soft);
+    color: var(--ice-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 55%, transparent);
+  }
+  .dtag.lit-hol {
+    background: color-mix(in srgb, var(--v1) 16%, var(--tint-base));
+    color: var(--fi);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v1) 52%, transparent);
+  }
+  .dtag.paused {
+    background: linear-gradient(90deg, var(--am-soft), var(--ice-soft));
+    color: var(--ice-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 58%, transparent);
+  }
+  .dlab.is-today.is-fest,
+  .dlab.is-today.is-fest small {
+    color: var(--ice-ink);
   }
   .tube.is-free {
     box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--am) 76%, transparent);
