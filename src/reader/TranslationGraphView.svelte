@@ -22,6 +22,8 @@
     line: ReaderLine | null;
     prevLine?: { who: string | null; text: string } | null;
     graph: TranslationGraph | null;
+    partialTranslation?: string | null;
+    partialScene?: string | null;
     loading?: boolean;
     error?: string;
     modelUsed?: string | null;
@@ -41,6 +43,8 @@
     line,
     prevLine = null,
     graph,
+    partialTranslation = null,
+    partialScene = null,
     loading = false,
     error = '',
     modelUsed = null,
@@ -500,6 +504,10 @@
                 <span class="es-sent" style="--bc:{bandColorHex(graph.bands[0]?.kind)}">
                   {graph.translation}
                 </span>
+              {:else if loading && partialTranslation}
+                <span class="es-sent es-streaming" style="--bc:{bandColorHex('main')}">
+                  {partialTranslation}<span class="tg-cursor" aria-hidden="true"></span>
+                </span>
               {:else if loading}
                 <div class="tg-skel-stack">
                   <div class="tg-skel" style="width:86%;height:18px"></div>
@@ -516,6 +524,8 @@
           <div class="top-ctx-col">
             {#if graph?.scene}
               <div class="ctx-line"><span class="ctx-tag">Contexto</span><span>{graph.scene}</span></div>
+            {:else if loading && partialScene}
+              <div class="ctx-line"><span class="ctx-tag">Contexto</span><span>{partialScene}</span></div>
             {:else if loading}
               <div class="tg-skel" style="width:92%;height:14px"></div>
             {:else if line}
@@ -619,7 +629,9 @@
               </div>
               <div class="tg-skel" style="width:52%;height:18px"></div>
             </div>
-            <p class="tg-loading-sub">Analizando estructura, partículas y verbos…</p>
+            <p class="tg-loading-sub">
+              {partialTranslation ? 'Construyendo mapa de arcos y verbos…' : 'Analizando estructura, partículas y verbos…'}
+            </p>
           </div>
         {:else if error && !graph}
           <div class="tg-state-box">
@@ -1922,5 +1934,20 @@
   .mode-status {
     font-weight: 600;
     color: var(--ink-soft);
+  }
+
+  .tg-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 3px;
+    vertical-align: -2px;
+    background: var(--c-voice);
+    animation: tg-blink 0.9s steps(2, end) infinite;
+  }
+
+  @keyframes tg-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.15; }
   }
 </style>

@@ -57,6 +57,7 @@
     graph: TranslationGraph | null;
     gLoading: boolean;
     gError: string;
+    gScene: string;
     gModel: string | null;
     gSwitchedFrom: string | null;
     starred: boolean;
@@ -71,6 +72,7 @@
     graph: null,
     gLoading: false,
     gError: '',
+    gScene: '',
     gModel: null,
     gSwitchedFrom: null,
     starred: false,
@@ -462,6 +464,7 @@
         patchLineSt(m.lineId, {
           gLoading: false,
           gError: '',
+          gScene: m.scene ?? m.graph.scene ?? '',
           graph: m.graph,
           translation: m.text ?? m.graph.translation ?? prev.translation,
           explanation: m.explanation ?? prev.explanation,
@@ -471,6 +474,14 @@
         if (m.switchedFrom && (m.model ?? m.graph.model)) {
           showToast(`Cuota agotada en ${m.switchedFrom} → usando ${m.model ?? m.graph.model}`);
         }
+      } else if (!m.done && (m.text || m.scene)) {
+        patchLineSt(m.lineId, {
+          gLoading: true,
+          gError: '',
+          translation: m.text ?? prev.translation,
+          gScene: m.scene ?? prev.gScene,
+          gModel: m.model ?? prev.gModel,
+        });
       } else if (m.done) {
         patchLineSt(m.lineId, {
           gLoading: false,
@@ -564,7 +575,12 @@
     trOpen = true;
     trScreen = 'map';
     if (force || (!cur.graph && !cur.gLoading)) {
-      patchLineSt(current.id, { gLoading: true, gError: '' });
+      patchLineSt(current.id, {
+        gLoading: true,
+        gError: '',
+        gScene: '',
+        ...(force ? { graph: null, translation: null } : {}),
+      });
       send({ type: 'translateGraph', lineId: current.id, force });
     }
   }
@@ -1643,6 +1659,8 @@
     line={current}
     {prevLine}
     graph={cur.graph}
+    partialTranslation={cur.translation}
+    partialScene={cur.gScene}
     loading={cur.gLoading}
     error={cur.gError}
     modelUsed={cur.gModel}

@@ -994,9 +994,7 @@ pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, pa
             next.capture_mouse = c.capture_mouse.clone();
             hotkey_err = Some("El botón del ratón del menú no puede ser el mismo que el de captura.".to_string());
         }
-        if state.lib_mode != crate::state::LibMode::Missing {
-            next.save(&state.config_file()).map_err(|e| e.to_string())?;
-        }
+        next.save(&state.local_config_file()).map_err(|e| e.to_string())?;
         state.combo_mask.store(visor_core::capture::combo_mask(&next.capture_combo), std::sync::atomic::Ordering::Relaxed);
         state.audio_mask.store(visor_core::capture::combo_mask(&next.audio_combo), std::sync::atomic::Ordering::Relaxed);
         state.overlay_mask.store(visor_core::capture::combo_mask(&next.overlay_combo), std::sync::atomic::Ordering::Relaxed);
@@ -3090,5 +3088,36 @@ mod tests {
         );
         assert_eq!(snap.deepseek_key.as_deref(), Some("sk-ds"));
         assert_eq!(snap.deepseek_model.as_deref(), Some("deepseek-chat"));
+
+        // Cambiar de proveedor (gemini -> deepseek -> gemini) nunca debe borrar la clave del otro proveedor.
+        apply_local_settings_patch(
+            &mut cfg,
+            LocalSettings {
+                ai_provider: Some("deepseek".into()),
+                ..LocalSettings::default()
+            },
+        )
+        .unwrap();
+        let snap2 = snapshot_local_settings(&cfg);
+        assert_eq!(snap2.ai_provider.as_deref(), Some("deepseek"));
+        assert_eq!(snap2.gemini_key.as_deref(), Some("AIzaTest123"));
+        assert_eq!(snap2.deepseek_key.as_deref(), Some("sk-ds"));
+        assert_eq!(
+            snap2.gemini_models.as_deref(),
+            Some(&["gemini-2.5-flash".to_string(), "gemini-3.8-flash".to_string()][..])
+        );
+
+        apply_local_settings_patch(
+            &mut cfg,
+            LocalSettings {
+                ai_provider: Some("gemini".into()),
+                ..LocalSettings::default()
+            },
+        )
+        .unwrap();
+        let snap3 = snapshot_local_settings(&cfg);
+        assert_eq!(snap3.ai_provider.as_deref(), Some("gemini"));
+        assert_eq!(snap3.gemini_key.as_deref(), Some("AIzaTest123"));
+        assert_eq!(snap3.deepseek_key.as_deref(), Some("sk-ds"));
     }
 }

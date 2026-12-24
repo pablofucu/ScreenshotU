@@ -120,6 +120,15 @@ impl AppState {
     pub fn config_file(&self) -> PathBuf {
         self.paths.config_file()
     }
+    /// Fichero de configuración que siempre existe en este PC: en `LibMode::Missing` usa `config_dir/config.json`
+    /// para persistir claves de IA, Magpie y atajos locales aunque falte la biblioteca.
+    pub fn local_config_file(&self) -> PathBuf {
+        if self.lib_mode == LibMode::Missing {
+            self.config_dir.join(visor_core::library::CONFIG_FILE)
+        } else {
+            self.paths.config_file()
+        }
+    }
     pub fn palettes_file(&self) -> PathBuf {
         self.cache_dir.join("palettes.json")
     }

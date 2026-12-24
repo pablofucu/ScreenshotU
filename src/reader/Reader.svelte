@@ -25,12 +25,12 @@
   interface LineSt {
     translation: string | null;
     explanation: Explanation | null;
-    graph: TranslationGraph | null; gLoading: boolean; gError: string; gModel: string | null; gSwitchedFrom: string | null;
+    graph: TranslationGraph | null; gLoading: boolean; gError: string; gScene: string; gModel: string | null; gSwitchedFrom: string | null;
     starred: boolean; inAnki: boolean; hasAudio: boolean; hasSynth: boolean; audioVer: number;
   }
   const BLANK: LineSt = {
     translation: null, explanation: null,
-    graph: null, gLoading: false, gError: '', gModel: null, gSwitchedFrom: null,
+    graph: null, gLoading: false, gError: '', gScene: '', gModel: null, gSwitchedFrom: null,
     starred: false, inAnki: false, hasAudio: false, hasSynth: false, audioVer: 0,
   };
 
@@ -244,6 +244,7 @@
       } else if (m.graph) {
         s.gLoading = false;
         s.gError = '';
+        s.gScene = m.scene ?? m.graph.scene ?? '';
         s.graph = m.graph;
         s.translation = m.text ?? m.graph.translation ?? s.translation;
         if (m.explanation) s.explanation = m.explanation;
@@ -252,6 +253,12 @@
         if (m.switchedFrom && s.gModel) {
           toast(`Cuota agotada en ${m.switchedFrom} → usando ${s.gModel}`);
         }
+      } else if (!m.done && (m.text || m.scene)) {
+        s.gLoading = true;
+        s.gError = '';
+        if (m.text) s.translation = m.text;
+        if (m.scene) s.gScene = m.scene;
+        if (m.model) s.gModel = m.model;
       } else if (m.done) {
         s.gLoading = false;
         if (m.text) s.translation = m.text;
@@ -449,6 +456,11 @@
     }
     s.gLoading = true;
     s.gError = '';
+    s.gScene = '';
+    if (force) {
+      s.graph = null;
+      s.translation = null;
+    }
   }
 
   function closeTranslation() {
@@ -707,6 +719,8 @@
   line={current}
   {prevLine}
   graph={cur.graph}
+  partialTranslation={cur.translation}
+  partialScene={cur.gScene}
   loading={cur.gLoading}
   error={cur.gError}
   modelUsed={cur.gModel}

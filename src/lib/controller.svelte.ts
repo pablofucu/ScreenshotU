@@ -183,7 +183,14 @@ export function patchConfig(p: Partial<Config>): Promise<boolean> {
           }
         }
         if (hasLocal) {
-          await invokeLocal('client_save_local_settings', { patch: localPatch });
+          const savedLocal = await invokeLocal<Partial<Config>>('client_save_local_settings', { patch: localPatch });
+          if (savedLocal) {
+            for (const lk of LOCAL_CFG_KEYS) {
+              if (lk in savedLocal && (cfgKeyRev[lk] ?? 0) <= rev) {
+                (app.config as unknown as Record<string, unknown>)[lk] = (savedLocal as unknown as Record<string, unknown>)[lk];
+              }
+            }
+          }
         }
         if (hasHost) {
           const snap = $state.snapshot(app.config) as Config;
@@ -2176,10 +2183,23 @@ export function submenuRows(id: SubmenuId): SettingId[] {
     case 'sub_fg_opti': return fgSettingsRows().filter((r) => r === 'fg_optipkg' || r === 'fg_optipatcher' || r === 'fg_opticompat' || r === 'fg_optiremove');
     case 'sub_magpie': return ['magpiebackend', 'magpieexe', 'magpie'];
     case 'sub_deepseek':
-      if (aiProv === 'deepseek') return hasDs ? ['aiprovider', 'dskey', 'dsmodel'] : ['aiprovider', 'dskey'];
-      return hasGemini
-        ? ['aiprovider', 'geminikey', 'geminimodel', 'geminiauto', 'geminirefresh']
-        : ['aiprovider', 'geminikey'];
+      // Mostrar siempre ambas claves guardadas independientemente (el proveedor activo va primero).
+      if (aiProv === 'deepseek') {
+        return [
+          'aiprovider',
+          'dskey',
+          ...(hasDs ? ['dsmodel' as const] : []),
+          'geminikey',
+          ...(hasGemini ? ['geminimodel' as const, 'geminiauto' as const, 'geminirefresh' as const] : []),
+        ];
+      }
+      return [
+        'aiprovider',
+        'geminikey',
+        ...(hasGemini ? ['geminimodel' as const, 'geminiauto' as const, 'geminirefresh' as const] : []),
+        'dskey',
+        ...(hasDs ? ['dsmodel' as const] : []),
+      ];
     case 'sub_anki': {
       const r: SettingId[] = ['ankitest', 'ankiurl', 'ankiauto'];
       if (app.config.ankiAutostart) r.push('ankiexe');

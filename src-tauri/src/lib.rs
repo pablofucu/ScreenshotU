@@ -202,10 +202,9 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
         config.device_name = c.device_name.clone();
         // Las capturas van siempre en la biblioteca: la interfaz no elige la raiz.
         config.root = c.root.clone();
-        // Sin biblioteca encontrada no se escribe nada (crearia la carpeta en un disco que no esta).
-        if state.lib_mode != state::LibMode::Missing {
-            config.save(&state.config_file()).map_err(|e| e.to_string())?;
-        }
+        // En `Missing` no escribimos en la ruta de biblioteca (crearia la carpeta en un disco que no esta),
+        // pero si persistimos en `local_config_file()` (`config_dir/config.json`) para conservar claves de IA y atajos locales.
+        config.save(&state.local_config_file()).map_err(|e| e.to_string())?;
         state.combo_mask.store(combo_mask(&config.capture_combo), Ordering::Relaxed);
         state.audio_mask.store(combo_mask(&config.audio_combo), Ordering::Relaxed);
         state.overlay_mask.store(combo_mask(&config.overlay_combo), Ordering::Relaxed);
@@ -1517,7 +1516,11 @@ pub fn run() {
                     notices.push(backup::restore_notice(r.map_err(|e| format!("{e:#}"))));
                 }
             }
-            let mut config = Config::load(&early.config_file());
+            let mut config = if lib_mode == state::LibMode::Missing {
+                Config::load(&config_dir.join(visor_core::library::CONFIG_FILE))
+            } else {
+                Config::load(&early.config_file())
+            };
             pad::set_bridge_enabled(config.nexus_pad_bridge);
             let paths = match lib_mode {
                 state::LibMode::Legacy => visor_core::library::DataPaths::legacy(&config_dir, &cache_dir, &config),

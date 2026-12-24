@@ -274,17 +274,22 @@
     }),
     sub_deepseek: () => {
       const prov = app.config.aiProvider || 'gemini';
+      const bothKeys = !!app.config.geminiKey && !!app.config.deepseekKey;
       if (prov === 'deepseek') {
         return {
           l: 'Traducción con IA',
-          v: app.config.deepseekKey ? `DeepSeek · ${app.config.deepseekModel || 'deepseek-chat'}` : 'DeepSeek · Sin clave',
-          d: 'Configura Gemini (gratuito con cambio automático) o DeepSeek para el gráfico de traducción v2 al pulsar T.',
+          v: app.config.deepseekKey
+            ? `DeepSeek · ${app.config.deepseekModel || 'deepseek-chat'}${bothKeys ? ' · 2 claves' : ''}`
+            : 'DeepSeek · Sin clave',
+          d: 'Configura Gemini (gratuito con cambio automático) y DeepSeek para el gráfico de traducción v2 al pulsar T. Ambas claves se guardan por separado.',
         };
       }
       return {
         l: 'Traducción con IA',
-        v: app.config.geminiKey ? `Gemini · ${app.config.geminiModel || 'gemini-3.8-flash'}` : 'Gemini · Sin clave',
-        d: 'Configura tu clave gratuita de Gemini (Google AI Studio), el modelo principal y el cambio automático de modelo.',
+        v: app.config.geminiKey
+          ? `Gemini · ${app.config.geminiModel || 'gemini-3.8-flash'}${bothKeys ? ' · 2 claves' : ''}`
+          : 'Gemini · Sin clave',
+        d: 'Configura tu clave gratuita de Gemini (Google AI Studio) y DeepSeek. Ambas claves se guardan por separado al cambiar de proveedor.',
       };
     },
     sub_anki: () => ({
