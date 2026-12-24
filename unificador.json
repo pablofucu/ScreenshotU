@@ -19320,7 +19320,7 @@
     }
   ],
   "next_ask": 44,
-  "next_tweak": 22,
+  "next_tweak": 23,
   "tweaks": [
     {
       "id": "R-1",
@@ -19509,6 +19509,15 @@
       "at": "2026-12-16T02:18:45+01:00",
       "commits": [
         "2ad245de369fef2f467ea110704a51fe15775a7e"
+      ]
+    },
+    {
+      "id": "R-22",
+      "title": "Ajustes de IA (Gemini y DeepSeek) y lista de modelos en local para cada PC cliente (v3.7.1)",
+      "by": "ia",
+      "at": "2026-12-24T01:10:08+01:00",
+      "commits": [
+        "a8ce1079de3522c0a6832fd3392d0dd149dc57cb"
       ]
     }
   ],
