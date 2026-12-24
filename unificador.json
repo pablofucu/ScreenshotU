@@ -19924,29 +19924,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "❄ Modo festivo de Navidad: Lógica festiva",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-24T12:23:51+01:00",
-      "ref": "MFD/Lógica festiva"
-    },
-    {
-      "text": "❄ Modo festivo de Navidad: Bloque de hielo y Racha",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-24T12:28:33+01:00",
-      "ref": "MFD/Bloque de hielo y Racha"
-    },
-    {
-      "text": "❄ Modo festivo de Navidad: Inicio y verificación",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-24T12:29:05+01:00",
-      "ref": "MFD/Inicio y verificación"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -21693,6 +21671,36 @@
       ],
       "sha": "8ce84c72d7f477209776f34ef01260a70a8c5717",
       "tag": "v3.8.0"
+    },
+    {
+      "version": "3.9.0",
+      "at": "2026-12-24T12:49:51+01:00",
+      "by": "ia",
+      "news": [
+        {
+          "text": "❄ Modo festivo de Navidad: Lógica festiva",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-24T12:23:51+01:00",
+          "ref": "MFD/Lógica festiva"
+        },
+        {
+          "text": "❄ Modo festivo de Navidad: Bloque de hielo y Racha",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-24T12:28:33+01:00",
+          "ref": "MFD/Bloque de hielo y Racha"
+        },
+        {
+          "text": "❄ Modo festivo de Navidad: Inicio y verificación",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-24T12:29:05+01:00",
+          "ref": "MFD/Inicio y verificación"
+        }
+      ],
+      "sha": "40cecf23cbef6512d47b458492b89af6828d1101",
+      "tag": "v3.9.0"
     }
   ],
   "next_idea": 4,
