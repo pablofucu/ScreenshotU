@@ -23,6 +23,35 @@
     !!hit && (hit === act || b.split('/').some((s) => normKey(s) === hit));
   const matchesGlyph = (k: string) => !!hit && normKey(k) === hit;
 
+  const PS_LABEL: Record<string, string> = {
+    A: '✕', B: '○', X: '□', Y: '△',
+    LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2',
+    Start: 'Options', View: 'Create',
+  };
+  const PS_CLS: Record<string, string> = {
+    A: 'ps-x', B: 'ps-o', X: 'ps-sq', Y: 'ps-tr',
+  };
+  const KBD_LABEL: Record<string, string> = {
+    A: 'Intro', B: 'Esc', X: 'X', Y: 'Y',
+    LB: 'Q', RB: 'E', LT: 'Z', RT: 'C',
+    Start: 'M', View: 'V',
+  };
+  const mode = $derived(app.inputMode);
+  function glyphLabel(k: string): string {
+    if (mode === 'ps') return PS_LABEL[k] ?? k;
+    if (mode === 'kbd') return KBD_LABEL[k] ?? k;
+    return k;
+  }
+  function glyphCls(k: string, shoulder = false): string {
+    if (mode === 'kbd') return 'sh kbd';
+    if (mode === 'ps') {
+      if (PS_CLS[k]) return PS_CLS[k];
+      return shoulder ? `sh ${k[1] === 'T' ? 'tr' : 'bu'}` : 'sh';
+    }
+    if (shoulder) return `sh ${k[1] === 'T' ? 'tr' : 'bu'}`;
+    return k.length > 1 ? 'sh' : k.toLowerCase();
+  }
+
   // Hints combinados («LB/RB»): el clic en la mitad izquierda del botón lanza la primera acción,
   // el resto (mitad derecha o texto) la segunda. App.svelte lee data-hact al subir el clic.
   function pick(e: MouseEvent, b: string, act?: string) {
@@ -92,7 +121,7 @@
     {#each list as [b, l, act]}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div class="hint pill" class:hit={matchesHint(b, act)} role="button" tabindex="-1" aria-label={l} data-hact={act ?? ''} onclick={(e) => pick(e, b, act)}>
-        {#if b.length > 1 && /^[LR][BT](\/[LR][BT])?$/.test(b)}<span class="shp">{#each b.split('/') as k}<span class="btn sh {k[1] === 'T' ? 'tr' : 'bu'}" class:hit={matchesGlyph(k)}>{k}</span>{/each}</span>{:else}<span class="btn {b.length > 1 ? 'sh' : b.toLowerCase()}" class:hit={matchesGlyph(b)}>{b}</span>{/if}{l}
+        {#if b.length > 1 && /^[LR][BT](\/[LR][BT])?$/.test(b)}<span class="shp">{#each b.split('/') as k}<span class="btn {glyphCls(k, true)}" class:hit={matchesGlyph(k)}>{glyphLabel(k)}</span>{/each}</span>{:else}<span class="btn {glyphCls(b)}" class:hit={matchesGlyph(b)}>{glyphLabel(b)}</span>{/if}{l}
       </div>
     {/each}
   </div>

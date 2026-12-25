@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 1 · Horizonte del año · Calendario de lanzamientos · Visor de capturas</title>
+<style>
+:root{
+  --round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 200ms,color 200ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+
+/* Barra de presentación externa al escenario 1280x720 */
+.deck{max-width:1312px;margin:0 auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:12px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.86);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.90);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:220px}
+.bar-t b{font-size:17px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.8;line-height:1.35}
+.seg-ctrl{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg-ctrl button{appearance:none;border:0;background:transparent;color:inherit;font:700 13px/1 var(--round);
+  height:30px;padding:0 12px;border-radius:999px;cursor:pointer;opacity:.78;transition:background 120ms,opacity 120ms,color 120ms}
+.seg-ctrl button:hover{opacity:1}
+.seg-ctrl button.on{background:#0079ab;color:#fff;opacity:1}
+.kb-note{font-size:13px;font-weight:500;opacity:.78;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kb-note code{font:700 13px/1 var(--round);padding:3px 8px;border-radius:6px;background:rgba(128,140,165,.20)}
+
+/* Marco escalable 16:9 */
+.stage-fit{width:100%;max-width:1280px;margin:0 auto;position:relative;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px rgba(128,140,165,.28),0 24px 54px -20px rgba(0,0,0,.45)}
+
+/* ==========================================================================
+   TOKENS DE src/tokens.css (Claro y «Noche ahumada»)
+   ========================================================================== */
+#stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;outline:none;
+  font-family:var(--round);user-select:none;-webkit-user-select:none;
+
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.75);--scrim:rgba(20,26,36,.45);
+  --glass-top:rgba(255,255,255,.72);--glass-mid:rgba(255,255,255,.30);--glass-bot:rgba(225,234,246,.22);
+  --glass-in:rgba(255,255,255,.55);--glass-chip:rgba(255,255,255,.80);
+  --pill-top:rgba(255,255,255,.80);--pill-bot:rgba(255,255,255,.52);--pill-glow:rgba(255,255,255,.9);
+  --tile-bg:rgba(255,255,255,.62);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.55);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:var(--on);--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
+
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
+  --arco:linear-gradient(90deg,var(--arc));
+
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --band:64px;--gut:24px;--content-end:644px;
+
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);
+  --e-bounce:cubic-bezier(.34,1.32,.64,1);
+
+  --blur-panel:blur(14px) saturate(1.7);
+  --blur-pill:blur(16px) saturate(1.7);
+
+  --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+  --sh-1:0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+
+  --i-s:16px;--i-m:20px;--i-l:28px;
+
+  --on:#ffffff;
+  --g1:#00A0D8;--g2:#3F63E0;--grad:linear-gradient(115deg,#00A0D8,#3F63E0);
+  --f1:#0079ab;--f2:#2f52c4;--gf:linear-gradient(115deg,#0079ab,#2f52c4);
+  --v1:#00A0D8;--v2:#3F63E0;--gv:linear-gradient(115deg,#00A0D8,#3F63E0);
+
+  color:var(--ink);background:#eceef2;
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;background:#14161c;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.78);--scrim:rgba(0,0,0,.6);
+  --glass-top:rgba(60,66,80,.62);--glass-mid:rgba(36,40,50,.42);--glass-bot:rgba(20,22,28,.38);
+  --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.82);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(40,44,56,.62);
+  --hl:rgba(255,255,255,.10);--hl-ring:rgba(255,255,255,.06);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 60%,transparent);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--g1) 55%,white),0 0 30px 4px color-mix(in srgb,var(--g1) 50%,transparent),0 22px 34px -16px rgba(0,0,0,.8);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+}
+
+/* Fondo atmosférico */
+.bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#f8f9fb 0%,#eceef2 55%,#e2e5ea 100%)}
+#stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#232631 0%,#16181e 60%,#0f1115 100%)}
+.blob{position:absolute;border-radius:50%;opacity:.42;pointer-events:none;
+  background:radial-gradient(circle,var(--b),color-mix(in srgb,var(--b) 38%,transparent) 38%,transparent 70%)}
+#stage[data-theme=dark] .blob{opacity:.30}
+
+/* Cristales (§6) */
+.glass{position:relative;--r:var(--r-l);--bw:8px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:var(--blur-panel);backdrop-filter:var(--blur-panel);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),var(--sh-1);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft),background var(--d-2) var(--e-soft)}
+.glass::before{content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:36%;pointer-events:none;
+  border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 0 0;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.12) 55%,rgba(255,255,255,0) 100%);opacity:.55}
+.glass::after{content:'';position:absolute;z-index:3;left:10%;top:3px;width:28%;height:4px;border-radius:var(--r-xs);pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.92) 45%,transparent);filter:blur(.5px);opacity:.78}
+#stage[data-theme=dark] .glass::after{opacity:.30}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--panel)}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft),background var(--d-2) var(--e-soft)}
+.pill{-webkit-backdrop-filter:var(--blur-pill);backdrop-filter:var(--blur-pill);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),inset 0 -1px 0 rgba(110,125,150,.22),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.4)}
+
+/* Iconos (§9) */
+.ic{width:var(--i-m);height:var(--i-m);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:var(--i-s);height:var(--i-s)}
+.ic.l{width:var(--i-l);height:var(--i-l)}
+
+/* Botones y selectores (§7) */
+.b-main{display:inline-flex;align-items:center;gap:var(--s-2);height:44px;padding:0 var(--s-5);border:0;border-radius:var(--r-pill);
+  font:800 var(--t-l)/1 var(--round);color:var(--on);background:var(--gf);cursor:pointer;white-space:nowrap;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -8px 12px -8px rgba(0,0,0,.25),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 12px 20px -12px color-mix(in srgb,var(--f2) 70%,black);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.b-main:hover,.b-main.f{transform:scale(1.06);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),var(--ring)}
+.b-main:active{transform:scale(.97);transition-duration:var(--d-1)}
+.b-soft{display:inline-flex;align-items:center;gap:var(--s-2);height:40px;padding:0 var(--s-4);border:0;border-radius:var(--r-pill);
+  font:700 var(--t-m)/1 var(--round);color:var(--ink);cursor:pointer;white-space:nowrap;
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.b-soft:hover,.b-soft.f{transform:scale(1.06);box-shadow:var(--ring)}
+.b-soft:active{transform:scale(.97);transition-duration:var(--d-1)}
+
+.chip{display:inline-flex;align-items:center;gap:var(--s-2);height:36px;padding:0 var(--s-4);border:0;border-radius:var(--r-pill);
+  font:700 var(--t-m)/1 var(--round);color:var(--ink-2);white-space:nowrap;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2) var(--e-soft),color var(--d-2) var(--e-soft)}
+.chip .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.chip small{font-size:var(--t-s);font-weight:700;opacity:.75}
+.chip.on{color:var(--on);background:var(--gf);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white)}
+.chip.on .dot{box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
+.chip:hover,.chip.f{transform:scale(1.06);box-shadow:var(--ring)}
+.chip:active{transform:scale(.97)}
+
+/* Barra superior (§10) */
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:6}
+.logo{position:absolute;left:22px;top:10px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(from 0deg,var(--arc),var(--arc-rojo));padding:3px;box-shadow:var(--sh-1)}
+.logo-in{width:100%;height:100%;border-radius:50%;background:var(--face-hi);display:grid;place-items:center;color:var(--ink)}
+.crumb{position:absolute;left:98px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{opacity:.45}
+.crumb .cur{color:var(--f1)}
+#stage[data-theme=dark] .crumb .cur{color:var(--g1)}
+.clock{position:absolute;right:24px;top:22px;height:36px;display:flex;gap:12px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2)}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-3)}
+.sync-pill{position:absolute;right:190px;top:22px;height:36px;display:flex;align-items:center;gap:var(--s-2);padding:0 var(--s-3);border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+
+/* Banda inferior (§10) */
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:10px;z-index:6}
+.hint{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:var(--r-pill);font-size:var(--t-m);font-weight:700;color:var(--ink-2);cursor:pointer}
+.btn{min-width:28px;height:28px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:#fff;--b:var(--ink-2);padding:0 7px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) 55%,white),0 1px 2px rgba(0,0,0,.2)}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.x{--b:var(--arc-azul)}.btn.y{--b:var(--warn);color:var(--on-warn)}
+.btn.sh{border-radius:var(--r-xs);height:26px;font-size:var(--t-xs);color:var(--btn-n-fg);
+  background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px var(--btn-n-edge),0 1px 2px rgba(0,0,0,.25)}
+
+/* ==========================================================================
+   PROPUESTA 1 · HORIZONTE DEL AÑO (y: 88..644, x: 24..1256)
+   ========================================================================== */
+.content{position:absolute;left:24px;right:24px;top:88px;height:556px;z-index:3;display:flex;flex-direction:column;gap:var(--s-4)}
+
+/* Bloque superior: Próximo estreno + Controles */
+.top-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:var(--s-4);height:206px;flex:none}
+.hero-card{height:100%}
+.hero-card .face{display:grid;grid-template-columns:126px 1fr auto;gap:var(--s-4);padding:var(--s-4);align-items:center}
+.hero-cover{width:126px;height:158px;border-radius:var(--r-s);overflow:hidden;box-shadow:var(--sh-1);position:relative;flex:none}
+.hero-meta{display:flex;flex-direction:column;gap:var(--s-2);min-width:0}
+.kicker{display:inline-flex;align-items:center;gap:var(--s-2);font:800 var(--t-xs)/1 var(--round);letter-spacing:.06em;text-transform:uppercase;color:var(--f1)}
+#stage[data-theme=dark] .kicker{color:var(--g1)}
+.hero-title{margin:0;font:800 var(--t-2xl)/1.15 var(--round);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-sub{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);font:500 var(--t-m)/1.3 var(--round);color:var(--ink-2)}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.badge i{width:8px;height:8px;border-radius:50%;flex:none}
+.badge.warn{background:color-mix(in srgb,var(--warn) 24%,var(--tint-base));color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 60%,transparent)}
+.hero-prog{margin-top:var(--s-1);display:flex;flex-direction:column;gap:6px}
+.prog-bar{height:8px;border-radius:var(--r-xs);background:color-mix(in srgb,var(--ink-3) 18%,transparent);overflow:hidden}
+.prog-fill{height:100%;border-radius:var(--r-xs);background:var(--gv)}
+.prog-lbl{display:flex;justify-content:space-between;font:500 var(--t-s)/1 var(--round);color:var(--ink-2)}
+
+.cd-box{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--s-4) var(--s-5);min-width:162px;height:100%;text-align:center}
+.cd-num{font:800 var(--t-3xl)/1 var(--round);color:var(--f1);letter-spacing:-.02em}
+#stage[data-theme=dark] .cd-num{color:var(--g1)}
+.cd-unit{font:700 var(--t-m)/1.2 var(--round);color:var(--ink-2);margin-top:4px}
+.cd-date{font:700 var(--t-s)/1 var(--round);color:var(--ink);margin-top:var(--s-3);padding:4px 10px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* Bloque derecho superior: Año + filtros + botón principal */
+.ctrl-card{height:100%}
+.ctrl-card .face{display:flex;flex-direction:column;justify-content:space-between;padding:var(--s-4)}
+.ctrl-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
+.year-nav{display:flex;align-items:center;gap:var(--s-2)}
+.year-nav b{font:800 var(--t-2xl)/1 var(--round);color:var(--ink)}
+.year-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);
+  color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:transform var(--d-2) var(--e-bounce)}
+.year-btn:hover{transform:scale(1.08);box-shadow:var(--ring)}
+.stats-mini{display:flex;gap:var(--s-3);font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.stats-mini span b{color:var(--ink);font-weight:800}
+.chips-row{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+
+/* Bloque inferior: Eje horizontal de los meses del año */
+.timeline-wrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--s-2)}
+.tl-head{display:flex;align-items:center;justify-content:space-between;padding:0 var(--s-1)}
+.hsect{font:800 var(--t-l)/1.2 var(--round);color:var(--ink);display:flex;align-items:center;gap:10px}
+.hsect::before{content:'';width:5px;height:18px;border-radius:3px;background:var(--arco)}
+.tl-sub{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+.months-rail{flex:1;min-height:0;display:flex;gap:var(--s-3);overflow-x:auto;padding:4px 4px 8px;scrollbar-width:none}
+.months-rail::-webkit-scrollbar{display:none}
+
+/* Columna de mes con estrenos */
+.mcol{flex:0 0 218px;display:flex;flex-direction:column;height:100%}
+.mcol .face{display:flex;flex-direction:column;padding:var(--s-3);gap:var(--s-2)}
+.mcol-h{display:flex;align-items:center;justify-content:space-between;padding:0 var(--s-1) var(--s-1);border-bottom:1px solid var(--line)}
+.mcol-h b{font:800 var(--t-l)/1 var(--round);color:var(--ink)}
+.mcol-h small{font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.mcol-list{flex:1;display:flex;flex-direction:column;gap:var(--s-2);overflow:hidden}
+
+/* Mes vacío plegado (ahorra espacio horizontal y deja ver el año entero) */
+.mcol-empty{flex:0 0 54px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:var(--s-3) var(--s-1);opacity:.62}
+.mcol-empty b{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;color:var(--ink-2);letter-spacing:.05em}
+.mcol-empty .line-v{width:2px;flex:1;margin:10px 0;border-radius:2px;background:var(--line)}
+.mcol-empty small{font:700 var(--t-xs)/1 var(--round);color:var(--ink-3)}
+
+/* Tarjeta de juego dentro del mes */
+.rcard{display:grid;grid-template-columns:56px 1fr;gap:var(--s-2);padding:var(--s-2);cursor:pointer;position:relative;align-items:center}
+.rcard:hover,.rcard.f{transform:scale(1.04);box-shadow:var(--ring);background:var(--face-hi);z-index:4}
+.rcard:active{transform:scale(.97)}
+.rcov{width:56px;height:74px;border-radius:var(--r-xs);overflow:hidden;position:relative;flex:none;box-shadow:0 4px 10px -4px rgba(0,0,0,.35)}
+.rinfo{min-width:0;display:flex;flex-direction:column;gap:4px}
+.rname{font:700 var(--t-m)/1.18 var(--round);color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rmeta{display:flex;align-items:center;gap:6px;font:500 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.rmeta .catdot{width:8px;height:8px;border-radius:50%;flex:none}
+.rcd{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;margin-top:2px;padding:3px 8px;border-radius:var(--r-pill);
+  font:800 var(--t-xs)/1 var(--round);color:var(--on);background:var(--gf)}
+.rcd.tba{background:var(--glass-chip);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.rcd.warn{background:var(--warn);color:var(--on-warn)}
+
+/* Estado vacío (§12) */
+.empty-box{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-3);text-align:center}
+.empty-box svg{width:56px;height:56px;fill:none;stroke:var(--ink-3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.empty-box h3{margin:0;font:800 var(--t-xl)/1.2 var(--round);color:var(--ink)}
+.empty-box p{margin:0;max-width:440px;font:500 var(--t-m)/1.35 var(--round);color:var(--ink-2)}
+
+/* Modal Añadir lanzamiento (§10: flotante sobre --scrim) */
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);display:none;align-items:center;justify-content:center;padding-bottom:64px}
+.scrim.open{display:flex}
+.modal{width:820px;height:520px;box-shadow:var(--sh-3)}
+.modal .face{display:flex;flex-direction:column;padding:var(--s-5);gap:var(--s-3)}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
+.mhead h2{margin:0;font:800 var(--t-2xl)/1.2 var(--round);color:var(--ink)}
+.src-tabs{display:flex;gap:var(--s-2)}
+.sinput-row{display:flex;gap:var(--s-2)}
+.sinput{flex:1;height:44px;padding:0 var(--s-4);border:0;border-radius:var(--r-s);background:var(--glass-in);
+  box-shadow:inset 0 0 0 1px var(--line-2);font:500 var(--t-l)/1 var(--round);color:var(--ink);outline:none}
+.sinput:focus{box-shadow:var(--ring)}
+.res-list{flex:1;display:flex;flex-direction:column;gap:var(--s-2);overflow:auto}
+.res-row{display:grid;grid-template-columns:46px 1fr auto auto;gap:var(--s-3);align-items:center;padding:var(--s-2) var(--s-3);cursor:pointer}
+.res-row:hover{box-shadow:var(--ring);background:var(--face-hi)}
+.res-cov{width:46px;height:60px;border-radius:var(--r-xs);overflow:hidden}
+.res-row b{font:700 var(--t-l)/1.2 var(--round);color:var(--ink);display:block}
+.res-row small{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+.toast{position:absolute;left:50%;top:88px;transform:translateX(-50%);z-index:30;padding:10px 20px;border-radius:var(--r-pill);
+  font:700 var(--t-m)/1 var(--round);color:var(--ink);display:none}
+.toast.show{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Propuesta 1 · Horizonte del año (recomendada)</b>
+      <span>Próximo estreno con gran cuenta atrás arriba y tira horizontal de los 12 meses + Sin fecha abajo. Los meses vacíos se pliegan solos.</span>
+    </div>
+    <div class="seg-ctrl" id="themeCtrl">
+      <button type="button" data-theme="light" class="on">Claro</button>
+      <button type="button" data-theme="dark">Noche ahumada</button>
+    </div>
+    <div class="seg-ctrl" id="stateCtrl">
+      <button type="button" data-state="data" class="on">Con datos</button>
+      <button type="button" data-state="empty">Estado vacío</button>
+    </div>
+  </div>
+
+  <div class="stage-fit" id="stageFit">
+    <div id="stage" data-theme="light" tabindex="0">
+      <div class="bg">
+        <div class="blob" style="--b:var(--arc-azul);width:680px;height:680px;left:-120px;top:-180px"></div>
+        <div class="blob" style="--b:var(--arc-violeta);width:620px;height:620px;right:-140px;bottom:-180px"></div>
+        <div class="blob" style="--b:var(--arc-verde);width:480px;height:480px;left:420px;top:240px;opacity:.22"></div>
+      </div>
+
+      <!-- Barra superior (§10) -->
+      <div class="top">
+        <div class="logo"><div class="logo-in">
+          <svg class="ic l" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+        </div></div>
+        <div class="crumb pill">
+          <span>Inicio</span><span class="sep">›</span><span class="cur">Lanzamientos</span>
+        </div>
+        <div class="sync-pill pill">
+          <span class="sync-dot"></span><span>VNDB · Steam · IGDB al día</span>
+        </div>
+        <div class="clock">
+          <small>vie 25/12</small><span>21:40</span>
+        </div>
+      </div>
+
+      <!-- Contenido (y: 88..644) -->
+      <div class="content" id="content"></div>
+
+      <!-- Banda inferior (§10) -->
+      <div class="hints">
+        <div class="hint pill" onclick="focusNext()"><span class="btn a">A</span>Detalle</div>
+        <div class="hint pill" onclick="openModal()"><span class="btn y">Y</span>Añadir</div>
+        <div class="hint pill" onclick="cycleCat()"><span class="btn sh">LT / RT</span>Categoría</div>
+        <div class="hint pill" onclick="stepYear(1)"><span class="btn sh">LB / RB</span>Año</div>
+        <div class="hint pill"><span class="btn b">B</span>Volver</div>
+      </div>
+
+      <!-- Modal interactivo Añadir lanzamiento -->
+      <div class="scrim" id="scrim" onclick="if(event.target===this)closeModal()">
+        <div class="glass modal">
+          <div class="face">
+            <div class="mhead">
+              <h2>Añadir lanzamiento</h2>
+              <div class="src-tabs" id="srcTabs"></div>
+            </div>
+            <div class="sinput-row">
+              <input class="sinput" id="searchInput" type="text" placeholder="Busca en VNDB, Steam o IGDB..." oninput="renderSearch()">
+              <button type="button" class="b-soft pill" onclick="closeModal()">Cerrar</button>
+            </div>
+            <div class="res-list" id="resList"></div>
+          </div>
+        </div>
+        <div class="hints">
+          <div class="hint pill"><span class="btn a">A</span>Seguir título</div>
+          <div class="hint pill" onclick="cycleSrc()"><span class="btn sh">LB / RB</span>Fuente</div>
+          <div class="hint pill" onclick="closeModal()"><span class="btn b">B</span>Cancelar</div>
+        </div>
+      </div>
+
+      <div class="toast pill" id="toast"></div>
+    </div>
+  </div>
+
+  <div class="kb-note">
+    <span>Interacción:</span>
+    <code>Clic en tarjeta</code> cambia el protagonista superior
+    <code>Y</code> abre el buscador de VNDB / Steam / IGDB
+    <code>LT / RT</code> o <code>[ / ]</code> filtra por categoría
+    <code>← / →</code> navega entre lanzamientos
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(2026, 11, 25); // 25 dic 2026
+const CATS = {
+  all:    { id:'all',    name:'Todas',             short:'Todas',   color:'var(--arc-azul)' },
+  switch: { id:'switch', name:'Switch',            short:'Switch',  color:'var(--arc-rojo)' },
+  pc:     { id:'pc',     name:'PC',                short:'PC',      color:'var(--arc-naranja)' },
+  vn:     { id:'vn',     name:'Novelas visuales',  short:'VN',      color:'var(--arc-amarillo)' },
+  jvn:    { id:'jvn',    name:'Novelas japonesas', short:'Nov. JP', color:'var(--arc-verde)' },
+};
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+let items = [
+  { id:1, title:'Steins;Gate Re:Boot', cat:'jvn', year:2027, month:1, day:14, source:'VNDB', extId:'v49821', note:'Edición japonesa día 1', c1:'#10b981', c2:'#065f46', mono:'SG' },
+  { id:2, title:'Slay the Spire 2', cat:'pc', year:2027, month:1, day:28, source:'Steam', extId:'2868840', note:'Acceso anticipado Steam', c1:'#f97316', c2:'#7c2d12', mono:'S2' },
+  { id:3, title:'Fate/Extra Record', cat:'pc', year:2027, month:2, day:19, source:'IGDB', extId:'135920', note:'Remake de Type-Moon', c1:'#ef4444', c2:'#7f1d1d', mono:'FE' },
+  { id:4, title:'Sakura no Toki (EN)', cat:'vn', year:2027, month:3, day:12, source:'VNDB', extId:'v20431', shifted:'+14 d', note:'Traducción oficial', c1:'#eab308', c2:'#713f12', mono:'ST' },
+  { id:5, title:'Professor Layton: New World of Steam', cat:'switch', year:2027, month:4, day:24, source:'IGDB', extId:'234912', note:'Exclusivo Switch', c1:'#e11d48', c2:'#881337', mono:'PL' },
+  { id:6, title:'Tsukihime: Red Garden', cat:'jvn', year:2027, month:6, day:null, source:'VNDB', extId:'v27521', note:'Mes confirmado en VNDB', c1:'#14b8a6', c2:'#134e4a', mono:'RG' },
+  { id:7, title:'Subnautica 2', cat:'pc', year:2027, month:7, day:16, source:'Steam', extId:'1962700', note:'Cooperativo en PC', c1:'#0284c7', c2:'#1e3a8a', mono:'SN' },
+  { id:8, title:'Fire Emblem: Nuevo capítulo', cat:'switch', year:2027, month:9, day:18, source:'IGDB', extId:'310440', note:'Reserva física', c1:'#dc2626', c2:'#450a0a', mono:'FE' },
+  { id:9, title:'Hakuoki: Edo Remaster', cat:'vn', year:2027, month:10, day:null, source:'VNDB', extId:'v19820', note:'Otoño 2027', c1:'#d97706', c2:'#78350f', mono:'HK' },
+  { id:10, title:'Persona 6', cat:'pc', year:2027, month:null, day:null, source:'IGDB', extId:'299102', note:'Previsto para 2027', c1:'#22c55e', c2:'#14532d', mono:'P6' },
+  { id:11, title:'Mahoutsukai no Yoru 2', cat:'jvn', year:2027, month:null, day:null, source:'VNDB', extId:'v42108', note:'Sin fecha exacta en VNDB', c1:'#6366f1', c2:'#312e81', mono:'MY' },
+];
+
+const CATALOG = [
+  { title:'White Album 2 Complete (VNDB)', cat:'jvn', year:2027, month:5, day:22, source:'VNDB', extId:'v7771', c1:'#0ea5e9', c2:'#0c4a6e', mono:'WA' },
+  { title:'Clannad: Side Stories HD', cat:'vn', year:2027, month:8, day:8, source:'VNDB', extId:'v4220', c1:'#f59e0b', c2:'#78350f', mono:'CL' },
+  { title:'Hollow Knight: Silksong DLC', cat:'pc', year:2027, month:5, day:9, source:'Steam', extId:'1030300', c1:'#ef4444', c2:'#450a0a', mono:'HK' },
+  { title:'Metroid Prime 4: Beyond Edition', cat:'switch', year:2027, month:11, day:13, source:'IGDB', extId:'55190', c1:'#9333ea', c2:'#3b0764', mono:'MP' },
+  { title:'Higurashi Mei Archive', cat:'jvn', year:2027, month:3, day:29, source:'VNDB', extId:'v44110', c1:'#10b981', c2:'#064e3b', mono:'HM' },
+  { title:'Hades II: Definitive Update', cat:'pc', year:2027, month:2, day:6, source:'Steam', extId:'1145350', c1:'#f97316', c2:'#7c2d12', mono:'H2' },
+];
+
+let state = { cat:'all', year:2027, selectedId:1, empty:false, src:'VNDB' };
+
+function coverSvg(it){
+  return `<svg viewBox="0 0 120 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="g${it.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${it.c1}"/><stop offset="100%" stop-color="${it.c2}"/></linearGradient></defs>
+    <rect width="120" height="160" fill="url(#g${it.id})"/>
+    <circle cx="96" cy="30" r="46" fill="#fff" opacity=".14"/>
+    <circle cx="22" cy="136" r="54" fill="#000" opacity=".18"/>
+    <text x="60" y="92" text-anchor="middle" font-size="38" font-weight="800" fill="#fff" opacity=".92" font-family="sans-serif">${it.mono}</text>
+  </svg>`;
+}
+
+function daysLeft(it){
+  if(!it.month) return null;
+  const target = new Date(it.year, it.month - 1, it.day || 15);
+  return Math.ceil((target - TODAY) / 86400000);
+}
+function fmtDate(it){
+  if(it.month && it.day) return `${it.day} ${MONTHS[it.month-1].toLowerCase()} ${it.year}`;
+  if(it.month) return `${MONTHS_FULL[it.month-1]} ${it.year}`;
+  return `Sin fecha (${it.year})`;
+}
+function fmtCountdown(it){
+  const d = daysLeft(it);
+  if(d === null) return { big:'TBA', unit:'Sin fecha fija', short:'TBA', tba:true };
+  if(d <= 0) return { big:'¡Hoy!', unit:'Ya disponible', short:'Hoy', tba:false };
+  if(it.day){
+    return { big:String(d), unit:d === 1 ? 'día restante' : 'días restantes', short:`${d} d`, tba:false };
+  }
+  const m = Math.max(1, Math.round(d / 30));
+  return { big:`~${m}`, unit:m === 1 ? 'mes aprox.' : 'meses aprox.', short:`~${m} m`, tba:false };
+}
+
+function filtered(){
+  if(state.empty) return [];
+  return items.filter(it => it.year === state.year && (state.cat === 'all' || it.cat === state.cat));
+}
+
+function render(){
+  const list = filtered();
+  const root = document.getElementById('content');
+  if(!list.length){
+    root.innerHTML = `
+      <div class="top-grid" style="height:auto">
+        <div class="glass ctrl-card" style="grid-column:1 / -1;height:112px"><div class="face">${renderControls(0)}</div></div>
+      </div>
+      <div class="glass" style="flex:1"><div class="face empty-box">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M9 14.5h6"/></svg>
+        <h3>Sin lanzamientos en esta vista</h3>
+        <p>Añade juegos desde Steam o IGDB, o novelas visuales desde VNDB, para ver la cuenta atrás a lo largo del año.</p>
+        <button type="button" class="b-main" onclick="openModal()">
+          <svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Añadir lanzamiento
+        </button>
+      </div></div>`;
+    return;
+  }
+
+  let sel = list.find(i => i.id === state.selectedId) || list[0];
+  state.selectedId = sel.id;
+  const cd = fmtCountdown(sel);
+  const cat = CATS[sel.cat];
+  const dl = daysLeft(sel);
+  const pct = dl === null ? 15 : Math.max(8, Math.min(96, Math.round(100 - (dl / 365) * 100)));
+
+  // Agrupar por mes 1..12 + TBA
+  const byMonth = Array.from({length:12}, (_, idx) => ({
+    m: idx + 1, name: MONTHS[idx], full: MONTHS_FULL[idx],
+    list: list.filter(i => i.month === idx + 1).sort((a,b)=>(a.day||99)-(b.day||99))
+  }));
+  const tba = list.filter(i => !i.month);
+
+  root.innerHTML = `
+    <div class="top-grid">
+      <div class="glass hero-card">
+        <div class="face">
+          <div class="hero-cover">${coverSvg(sel)}</div>
+          <div class="hero-meta">
+            <div class="kicker">
+              <svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              ${sel.id === list[0].id ? 'Próximo estreno' : 'Lanzamiento enfocado'}
+            </div>
+            <h1 class="hero-title">${sel.title}</h1>
+            <div class="hero-sub">
+              <span class="badge"><i style="background:${cat.color}"></i>${cat.name}</span>
+              <span class="badge">${sel.source} · ${sel.extId}</span>
+              ${sel.shifted ? `<span class="badge warn">Retrasado ${sel.shifted}</span>` : ''}
+            </div>
+            <div class="hero-prog">
+              <div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
+              <div class="prog-lbl"><span>${sel.note}</span><span>${pct}% de espera</span></div>
+            </div>
+          </div>
+          <div class="glass-in cd-box">
+            <div class="cd-num">${cd.big}</div>
+            <div class="cd-unit">${cd.unit}</div>
+            <div class="cd-date">${fmtDate(sel)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass ctrl-card">
+        <div class="face">${renderControls(list.length)}</div>
+      </div>
+    </div>
+
+    <div class="timeline-wrap">
+      <div class="tl-head">
+        <div class="hsect">Horizonte ${state.year}</div>
+        <div class="tl-sub">${byMonth.filter(x=>x.list.length).length} meses con estrenos · ${tba.length} sin fecha fija</div>
+      </div>
+      <div class="months-rail">
+        ${byMonth.map(col => col.list.length ? `
+          <div class="glass mcol">
+            <div class="face">
+              <div class="mcol-h"><b>${col.full}</b><small>${col.list.length}</small></div>
+              <div class="mcol-list">
+                ${col.list.map(it => renderMiniCard(it, sel.id === it.id)).join('')}
+              </div>
+            </div>
+          </div>` : `
+          <div class="glass-in mcol-empty" title="${col.full}: sin lanzamientos">
+            <b>${col.name}</b><span class="line-v"></span><small>—</small>
+          </div>`
+        ).join('')}
+        ${tba.length ? `
+          <div class="glass mcol">
+            <div class="face">
+              <div class="mcol-h"><b>Sin fecha</b><small>${tba.length}</small></div>
+              <div class="mcol-list">
+                ${tba.map(it => renderMiniCard(it, sel.id === it.id)).join('')}
+              </div>
+            </div>
+          </div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderControls(count){
+  const soon = items.filter(i => i.year === state.year && daysLeft(i) !== null && daysLeft(i) <= 60).length;
+  return `
+    <div class="ctrl-head">
+      <div class="year-nav">
+        <button type="button" class="year-btn" onclick="stepYear(-1)" aria-label="Año anterior">
+          <svg class="ic s" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <b>${state.year}</b>
+        <button type="button" class="year-btn" onclick="stepYear(1)" aria-label="Año siguiente">
+          <svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <button type="button" class="b-main" onclick="openModal()">
+        <svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Añadir
+      </button>
+    </div>
+    <div class="stats-mini">
+      <span><b>${count}</b> seguidos</span>
+      <span><b>${soon}</b> en 60 días</span>
+      <span><b>1</b> cambio de fecha</span>
+    </div>
+    <div class="chips-row">
+      ${Object.values(CATS).map(c => {
+        const n = c.id === 'all' ? items.filter(i=>i.year===state.year).length : items.filter(i=>i.year===state.year && i.cat===c.id).length;
+        return `<button type="button" class="chip ${state.cat===c.id?'on':''}" onclick="setCat('${c.id}')">
+          ${c.id!=='all'?`<span class="dot" style="background:${c.color}"></span>`:''}${c.short} <small>${n}</small>
+        </button>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderMiniCard(it, isSel){
+  const cd = fmtCountdown(it);
+  const c = CATS[it.cat];
+  return `
+    <div class="glass-in rcard ${isSel?'f':''}" onclick="selectItem(${it.id})">
+      <div class="rcov">${coverSvg(it)}</div>
+      <div class="rinfo">
+        <div class="rname">${it.title}</div>
+        <div class="rmeta"><span class="catdot" style="background:${c.color}"></span><span>${it.day ? `${it.day} ${MONTHS[it.month-1].toLowerCase()}` : (it.month ? MONTHS[it.month-1] : 'TBA')} · ${it.source}</span></div>
+        <span class="rcd ${cd.tba?'tba':(it.shifted?'warn':'')}">${it.shifted ? `${cd.short} · ${it.shifted}` : cd.short}</span>
+      </div>
+    </div>
+  `;
+}
+
+function selectItem(id){ state.selectedId = id; render(); }
+function setCat(c){ state.cat = c; render(); }
+function cycleCat(){
+  const keys = Object.keys(CATS);
+  state.cat = keys[(keys.indexOf(state.cat)+1)%keys.length];
+  render();
+}
+function stepYear(d){ state.year = Math.max(2026, Math.min(2028, state.year + d)); render(); }
+function focusNext(){
+  const list = filtered();
+  if(!list.length) return;
+  const idx = list.findIndex(i => i.id === state.selectedId);
+  state.selectedId = list[(idx + 1) % list.length].id;
+  render();
+}
+
+/* Modal Añadir lanzamiento */
+const SOURCES = ['VNDB','Steam','IGDB','Manual'];
+function openModal(){
+  document.getElementById('scrim').classList.add('open');
+  renderSearch();
+  setTimeout(()=>document.getElementById('searchInput').focus(), 40);
+}
+function closeModal(){ document.getElementById('scrim').classList.remove('open'); }
+function setSrc(s){ state.src = s; renderSearch(); }
+function cycleSrc(){ state.src = SOURCES[(SOURCES.indexOf(state.src)+1)%SOURCES.length]; renderSearch(); }
+
+function renderSearch(){
+  document.getElementById('srcTabs').innerHTML = SOURCES.map(s =>
+    `<button type="button" class="chip ${state.src===s?'on':''}" onclick="setSrc('${s}')">${s}</button>`
+  ).join('');
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  const box = document.getElementById('resList');
+  if(state.src === 'Manual'){
+    box.innerHTML = `<div class="glass-in" style="padding:var(--s-4);display:flex;flex-direction:column;gap:var(--s-3)">
+      <div style="font:700 var(--t-l)/1.2 var(--round);color:var(--ink)">Añadir título a mano</div>
+      <div style="font:500 var(--t-m)/1.35 var(--round);color:var(--ink-2)">Usa esto para juegos anunciados que todavía no tienen ficha en VNDB, Steam o IGDB. El año basta; mes y día son opcionales.</div>
+      <button type="button" class="b-main" style="align-self:flex-start" onclick="addManual()">Añadir «Proyecto sin título (2027)»</button>
+    </div>`;
+    return;
+  }
+  const matches = CATALOG.filter(c => c.source === state.src && (!q || c.title.toLowerCase().includes(q)));
+  box.innerHTML = matches.length ? matches.map((m, idx) => {
+    const cat = CATS[m.cat];
+    return `<div class="glass-in res-row" onclick="addCatalog(${CATALOG.indexOf(m)})">
+      <div class="res-cov">${coverSvg({ ...m, id: 100+idx })}</div>
+      <div><b>${m.title}</b><small>${fmtDate(m)} · ${m.source} ${m.extId}</small></div>
+      <span class="badge"><i style="background:${cat.color}"></i>${cat.short}</span>
+      <button type="button" class="b-main" style="height:36px;padding:0 16px;font-size:var(--t-m)">Seguir</button>
+    </div>`;
+  }).join('') : `<div class="empty-box" style="padding:var(--s-4)"><p>No hay resultados en ${state.src} para «${q}».</p></div>`;
+}
+
+function addCatalog(idx){
+  const m = CATALOG[idx];
+  const nid = Math.max(...items.map(i=>i.id)) + 1;
+  items.push({ ...m, id:nid, note:`Añadido desde ${m.source}` });
+  state.empty = false;
+  state.cat = 'all';
+  state.year = m.year;
+  state.selectedId = nid;
+  closeModal();
+  render();
+  showToast(`«${m.title}» añadido al calendario`);
+}
+function addManual(){
+  const nid = Math.max(...items.map(i=>i.id)) + 1;
+  items.push({ id:nid, title:'Proyecto sin título', cat:'pc', year:2027, month:8, day:20, source:'Manual', extId:'local', note:'Añadido manualmente', c1:'#3F63E0', c2:'#1e1b4b', mono:'MN' });
+  state.empty = false; state.cat = 'all'; state.year = 2027; state.selectedId = nid;
+  closeModal(); render(); showToast('Título manual añadido al calendario');
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* Controles de tema, estado y escala 16:9 */
+document.getElementById('themeCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const dark = b.dataset.theme === 'dark';
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+  document.body.classList.toggle('page-dark', dark);
+  document.querySelectorAll('#themeCtrl button').forEach(x => x.classList.toggle('on', x === b));
+};
+document.getElementById('stateCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  state.empty = b.dataset.state === 'empty';
+  document.querySelectorAll('#stateCtrl button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+};
+
+window.addEventListener('keydown', e => {
+  if(document.activeElement.tagName === 'INPUT') { if(e.key === 'Escape') closeModal(); return; }
+  if(e.key === 'y' || e.key === 'Y') openModal();
+  else if(e.key === 'Escape') closeModal();
+  else if(e.key === '[' || e.key === ']') cycleCat();
+  else if(e.key === 'ArrowRight') focusNext();
+  else if(e.key === 'ArrowLeft'){
+    const list = filtered(); if(!list.length) return;
+    const i = list.findIndex(x=>x.id===state.selectedId);
+    state.selectedId = list[(i - 1 + list.length) % list.length].id; render();
+  }
+});
+
+function fit(){
+  const wrap = document.getElementById('stageFit');
+  const st = document.getElementById('stage');
+  const w = wrap.clientWidth;
+  const sc = w / 1280;
+  wrap.style.height = Math.round(720 * sc) + 'px';
+  st.style.transform = `scale(${sc})`;
+}
+new ResizeObserver(fit).observe(document.getElementById('stageFit'));
+fit();
+render();
+</script>
+</body>
+</html>

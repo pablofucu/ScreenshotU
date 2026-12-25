@@ -756,6 +756,7 @@ async function ensureListeners() {
     });
     await onNexusControllers((list) => {
       nx.controllers = list;
+      app.psPad = list.some((c) => /dualsense|dualshock|ps4|ps5|sony|playstation/i.test(c.displayName || ''));
     });
     await onNexusVisorWindowOpen((open) => {
       nx.lightbar = { ...nx.lightbar, visorWindowOpen: open };
@@ -825,7 +826,10 @@ export async function refreshNexusDrivers(tryStartServer = false) {
     if (eng) nx.engine = eng;
     nx.drivers = drv;
     if (nat) nx.native = nat;
-    if (ctrls) nx.controllers = ctrls;
+    if (ctrls) {
+      nx.controllers = ctrls;
+      app.psPad = ctrls.some((c) => /dualsense|dualshock|ps4|ps5|sony|playstation/i.test(c.displayName || ''));
+    }
     if (lb) {
       nx.lightbar = lb;
       nx.lightbarHydrated = true;

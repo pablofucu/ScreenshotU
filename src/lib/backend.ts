@@ -1,4 +1,4 @@
-import type { Achievement, AchievementSummary, AchievementsOverview, WeekAch, GameDetection, AddReport, AudioOutput, Backend, BackupResult, GameStatsDb, GameStatus, RestorePreview, StartupNotice, BackendEvent, Config, DirScan, HiddenEntry, ImportReport, Library, MagpieMode, MagpieStatus, StreamAppStatus, MoveReport, TrashReport, RemoteInfo, PairedDevice, PairRequestInfo, PairTicketInfo, ApolloWebInfo, NewGame, Collection, SortMode, AppCandidate, PartidaStatus, WindowsGameInfo, HardwareSummary, GameFgOverview, FrameGenPref, PreFlightReport, RestoreOutcome, OptiPackagesStatus, OptiDeployOutcome, UninstallReport } from './types';
+import type { Achievement, AchievementSummary, AchievementsOverview, WeekAch, GameDetection, AddReport, AudioOutput, Backend, BackupResult, GameStatsDb, GameStatus, RestorePreview, StartupNotice, BackendEvent, Config, DirScan, HiddenEntry, ImportReport, Library, MagpieMode, MagpieStatus, StreamAppStatus, MoveReport, TrashReport, RemoteInfo, PairedDevice, PairRequestInfo, PairTicketInfo, ApolloWebInfo, NewGame, Collection, SortMode, AppCandidate, PartidaStatus, WindowsGameInfo, HardwareSummary, GameFgOverview, FrameGenPref, PreFlightReport, RestoreOutcome, OptiPackagesStatus, OptiDeployOutcome, UninstallReport, ReleaseItem, NewReleaseInput, UpdateReleaseInput, ReleaseCandidate, ReleaseDiscoverResult, ReleaseRefreshResult, SendToPendingResult } from './types';
 
 export const IS_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 /** La UI de escritorio corre dentro del APK de la tablet (el arranque de `mobile/` lo marca antes de cargarla): habla con el PC por HTTP. */
@@ -213,6 +213,17 @@ async function tauriBackend(): Promise<Backend> {
     setTitleStatus: (id: string, status: GameStatus, finishedMs?: number | null, rating?: number | null) => invoke('set_title_status', { id, status, finishedMs: finishedMs ?? null, rating: rating ?? null }),
     setReleaseDate: (id: string, d: { year: number; month: number | null; day: number | null } | null) =>
       invoke('set_release_date', { id, year: d?.year ?? null, month: d?.month ?? null, day: d?.day ?? null }),
+    releasesList: () => invoke<ReleaseItem[]>('releases_list'),
+    releasesAdd: (input: NewReleaseInput) => invoke<ReleaseItem>('releases_add', { input }),
+    releasesUpdate: (input: UpdateReleaseInput) => invoke<ReleaseItem | null>('releases_update', { input }),
+    releasesRemove: (id: number) => invoke<boolean>('releases_remove', { id }),
+    releasesSearch: (query: string, source: string) => invoke<ReleaseCandidate[]>('releases_search', { query, source }),
+    releasesDiscover: () => invoke<ReleaseDiscoverResult>('releases_discover'),
+    releasesRefresh: (force: boolean) => invoke<ReleaseRefreshResult>('releases_refresh', { force }),
+    releasesOpenUrl: (url: string) => invoke<void>('releases_open_url', { url }),
+    releasesReorderWishlist: (cat: string, ids: number[]) => invoke<ReleaseItem[]>('releases_reorder_wishlist', { cat, ids }),
+    releasesReconcileLibrary: (steamIds: string[], normNames: string[]) => invoke<ReleaseItem[]>('releases_reconcile_library', { steamIds, normNames }),
+    releasesSendToPending: (id: number) => invoke<SendToPendingResult>('releases_send_to_pending', { id }),
     gameStats: (id: string) => invoke<GameStatsDb>('game_stats', { id }),
     setPendingOrder: (ids: string[]) => invoke('set_pending_order', { ids }),
     snoozeStalled: (ids: string[]) => invoke('snooze_stalled', { ids }),

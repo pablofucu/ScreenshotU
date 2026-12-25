@@ -53,6 +53,9 @@ export interface Config {
   sgdbKey: string;
   /** Descargar solos los grafismos que falten. */
   sgdbAuto: boolean;
+  /** Credenciales opcionales de Twitch/IGDB para eventos y juegos de consola en el calendario de lanzamientos. */
+  igdbClientId?: string;
+  igdbClientSecret?: string;
   /** Proveedor de IA para traducción gráfica ("gemini" | "deepseek"). */
   aiProvider?: 'gemini' | 'deepseek';
   /** Clave de Gemini (Google AI Studio) para el gráfico de traducción v2. Solo la usa la app. */
@@ -924,7 +927,7 @@ export interface Backend {
   restoreApply(): Promise<void>;
   /** Avisos nacidos al arrancar (p. ej. la base de datos no se pudo abrir). Se entregan una vez. */
   startupNotices(): Promise<StartupNotice[]>;
-  /** Eventos del núcleo: capturas guardadas, juegos que terminan... */
+  /** Archivo de eventos del núcleo */
   getGameAchievements(gameId: string, appId?: string): Promise<Achievement[]>;
   getAchievementsSummary(gameId: string, appId?: string): Promise<AchievementSummary | null>;
   /** Logros desbloqueados entre dos instantes (ms), del más reciente al más antiguo. */
@@ -934,7 +937,123 @@ export interface Backend {
   setAchievementsCardVariant(gameId: string, variant: number): Promise<void>;
   getAchievementsCardVariant(gameId: string): Promise<number>;
   detectGameSteamworks(gameDir: string, exePath?: string): Promise<GameDetection>;
+  /** Calendario de lanzamientos seguidos (VNDB, Steam, IGDB opcional y manual). */
+  releasesList?(): Promise<ReleaseItem[]>;
+  releasesAdd?(input: NewReleaseInput): Promise<ReleaseItem>;
+  releasesUpdate?(input: UpdateReleaseInput): Promise<ReleaseItem | null>;
+  releasesRemove?(id: number): Promise<boolean>;
+  releasesSearch?(query: string, source: string): Promise<ReleaseCandidate[]>;
+  releasesDiscover?(): Promise<ReleaseDiscoverResult>;
+  releasesRefresh?(force: boolean): Promise<ReleaseRefreshResult>;
+  releasesOpenUrl?(url: string): Promise<void>;
+  releasesReorderWishlist?(cat: ReleaseCat, ids: number[]): Promise<ReleaseItem[]>;
+  releasesReconcileLibrary?(steamIds: string[], normNames: string[]): Promise<ReleaseItem[]>;
+  releasesSendToPending?(id: number): Promise<SendToPendingResult>;
   onEvent(cb: (e: BackendEvent) => void): void;
+}
+
+/* ---------- Calendario de lanzamientos ---------- */
+export type ReleaseSource = 'vndb' | 'steam' | 'igdb' | 'manual';
+export type ReleaseCat = 'switch' | 'pc' | 'vn' | 'jvn';
+
+export interface ReleaseItem {
+  id: number;
+  title: string;
+  cat: ReleaseCat;
+  year: number;
+  month: number | null;
+  day: number | null;
+  manualDate: boolean;
+  prevYear: number | null;
+  prevMonth: number | null;
+  prevDay: number | null;
+  shiftedAtMs: number | null;
+  source: ReleaseSource;
+  extId: string;
+  coverUrl: string | null;
+  coverLocal: string | null;
+  screenshots: string[];
+  trailerUrl: string | null;
+  trailerTitle: string | null;
+  summary: string;
+  note: string;
+  lastCheckedMs: number | null;
+  addedMs: number;
+  inWishlist: boolean;
+  wishPos: number | null;
+}
+
+export interface ReleaseCandidate {
+  title: string;
+  cat: ReleaseCat;
+  year: number;
+  month: number | null;
+  day: number | null;
+  source: ReleaseSource;
+  extId: string;
+  coverUrl: string | null;
+  screenshots: string[];
+  trailerUrl: string | null;
+  trailerTitle: string | null;
+  summary: string;
+}
+
+export interface ReleaseEvent {
+  id: string;
+  name: string;
+  dateLabel: string;
+  source: 'igdb' | 'vndb' | 'steam';
+  startTime: number | null;
+  color: string;
+  games: ReleaseCandidate[];
+}
+
+export interface NewReleaseInput {
+  title: string;
+  cat: ReleaseCat;
+  year: number;
+  month: number | null;
+  day: number | null;
+  manualDate?: boolean;
+  source: ReleaseSource;
+  extId: string;
+  coverUrl: string | null;
+  coverLocal?: string | null;
+  screenshots?: string[];
+  trailerUrl?: string | null;
+  trailerTitle?: string | null;
+  summary?: string;
+  note?: string;
+}
+
+export interface UpdateReleaseInput {
+  id: number;
+  title?: string;
+  cat?: ReleaseCat;
+  year?: number;
+  month?: number | null;
+  day?: number | null;
+  manualDate?: boolean;
+  note?: string;
+  inWishlist?: boolean;
+}
+
+export interface SendToPendingResult {
+  titleId: string;
+  platformId: string;
+  items: ReleaseItem[];
+}
+
+export interface ReleaseDiscoverResult {
+  events: ReleaseEvent[];
+  igdbConfigured: boolean;
+  errors: string[];
+}
+
+export interface ReleaseRefreshResult {
+  items: ReleaseItem[];
+  checked: number;
+  shifted: string[];
 }
 
 /* Emparejamiento del PC cliente (comandos `client_pair_*` de Tauri; se llaman con `invoke`, no son del Backend). */

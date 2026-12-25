@@ -1,14 +1,12 @@
 <script lang="ts">
-  import { app, LIST_COLOR, STATUS_LABEL } from '../lib/store.svelte';
+  import { app } from '../lib/store.svelte';
   import { IS_TABLET, backend, decodeImg, thumbNow } from '../lib/backend';
   import { canCopyHere, installedHere, isClient } from '../lib/clientgames';
   import { clientMode } from '../lib/ipc';
   import { clientSync, copying, copyPct, fmtSpeed, saveSync, saveSyncView } from '../lib/clientsync.svelte';
-  import { ICON, stars } from '../lib/icons';
+  import { ICON } from '../lib/icons';
   import { fmtDur, nCapturas, z } from '../lib/format';
   import { DETAIL_SHOTS, canResume } from '../lib/controller.svelte';
-  import { openPhrases } from '../lib/phrases.svelte';
-  import { fmtRelease } from '../lib/release.svelte';
   import TopBar from '../components/TopBar.svelte';
   import Hints from '../components/Hints.svelte';
   import Thumb from '../components/Thumb.svelte';
@@ -119,34 +117,210 @@
     return { n, digits: Array.from({ length: n + 1 }, (_, k) => (((d - k) % 10) + 10) % 10), up: n > 0 };
   }
 
-  // Botón Jugar / Jugando
+  // Botón Jugar / Jugando (M4) + píldora de partida en PC cliente (R1)
   const playing = $derived(!!T?.gameId && app.playing?.id === T.gameId);
   const here = $derived.by(() => { void clientSync.localVer; return installedHere(T); });
   const copyable = $derived(!IS_TABLET && canCopyHere(T));
   const copyingThis = $derived(!!T?.id && copying.id === T.id);
   const syncView = $derived(saveSyncView(T?.id, saveSync.nowMs));
+  const clientPartidaEligible = $derived(isClient() && !IS_TABLET && !!T?.id && !T?.members && (here || copyable || copyingThis));
+  const showPartida = $derived(!!T?.launchable && !playing && clientPartidaEligible);
   const via = $derived.by(() => {
-    if (isClient()) return here ? 'En este equipo' : `Streaming · ${clientMode?.hostName ?? 'PC principal'}`;
+    if (isClient()) {
+      if (showPartida) return here ? 'En este PC' : 'Streaming';
+      return here ? 'En este equipo' : `Streaming · ${clientMode?.hostName ?? 'PC principal'}`;
+    }
     return T?.source === 'manual' ? 'Ejecutable propio' : `Con ${T?.launcher ?? 'lanzador'}`;
   });
   let tick = $state(Date.now());
   $effect(() => {
     if (!playing) return;
-    tick = Date.now();
-    const id = setInterval(() => (tick = Date.now()), 1000);
-    return () => clearInterval(id);
+    let id: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      if (id !== undefined) return;
+      tick = Date.now();
+      id = setInterval(() => {
+        if (!document.hidden) tick = Date.now();
+      }, 1000);
+    };
+    const stop = () => {
+      if (id !== undefined) {
+        clearInterval(id);
+        id = undefined;
+      }
+    };
+    const onVis = () => (document.hidden ? stop() : start());
+    if (!document.hidden) start();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVis);
+    };
   });
   const sess = $derived.by(() => {
     const s = Math.max(0, Math.floor((tick - (app.playing?.since ?? tick)) / 1000));
     return `${z(Math.floor(s / 3600))}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}`;
   });
-  const longName = $derived((T?.name.length ?? 0) > 22);
-  const isJvn = $derived(!!T?.gameId && (P?.id === 'jvn' || P?.id === 'vn' || P?.icon === 'vn'));
-  const isJpNovel = $derived(P?.id === 'jvn' && !T?.members && !IS_TABLET && !isClient());
-  const readerMode = $derived(app.config.readerMode || 'auto');
-  const readerLabel = $derived(readerMode === 'overlay' ? 'Una pantalla' : readerMode === 'browser' ? 'Doble pantalla' : 'Lector · Auto');
+
+  const compactAgo = (s: string) => {
+    const t = s.trim();
+    if (!t) return 'Al día';
+    if (t === 'ahora mismo') return 'ahora';
+    return t.replace(/^hace\s+/i, '').replace(/^el\s+/i, '');
+  };
+
+  const partSyncing = $derived(here && saveSync.busy && saveSync.id === T?.id);
+  const partConflict = $derived(here && (syncView.conflict || saveSync.confirmId === T?.id));
+  const partKey = $derived(here ? 'dsync' : 'dcopy');
+  const partTone = $derived<'ok' | 'warn' | 'bad' | 'dl'>(
+    !here ? 'dl' : partConflict ? 'bad' : syncView.pending ? 'warn' : partSyncing ? 'dl' : 'ok',
+  );
+  const partLiqPct = $derived(!here && copyingThis ? copyPct() : 0);
+  const partTooltip = $derived.by(() => {
+    if (!here) {
+      if (copyingThis) {
+        const sp = fmtSpeed(copying.speedBps);
+        return sp ? `Copiando ${copyPct()} % · ${sp}` : `Copiando ${copyPct()} %`;
+      }
+      return 'Descargar el juego a este equipo para jugarlo en local';
+    }
+    return syncView.detail;
+  });
+
+  // Transiciones animadas entre estados (M4 + R1)
+  let playSweep = $state(false);
+  let playSquash = $state(false);
+  let titleRoll = $state(false);
+  let subRoll = $state(false);
+  let partFlash = $state(false);
+  let partPop = $state(false);
+  let partShake = $state(false);
+  let justSynced = $state(false);
+  let iconMorph = $state(false);
+  let lblRoll = $state(false);
+
+  const partIcon = $derived<'dl' | 'sync' | 'warn' | 'chk'>(
+    !here ? 'dl' : partConflict ? 'warn' : justSynced ? 'chk' : 'sync',
+  );
+  const partLabel = $derived.by(() => {
+    if (!here) return copyingThis ? `${copyPct()} %` : 'Bajar';
+    if (partSyncing) return 'Sincr…';
+    if (partConflict) return 'Conflicto';
+    if (justSynced) return 'Al día';
+    if (syncView.pending) return syncView.elapsed || 'Subir';
+    return compactAgo(syncView.shortLabel);
+  });
+  const playTitleTxt = $derived(playing ? (canResume(T?.gameId) ? 'Volver a la partida' : 'Jugando') : 'Jugar');
+  const playSubKind = $derived(playing ? 'session' : via);
+
   // Misma clave que usan el modal de logros y Y (gameId ?? dir); el efecto depende solo de ese texto, no del objeto del juego.
   const achKey = $derived(T ? (T.gameId ?? T.dir) : '');
+
+  let prevGid = '';
+  let prevPlaying = false;
+  let prevShowPartida = false;
+  let prevTitleTxt = '';
+  let prevSubKind = '';
+  let prevTone = '';
+  let prevSyncing = false;
+  let prevCopying = false;
+  let prevHere = false;
+  let prevIcon = '';
+  let prevLbl = '';
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  function pulseFlag(key: string, set: (v: boolean) => void, ms: number) {
+    const prev = timers.get(key);
+    if (prev) clearTimeout(prev);
+    set(false);
+    const id = setTimeout(() => {
+      set(true);
+      timers.set(key, setTimeout(() => { set(false); timers.delete(key); }, ms));
+    }, 0);
+    timers.set(key, id);
+  }
+
+  function triggerPlayPulse() {
+    pulseFlag('sweep', (v) => (playSweep = v), 650);
+    pulseFlag('squash', (v) => (playSquash = v), 500);
+  }
+
+  $effect(() => {
+    const gid = achKey;
+    const isPlaying = playing;
+    const sp = showPartida;
+    const tTxt = playTitleTxt;
+    const sKind = playSubKind;
+    const tone = partTone;
+    const syncing = partSyncing;
+    const cop = copyingThis;
+    const loc = here;
+    const ico = partIcon;
+    const lbl = partLabel;
+
+    if (gid !== prevGid) {
+      prevGid = gid;
+      prevPlaying = isPlaying;
+      prevShowPartida = sp;
+      prevTitleTxt = tTxt;
+      prevSubKind = sKind;
+      prevTone = tone;
+      prevSyncing = syncing;
+      prevCopying = cop;
+      prevHere = loc;
+      prevIcon = ico;
+      prevLbl = lbl;
+      justSynced = false;
+      return;
+    }
+
+    if (isPlaying !== prevPlaying || sp !== prevShowPartida) {
+      triggerPlayPulse();
+    }
+    if (tTxt !== prevTitleTxt) pulseFlag('troll', (v) => (titleRoll = v), 380);
+    if (sKind !== prevSubKind) pulseFlag('sroll', (v) => (subRoll = v), 380);
+
+    const finishedSync = prevSyncing && !syncing && tone === 'ok';
+    const finishedCopy = prevCopying && !cop && loc && !prevHere;
+    if (finishedSync || finishedCopy) {
+      justSynced = true;
+      pulseFlag('pflash', (v) => (partFlash = v), 580);
+      pulseFlag('ppop', (v) => (partPop = v), 440);
+      if (finishedCopy) triggerPlayPulse();
+      const prevChk = timers.get('chk');
+      if (prevChk) clearTimeout(prevChk);
+      timers.set('chk', setTimeout(() => { justSynced = false; timers.delete('chk'); }, 1500));
+    } else if (tone !== prevTone) {
+      if (tone === 'bad') pulseFlag('pshake', (v) => (partShake = v), 460);
+      else if (tone === 'warn' || tone === 'dl') pulseFlag('ppop', (v) => (partPop = v), 440);
+    }
+
+    if (ico !== prevIcon) pulseFlag('imorph', (v) => (iconMorph = v), 380);
+    if (lbl !== prevLbl && !(cop && prevCopying)) pulseFlag('lroll', (v) => (lblRoll = v), 380);
+
+    if (!sp && (app.focus === 'dsync' || app.focus === 'dcopy') && T?.launchable) {
+      app.focus = 'play';
+    }
+
+    prevPlaying = isPlaying;
+    prevShowPartida = sp;
+    prevTitleTxt = tTxt;
+    prevSubKind = sKind;
+    prevTone = tone;
+    prevSyncing = syncing;
+    prevCopying = cop;
+    prevHere = loc;
+    prevIcon = ico;
+    prevLbl = lbl;
+  });
+
+  $effect(() => () => {
+    for (const id of timers.values()) clearTimeout(id);
+    timers.clear();
+  });
+
+  const longName = $derived((T?.name.length ?? 0) > 22);
+  const focusShots = $derived(!IS_TABLET && (app.focus.startsWith('ds') || app.focus === 'dall'));
   $effect(() => {
     const gid = achKey;
     if (gid) void loadGameAchievements(gid);
@@ -156,7 +330,7 @@
 {#if T}
   <TopBar crumbs={['Inicio', P?.name ?? '', T.name]} />
 
-  <div class="glass banner static">
+  <div class="glass banner static" class:par={focusShots}>
     <div class="face">
       {#if showHero}
         <img class="hero" alt="" src={heroUrl} draggable="false" onerror={() => (heroBad = heroUrl ?? '')} />
@@ -167,9 +341,10 @@
     </div>
   </div>
   {#if showLogo}
-    <img class="dlogo" alt={T.name} src={logoUrl} draggable="false" onerror={() => (logoBad = logoUrl ?? '')} />
+    <div class="dlogo-halo" class:par={focusShots} aria-hidden="true"></div>
+    <img class="dlogo" class:par={focusShots} alt={T.name} src={logoUrl} draggable="false" onerror={() => (logoBad = logoUrl ?? '')} />
   {:else}
-    <div class="dlogo txt" class:sm={longName}>{T.name}</div>
+    <div class="dlogo txt" class:sm={longName} class:par={focusShots}>{T.name}</div>
   {/if}
 
   <AchievementCard
@@ -180,118 +355,76 @@
     focused={app.focus === 'dach'}
   />
 
-  <div class="dchips">
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div
-      class="stpill pill fx {T.status ? `st-${T.status}` : 'st-none'}"
-      class:f={app.focus === 'dst'}
-      data-k="dst"
-      data-act="status"
-      role="button"
-      tabindex="-1"
-      style={T.status ? `--c:${LIST_COLOR[T.status].c}` : ''}
-      title="Cambiar estado del juego"
-    >
-      {@html T.status === 'finished' ? ICON.check : ICON.checks}
-      <b>{T.status ? STATUS_LABEL[T.status] : 'Sin estado'}</b>
-      {#if T.status === 'finished' && T.finishedMs}
-        <small>{new Date(T.finishedMs).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
-      {/if}
-      {#if T.status === 'finished' && T.rating}
-        <small class="dstars" aria-label="{T.rating} de 5">{@html stars(T.rating)}</small>
-      {/if}
-    </div>
-
-    {#if !T.members}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div
-        class="relpill pill fx"
-        class:f={app.focus === 'drel'}
-        data-k="drel"
-        data-act="release"
-        role="button"
-        tabindex="-1"
-        title="Cambiar fecha de lanzamiento"
-      >
-        {@html ICON.calendar}
-        {#if T.release}
-          <b>{T.release.month ? 'Salió el' : 'Salió en'}</b>
-          <small>{fmtRelease(T.release)}</small>
-        {:else}
-          <b>Fecha de salida</b>
-          <small>Sin poner</small>
-        {/if}
-      </div>
-    {/if}
-
-    {#if isJpNovel}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div
-        class="relpill rdpill pill fx"
-        class:on={readerMode === 'overlay'}
-        class:f={app.focus === 'dreader'}
-        data-k="dreader"
-        data-act="dreader"
-        role="button"
-        tabindex="-1"
-        title="Cambiar entre lector en una pantalla (overlay sobre el juego), doble pantalla o automático"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M7 20h10M12 16v4M6 12h12" /></svg>
-        <b>{readerLabel}</b>
-        <small>{readerMode === 'overlay' ? 'Overlay' : readerMode === 'browser' ? 'Navegador' : 'Pulsa A'}</small>
-      </div>
-    {/if}
-
-    {#if isClient() && !IS_TABLET && T.id && !T.members}
-      {#if !here && (copyable || copyingThis)}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div
-          class="relpill cpcopy pill fx"
-          class:f={app.focus === 'dcopy'}
-          class:busy={copyingThis}
-          data-k="dcopy"
-          data-act="dcopy"
-          role="button"
-          tabindex="-1"
-          title={copyingThis ? 'Ver progreso de descarga' : 'Descargar el juego a este equipo para jugarlo en local'}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" /></svg>
-          {#if copyingThis}
-            <b>Copiando {copyPct()} %</b>
-            {#if fmtSpeed(copying.speedBps)}<small>{fmtSpeed(copying.speedBps)}</small>{/if}
-            <i class="cpfill" style="width:{copyPct()}%"></i>
-          {:else}
-            <b>Descargar</b>
-            <small>A este PC</small>
-          {/if}
-        </div>
-      {:else if here}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div
-          class="relpill cpsync pill fx"
-          class:f={app.focus === 'dsync'}
-          class:warn={syncView.pending}
-          class:ok={!syncView.pending && !!syncView.shortLabel && !saveSync.busy}
-          data-k="dsync"
-          data-act="dsync"
-          role="button"
-          tabindex="-1"
-          title={syncView.detail}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5M3 21v-5h5" /></svg>
-          <b>{syncView.label}</b>
-          {#if !syncView.pending && syncView.shortLabel && saveSync.id !== T.id}<small>{syncView.shortLabel}</small>{/if}
-        </div>
-      {/if}
-    {/if}
-  </div>
-
   {#if T.launchable}
-    <div class="glass play fx" class:f={app.focus === 'play'} class:on={playing} class:long={playing && canResume(T?.gameId)} data-k="play" data-act="play">
-      <div class="face">
-        <span class="pi">{@html ICON.play}</span>
-        <span><b>{playing ? (canResume(T?.gameId) ? 'Volver a la partida' : 'Jugando') : 'Jugar'}</b><small>{playing ? `Sesión ${sess}` : via}</small></span>
+    <div class="play-slot" class:split={showPartida}>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div
+        class="glass play fx"
+        class:f={app.focus === 'play'}
+        class:on={playing}
+        class:long={playing && canResume(T?.gameId)}
+        class:sweep={playSweep}
+        class:squash={playSquash}
+        data-k="play"
+        data-act="play"
+        onclick={triggerPlayPulse}
+      >
+        <div class="face">
+          <span class="m4-aur" aria-hidden="true"></span>
+          <span class="m4-prism" aria-hidden="true"></span>
+          <span class="m4-play-glow" aria-hidden="true"></span>
+          <span class="pi">{@html ICON.play}</span>
+          <span class="m4-txt">
+            <span class="m4-tw"><b class:txt-roll={titleRoll}>{playTitleTxt}</b></span>
+            <span class="m4-tw"><small class:txt-roll={subRoll}><i class="live-dot" aria-hidden="true"></i><span>{playing ? `Sesión ${sess}` : via}</span></small></span>
+          </span>
+        </div>
       </div>
+
+      {#if isClient() && !IS_TABLET && T.id && !T.members}
+        <div class="r1-wrap" aria-hidden={!showPartida}>
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div
+            class="glass r1-side st-{partTone}"
+            class:fx={showPartida}
+            class:f={showPartida && app.focus === partKey}
+            class:syncing={partSyncing}
+            class:flash={partFlash}
+            class:pop={partPop}
+            class:shake={partShake}
+            data-k={partKey}
+            data-act={partKey}
+            role="button"
+            tabindex="-1"
+            title={partTooltip}
+          >
+            <div class="face">
+              <span class="r1-bg bg-ok" aria-hidden="true"></span>
+              <span class="r1-bg bg-warn" aria-hidden="true"></span>
+              <span class="r1-bg bg-bad" aria-hidden="true"></span>
+              <span class="r1-bg bg-dl" aria-hidden="true"></span>
+              <div class="r1-liq" style="height:{partLiqPct}%" aria-hidden="true">
+                <svg viewBox="0 0 200 10" preserveAspectRatio="none"><path d="M0 5 Q25 0 50 5 T100 5 T150 5 T200 5 V10 H0 Z" /></svg>
+              </div>
+              <span class="r1-flash" aria-hidden="true"></span>
+              <span class="r1-disc">
+                <span class="r1-ic" class:morph={iconMorph}>
+                  {#if partIcon === 'dl'}
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" /></svg>
+                  {:else if partIcon === 'warn'}
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.8 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z" /></svg>
+                  {:else if partIcon === 'chk'}
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="chk-path" d="M4.5 12.5 L9.5 17.5 L19.5 6.5" /></svg>
+                  {:else}
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5M3 21v-5h5" /></svg>
+                  {/if}
+                </span>
+              </span>
+              <span class="r1-lbl" class:txt-roll={lblRoll}>{partLabel}</span>
+            </div>
+          </div>
+        </div>
+      {/if}
     </div>
   {:else}
     <div class="nolaunch pill"><b>Sin lanzador</b><small>Start → Datos → Lanzamiento</small></div>
@@ -344,28 +477,10 @@
   {/if}
 
   <Hints list={[
-    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dst' ? 'Cambiar estado' : app.focus === 'drel' ? 'Cambiar fecha' : app.focus === 'dreader' ? 'Cambiar modo lector' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsync' ? 'Sincronizar partida' : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
+    ['A', app.focus === 'play' ? (playing ? (canResume(T?.gameId) ? 'Volver' : 'En marcha') : 'Jugar') : app.focus === 'dach' ? 'Ver logros' : app.focus === 'dcopy' ? (copyingThis ? 'Ver descarga' : 'Descargar') : app.focus === 'dsync' ? (partConflict ? 'Resolver conflicto' : 'Sincronizar partida') : app.focus === 'dhrs' || app.focus === 'dwk' ? 'Estadísticas' : /^ds\d/.test(app.focus) ? 'Ver' : 'Seleccionar', 'a'],
     ...(T.launchable && !playing && app.focus !== 'play' ? [['X', 'Jugar', 'x'] as [string, string, string]] : []),
+    ...(showPartida ? [['Y', copyingThis ? 'Descarga' : !here ? 'Descargar' : partConflict ? 'Resolver' : 'Sincronizar', 'y'] as [string, string, string]] : []),
     ['Start', 'Ajustes', 'menu'],
     ['B', 'Volver', 'b'],
   ]} />
 {/if}
-
-<style>
-  /* Estado y fecha de lanzamiento, uno tras otro sobre el hero */
-  .dchips{position:absolute;left:100px;top:108px;z-index:6;display:flex;gap:10px}
-  .dchips :global(.stpill){position:static;cursor:pointer}
-  .dchips :global(.stpill.st-none){background:rgba(40,48,64,.82);color:var(--on);border:1px dashed var(--line)}
-  .relpill{height:36px;padding:0 16px 0 12px;border-radius:var(--r-pill);display:flex;align-items:center;gap:8px;font-size:var(--t-l);font-weight:800;color:var(--on);box-sizing:border-box;cursor:pointer;
-    background:linear-gradient(180deg,rgba(60,68,84,.78),rgba(30,36,48,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px -6px rgba(0,0,0,.5)}
-  .relpill :global(svg){width:18px;height:18px}
-  .relpill small{font-size:var(--t-m);font-weight:700;opacity:.92}
-  .cpcopy{position:relative;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 55%,#2b364a),color-mix(in srgb,var(--acc) 35%,#1a2232))}
-  .cpcopy .cpfill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--acc) 45%,transparent);pointer-events:none;z-index:0}
-  .cpcopy > :not(.cpfill){position:relative;z-index:1}
-  .cpsync.warn{background:linear-gradient(180deg,color-mix(in srgb,var(--warn) 72%,#3c2a12),color-mix(in srgb,var(--warn) 50%,#241809))}
-  .cpsync.ok{background:linear-gradient(180deg,color-mix(in srgb,var(--ok) 48%,#1e3028),color-mix(in srgb,var(--ok) 32%,#14201b))}
-  .rdpill.on{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 62%,#263248),color-mix(in srgb,var(--acc) 40%,#172030));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px -6px color-mix(in srgb,var(--acc) 55%,transparent)}
-
-
-</style>

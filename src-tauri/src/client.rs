@@ -1829,11 +1829,16 @@ fn local_save_stats(state: &AppState, game: &visor_core::games::Game) -> (bool, 
 
 fn create_local_zip(
     saves_root: &Path,
+    cache_dir: &Path,
     game: &visor_core::games::Game,
     locs: &[(String, visor_core::saves::LocKind)],
-    skip_if_same: bool,
 ) -> Result<visor_core::saves::archive::SaveCopy, String> {
     let dir = visor_core::saves::archive::game_dir(saves_root, &game.id, &game.name);
+    if let Ok(Some(cur_cfp)) = visor_core::saves::archive::current_content_fingerprint(locs, cache_dir) {
+        if let Some(existing) = visor_core::saves::archive::find_copy_by_content_fp(&dir, &cur_cfp) {
+            return Ok(existing);
+        }
+    }
     let stp = crate::saves::local_stamp();
     let env = crate::saves::sys_env();
     let gdir = crate::saves::game_dir_of(game);
@@ -1842,10 +1847,10 @@ fn create_local_zip(
         game_id: &game.id,
         game_name: &game.name,
         locs,
-        kind: visor_core::saves::archive::CopyKind::Manual,
+        kind: visor_core::saves::archive::CopyKind::Auto,
         now_ms: crate::saves::local_now_ms(),
         stamp: &stp,
-        skip_if_same,
+        skip_if_same: true,
     };
     let opts = visor_core::saves::archive::CopyOptions {
         exclusions: &[],
@@ -1854,10 +1859,11 @@ fn create_local_zip(
         game_dir: gdir.as_deref(),
     };
     match visor_core::saves::archive::create_with_options(&req, &opts).map_err(|e| format!("{e:#}"))? {
-        Some(c) => Ok(c),
-        None => visor_core::saves::archive::list(&dir)
-            .into_iter()
-            .next()
+        Some(c) => {
+            visor_core::saves::archive::prune(&dir, visor_core::saves::archive::KEEP_AUTO);
+            Ok(c)
+        }
+        None => visor_core::saves::archive::active_copy(&dir, None)
             .ok_or_else(|| "Las ubicaciones locales están vacías: no hay partida que sincronizar".to_string()),
     }
 }
@@ -2229,7 +2235,7 @@ fn sync_game_saves_inner(
                 record_sync_pending(app, &host_id, id, "error", &msg, false, 0);
                 return Err(msg);
             }
-            let copy = create_local_zip(&saves_root, &game, &enabled_locs, !forced)?;
+            let copy = create_local_zip(&saves_root, &sync_tmp_dir, &game, &enabled_locs)?;
             let copy_path = PathBuf::from(&copy.file);
             let (local_fp, local_cfp_zip) = archive::manifest_fingerprints(&copy_path).unwrap_or_default();
             let final_cfp = local_cfp_zip.or(local_content_fp);
@@ -2633,6 +2639,7 @@ pub struct LocalSavesSummary {
     pub locs: usize,
     pub files: usize,
     pub modified_ms: i64,
+    pub content_fingerprint: Option<String>,
 }
 
 /// Resumen rápido de las partidas locales de un juego instalado en este equipo cliente.
@@ -2643,7 +2650,19 @@ pub fn client_local_saves_info(state: State<'_, AppState>, id: String) -> Result
     let active: Vec<_> = det.locs.into_iter().filter(|l| l.enabled && l.exists).collect();
     let files: usize = active.iter().map(|l| l.files).sum();
     let modified_ms = active.iter().map(|l| l.modified_ms).max().unwrap_or(0);
-    Ok(LocalSavesSummary { has_files: !active.is_empty(), locs: active.len(), files, modified_ms })
+    let locs: Vec<(String, visor_core::saves::LocKind)> = active.iter().map(|l| (l.path.clone(), l.kind)).collect();
+    let content_fingerprint = if !locs.is_empty() {
+        visor_core::saves::archive::current_content_fingerprint(&locs, &state.cache_dir).ok().flatten()
+    } else {
+        None
+    };
+    Ok(LocalSavesSummary {
+        has_files: !active.is_empty() && active.iter().any(|l| l.files > 0 || l.kind == visor_core::saves::LocKind::Registry),
+        locs: active.len(),
+        files,
+        modified_ms,
+        content_fingerprint,
+    })
 }
 
 /// Añade una carpeta o archivo local de partidas para un juego instalado en este equipo cliente.

@@ -35,10 +35,12 @@ mod peek;
 mod perf;
 mod platform;
 mod preflight;
+mod procs;
 mod quickmenu;
 mod quiet;
 mod partida;
 mod reader;
+mod releases;
 mod remote;
 mod remote_call;
 mod saves;
@@ -403,9 +405,40 @@ struct ThumbReady {
     thumb: String,
 }
 
+static PENDING_THUMBS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Lanza los lotes de precalentado aplazados durante la partida (desde `quiet::game_ended`).
+pub(crate) fn flush_pending_thumbs(app: &AppHandle) {
+    let paths = {
+        let mut q = PENDING_THUMBS.lock().unwrap();
+        if q.is_empty() {
+            return;
+        }
+        std::mem::take(&mut *q)
+    };
+    let state = app.state::<AppState>();
+    let app = app.clone();
+    thumbs::prefetch(state.thumbs_dir(), paths, move |src, th| {
+        let _ = app.emit(
+            "thumb-ready",
+            ThumbReady { src: src.to_string(), thumb: th.to_string_lossy().into_owned() },
+        );
+    });
+}
+
 /// Precalienta miniaturas en el pool de rayon; avisa con el evento `thumb-ready`.
+/// Si hay un juego en marcha, guarda las rutas para no leer del disco durante la partida.
 #[tauri::command]
 fn prefetch_thumbs(app: AppHandle, state: State<'_, AppState>, paths: Vec<String>) {
+    if quiet::in_game() {
+        let mut q = PENDING_THUMBS.lock().unwrap();
+        for p in paths {
+            if !q.contains(&p) {
+                q.push(p);
+            }
+        }
+        return;
+    }
     thumbs::prefetch(state.thumbs_dir(), paths, move |src, th| {
         let _ = app.emit(
             "thumb-ready",
@@ -694,6 +727,17 @@ fn add_game(state: State<'_, AppState>, game: NewGame) -> Result<AddReport, Stri
         }
     }
     state.db.with(|c| dbd::manual_add(c, &entry)).map_err(|e| e.to_string())?;
+    // Si coincide con un titulo en Deseados (por Steam AppID o nombre), lo quita automaticamente de Deseados.
+    let now = chrono_now_ms();
+    let _ = state.db.with(|c| {
+        let steam_id = (game.kind == "steam" && !entry.exe.trim().is_empty()).then_some(entry.exe.trim());
+        if let Some(sid) = steam_id {
+            let _ = visor_core::releases::set_title_ext_ids(c, &entry.id, Some(sid), None, None, now);
+        }
+        let sids: Vec<String> = steam_id.map(|s| vec![s.to_string()]).unwrap_or_default();
+        let _ = visor_core::releases::reconcile_wishlist(c, &sids, &[], &[], &[entry.name.clone()]);
+        Ok::<(), anyhow::Error>(())
+    });
     Ok(AddReport { notes })
 }
 
@@ -1785,6 +1829,17 @@ pub fn run() {
             set_magpie_mode,
             set_title_status,
             set_release_date,
+            releases::releases_list,
+            releases::releases_add,
+            releases::releases_update,
+            releases::releases_remove,
+            releases::releases_search,
+            releases::releases_discover,
+            releases::releases_refresh,
+            releases::releases_open_url,
+            releases::releases_reorder_wishlist,
+            releases::releases_reconcile_library,
+            releases::releases_send_to_pending,
             game_stats,
             set_pending_order,
             snooze_stalled,

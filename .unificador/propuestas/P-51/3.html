@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V2 · Propuesta 3 · Franjas libres + Altar Imprescindible · Deseados</title>
+<style>
+:root{--round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 220ms,color 220ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+
+.deck{max-width:1312px;margin:0 auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:12px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.88);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.90);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:240px}
+.bar-t b{font-size:17px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.seg-ctrl{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg-ctrl button{appearance:none;border:0;background:transparent;color:inherit;font:700 13px/1 var(--round);height:30px;padding:0 12px;border-radius:999px;cursor:pointer;opacity:.78}
+.seg-ctrl button.on{background:#0079ab;color:#fff;opacity:1}
+.kb-note{font-size:13px;font-weight:500;opacity:.78;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.kb-note code{font:700 13px/1 var(--round);padding:3px 8px;border-radius:6px;background:rgba(128,140,165,.20)}
+
+.stage-fit{width:100%;max-width:1280px;margin:0 auto;position:relative;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px rgba(128,140,165,.28),0 24px 54px -20px rgba(0,0,0,.45)}
+
+#stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;outline:none;
+  font-family:var(--round);user-select:none;-webkit-user-select:none;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(255,255,255,.95);--panel:rgba(255,255,255,.76);--scrim:rgba(20,26,36,.52);
+  --glass-top:rgba(255,255,255,.86);--glass-mid:rgba(255,255,255,.38);--glass-bot:rgba(225,234,246,.30);
+  --glass-in:rgba(255,255,255,.64);--glass-chip:rgba(255,255,255,.88);
+  --pill-top:rgba(255,255,255,.88);--pill-bot:rgba(255,255,255,.60);--pill-glow:rgba(255,255,255,.92);
+  --tile-bg:rgba(255,255,255,.72);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.66);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:#fff;--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;
+  --band:64px;--gut:24px;
+  --d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --blur-panel:blur(14px) saturate(1.9);--blur-pill:blur(16px) saturate(1.9);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 4px rgba(40,50,70,.10),0 18px 32px -16px rgba(40,50,70,.42);
+  --i-s:16px;--i-m:20px;--i-l:28px;
+  --mc:#E8384F;--mc2:#F27A1A;--fc:#3BB54A;--fc2:#00A0D8;
+  color:var(--ink);background:#eceef2;
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;background:#14161c;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(34,39,50,.96);--panel:rgba(26,30,40,.80);--scrim:rgba(0,0,0,.66);
+  --glass-top:rgba(68,75,94,.66);--glass-mid:rgba(36,40,50,.44);--glass-bot:rgba(20,22,28,.40);
+  --glass-in:rgba(255,255,255,.07);--glass-chip:rgba(42,47,60,.86);
+  --pill-top:rgba(54,60,74,.90);--pill-bot:rgba(36,40,50,.84);--pill-glow:rgba(255,255,255,.07);
+  --tile-bg:rgba(40,44,56,.62);
+  --hl:rgba(255,255,255,.14);--hl-ring:rgba(255,255,255,.09);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.72);
+}
+
+.bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#fafbfe 0%,#eceff5 55%,#dfe4ee 100%)}
+#stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#222738 0%,#151822 60%,#0d0f16 100%)}
+.blob{position:absolute;border-radius:50%;pointer-events:none;transition:background 550ms var(--e-soft);
+  background:radial-gradient(circle,var(--bc),color-mix(in srgb,var(--bc) 38%,transparent) 42%,transparent 72%);animation:blobDrift 16s ease-in-out infinite alternate}
+.blob.b1{width:840px;height:840px;left:-180px;top:-220px;opacity:.45}
+.blob.b2{width:760px;height:760px;right:-160px;bottom:-220px;opacity:.40;animation-duration:21s;animation-direction:alternate-reverse}
+.blob.b3{width:640px;height:640px;left:360px;bottom:-240px;opacity:.34;animation-duration:14s}
+@keyframes blobDrift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(42px,-26px) scale(1.1)}100%{transform:translate(-28px,26px) scale(.95)}}
+
+.glass{position:relative;--r:var(--r-l);--bw:8px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:var(--blur-panel);backdrop-filter:var(--blur-panel);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),var(--sh-1)}
+.glass::after{content:'';position:absolute;z-index:3;left:9%;top:3px;width:30%;height:4px;border-radius:var(--r-xs);pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95) 45%,transparent);opacity:.8}
+#stage[data-theme=dark] .glass::after{opacity:.32}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--panel)}
+.pill{-webkit-backdrop-filter:var(--blur-pill);backdrop-filter:var(--blur-pill);background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1.5px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.42)}
+
+.ic{width:var(--i-m);height:var(--i-m);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:var(--i-s);height:var(--i-s)}.ic.l{width:var(--i-l);height:var(--i-l)}
+
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:6}
+.logo{position:absolute;left:22px;top:10px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(from 0deg,var(--arc),var(--arc-rojo));padding:3px;box-shadow:var(--sh-1)}
+.logo-in{width:100%;height:100%;border-radius:50%;background:var(--face-hi);display:grid;place-items:center;color:var(--ink)}
+.crumb{position:absolute;left:98px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{opacity:.45}.crumb .cur{color:color-mix(in srgb,var(--mc) 84%,black)}
+#stage[data-theme=dark] .crumb .cur{color:var(--mc)}
+.cat-bar-top{position:absolute;left:368px;top:24px;display:flex;gap:8px;z-index:6}
+.clock{position:absolute;right:24px;top:22px;height:36px;display:flex;gap:12px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2)}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-3)}
+
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:0;border-radius:var(--r-pill);font:700 var(--t-s)/1 var(--round);color:var(--ink-2);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:transform var(--d-2) var(--e-bounce)}
+.chip .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.chip.on{color:#fff;background:linear-gradient(125deg,var(--cc,var(--mc)),color-mix(in srgb,var(--cc2,var(--cc,var(--mc))) 80%,black));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55)}
+.chip:hover{transform:scale(1.07)}
+.b-main{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border:0;border-radius:var(--r-pill);font:800 var(--t-m)/1 var(--round);color:#fff;cursor:pointer;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--mc) 84%,black),color-mix(in srgb,var(--mc2) 76%,black));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6)}
+.b-soft{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 15px;border:0;border-radius:var(--r-pill);font:700 var(--t-m)/1 var(--round);color:var(--ink);cursor:pointer}
+.b-ok{background:linear-gradient(120deg,#49cc58,var(--ok) 55%,var(--ok-f));color:#fff}
+
+.content{position:absolute;left:24px;right:24px;top:82px;height:562px;z-index:3;display:flex;flex-direction:column;gap:12px}
+
+.wish-ribbon{height:66px;flex:none}
+.wish-ribbon .face{display:flex;align-items:center;gap:12px;padding:0 14px;background:linear-gradient(100deg,color-mix(in srgb,var(--mc) 20%,var(--panel)) 0%,var(--panel) 48%,color-mix(in srgb,var(--fc) 18%,var(--panel)) 100%)}
+.mode-caps{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-pill);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line)}
+.mode-b{height:34px;padding:0 14px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink-2);font:800 var(--t-s)/1 var(--round);cursor:pointer}
+.mode-b.on{background:linear-gradient(120deg,var(--mc),var(--mc2));color:#fff;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6)}
+.rb-tabs{display:flex;gap:7px;flex:1;justify-content:center}
+.rbt{height:40px;min-width:116px;padding:0 14px;border:0;border-radius:13px;cursor:pointer;font:800 var(--t-s)/1 var(--round);color:var(--ink-2);
+  background:color-mix(in srgb,var(--c) 12%,var(--glass-in));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,var(--line));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform var(--d-2) var(--e-bounce)}
+.rbt .bar-c{width:32px;height:4px;border-radius:4px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.rbt.on{background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c2,var(--c)) 80%,black));color:#fff;transform:scale(1.07)}
+.rbt.on .bar-c{background:#fff;width:44px}
+
+/* ==========================================================================
+   PROPUESTA 3 (V2): FRANJAS LIBRES + ALTAR IMPRESCINDIBLE (SIN CAJAS PESADAS)
+   Arriba: Altar protagonista de Imprescindibles con portadas ENORMES (186 px)
+   Abajo: 2 columnas abiertas lado a lado (Muy buscado | Algún día) flotando sobre el fondo vivo
+   ========================================================================== */
+.open-stage{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+
+.altar-band{flex:1.15;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px 18px;border-radius:26px;position:relative;
+  background:linear-gradient(120deg,color-mix(in srgb,#E8384F 16%,var(--glass-in)),color-mix(in srgb,#F27A1A 10%,var(--glass-in)) 55%,transparent);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px color-mix(in srgb,#E8384F 30%,var(--line))}
+
+.lower-split{flex:0.95;min-height:0;display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+.free-band{min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px 16px;border-radius:24px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--vc) 14%,var(--glass-in)),transparent 78%);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px color-mix(in srgb,var(--vc) 28%,var(--line))}
+
+.band-h{display:flex;align-items:center;justify-content:space-between}
+.band-title{display:flex;align-items:center;gap:9px;font:800 var(--t-l)/1 var(--round);color:var(--ink)}
+.band-gem{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(120% 100% at 30% 20%,color-mix(in srgb,var(--vc) 45%,#fff),var(--vc) 58%,color-mix(in srgb,var(--vc2) 78%,black));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.78),0 6px 14px -4px color-mix(in srgb,var(--vc) 85%,black)}
+.band-cnt{font:800 var(--t-xs)/1 var(--round);padding:3px 10px;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+
+.free-rail{flex:1;min-height:0;display:flex;align-items:center;gap:16px;overflow-x:auto;padding:4px 4px 6px;scrollbar-width:none}
+.altar-card{height:100%;aspect-ratio:2/3;flex:none;border:0;padding:0;border-radius:18px;overflow:hidden;position:relative;cursor:pointer;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.85),0 0 0 2.5px color-mix(in srgb,var(--cc) 82%,white),0 18px 28px -12px color-mix(in srgb,var(--cc) 82%,black);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2)}
+.altar-card.is-avail{box-shadow:inset 0 2px 0 rgba(255,255,255,.88),0 0 0 2.5px var(--ok),0 18px 28px -12px color-mix(in srgb,var(--ok) 75%,black)}
+.altar-card:hover,.altar-card.f{transform:scale(1.09) translateY(-5px);z-index:10;
+  box-shadow:inset 0 2px 0 #fff,0 0 0 3px #fff,0 0 0 6px var(--cc),0 26px 36px -8px color-mix(in srgb,var(--cc) 92%,black)}
+
+.art-stack{position:absolute;inset:0;z-index:0}
+.art-gloss{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.32) 0%,transparent 35%,rgba(10,14,24,.92) 100%)}
+.sheen{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.sheen::after{content:'';position:absolute;top:-20%;bottom:-20%;left:-130%;width:65%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)}
+.altar-card:hover .sheen::after,.altar-card.f .sheen::after{animation:sheenSweep 680ms var(--e-soft)}
+@keyframes sheenSweep{from{left:-90%}to{left:145%}}
+
+.w-in{position:relative;z-index:2;height:100%;padding:8px;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
+.w-top{display:flex;justify-content:space-between;align-items:center}
+.cat-pill{height:20px;padding:0 7px;border-radius:var(--r-pill);background:rgba(12,16,26,.78);color:#fff;font:800 10px/20px var(--round);display:inline-flex;align-items:center;gap:4px}
+.cat-pill i{width:6px;height:6px;border-radius:50%;background:var(--cc)}
+.cd-pill{height:21px;padding:0 7px;border-radius:var(--r-pill);background:linear-gradient(135deg,var(--cc),color-mix(in srgb,var(--cc) 76%,black));color:#fff;font:800 10.5px/21px var(--round);box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+.cd-pill.warn{background:var(--warn);color:var(--on-warn)}
+.cd-pill.tba{background:rgba(15,18,28,.80);color:#fff}
+.chk-dot{width:22px;height:22px;border-radius:50%;background:radial-gradient(120% 100% at 30% 20%,#7be589,var(--ok) 60%,var(--ok-f));color:#fff;display:grid;place-items:center}
+.w-title{font:800 12px/1.15 var(--round);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.92);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.w-date{font:700 10px/1 var(--round);color:rgba(255,255,255,.84);margin-top:2px}
+
+.left-dock{position:absolute;left:var(--gut);bottom:calc((var(--band) - 42px)/2);display:flex;z-index:6}
+.live-pill{display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 16px 0 8px;border:0;border-radius:var(--r-pill);cursor:pointer;font:800 var(--t-s)/1 var(--round);color:var(--ink)}
+.live-orb{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;background:radial-gradient(120% 100% at 30% 20%,color-mix(in srgb,var(--lc) 45%,#fff),var(--lc) 60%,color-mix(in srgb,var(--lc) 78%,black))}
+.live-pill em{font-style:normal;color:color-mix(in srgb,var(--lc) 84%,black)}
+#stage[data-theme=dark] .live-pill em{color:var(--lc)}
+
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:8px;z-index:6}
+.hint{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 6px;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:700;color:var(--ink-2);cursor:pointer}
+.btn{min-width:26px;height:26px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-xs);font-weight:800;color:#fff;--b:var(--ink-2);padding:0 6px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%)}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.x{--b:var(--arc-azul)}.btn.y{--b:var(--warn);color:var(--on-warn)}
+.btn.sh{border-radius:var(--r-xs);height:24px;font-size:10.5px;color:var(--btn-n-fg);background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%)}
+
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:none;place-items:center}
+.scrim.open{display:grid}
+.modal{width:920px;height:500px}.modal .face{display:flex;flex-direction:column;padding:18px 22px;gap:12px}
+.toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:30;padding:10px 22px;border-radius:var(--r-pill);font:800 var(--t-m)/1 var(--round);color:var(--ink);display:none}
+.toast.show{display:flex}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>V2 · Propuesta 3 · Franjas libres + Altar Imprescindible</b>
+      <span>Sin contenedores pesados: tus Imprescindibles lucen en un gran altar superior de portadas 2:3 gigantes, y debajo «Muy buscado» (Azul) y «Algún día» (Violeta) viven lado a lado en 2 franjas translúcidas sobre la atmósfera arcoíris.</span>
+    </div>
+    <div class="seg-ctrl" id="themeCtrl">
+      <button type="button" data-theme="light" class="on">Claro</button>
+      <button type="button" data-theme="dark">Noche ahumada</button>
+    </div>
+  </div>
+  <div class="stage-fit" id="stageFit">
+    <div id="stage" data-theme="light" tabindex="0">
+      <div class="bg">
+        <div class="blob b1" style="--bc:var(--mc)"></div>
+        <div class="blob b2" style="--bc:var(--mc2)"></div>
+        <div class="blob b3" style="--bc:var(--fc)"></div>
+      </div>
+      <div class="top">
+        <div class="logo"><div class="logo-in"><svg class="ic l" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.8-9.3-9.3C1.4 7.8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.8 1.3-1.7 3-2.8 5-2.8 3.4 0 5.6 3.3 4.3 6.7-1.8 4.5-9.3 9.3-9.3 9.3z"/></svg></div></div>
+        <div class="crumb pill" id="crumbBar"></div>
+        <div class="cat-bar-top" id="catBar"></div>
+        <div class="clock"><small>jue 07/01</small><span>21:40</span></div>
+      </div>
+      <div class="content" id="content"></div>
+      <div class="left-dock" id="leftDock"></div>
+      <div class="hints" id="hintsBar"></div>
+      <div class="scrim" id="detailScrim" onclick="if(event.target===this)closeDetail()">
+        <div class="glass modal"><div class="face" id="detailFace"></div></div>
+      </div>
+      <div class="toast pill" id="toast"></div>
+    </div>
+  </div>
+  <div class="kb-note"><code>Imprescindibles</code> a tamaño gigante arriba <code>Muy buscado + Algún día</code> lado a lado abajo <code>X</code> cambia de bloque</div>
+</div>
+
+<script>
+const TODAY = new Date(2027, 0, 7);
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const CATS = {
+  all:{id:'all',name:'Todas',short:'Todas',color:'#00A0D8',c2:'#3F63E0'},
+  switch:{id:'switch',name:'Switch',short:'Switch',color:'#E8384F',c2:'#F27A1A'},
+  pc:{id:'pc',name:'PC',short:'PC',color:'#F27A1A',c2:'#F2B807'},
+  vn:{id:'vn',name:'Novelas visuales',short:'VN',color:'#E5A400',c2:'#F27A1A'},
+  jvn:{id:'jvn',name:'Novelas japonesas',short:'Nov. JP',color:'#3BB54A',c2:'#00A0D8'},
+};
+const STATUS_TABS = [
+  { id:'all',label:'Todos',c:'#E8384F',c2:'#F27A1A' },
+  { id:'available',label:'Disponibles',c:'#3BB54A',c2:'#19AE84' },
+  { id:'upcoming',label:'Por salir',c:'#00A0D8',c2:'#3F63E0' },
+  { id:'tba',label:'Sin fecha',c:'#9A4BD8',c2:'#6C56DC' },
+];
+const PRIO_ORDER = ['must','high','later'];
+
+function coverArtSvg(kind, id){
+  const arts = {
+    steins:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="55%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="132" cy="96" r="48" fill="none" stroke="#facc15" stroke-width="4" stroke-dasharray="18 10"/><circle cx="132" cy="96" r="24" fill="#fb923c"/></svg>`,
+    hades:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="55%" stop-color="#15803d"/><stop offset="100%" stop-color="#052e16"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="128" cy="94" r="58" fill="#fde047" opacity=".82"/><path d="M18 220 L118 46 L146 72 L52 246Z" fill="#fff" opacity=".86"/></svg>`,
+    spire:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#450a0a"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><polygon points="100,26 162,280 38,280" fill="#1c1917" opacity=".72"/><circle cx="100" cy="84" r="24" fill="#fef08a"/></svg>`,
+    sakura:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="52%" stop-color="#f472b6"/><stop offset="100%" stop-color="#fcd34d"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="56" cy="86" r="34" fill="#fff1f2" opacity=".86"/><circle cx="152" cy="94" r="40" fill="#fff" opacity=".62"/></svg>`,
+    layton:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="55%" stop-color="#d97706"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="144" cy="98" r="46" fill="none" stroke="#fef3c7" stroke-width="10" stroke-dasharray="14 8" opacity=".68"/><rect x="58" y="64" width="68" height="86" rx="9" fill="#292524" opacity=".9"/></svg>`,
+    tsukihime:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c3aed"/><stop offset="55%" stop-color="#4c1d95"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="128" cy="94" r="52" fill="#f43f5e" opacity=".92"/><circle cx="110" cy="86" r="44" fill="#4c1d95" opacity=".74"/></svg>`,
+    xeno:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="55%" stop-color="#0284c7"/><stop offset="100%" stop-color="#082f49"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="100" cy="110" r="38" fill="#38bdf8" opacity=".82"/><path d="M65 80 L135 150 M135 80 L65 150" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>`,
+    expedition:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="55%" stop-color="#7c2d12"/><stop offset="100%" stop-color="#18181b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="100" cy="108" r="56" fill="none" stroke="#fde68a" stroke-width="3"/><text x="100" y="126" text-anchor="middle" fill="#fef3c7" font-size="46" font-weight="800">33</text></svg>`,
+    umineko:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#eab308"/><stop offset="55%" stop-color="#991b1b"/><stop offset="100%" stop-color="#1c1917"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><path d="M100 110 C70 60 30 70 48 118 C65 150 100 140 100 110 Z M100 110 C130 60 170 70 152 118 C135 150 100 140 100 110 Z" fill="#fde047" opacity=".88"/></svg>`,
+    outer:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e1b4b"/><stop offset="60%" stop-color="#312e81"/><stop offset="100%" stop-color="#f97316"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="100" cy="116" r="46" fill="#fb923c" opacity=".9"/></svg>`,
+    sentinels:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="128" cy="84" r="44" fill="#fef08a" opacity=".82"/></svg>`,
+    emblem:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="50%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><polygon points="100,40 144,132 100,224 56,132" fill="#fde047" opacity=".9"/></svg>`,
+    subnautica:`<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="55%" stop-color="#0284c7"/><stop offset="100%" stop-color="#082f49"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="140" cy="82" r="32" fill="#67e8f9" opacity=".48"/></svg>`,
+  };
+  return arts[kind] || arts.steins;
+}
+
+let items = [
+  { id:1, title:'Steins;Gate Re:Boot', cat:'jvn', priority:'must', year:2027, month:1, day:14, source:'VNDB', extId:'v49821', art:'steins' },
+  { id:2, title:'Hades II: Definitive', cat:'pc', priority:'must', year:2027, month:1, day:6, source:'Steam', extId:'1145350', art:'hades' },
+  { id:3, title:'Sakura no Toki (EN)', cat:'vn', priority:'must', year:2027, month:3, day:26, source:'VNDB', extId:'v20431', shiftedFrom:'12 mar', art:'sakura' },
+  { id:4, title:'Xenoblade Chronicles X: DE', cat:'switch', priority:'must', year:2025, month:3, day:20, source:'IGDB', extId:'314201', art:'xeno' },
+  { id:5, title:'Professor Layton: Steam', cat:'switch', priority:'must', year:2027, month:4, day:24, source:'IGDB', extId:'234912', art:'layton' },
+  { id:6, title:'Slay the Spire 2', cat:'pc', priority:'high', year:2027, month:1, day:28, source:'Steam', extId:'2868840', art:'spire' },
+  { id:7, title:'Clair Obscur: Expedition 33', cat:'pc', priority:'high', year:2025, month:4, day:24, source:'Steam', extId:'1903340', art:'expedition' },
+  { id:8, title:'Tsukihime: Red Garden', cat:'jvn', priority:'high', year:2027, month:6, day:18, source:'VNDB', extId:'v27521', art:'tsukihime' },
+  { id:9, title:'Subnautica 2', cat:'pc', priority:'high', year:2027, month:7, day:16, source:'Steam', extId:'1962700', art:'subnautica' },
+  { id:10, title:'Umineko: When They Cry', cat:'vn', priority:'high', year:2016, month:7, day:8, source:'VNDB', extId:'v24', art:'umineko' },
+  { id:11, title:'Persona 6', cat:'pc', priority:'later', year:2027, month:null, day:null, source:'IGDB', extId:'299102', art:'emblem' },
+  { id:12, title:'Outer Wilds', cat:'pc', priority:'later', year:2019, month:5, day:28, source:'Steam', extId:'753640', art:'outer' },
+  { id:13, title:'13 Sentinels: Aegis Rim', cat:'switch', priority:'later', year:2022, month:4, day:12, source:'IGDB', extId:'119388', art:'sentinels' },
+  { id:14, title:'Mahoutsukai no Yoru 2', cat:'jvn', priority:'later', year:2027, month:null, day:null, source:'VNDB', extId:'v42108', art:'tsukihime' },
+];
+let state = { statusTab:'all', cat:'all', selectedId:1 };
+function daysLeft(it){ if(!it.month) return null; return Math.ceil((new Date(it.year, it.month - 1, it.day || 15) - TODAY) / 86400000); }
+function isAvailable(it){ const dl = daysLeft(it); return dl !== null && dl <= 0; }
+function matchesTab(it, tab){ if(tab==='available') return isAvailable(it); if(tab==='upcoming'){const dl=daysLeft(it);return dl!==null&&dl>0;} if(tab==='tba') return !it.month; return true; }
+function tabCount(tab){ return items.filter(it => (state.cat==='all'||it.cat===state.cat) && matchesTab(it, tab)).length; }
+function fmtShort(it){ return it.month && it.day ? `${it.day} ${MONTHS[it.month-1].toLowerCase()} ${it.year}` : it.month ? `${MONTHS[it.month-1]} ${it.year}` : `TBA ${it.year}`; }
+
+function cardHtml(it, big){
+  const cat = CATS[it.cat], dl = daysLeft(it), avail = isAvailable(it);
+  const badge = avail ? `<span class="chk-dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M5 12.5l4.5 4.5 9.5-10"/></svg></span>`
+    : dl===null ? `<span class="cd-pill tba">TBA</span>` : `<span class="cd-pill ${it.shiftedFrom?'warn':''}">${dl} d</span>`;
+  return `<button type="button" class="altar-card ${avail?'is-avail':''} ${state.selectedId===it.id?'f':''}" style="--cc:${cat.color}"
+    onmouseenter="state.selectedId=${it.id};render()" onclick="if(state.selectedId===${it.id})openDetail();else{state.selectedId=${it.id};render()}">
+    <div class="art-stack">${coverArtSvg(it.art, it.id*23)}</div><div class="art-gloss"></div><div class="sheen"></div>
+    <div class="w-in">
+      <div class="w-top"><span class="cat-pill"><i></i>${cat.short}</span>${badge}</div>
+      <div><div class="w-title">${it.title}</div>${big?`<div class="w-date">${fmtShort(it)}</div>`:''}</div>
+    </div>
+  </button>`;
+}
+
+function render(){
+  const list = items.filter(it => (state.cat==='all'||it.cat===state.cat) && matchesTab(it, state.statusTab));
+  let sel = list.find(x => x.id === state.selectedId) || list[0] || null;
+  if(sel) state.selectedId = sel.id;
+  const tabMeta = STATUS_TABS.find(t => t.id === state.statusTab) || STATUS_TABS[0];
+  const st = document.getElementById('stage');
+  st.style.setProperty('--mc', tabMeta.c); st.style.setProperty('--mc2', tabMeta.c2);
+  if(sel){ st.style.setProperty('--fc', CATS[sel.cat].color); st.style.setProperty('--fc2', CATS[sel.cat].c2); }
+
+  document.getElementById('crumbBar').innerHTML = `<span>Inicio</span><span class="sep">›</span><span class="cur">Deseados</span>`;
+  document.getElementById('catBar').innerHTML = Object.values(CATS).map(c =>
+    `<button type="button" class="chip ${state.cat===c.id?'on':''}" style="--cc:${c.color};--cc2:${c.c2}" onclick="state.cat='${c.id}';render()"><span class="dot" style="background:${state.cat===c.id?'#fff':c.color}"></span>${c.short}</button>`).join('');
+
+  const ld = document.getElementById('leftDock');
+  if(sel){
+    const dl = daysLeft(sel);
+    ld.innerHTML = isAvailable(sel)
+      ? `<button type="button" class="live-pill pill" style="--lc:var(--ok)" onclick="sendToPending(${sel.id})"><span class="live-orb"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5 9.5-10"/></svg></span><span><b>${sel.title}</b> · <em>Disponible → Pasar a Pendiente</em></span></button>`
+      : `<button type="button" class="live-pill pill" style="--lc:${CATS[sel.cat].color}" onclick="showToast('Saltaría al Calendario en ${sel.month?MONTHS_FULL[sel.month-1]:'TBA'} ${sel.year}')"><span class="live-orb"><svg class="ic s" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18"/></svg></span><span><b>${sel.title}</b> · <em>${dl!==null?`en ${dl} d → Ver en calendario`:`Sin fecha (${sel.year})`}</em></span></button>`;
+  } else ld.innerHTML = '';
+
+  document.getElementById('hintsBar').innerHTML = `
+    <div class="hint pill" onclick="openDetail()"><span class="btn a">A</span>Ficha</div>
+    <div class="hint pill" onclick="cyclePrio()"><span class="btn x">X</span>Interés</div>
+    <div class="hint pill" onclick="showToast('Abre Descubrir compartido')"><span class="btn y">Y</span>Descubrir</div>
+    <div class="hint pill" onclick="cycleStatus()"><span class="btn sh">LB/RB</span>Estado</div>
+    <div class="hint pill" onclick="showToast('Salto directo al Calendario')"><span class="btn sh">Start</span>Calendario</div>
+    <div class="hint pill"><span class="btn b">B</span>Volver</div>`;
+
+  const ribbonHtml = `<div class="glass wish-ribbon"><div class="face">
+    <div class="mode-caps">
+      <button type="button" class="mode-b" onclick="showToast('Salto directo al Calendario')">Calendario</button>
+      <button type="button" class="mode-b on">Deseados</button>
+    </div>
+    <div class="rb-tabs">
+      ${STATUS_TABS.map(t => `<button type="button" class="rbt ${state.statusTab===t.id?'on':''}" style="--c:${t.c};--c2:${t.c2}" onclick="state.statusTab='${t.id}';render()"><span>${t.label} (${tabCount(t.id)})</span><span class="bar-c"></span></button>`).join('')}
+    </div>
+    <button type="button" class="b-main" onclick="showToast('Abre Descubrir compartido')"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Descubrir</button>
+  </div></div>`;
+
+  const must = list.filter(x => x.priority === 'must');
+  const high = list.filter(x => x.priority === 'high');
+  const later = list.filter(x => x.priority === 'later');
+
+  document.getElementById('content').innerHTML = `
+    ${ribbonHtml}
+    <div class="open-stage">
+      ${must.length ? `<section class="altar-band" style="--vc:#E8384F;--vc2:#F27A1A">
+        <div class="band-h"><div class="band-title"><span class="band-gem"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.5 6.6 19.6l1.2-6.1-4.5-4.2 6.1-.7z"/></svg></span>Imprescindibles</div><span class="band-cnt">${must.length} destacados</span></div>
+        <div class="free-rail">${must.map(x => cardHtml(x, true)).join('')}</div>
+      </section>` : ''}
+      <div class="lower-split">
+        <section class="free-band" style="--vc:#00A0D8;--vc2:#3F63E0">
+          <div class="band-h"><div class="band-title"><span class="band-gem"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.8-9.3-9.3C1.4 7.8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.8 1.3-1.7 3-2.8 5-2.8 3.4 0 5.6 3.3 4.3 6.7-1.8 4.5-9.3 9.3-9.3 9.3z"/></svg></span>Muy buscado</div><span class="band-cnt">${high.length}</span></div>
+          <div class="free-rail">${high.map(x => cardHtml(x, false)).join('')}</div>
+        </section>
+        <section class="free-band" style="--vc:#9A4BD8;--vc2:#6C56DC">
+          <div class="band-h"><div class="band-title"><span class="band-gem"><svg class="ic s" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg></span>Algún día</div><span class="band-cnt">${later.length}</span></div>
+          <div class="free-rail">${later.map(x => cardHtml(x, false)).join('')}</div>
+        </section>
+      </div>
+    </div>`;
+}
+
+function openDetail(){
+  const it = items.find(x => x.id === state.selectedId); if(!it) return;
+  document.getElementById('detailScrim').classList.add('open');
+  document.getElementById('detailFace').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">${it.title}</h2>
+      <div style="display:flex;gap:8px"><button type="button" class="b-soft b-ok" onclick="sendToPending(${it.id});closeDetail()">Pasar a Pendiente (${CATS[it.cat].short})</button><button type="button" class="b-soft pill" onclick="closeDetail()">Cerrar</button></div>
+    </div>
+    <p style="color:var(--ink-2)">Ficha escaparate compartida con Lanzamientos (tráiler, capturas, cuenta atrás y enlace ${it.source}:${it.extId}).</p>`;
+}
+function closeDetail(){ document.getElementById('detailScrim').classList.remove('open'); }
+function sendToPending(id){ const it=items.find(x=>x.id===id); if(!it)return; items=items.filter(x=>x.id!==id); showToast(`«${it.title}» → ${CATS[it.cat].name} en estado Pendiente`); render(); }
+function cyclePrio(){ const it=items.find(x=>x.id===state.selectedId); if(!it)return; it.priority=PRIO_ORDER[(PRIO_ORDER.indexOf(it.priority)+1)%3]; render(); }
+function cycleStatus(){ const i=STATUS_TABS.findIndex(t=>t.id===state.statusTab); state.statusTab=STATUS_TABS[(i+1)%STATUS_TABS.length].id; render(); }
+function showToast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(showToast._t); showToast._t=setTimeout(()=>t.classList.remove('show'),2800); }
+document.getElementById('themeCtrl').onclick = e => { const b=e.target.closest('button'); if(!b)return; document.getElementById('stage').dataset.theme=b.dataset.theme; document.body.classList.toggle('page-dark',b.dataset.theme==='dark'); document.querySelectorAll('#themeCtrl button').forEach(x=>x.classList.toggle('on',x===b)); };
+window.addEventListener('keydown', e => { if(e.key==='Escape')closeDetail(); else if(e.key==='a'||e.key==='A')openDetail(); else if(e.key==='x'||e.key==='X')cyclePrio(); });
+function fit(){ const w=document.getElementById('stageFit'), s=document.getElementById('stage'), sc=w.clientWidth/1280; w.style.height=Math.round(720*sc)+'px'; s.style.transform=`scale(${sc})`; }
+new ResizeObserver(fit).observe(document.getElementById('stageFit'));
+fit(); render();
+</script>
+</body>
+</html>

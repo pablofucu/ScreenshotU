@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta A · Mural de portadas · Calendario de lanzamientos</title>
+<style>
+:root{--round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 200ms,color 200ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+
+.deck{max-width:1312px;margin:0 auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:12px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.88);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.90);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:220px}
+.bar-t b{font-size:17px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.seg-ctrl{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg-ctrl button{appearance:none;border:0;background:transparent;color:inherit;font:700 13px/1 var(--round);
+  height:30px;padding:0 12px;border-radius:999px;cursor:pointer;opacity:.78;transition:background 120ms,opacity 120ms,color 120ms}
+.seg-ctrl button:hover{opacity:1}
+.seg-ctrl button.on{background:#0079ab;color:#fff;opacity:1}
+.kb-note{font-size:13px;font-weight:500;opacity:.78;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kb-note code{font:700 13px/1 var(--round);padding:3px 8px;border-radius:6px;background:rgba(128,140,165,.20)}
+
+.stage-fit{width:100%;max-width:1280px;margin:0 auto;position:relative;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px rgba(128,140,165,.28),0 24px 54px -20px rgba(0,0,0,.45)}
+
+/* TOKENS DE src/tokens.css */
+#stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;outline:none;
+  font-family:var(--round);user-select:none;-webkit-user-select:none;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(255,255,255,.94);--panel:rgba(255,255,255,.76);--scrim:rgba(20,26,36,.48);
+  --glass-top:rgba(255,255,255,.78);--glass-mid:rgba(255,255,255,.34);--glass-bot:rgba(225,234,246,.26);
+  --glass-in:rgba(255,255,255,.62);--glass-chip:rgba(255,255,255,.86);
+  --pill-top:rgba(255,255,255,.86);--pill-bot:rgba(255,255,255,.58);--pill-glow:rgba(255,255,255,.9);
+  --tile-bg:rgba(255,255,255,.68);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.60);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:var(--on);--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
+  --arco:linear-gradient(90deg,var(--arc));
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --band:64px;--gut:24px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --blur-panel:blur(14px) saturate(1.8);--blur-pill:blur(16px) saturate(1.8);
+  --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.40);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--mc,var(--f1)) 65%,white),0 0 28px 3px color-mix(in srgb,var(--mc,var(--f1)) 52%,transparent),0 20px 32px -14px rgba(0,0,0,.38);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+  --i-s:16px;--i-m:20px;--i-l:28px;
+  --on:#ffffff;
+  --g1:#00A0D8;--g2:#3F63E0;--f1:#0079ab;--f2:#2f52c4;--gf:linear-gradient(115deg,#0079ab,#2f52c4);--v1:#00A0D8;--v2:#3F63E0;--gv:linear-gradient(115deg,#00A0D8,#3F63E0);
+  --mc:#E8384F;--mc2:#F27A1A;
+  color:var(--ink);background:#eceef2;
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;background:#14161c;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(34,39,50,.95);--panel:rgba(28,32,42,.80);--scrim:rgba(0,0,0,.64);
+  --glass-top:rgba(62,68,84,.64);--glass-mid:rgba(36,40,50,.44);--glass-bot:rgba(20,22,28,.40);
+  --glass-in:rgba(255,255,255,.07);--glass-chip:rgba(42,47,60,.86);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(40,44,56,.62);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --ring:0 0 0 3px var(--mc),0 0 26px 4px color-mix(in srgb,var(--mc) 58%,transparent);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--mc) 65%,white),0 0 30px 4px color-mix(in srgb,var(--mc) 55%,transparent),0 22px 34px -16px rgba(0,0,0,.85);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+}
+
+/* Fondo atmosférico vivo que cambia de color con el mes */
+.bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#fafbfe 0%,#eceff5 55%,#e1e5ed 100%)}
+#stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#222634 0%,#151821 60%,#0e1016 100%)}
+.ambwash{position:absolute;inset:0;pointer-events:none;transition:background var(--d-3) var(--e-soft);
+  background:
+    radial-gradient(ellipse 68% 60% at 12% 10%,color-mix(in srgb,var(--mc) 30%,transparent),transparent 70%),
+    radial-gradient(ellipse 65% 60% at 92% 95%,color-mix(in srgb,var(--mc2) 28%,transparent),transparent 72%),
+    radial-gradient(ellipse 48% 45% at 62% 20%,color-mix(in srgb,var(--arc-amarillo) 12%,transparent),transparent 70%)}
+#stage[data-theme=dark] .ambwash{
+  background:
+    radial-gradient(ellipse 68% 60% at 12% 10%,color-mix(in srgb,var(--mc) 36%,transparent),transparent 70%),
+    radial-gradient(ellipse 65% 60% at 92% 95%,color-mix(in srgb,var(--mc2) 32%,transparent),transparent 72%)}
+
+/* Cristal Wii U */
+.glass{position:relative;--r:var(--r-l);--bw:8px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:var(--blur-panel);backdrop-filter:var(--blur-panel);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),var(--sh-1);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.glass::before{content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:26%;pointer-events:none;
+  border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 0 0;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.10) 55%,transparent 100%);opacity:.5}
+.glass::after{content:'';position:absolute;z-index:3;left:10%;top:3px;width:28%;height:4px;border-radius:var(--r-xs);pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.92) 45%,transparent);filter:blur(.5px);opacity:.78}
+#stage[data-theme=dark] .glass::after{opacity:.30}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--panel)}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+.pill{-webkit-backdrop-filter:var(--blur-pill);backdrop-filter:var(--blur-pill);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),inset 0 -1px 0 rgba(110,125,150,.22),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.4)}
+
+.ic{width:var(--i-m);height:var(--i-m);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:var(--i-s);height:var(--i-s)}
+.ic.l{width:var(--i-l);height:var(--i-l)}
+
+.b-main{display:inline-flex;align-items:center;gap:var(--s-2);height:40px;padding:0 var(--s-4);border:0;border-radius:var(--r-pill);
+  font:800 var(--t-m)/1 var(--round);color:#fff;cursor:pointer;white-space:nowrap;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--mc) 84%,black),color-mix(in srgb,var(--mc2) 78%,black));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 10px 18px -10px color-mix(in srgb,var(--mc) 75%,black);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2)}
+.b-main:hover{transform:scale(1.06);box-shadow:var(--sh-2)}
+.b-main:active{transform:scale(.97)}
+
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2);white-space:nowrap;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2),color var(--d-2)}
+.chip .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.chip.on{color:#fff;background:var(--cc,var(--gf));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -6px color-mix(in srgb,var(--cc,var(--f1)) 70%,black);text-shadow:0 1px 2px rgba(0,0,0,.22)}
+.chip:hover{transform:scale(1.06)}
+
+/* Barra superior y banda inferior */
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:6}
+.logo{position:absolute;left:22px;top:10px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(from 0deg,var(--arc),var(--arc-rojo));padding:3px;box-shadow:var(--sh-1)}
+.logo-in{width:100%;height:100%;border-radius:50%;background:var(--face-hi);display:grid;place-items:center;color:var(--ink)}
+.crumb{position:absolute;left:98px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{opacity:.45}
+.crumb .cur{color:color-mix(in srgb,var(--mc) 84%,black)}
+#stage[data-theme=dark] .crumb .cur{color:var(--mc)}
+.clock{position:absolute;right:24px;top:22px;height:36px;display:flex;gap:12px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2)}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-3)}
+.cat-bar-top{position:absolute;left:372px;top:24px;display:flex;gap:6px;z-index:6}
+
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:10px;z-index:6}
+.hint{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:var(--r-pill);font-size:var(--t-m);font-weight:700;color:var(--ink-2);cursor:pointer}
+.btn{min-width:28px;height:28px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:#fff;--b:var(--ink-2);padding:0 7px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) 55%,white),0 1px 2px rgba(0,0,0,.2)}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.y{--b:var(--warn);color:var(--on-warn)}
+.btn.sh{border-radius:var(--r-xs);height:26px;font-size:var(--t-xs);color:var(--btn-n-fg);
+  background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px var(--btn-n-edge),0 1px 2px rgba(0,0,0,.25)}
+
+/* ==========================================================================
+   PROPUESTA A · MURAL DE PORTADAS (Calendario gigante a todo color)
+   ========================================================================== */
+.content{position:absolute;left:24px;right:24px;top:84px;height:560px;z-index:3;display:flex;flex-direction:column;gap:10px}
+
+/* Cabecera arcoíris del mes (color-blocked) */
+.month-ribbon{height:68px;flex:none}
+.month-ribbon .face{display:flex;align-items:center;gap:var(--s-3);padding:0 var(--s-4);
+  background:linear-gradient(105deg,color-mix(in srgb,var(--mc) 22%,var(--panel)) 0%,var(--panel) 48%,color-mix(in srgb,var(--mc2) 18%,var(--panel)) 100%)}
+.m-badge{display:flex;align-items:center;gap:8px}
+.m-arrow{width:34px;height:34px;border-radius:50%;border:0;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);
+  color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:transform var(--d-2) var(--e-bounce)}
+.m-arrow:hover{transform:scale(1.1);box-shadow:var(--ring)}
+.m-name{font:800 var(--t-2xl)/1 var(--round);color:var(--ink);min-width:196px;text-align:center}
+.m-name span{color:color-mix(in srgb,var(--mc) 84%,black)}
+#stage[data-theme=dark] .m-name span{color:var(--mc)}
+
+/* Tira de los 12 meses en arcoíris vivo */
+.rb-months{display:flex;gap:4px;flex:1;justify-content:center}
+.rbm{height:34px;min-width:46px;padding:0 7px;border:0;border-radius:var(--r-s);cursor:pointer;
+  font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2),color var(--d-2)}
+.rbm .bar-c{width:22px;height:4px;border-radius:3px;background:var(--c);opacity:.45}
+.rbm.has .bar-c{opacity:1;box-shadow:0 0 8px var(--c)}
+.rbm.on{background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 76%,black));color:#fff;transform:scale(1.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 16px -6px color-mix(in srgb,var(--c) 75%,black);text-shadow:0 1px 2px rgba(0,0,0,.22)}
+.rbm.on .bar-c{background:#fff;opacity:.95;box-shadow:none}
+.rbm:hover:not(.on){transform:translateY(-2px)}
+
+/* Cuadrícula gigante del mes */
+.cal-stage{flex:1;min-height:0}
+.cal-stage .face{display:flex;flex-direction:column;padding:12px 14px;gap:8px}
+.dow-row{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.dow-cell{text-align:center;font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2);
+  padding:5px 0;border-radius:var(--r-pill);background:color-mix(in srgb,var(--mc) 10%,var(--glass-in))}
+.dow-cell.wk{color:color-mix(in srgb,var(--mc) 84%,black);background:color-mix(in srgb,var(--mc) 18%,var(--glass-in))}
+#stage[data-theme=dark] .dow-cell.wk{color:var(--mc)}
+
+.days-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(5,1fr);gap:8px}
+
+/* Día normal */
+.dcell{border-radius:var(--r-m);padding:8px 10px;background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);
+  display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2)}
+.dcell.out{opacity:.30}
+.dcell.wk{background:color-mix(in srgb,var(--mc) 7%,var(--glass-in))}
+.dnum{font:800 var(--t-m)/1 var(--round);color:var(--ink-2);position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center}
+
+/* Día CON LANZAMIENTO: portada a sangre a todo color + brillo cristalino Wii U */
+.dcell.hit{padding:0;cursor:pointer;border-radius:var(--r-m);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.72),0 0 0 2px color-mix(in srgb,var(--cc) 80%,white),0 12px 22px -10px color-mix(in srgb,var(--cc) 75%,black)}
+.dcell.hit:hover,.dcell.hit.f{transform:scale(1.07);z-index:8;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.9),0 0 0 3px #fff,0 0 0 6px var(--cc),0 18px 30px -8px color-mix(in srgb,var(--cc) 85%,black)}
+.dcell.hit .art-bg{position:absolute;inset:0;z-index:0}
+.dcell.hit .art-gloss{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,0) 38%,rgba(10,14,24,.82) 100%)}
+.dcell.hit .hit-in{position:relative;z-index:2;height:100%;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between}
+.dcell.hit .hit-top{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.day-pill{height:22px;min-width:26px;padding:0 7px;border-radius:var(--r-pill);background:rgba(15,18,28,.72);color:#fff;
+  font:800 var(--t-s)/22px var(--round);text-align:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.cd-pill{height:22px;padding:0 8px;border-radius:var(--r-pill);background:var(--cc);color:#fff;
+  font:800 var(--t-xs)/22px var(--round);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 10px -2px rgba(0,0,0,.45);text-shadow:0 1px 1px rgba(0,0,0,.28)}
+.cd-pill.warn{background:var(--warn);color:var(--on-warn);text-shadow:none}
+.hit-title{font:800 var(--t-s)/1.15 var(--round);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.75);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Franja inferior de foco vivo (muestra el juego seleccionado + TBA sin robar espacio al calendario) */
+.focus-dock{height:58px;flex:none;display:flex;align-items:center;gap:var(--s-3);padding:6px 12px;border-radius:var(--r-m);
+  background:linear-gradient(95deg,color-mix(in srgb,var(--fc,var(--mc)) 20%,var(--glass-in)),var(--glass-in) 58%);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fc,var(--mc)) 45%,var(--line))}
+.fd-cov{width:36px;height:44px;border-radius:var(--r-xs);overflow:hidden;flex:none;box-shadow:0 4px 10px -3px rgba(0,0,0,.4)}
+.fd-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.fd-info b{font:800 var(--t-l)/1.15 var(--round);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-info small{font:500 var(--t-s)/1.15 var(--round);color:var(--ink-2)}
+.fd-cd{display:flex;align-items:baseline;gap:6px;padding:6px 14px;border-radius:var(--r-pill);color:#fff;
+  background:linear-gradient(120deg,var(--fc,var(--mc)),color-mix(in srgb,var(--fc,var(--mc)) 72%,black));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.fd-cd strong{font:800 var(--t-xl)/1 var(--round)}
+.fd-cd span{font:700 var(--t-s)/1 var(--round);opacity:.92}
+
+/* Modal Añadir */
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);display:none;align-items:center;justify-content:center;padding-bottom:64px}
+.scrim.open{display:flex}
+.modal{width:820px;height:520px;box-shadow:var(--sh-3)}
+.modal .face{display:flex;flex-direction:column;padding:var(--s-5);gap:var(--s-3)}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
+.mhead h2{margin:0;font:800 var(--t-2xl)/1.2 var(--round);color:var(--ink)}
+.sinput{flex:1;height:44px;padding:0 var(--s-4);border:0;border-radius:var(--r-s);background:var(--glass-in);
+  box-shadow:inset 0 0 0 1px var(--line-2);font:500 var(--t-l)/1 var(--round);color:var(--ink);outline:none}
+.res-list{flex:1;display:flex;flex-direction:column;gap:var(--s-2);overflow:auto}
+.res-row{display:grid;grid-template-columns:46px 1fr auto auto;gap:var(--s-3);align-items:center;padding:var(--s-2) var(--s-3);cursor:pointer}
+.res-row:hover{box-shadow:var(--ring);background:var(--face-hi)}
+.res-cov{width:46px;height:60px;border-radius:var(--r-xs);overflow:hidden}
+.toast{position:absolute;left:50%;top:88px;transform:translateX(-50%);z-index:30;padding:10px 20px;border-radius:var(--r-pill);
+  font:700 var(--t-m)/1 var(--round);color:var(--ink);display:none}
+.toast.show{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Propuesta A · Mural de portadas (Calendario a todo color)</b>
+      <span>Inspirado en calendarios visuales de juegos (Opera GX / Nintendo eShop): el calendario ocupa todo el escenario, cada mes tiene su color del arcoíris y los días con estreno se iluminan con la portada a sangre y cuenta atrás.</span>
+    </div>
+    <div class="seg-ctrl" id="themeCtrl">
+      <button type="button" data-theme="light" class="on">Claro</button>
+      <button type="button" data-theme="dark">Noche ahumada</button>
+    </div>
+  </div>
+
+  <div class="stage-fit" id="stageFit">
+    <div id="stage" data-theme="light" tabindex="0">
+      <div class="bg"><div class="ambwash"></div></div>
+
+      <div class="top">
+        <div class="logo"><div class="logo-in">
+          <svg class="ic l" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+        </div></div>
+        <div class="crumb pill"><span>Inicio</span><span class="sep">›</span><span class="cur">Lanzamientos</span></div>
+        <div class="cat-bar-top" id="catBar"></div>
+        <div class="clock"><small>vie 25/12</small><span>21:40</span></div>
+      </div>
+
+      <div class="content" id="content"></div>
+
+      <div class="hints">
+        <div class="hint pill"><span class="btn a">A</span>Ficha</div>
+        <div class="hint pill" onclick="openModal()"><span class="btn y">Y</span>Añadir</div>
+        <div class="hint pill" onclick="cycleCat()"><span class="btn sh">LT / RT</span>Categoría</div>
+        <div class="hint pill" onclick="stepMonth(1)"><span class="btn sh">LB / RB</span>Mes</div>
+        <div class="hint pill"><span class="btn b">B</span>Volver</div>
+      </div>
+
+      <div class="scrim" id="scrim" onclick="if(event.target===this)closeModal()">
+        <div class="glass modal">
+          <div class="face">
+            <div class="mhead">
+              <h2>Añadir lanzamiento</h2>
+              <div style="display:flex;gap:8px" id="srcTabs"></div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <input class="sinput" id="searchInput" type="text" placeholder="Busca en VNDB, Steam o IGDB..." oninput="renderSearch()">
+              <button type="button" class="chip" style="height:44px;padding:0 18px" onclick="closeModal()">Cerrar</button>
+            </div>
+            <div class="res-list" id="resList"></div>
+          </div>
+        </div>
+      </div>
+      <div class="toast pill" id="toast"></div>
+    </div>
+  </div>
+
+  <div class="kb-note">
+    <span>Prueba:</span>
+    <code>Cambia de mes arriba</code> el aura y el calendario entero cambian al color arcoíris del mes
+    <code>Clic en una portada del calendario</code> actualiza el resumen inferior
+    <code>Y</code> abre el buscador VNDB / Steam / IGDB
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(2026, 11, 25);
+const MONTH_COLORS = [
+  ['#E8384F','#F27A1A'], // Ene: Rojo -> Naranja
+  ['#F27A1A','#F2B807'], // Feb: Naranja -> Amarillo
+  ['#F2B807','#3BB54A'], // Mar: Amarillo -> Verde
+  ['#3BB54A','#00A0D8'], // Abr: Verde -> Azul
+  ['#00A0D8','#3F63E0'], // May: Azul -> Añil
+  ['#3F63E0','#9A4BD8'], // Jun: Añil -> Violeta
+  ['#9A4BD8','#E8384F'], // Jul: Violeta -> Rojo
+  ['#E8384F','#F27A1A'], // Ago
+  ['#F27A1A','#F2B807'], // Sep
+  ['#3BB54A','#00A0D8'], // Oct
+  ['#00A0D8','#3F63E0'], // Nov
+  ['#3F63E0','#9A4BD8'], // Dic
+];
+const CATS = {
+  all:    { id:'all',    name:'Todas',             short:'Todas',   color:'#00A0D8' },
+  switch: { id:'switch', name:'Switch',            short:'Switch',  color:'#E8384F' },
+  pc:     { id:'pc',     name:'PC',                short:'PC',      color:'#F27A1A' },
+  vn:     { id:'vn',     name:'Novelas visuales',  short:'VN',      color:'#F2B807' },
+  jvn:    { id:'jvn',    name:'Novelas japonesas', short:'Nov. JP', color:'#3BB54A' },
+};
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+/* Portadas ilustradas en SVG rico (cero recursos de internet) */
+function artSvg(kind, id){
+  const arts = {
+    steins: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="55%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <circle cx="155" cy="48" r="56" fill="none" stroke="#38bdf8" stroke-width="2" opacity=".45"/>
+      <circle cx="155" cy="48" r="38" fill="none" stroke="#facc15" stroke-width="3" stroke-dasharray="14 8" opacity=".8"/>
+      <circle cx="155" cy="48" r="18" fill="#fb923c" opacity=".85"/>
+      <path d="M0 112 Q60 80 120 98 T220 82 L220 140 L0 140Z" fill="#020617" opacity=".45"/>
+      <text x="16" y="42" fill="#facc15" font-size="13" font-weight="800" opacity=".9" font-family="monospace">1.048596</text>
+    </svg>`,
+    spire: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#450a0a"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <polygon points="110,10 156,140 64,140" fill="#1c1917" opacity=".68"/>
+      <polygon points="110,10 132,140 88,140" fill="#fbbf24" opacity=".28"/>
+      <circle cx="110" cy="44" r="16" fill="#fef08a" opacity=".85"/>
+      <path d="M24 124 L60 72 L92 124Z M138 124 L172 64 L206 124Z" fill="#0c0a09" opacity=".45"/>
+    </svg>`,
+    fate: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f43f5e"/><stop offset="60%" stop-color="#9f1239"/><stop offset="100%" stop-color="#31102f"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <circle cx="164" cy="46" r="44" fill="#fde047" opacity=".82"/>
+      <path d="M28 118 L112 24 L132 40 L54 128Z" fill="#fff" opacity=".85"/>
+      <circle cx="70" cy="44" r="32" fill="none" stroke="#fff" stroke-width="2" opacity=".35"/>
+    </svg>`,
+    sakura: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="50%" stop-color="#f472b6"/><stop offset="100%" stop-color="#fcd34d"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <circle cx="52" cy="42" r="24" fill="#fff1f2" opacity=".85"/>
+      <circle cx="88" cy="28" r="18" fill="#ffe4e6" opacity=".75"/>
+      <circle cx="174" cy="48" r="28" fill="#fff" opacity=".55"/>
+      <circle cx="144" cy="64" r="10" fill="#fff" opacity=".8"/>
+      <circle cx="116" cy="36" r="7" fill="#fff" opacity=".9"/>
+      <path d="M0 104 Q70 86 140 102 T220 90 L220 140 L0 140Z" fill="#881337" opacity=".35"/>
+    </svg>`,
+    layton: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="55%" stop-color="#d97706"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <circle cx="164" cy="52" r="36" fill="none" stroke="#fef3c7" stroke-width="8" stroke-dasharray="10 6" opacity=".65"/>
+      <rect x="64" y="28" width="52" height="58" rx="6" fill="#292524" opacity=".85"/>
+      <rect x="46" y="82" width="88" height="10" rx="5" fill="#292524" opacity=".9"/>
+      <rect x="64" y="68" width="52" height="10" fill="#ef4444"/>
+    </svg>`,
+    tsukihime: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c3aed"/><stop offset="55%" stop-color="#4c1d95"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <circle cx="152" cy="48" r="38" fill="#f43f5e" opacity=".9"/>
+      <circle cx="138" cy="42" r="32" fill="#4c1d95" opacity=".7"/>
+      <path d="M12 110 Q90 60 208 26" stroke="#fda4af" stroke-width="3" fill="none" opacity=".85"/>
+      <path d="M0 124 L220 72" stroke="#fff" stroke-width="1.5" opacity=".4"/>
+    </svg>`,
+    subnautica: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="55%" stop-color="#0284c7"/><stop offset="100%" stop-color="#082f49"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <circle cx="62" cy="36" r="12" fill="#e0f2fe" opacity=".7"/>
+      <circle cx="88" cy="58" r="7" fill="#e0f2fe" opacity=".6"/>
+      <circle cx="164" cy="42" r="22" fill="#67e8f9" opacity=".4"/>
+      <path d="M0 98 Q55 76 110 96 T220 84 L220 140 L0 140Z" fill="#0c4a6e" opacity=".75"/>
+    </svg>`,
+    emblem: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="50%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <polygon points="110,16 142,76 110,126 78,76" fill="#fde047" opacity=".88"/>
+      <polygon points="110,32 130,76 110,110 90,76" fill="#fff" opacity=".65"/>
+    </svg>`,
+    emerald: `<svg viewBox="0 0 220 140" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#059669"/><stop offset="100%" stop-color="#064e3b"/></linearGradient></defs>
+      <rect width="220" height="140" fill="url(#a${id})"/>
+      <circle cx="160" cy="42" r="46" fill="#a7f3d0" opacity=".45"/>
+      <rect x="26" y="34" width="66" height="66" rx="14" transform="rotate(14 59 67)" fill="#fef08a" opacity=".75"/>
+    </svg>`,
+  };
+  return arts[kind] || arts.emerald;
+}
+
+let items = [
+  { id:1, title:'Steins;Gate Re:Boot', cat:'jvn', year:2027, month:1, day:14, source:'VNDB', extId:'v49821', note:'Edición japonesa día 1', art:'steins' },
+  { id:2, title:'Slay the Spire 2', cat:'pc', year:2027, month:1, day:28, source:'Steam', extId:'2868840', note:'Acceso anticipado Steam', art:'spire' },
+  { id:3, title:'Hades II: 1.0+', cat:'pc', year:2027, month:1, day:6, source:'Steam', extId:'1145350', note:'Edición definitiva', art:'fate' },
+  { id:4, title:'Fate/Extra Record', cat:'pc', year:2027, month:2, day:19, source:'IGDB', extId:'135920', note:'Remake de Type-Moon', art:'fate' },
+  { id:5, title:'Sakura no Toki (EN)', cat:'vn', year:2027, month:3, day:12, source:'VNDB', extId:'v20431', shifted:'+14 d', note:'Traducción oficial', art:'sakura' },
+  { id:6, title:'Professor Layton: Steam', cat:'switch', year:2027, month:4, day:24, source:'IGDB', extId:'234912', note:'Exclusivo Switch', art:'layton' },
+  { id:7, title:'Tsukihime: Red Garden', cat:'jvn', year:2027, month:6, day:18, source:'VNDB', extId:'v27521', note:'Confirmado en VNDB', art:'tsukihime' },
+  { id:8, title:'Subnautica 2', cat:'pc', year:2027, month:7, day:16, source:'Steam', extId:'1962700', note:'Cooperativo en PC', art:'subnautica' },
+  { id:9, title:'Fire Emblem: Nuevo', cat:'switch', year:2027, month:9, day:18, source:'IGDB', extId:'310440', note:'Reserva física', art:'emblem' },
+  { id:10, title:'White Album 2 HD', cat:'jvn', year:2027, month:11, day:11, source:'VNDB', extId:'v7771', note:'Edición aniversario', art:'subnautica' },
+];
+const CATALOG = [
+  { title:'Clannad: Side Stories HD', cat:'vn', year:2027, month:1, day:20, source:'VNDB', extId:'v4220', art:'sakura' },
+  { title:'Hollow Knight: Silksong DLC', cat:'pc', year:2027, month:1, day:10, source:'Steam', extId:'1030300', art:'tsukihime' },
+  { title:'Metroid Prime 4: Beyond', cat:'switch', year:2027, month:2, day:12, source:'IGDB', extId:'55190', art:'emblem' },
+];
+
+let state = { cat:'all', year:2027, month:1, selectedId:1, src:'VNDB' };
+
+function daysLeft(it){
+  return Math.ceil((new Date(it.year, it.month - 1, it.day) - TODAY) / 86400000);
+}
+function fmtDate(it){ return `${it.day} ${MONTHS[it.month-1].toLowerCase()} ${it.year}`; }
+function filtered(){ return items.filter(it => it.year === state.year && (state.cat === 'all' || it.cat === state.cat)); }
+
+function render(){
+  const [mc, mc2] = MONTH_COLORS[state.month - 1];
+  const st = document.getElementById('stage');
+  st.style.setProperty('--mc', mc);
+  st.style.setProperty('--mc2', mc2);
+
+  document.getElementById('catBar').innerHTML = Object.values(CATS).map(c =>
+    `<button type="button" class="chip ${state.cat===c.id?'on':''}" style="--cc:${c.color}" onclick="setCat('${c.id}')">
+      <span class="dot" style="background:${state.cat===c.id?'#fff':c.color}"></span>${c.short}
+    </button>`).join('');
+
+  const list = filtered();
+  const mItems = list.filter(i => i.month === state.month);
+  let sel = list.find(i => i.id === state.selectedId) || mItems[0] || list[0];
+  if(sel) state.selectedId = sel.id;
+
+  // 35 celdas L–D
+  const first = new Date(state.year, state.month - 1, 1);
+  const startOffset = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(state.year, state.month, 0).getDate();
+  const prevDays = new Date(state.year, state.month - 1, 0).getDate();
+  let cells = '';
+  for(let i = 0; i < 35; i++){
+    const dNum = i - startOffset + 1;
+    let out = false, label = dNum;
+    if(dNum < 1){ out = true; label = prevDays + dNum; }
+    else if(dNum > daysInMonth){ out = true; label = dNum - daysInMonth; }
+    const wk = (i % 7) >= 5;
+    const hit = !out ? mItems.find(x => x.day === dNum) : null;
+    if(hit){
+      const cc = CATS[hit.cat].color;
+      const dl = daysLeft(hit);
+      cells += `<div class="dcell hit ${sel && sel.id===hit.id?'f':''}" style="--cc:${cc}" onclick="selectItem(${hit.id})">
+        <div class="art-bg">${artSvg(hit.art, hit.id)}</div>
+        <div class="art-gloss"></div>
+        <div class="hit-in">
+          <div class="hit-top">
+            <span class="day-pill">${label}</span>
+            <span class="cd-pill ${hit.shifted?'warn':''}">${hit.shifted ? `${dl} d · ${hit.shifted}` : `${dl} d`}</span>
+          </div>
+          <div class="hit-title">${hit.title}</div>
+        </div>
+      </div>`;
+    } else {
+      cells += `<div class="dcell ${out?'out':''} ${wk?'wk':''}"><div class="dnum"><span>${label}</span></div></div>`;
+    }
+  }
+
+  const selCat = sel ? CATS[sel.cat] : CATS.all;
+  const selDl = sel ? daysLeft(sel) : 0;
+
+  document.getElementById('content').innerHTML = `
+    <div class="glass month-ribbon">
+      <div class="face">
+        <div class="m-badge">
+          <button type="button" class="m-arrow" onclick="stepMonth(-1)"><svg class="ic s" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <div class="m-name"><span>${MONTHS_FULL[state.month-1]}</span> ${state.year}</div>
+          <button type="button" class="m-arrow" onclick="stepMonth(1)"><svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="rb-months">
+          ${MONTHS.map((m, idx) => {
+            const has = list.some(x => x.month === idx + 1);
+            return `<button type="button" class="rbm ${has?'has':''} ${state.month===idx+1?'on':''}" style="--c:${MONTH_COLORS[idx][0]}" onclick="setMonth(${idx+1})">
+              <span>${m}</span><span class="bar-c"></span>
+            </button>`;
+          }).join('')}
+        </div>
+        <button type="button" class="b-main" onclick="openModal()">
+          <svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Añadir
+        </button>
+      </div>
+    </div>
+
+    <div class="glass cal-stage">
+      <div class="face">
+        <div class="dow-row">
+          <div class="dow-cell">Lun</div><div class="dow-cell">Mar</div><div class="dow-cell">Mié</div>
+          <div class="dow-cell">Jue</div><div class="dow-cell">Vie</div>
+          <div class="dow-cell wk">Sáb</div><div class="dow-cell wk">Dom</div>
+        </div>
+        <div class="days-grid">${cells}</div>
+        ${sel ? `
+        <div class="focus-dock" style="--fc:${selCat.color}">
+          <div class="fd-cov">${artSvg(sel.art, sel.id + 50)}</div>
+          <div class="fd-info">
+            <b>${sel.title}</b>
+            <small>${selCat.name} · ${sel.source} (${sel.extId}) · ${fmtDate(sel)} · ${sel.note}</small>
+          </div>
+          <div class="fd-cd"><strong>${selDl}</strong><span>${selDl===1?'día restante':'días restantes'}</span></div>
+        </div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function selectItem(id){ state.selectedId = id; render(); }
+function setMonth(m){ state.month = m; const h = filtered().find(x=>x.month===m); if(h) state.selectedId = h.id; render(); }
+function stepMonth(d){ setMonth(((state.month - 1 + d + 12) % 12) + 1); }
+function setCat(c){ state.cat = c; render(); }
+function cycleCat(){ const k = Object.keys(CATS); state.cat = k[(k.indexOf(state.cat)+1)%k.length]; render(); }
+
+const SOURCES = ['VNDB','Steam','IGDB'];
+function openModal(){ document.getElementById('scrim').classList.add('open'); renderSearch(); setTimeout(()=>document.getElementById('searchInput').focus(),40); }
+function closeModal(){ document.getElementById('scrim').classList.remove('open'); }
+function setSrc(s){ state.src = s; renderSearch(); }
+function renderSearch(){
+  document.getElementById('srcTabs').innerHTML = SOURCES.map(s=>`<button type="button" class="chip ${state.src===s?'on':''}" style="--cc:var(--mc)" onclick="setSrc('${s}')">${s}</button>`).join('');
+  const q = (document.getElementById('searchInput').value||'').trim().toLowerCase();
+  const matches = CATALOG.filter(c => c.source===state.src && (!q || c.title.toLowerCase().includes(q)));
+  document.getElementById('resList').innerHTML = matches.map((m,i)=>`<div class="glass-in res-row" onclick="addCatalog(${CATALOG.indexOf(m)})">
+    <div class="res-cov">${artSvg(m.art, 200+i)}</div>
+    <div><b>${m.title}</b><small>${fmtDate(m)} · ${m.source} ${m.extId}</small></div>
+    <span class="chip on" style="--cc:${CATS[m.cat].color};height:26px">${CATS[m.cat].short}</span>
+    <button type="button" class="b-main" style="height:34px">Seguir</button>
+  </div>`).join('') || `<p style="text-align:center;color:var(--ink-2)">Sin resultados en ${state.src}.</p>`;
+}
+function addCatalog(idx){
+  const m = CATALOG[idx]; const nid = Math.max(...items.map(i=>i.id))+1;
+  items.push({ ...m, id:nid, note:`Añadido desde ${m.source}` });
+  state.month = m.month; state.selectedId = nid; closeModal(); render();
+  const t = document.getElementById('toast'); t.textContent = `«${m.title}» añadido al ${fmtDate(m)}`; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+document.getElementById('themeCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+  document.body.classList.toggle('page-dark', b.dataset.theme === 'dark');
+  document.querySelectorAll('#themeCtrl button').forEach(x => x.classList.toggle('on', x === b));
+};
+window.addEventListener('keydown', e => {
+  if(document.activeElement.tagName==='INPUT'){ if(e.key==='Escape') closeModal(); return; }
+  if(e.key==='y'||e.key==='Y') openModal();
+  else if(e.key==='Escape') closeModal();
+  else if(e.key==='ArrowRight') stepMonth(1);
+  else if(e.key==='ArrowLeft') stepMonth(-1);
+});
+function fit(){
+  const wrap = document.getElementById('stageFit'), st = document.getElementById('stage'), sc = wrap.clientWidth/1280;
+  wrap.style.height = Math.round(720*sc)+'px'; st.style.transform = `scale(${sc})`;
+}
+new ResizeObserver(fit).observe(document.getElementById('stageFit'));
+fit(); render();
+</script>
+</body>
+</html>

@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 1 · Estanterías por interés · Lista de deseados</title>
+<style>
+:root{--round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 220ms,color 220ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+
+.deck{max-width:1312px;margin:0 auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:12px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.88);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.90);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:240px}
+.bar-t b{font-size:17px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.seg-ctrl{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg-ctrl button{appearance:none;border:0;background:transparent;color:inherit;font:700 13px/1 var(--round);
+  height:30px;padding:0 12px;border-radius:999px;cursor:pointer;opacity:.78;transition:background 120ms,opacity 120ms,color 120ms}
+.seg-ctrl button:hover{opacity:1}
+.seg-ctrl button.on{background:#0079ab;color:#fff;opacity:1}
+.kb-note{font-size:13px;font-weight:500;opacity:.78;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kb-note code{font:700 13px/1 var(--round);padding:3px 8px;border-radius:6px;background:rgba(128,140,165,.20)}
+
+.stage-fit{width:100%;max-width:1280px;margin:0 auto;position:relative;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px rgba(128,140,165,.28),0 24px 54px -20px rgba(0,0,0,.45)}
+
+/* ==========================================================================
+   TOKENS EXACTOS DE src/tokens.css (Claro y «Noche ahumada»)
+   ========================================================================== */
+#stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;outline:none;
+  font-family:var(--round);user-select:none;-webkit-user-select:none;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(247,249,252,.95);--panel:rgba(255,255,255,.78);--scrim:rgba(20,26,36,.52);
+  --glass-top:rgba(255,255,255,.80);--glass-mid:rgba(255,255,255,.36);--glass-bot:rgba(225,234,246,.28);
+  --glass-in:rgba(255,255,255,.60);--glass-chip:rgba(255,255,255,.84);
+  --pill-top:rgba(255,255,255,.86);--pill-bot:rgba(255,255,255,.58);--pill-glow:rgba(255,255,255,.9);
+  --tile-bg:rgba(255,255,255,.68);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.60);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:#fff;--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
+  --arco:linear-gradient(90deg,var(--arc));
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --band:64px;--gut:24px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --blur-panel:blur(14px) saturate(1.8);--blur-pill:blur(16px) saturate(1.8);
+  --ring:0 0 0 3px var(--mc),0 0 22px 2px color-mix(in srgb,var(--mc2) 45%,transparent);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.40);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--mc) 65%,white),0 0 28px 3px color-mix(in srgb,var(--mc) 52%,transparent),0 20px 32px -14px rgba(0,0,0,.38);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+  --i-s:16px;--i-m:20px;--i-l:28px;
+  --mc:#3F63E0;--mc2:#9A4BD8;--fc:#E8384F;--fc2:#F27A1A;
+  color:var(--ink);background:#eceef2;
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;background:#14161c;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(34,39,50,.96);--panel:rgba(28,32,42,.82);--scrim:rgba(0,0,0,.66);
+  --glass-top:rgba(62,68,84,.64);--glass-mid:rgba(36,40,50,.44);--glass-bot:rgba(20,22,28,.40);
+  --glass-in:rgba(255,255,255,.07);--glass-chip:rgba(42,47,60,.86);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(40,44,56,.62);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+}
+
+/* Fondo atmosférico */
+.bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#fafbfe 0%,#eceff5 55%,#e1e5ed 100%)}
+#stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#222634 0%,#151821 60%,#0e1016 100%)}
+.blob{position:absolute;border-radius:50%;pointer-events:none;transition:background 550ms var(--e-soft);
+  background:radial-gradient(circle,var(--bc),color-mix(in srgb,var(--bc) 36%,transparent) 42%,transparent 72%);
+  animation:blobDrift 18s ease-in-out infinite alternate}
+.blob.b1{width:760px;height:760px;left:-190px;top:-220px;opacity:.34}
+.blob.b2{width:680px;height:680px;right:-160px;bottom:-220px;opacity:.30;animation-duration:23s;animation-direction:alternate-reverse}
+.blob.b3{width:560px;height:560px;left:420px;bottom:-240px;opacity:.26;animation-duration:15s}
+@keyframes blobDrift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(38px,-22px) scale(1.08)}100%{transform:translate(-24px,26px) scale(.96)}}
+
+/* Cristales Wii U */
+.glass{position:relative;--r:var(--r-l);--bw:8px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:var(--blur-panel);backdrop-filter:var(--blur-panel);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),var(--sh-1);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.glass::before{content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:24%;pointer-events:none;
+  border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 0 0;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.10) 55%,transparent 100%);opacity:.48}
+.glass::after{content:'';position:absolute;z-index:3;left:10%;top:3px;width:28%;height:4px;border-radius:var(--r-xs);pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.92) 45%,transparent);filter:blur(.5px);opacity:.78}
+#stage[data-theme=dark] .glass::after{opacity:.30}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--panel)}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line)}
+.pill{-webkit-backdrop-filter:var(--blur-pill);backdrop-filter:var(--blur-pill);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),inset 0 -1px 0 rgba(110,125,150,.22),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.4)}
+
+.ic{width:var(--i-m);height:var(--i-m);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:var(--i-s);height:var(--i-s)}
+.ic.l{width:var(--i-l);height:var(--i-l)}
+
+/* Botones y selectores */
+.b-main{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 16px;border:0;border-radius:var(--r-pill);
+  font:800 var(--t-m)/1 var(--round);color:#fff;cursor:pointer;white-space:nowrap;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--mc) 84%,black),color-mix(in srgb,var(--mc2) 76%,black));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 10px 18px -10px color-mix(in srgb,var(--mc) 78%,black);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2),background var(--d-3)}
+.b-main:hover{transform:scale(1.06);box-shadow:var(--sh-2)}
+.b-main:active{transform:scale(.97);transition-duration:var(--d-1)}
+.b-soft{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink);cursor:pointer;white-space:nowrap;transition:transform var(--d-2) var(--e-bounce)}
+.b-soft:hover{transform:scale(1.05)}
+.b-soft:active{transform:scale(.97)}
+.b-ok{background:linear-gradient(115deg,var(--ok),var(--ok-f));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.b-danger{background:var(--bad-f);color:#fff}
+
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2);white-space:nowrap;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2),color var(--d-2),box-shadow var(--d-2)}
+.chip .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.chip.on{color:#fff;background:var(--cc,var(--mc));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -6px color-mix(in srgb,var(--cc,var(--mc)) 75%,black);text-shadow:0 1px 2px rgba(0,0,0,.22)}
+.chip:hover{transform:scale(1.06)}
+
+/* Barra superior con conmutador Calendario ↔ Deseados */
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:6}
+.logo{position:absolute;left:22px;top:10px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(from 0deg,var(--arc),var(--arc-rojo));padding:3px;box-shadow:var(--sh-1)}
+.logo-in{width:100%;height:100%;border-radius:50%;background:var(--face-hi);display:grid;place-items:center;color:var(--ink)}
+.crumb{position:absolute;left:98px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 16px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{opacity:.45}
+.crumb .cur{color:color-mix(in srgb,var(--mc) 84%,black)}
+#stage[data-theme=dark] .crumb .cur{color:var(--mc)}
+
+.mode-switch{position:absolute;left:326px;top:20px;height:40px;padding:4px;border-radius:var(--r-pill);display:flex;align-items:center;gap:4px}
+.mode-btn{height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink-2);
+  font:800 var(--t-s)/1 var(--round);display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:all var(--d-2) var(--e-bounce)}
+.mode-btn:hover{color:var(--ink)}
+.mode-btn.on{background:linear-gradient(120deg,var(--mc),var(--mc2));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+
+.cat-bar-top{position:absolute;left:606px;top:24px;display:flex;gap:6px;z-index:6}
+.clock{position:absolute;right:24px;top:22px;height:36px;display:flex;gap:12px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2)}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-3)}
+
+/* Banda inferior (y: 656..720) */
+.left-dock{position:absolute;left:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:8px;z-index:6;align-items:center}
+.jump-cal{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 8px;border:0;border-radius:var(--r-pill);cursor:pointer;
+  font:800 var(--t-s)/1 var(--round);color:var(--ink);transition:transform var(--d-2) var(--e-bounce)}
+.jump-cal:hover{transform:scale(1.06)}
+.jump-dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--fc)}
+.jump-cal em{font-style:normal;color:color-mix(in srgb,var(--fc) 82%,black)}
+#stage[data-theme=dark] .jump-cal em{color:var(--fc)}
+
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:8px;z-index:6}
+.hint{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 6px;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:700;color:var(--ink-2);cursor:pointer;transition:transform var(--d-2) var(--e-bounce)}
+.hint:hover{transform:translateY(-2px)}
+.btn{min-width:26px;height:26px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-xs);font-weight:800;color:#fff;--b:var(--ink-2);padding:0 6px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) 55%,white),0 1px 2px rgba(0,0,0,.2)}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.x{--b:var(--arc-azul)}.btn.y{--b:var(--warn);color:var(--on-warn)}
+.btn.sh{border-radius:var(--r-xs);height:24px;font-size:10.5px;color:var(--btn-n-fg);
+  background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px var(--btn-n-edge),0 1px 2px rgba(0,0,0,.25)}
+
+/* ==========================================================================
+   CONTENIDO PRINCIPAL (x: 24..1256, y: 82..644)
+   ========================================================================== */
+.content{position:absolute;left:24px;right:24px;top:82px;height:562px;z-index:3;display:flex;flex-direction:column;gap:12px}
+
+/* Cinta de estado + orden (gemela de month-ribbon en Lanzamientos) */
+.wish-ribbon{height:66px;flex:none}
+.wish-ribbon .face{display:flex;align-items:center;gap:12px;padding:0 14px;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--mc) 18%,var(--panel)) 0%,var(--panel) 50%,color-mix(in srgb,var(--mc2) 16%,var(--panel)) 100%)}
+.st-tabs{display:flex;gap:6px;align-items:center}
+.st-tab{height:38px;padding:0 14px;border:0;border-radius:var(--r-s);cursor:pointer;display:inline-flex;align-items:center;gap:8px;
+  font:800 var(--t-s)/1 var(--round);color:var(--ink-2);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2),color var(--d-2)}
+.st-tab:hover{transform:translateY(-2px)}
+.st-tab .cnt{padding:2px 7px;border-radius:var(--r-pill);background:var(--glass-chip);color:var(--ink-2);font:800 var(--t-xs)/1 var(--round)}
+.st-tab.on{background:linear-gradient(125deg,var(--tc,var(--mc)),color-mix(in srgb,var(--tc2,var(--mc2)) 80%,black));color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);text-shadow:0 1px 2px rgba(0,0,0,.2)}
+.st-tab.on .cnt{background:rgba(255,255,255,.26);color:#fff}
+
+.rib-spacer{flex:1}
+.sort-pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:0;border-radius:var(--r-pill);
+  background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:700 var(--t-s)/1 var(--round);cursor:pointer;
+  transition:transform var(--d-2) var(--e-bounce)}
+.sort-pill:hover{transform:scale(1.05)}
+.sort-pill b{font-weight:800;color:color-mix(in srgb,var(--mc) 84%,black)}
+#stage[data-theme=dark] .sort-pill b{color:var(--mc)}
+
+/* Split principal: 840px izquierda + 380px panel de foco derecha (EXACTO a Lanzamientos) */
+.main-split{flex:1;min-height:0;display:grid;grid-template-columns:840px 1fr;gap:12px}
+
+/* PROPUESTA 1: ESTANTERÍAS POR INTERÉS (3 franjas horizontales cristalinas) */
+.shelves-stage{height:100%}
+.shelves-stage .face{display:flex;flex-direction:column;padding:12px 14px;gap:10px;overflow-y:auto;scrollbar-width:none}
+.shelf-band{display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:var(--r-m);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--pc) 11%,var(--glass-in)) 0%,var(--glass-in) 65%);
+  box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px color-mix(in srgb,var(--pc) 26%,var(--line));
+  flex:1;min-height:136px}
+.shelf-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shelf-title{display:flex;align-items:center;gap:8px;font:800 var(--t-m)/1 var(--round);color:var(--ink)}
+.shelf-bar{width:5px;height:16px;border-radius:4px;background:var(--pc);box-shadow:0 0 8px color-mix(in srgb,var(--pc) 65%,transparent)}
+.shelf-ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--pc) 18%,var(--face-hi));color:color-mix(in srgb,var(--pc) 86%,black)}
+#stage[data-theme=dark] .shelf-ic{color:var(--pc)}
+.shelf-cnt{font:700 var(--t-xs)/1 var(--round);color:var(--ink-2);padding:3px 9px;border-radius:var(--r-pill);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line)}
+
+.shelf-row{flex:1;min-height:0;display:flex;gap:10px;align-items:stretch;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+.w-cover{height:100%;min-height:108px;max-height:142px;aspect-ratio:2/3;flex:none;border:0;padding:0;border-radius:var(--r-s);overflow:hidden;position:relative;cursor:pointer;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.72),0 0 0 2px color-mix(in srgb,var(--cc) 76%,white),0 10px 18px -10px rgba(0,0,0,.45);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2)}
+.w-cover.is-avail{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.75),0 0 0 2px var(--ok)}
+.w-cover.is-owned{opacity:.78;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),0 0 0 2px var(--ok)}
+.w-cover:hover,.w-cover.f{transform:scale(1.08) translateY(-2px);z-index:8;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.92),0 0 0 2.5px #fff,0 0 0 5px var(--cc),0 18px 26px -8px color-mix(in srgb,var(--cc) 85%,black)}
+.art-stack{position:absolute;inset:0;z-index:0}
+.art-gloss{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,transparent 36%,rgba(10,14,24,.90) 100%)}
+.w-in{position:relative;z-index:2;height:100%;padding:6px;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
+.w-top{display:flex;justify-content:space-between;align-items:center;gap:3px}
+.cat-dot{width:9px;height:9px;border-radius:50%;background:var(--cc);box-shadow:0 0 0 1.5px rgba(255,255,255,.88)}
+.cd-pill{height:19px;padding:0 6px;border-radius:var(--r-pill);background:var(--cc);color:#fff;font:800 10.5px/19px var(--round);text-shadow:0 1px 1px rgba(0,0,0,.28)}
+.cd-pill.warn{background:var(--warn);color:var(--on-warn);text-shadow:none}
+.cd-pill.tba{background:rgba(15,18,28,.78);color:#fff}
+.chk-dot{width:20px;height:20px;border-radius:50%;background:radial-gradient(120% 100% at 30% 20%,#7be589,var(--ok) 60%,var(--ok-f));color:#fff;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.65)}
+.lib-dot{height:19px;padding:0 6px;border-radius:var(--r-pill);background:var(--ok-f);color:#fff;font:800 10px/19px var(--round)}
+.w-title{font:800 11px/1.15 var(--round);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.92);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Panel derecho de foco (gemelo de Lanzamientos) */
+.right-col{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0}
+.focus-panel{flex:1;min-height:0}
+.focus-panel .face{display:flex;flex-direction:column;justify-content:space-between;padding:16px;gap:12px;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--fc) 18%,var(--panel)) 0%,var(--panel) 58%);transition:background 350ms var(--e-soft)}
+
+.fp-head{display:grid;grid-template-columns:108px 1fr;gap:14px;align-items:center;cursor:pointer}
+.fp-poster{width:108px;aspect-ratio:2/3;border-radius:var(--r-s);overflow:hidden;position:relative;flex:none;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.75),0 0 0 2px color-mix(in srgb,var(--fc) 75%,white),0 14px 24px -10px color-mix(in srgb,var(--fc) 80%,black);
+  transition:transform var(--d-2) var(--e-bounce)}
+.fp-head:hover .fp-poster{transform:scale(1.05)}
+.fp-meta{min-width:0;display:flex;flex-direction:column;gap:6px}
+.fp-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cat-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font:800 var(--t-xs)/1 var(--round);background:var(--fc);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.22)}
+.src-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font:700 var(--t-xs)/1 var(--round);background:var(--glass-chip);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.fp-meta h2{margin:0;font:800 var(--t-xl)/1.14 var(--round);color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fp-meta p{margin:0;font:500 var(--t-s)/1.35 var(--round);color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Selector rápido de interés (3 niveles) */
+.prio-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line)}
+.prio-btn{height:32px;border:0;border-radius:var(--r-s);background:transparent;color:var(--ink-2);font:800 var(--t-xs)/1 var(--round);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:5px;transition:all var(--d-2) var(--e-bounce)}
+.prio-btn:hover{color:var(--ink);background:var(--glass-chip)}
+.prio-btn.on{background:var(--pc);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45);text-shadow:0 1px 1px rgba(0,0,0,.2)}
+
+/* Caja de estado C4 / D1 */
+.c4-box{padding:11px 12px;border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:12px;min-height:90px}
+.taco-sheet{width:58px;border-radius:var(--r-s);overflow:hidden;background:var(--face-hi);box-shadow:var(--sh-1);text-align:center;flex:none}
+.taco-h{background:var(--fc);color:#fff;font:800 var(--t-xs)/20px var(--round);text-transform:uppercase}
+.taco-d{font:800 24px/36px var(--round);color:var(--ink)}
+.taco-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.taco-top-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.taco-right strong{font:800 24px/1 var(--round);color:var(--ink)}
+.prox-tag{font:800 var(--t-xs)/1 var(--round);color:color-mix(in srgb,var(--fc) 82%,black)}
+#stage[data-theme=dark] .prox-tag{color:var(--fc)}
+.prox-segs{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;height:7px}
+.prox-segs i{border-radius:3px;background:var(--line-2)}
+.prox-segs i.on{background:linear-gradient(90deg,var(--fc),var(--fc2))}
+.prox-ends{display:flex;justify-content:space-between;align-items:center;font:700 var(--t-xs)/1 var(--round);color:var(--ink-2)}
+.prox-ends b{color:var(--ink)}
+.shift-inline{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--warn) 26%,var(--face-hi));color:var(--ink);font:800 10.5px/1 var(--round)}
+.shift-inline s{opacity:.6}
+
+.d1-box{display:flex;align-items:center;gap:12px;width:100%}
+.chk-orb{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;
+  background:radial-gradient(120% 100% at 30% 18%,#7be589,var(--ok) 58%,var(--ok-f));box-shadow:inset 0 2px 0 rgba(255,255,255,.7)}
+.d1-title{font:800 var(--t-xl)/1.1 var(--round);display:block;color:var(--ink)}
+.d1-sub{font:700 var(--t-s)/1.25 var(--round);color:var(--ink-2)}
+
+/* Aviso de biblioteca detectada */
+.lib-banner{padding:9px 12px;border-radius:var(--r-s);background:color-mix(in srgb,var(--ok) 14%,var(--face-hi));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 40%,var(--line));display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 var(--t-s)/1.25 var(--round);color:var(--ink)}
+.lib-banner small{display:block;font-weight:500;color:var(--ink-2);font-size:var(--t-xs)}
+
+/* Acciones secundarias del panel de foco */
+.fp-actions{display:flex;gap:8px;flex-wrap:wrap}
+.fp-actions .b-soft{flex:1;min-width:130px}
+
+/* Vista puente rápida hacia Calendario (solo para probar el enlace en la maqueta) */
+.cal-bridge{flex:1;min-height:0;display:flex;flex-direction:column}
+.cal-bridge .face{padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center}
+.cal-bridge h2{margin:0;font:800 var(--t-2xl)/1.15 var(--round)}
+.cal-bridge p{margin:0;max-width:560px;font:500 var(--t-m)/1.4 var(--round);color:var(--ink-2)}
+
+/* Modal escaparate (A) */
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  display:none;place-items:center}
+.scrim.open{display:grid;animation:fadeIn 200ms var(--e-soft)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{width:960px;height:540px;animation:modalIn 260ms var(--e-bounce)}
+@keyframes modalIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.modal .face{display:flex;flex-direction:column;padding:18px 22px;gap:12px}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mhead h2{margin:0;font:800 22px/1.15 var(--round);color:var(--ink)}
+.mhead-r{display:flex;align-items:center;gap:8px}
+.icon-pill{width:36px;height:36px;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.icon-pill.on{background:var(--mc);color:#fff}
+.det-showcase{flex:1;min-height:0;display:grid;grid-template-columns:320px 1fr;gap:18px}
+.det-left{display:flex;flex-direction:column;gap:10px;justify-content:space-between;min-height:0}
+.det-top-card{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center}
+.det-poster{width:104px;aspect-ratio:2/3;border-radius:var(--r-s);overflow:hidden;box-shadow:0 0 0 2px color-mix(in srgb,var(--fc) 75%,white),var(--sh-1)}
+.det-info h3{margin:4px 0 2px;font:800 var(--t-l)/1.15 var(--round)}
+.det-info p{margin:0;font:500 var(--t-s)/1.3 var(--round);color:var(--ink-2)}
+.det-note-box{padding:10px 12px;border-radius:var(--r-s);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);font:500 var(--t-s)/1.35 var(--round);color:var(--ink-2);flex:1;overflow:auto}
+.det-note-box b{display:block;font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+.det-media{display:flex;flex-direction:column;gap:10px;min-height:0}
+.media-stage{flex:1;min-height:0;border-radius:var(--r-m);overflow:hidden;position:relative;background:var(--glass-in);box-shadow:0 0 0 2px color-mix(in srgb,var(--fc) 55%,var(--line));cursor:pointer}
+.media-caption{position:absolute;left:12px;bottom:10px;z-index:3;padding:5px 12px;border-radius:var(--r-pill);background:rgba(12,16,26,.78);color:#fff;font:700 var(--t-xs)/1 var(--round)}
+.tr-play-overlay{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,14,24,.34)}
+.tr-play-btn{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(15,18,28,.82);box-shadow:0 0 0 2px rgba(255,255,255,.78)}
+.media-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;height:76px;flex:none}
+.mthumb{border:0;padding:0;border-radius:var(--r-s);overflow:hidden;position:relative;cursor:pointer;background:transparent;box-shadow:0 0 0 1.5px var(--line)}
+.mthumb.on{box-shadow:0 0 0 2.5px #fff,0 0 0 5px var(--fc)}
+.mthumb-lbl{position:absolute;left:6px;bottom:5px;z-index:2;padding:2px 7px;border-radius:var(--r-pill);background:rgba(12,16,26,.78);color:#fff;font:800 10px/1.1 var(--round)}
+
+.det-cfg{flex:1;display:flex;flex-direction:column;gap:12px;justify-content:space-between}
+.det-edit{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.span2{grid-column:1 / -1}
+.field span{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;color:var(--ink-2)}
+.field input,.field select{height:38px;padding:0 12px;border:0;border-radius:var(--r-s);background:var(--face-hi);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2);font:700 var(--t-m)/1 var(--round);outline:none}
+.det-actions{display:flex;gap:10px;align-items:center}
+
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px;text-align:center;flex:1}
+.empty h3{margin:0;font:800 var(--t-xl)/1.2 var(--round)}
+.empty p{margin:0;max-width:400px;font:500 var(--t-m)/1.35 var(--round);color:var(--ink-2)}
+
+.toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:30;padding:10px 20px;border-radius:var(--r-pill);font:700 var(--t-m)/1 var(--round);color:var(--ink);display:none}
+.toast.show{display:flex;align-items:center;gap:8px;animation:modalIn 220ms var(--e-bounce)}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Propuesta 1 · Estanterías por interés (Recomendada)</b>
+      <span>Hermana directa del Mural de Lanzamientos: 3 franjas horizontales de portadas 2:3 (Imprescindible · Muy buscado · Algún día) a la izquierda y panel de foco vivo con cuenta atrás / disponible y enlace al Calendario a la derecha.</span>
+    </div>
+    <div class="seg-ctrl" id="themeCtrl">
+      <button type="button" data-theme="light" class="on">Claro</button>
+      <button type="button" data-theme="dark">Noche ahumada</button>
+    </div>
+  </div>
+
+  <div class="stage-fit" id="stageFit">
+    <div id="stage" data-theme="light" tabindex="0">
+      <div class="bg">
+        <div class="blob b1" style="--bc:var(--mc)"></div>
+        <div class="blob b2" style="--bc:var(--mc2)"></div>
+        <div class="blob b3" style="--bc:var(--fc)"></div>
+      </div>
+
+      <div class="top">
+        <div class="logo"><div class="logo-in">
+          <svg class="ic l" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.8-9.3-9.3C1.4 7.8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.8 1.3-1.7 3-2.8 5-2.8 3.4 0 5.6 3.3 4.3 6.7-1.8 4.5-9.3 9.3-9.3 9.3z"/></svg>
+        </div></div>
+        <div class="crumb pill" id="crumbBar"></div>
+        <div class="mode-switch pill" id="modeSwitch"></div>
+        <div class="cat-bar-top" id="catBar"></div>
+        <div class="clock"><small>jue 07/01</small><span>21:40</span></div>
+      </div>
+
+      <div class="content" id="content"></div>
+      <div class="left-dock" id="leftDock"></div>
+      <div class="hints" id="hintsBar"></div>
+
+      <div class="scrim" id="detailScrim" onclick="if(event.target===this)closeDetail()">
+        <div class="glass modal"><div class="face" id="detailFace"></div></div>
+        <div class="hints" id="detailHints"></div>
+      </div>
+      <div class="toast pill" id="toast"></div>
+    </div>
+  </div>
+
+  <div class="kb-note">
+    <span>Prueba las interacciones:</span>
+    <code>Clic / hover en portada</code> actualiza el foco
+    <code>X</code> cambia el interés y mueve la portada de estantería
+    <code>A</code> abre el escaparate con tráiler y capturas
+    <code>Start / Conmutador arriba</code> salta al Calendario enlazado
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(2027, 0, 7);
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+const CATS = {
+  all:    { id:'all',    name:'Todas',             short:'Todas',   color:'#00A0D8', c2:'#3F63E0' },
+  switch: { id:'switch', name:'Switch',            short:'Switch',  color:'#E8384F', c2:'#F27A1A' },
+  pc:     { id:'pc',     name:'PC',                short:'PC',      color:'#F27A1A', c2:'#F2B807' },
+  vn:     { id:'vn',     name:'Novelas visuales',  short:'VN',      color:'#E5A400', c2:'#F27A1A' },
+  jvn:    { id:'jvn',    name:'Novelas japonesas', short:'Nov. JP', color:'#3BB54A', c2:'#00A0D8' },
+};
+
+const PRIOS = [
+  { id:'must',  label:'Imprescindible', short:'Imprescindible', color:'#E8384F', c2:'#F27A1A',
+    icon:'<svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.5 6.6 19.6l1.2-6.1-4.5-4.2 6.1-.7z"/></svg>' },
+  { id:'high',  label:'Muy buscado',    short:'Muy buscado',    color:'#00A0D8', c2:'#3F63E0',
+    icon:'<svg class="ic s" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.8-9.3-9.3C1.4 7.8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.8 1.3-1.7 3-2.8 5-2.8 3.4 0 5.6 3.3 4.3 6.7-1.8 4.5-9.3 9.3-9.3 9.3z"/></svg>' },
+  { id:'later', label:'Algún día',      short:'Algún día',      color:'#9A4BD8', c2:'#6C56DC',
+    icon:'<svg class="ic s" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>' },
+];
+const PRIO_MAP = Object.fromEntries(PRIOS.map(p => [p.id, p]));
+const PRIO_RANK = { must: 0, high: 1, later: 2 };
+
+const STATUS_TABS = [
+  { id:'active',    label:'Activos',     c:'#3F63E0', c2:'#9A4BD8' },
+  { id:'available', label:'Disponibles', c:'#3BB54A', c2:'#19AE84' },
+  { id:'upcoming',  label:'Por salir',   c:'#F27A1A', c2:'#E8384F' },
+  { id:'acquired',  label:'Conseguidos', c:'#7C50DC', c2:'#3F63E0' },
+];
+const SORTS = [
+  { id:'priority', label:'Interés' },
+  { id:'date',     label:'Fecha' },
+  { id:'recent',   label:'Recientes' },
+];
+
+function coverArtSvg(kind, id){
+  const arts = {
+    steins: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="55%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="132" cy="96" r="72" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity=".48"/><circle cx="132" cy="96" r="48" fill="none" stroke="#facc15" stroke-width="4" stroke-dasharray="18 10" opacity=".88"/><circle cx="132" cy="96" r="24" fill="#fb923c"/></svg>`,
+    hades: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="55%" stop-color="#15803d"/><stop offset="100%" stop-color="#052e16"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="128" cy="94" r="58" fill="#fde047" opacity=".82"/><path d="M18 220 L118 46 L146 72 L52 246Z" fill="#fff" opacity=".86"/></svg>`,
+    spire: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#450a0a"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><polygon points="100,26 162,280 38,280" fill="#1c1917" opacity=".72"/><circle cx="100" cy="84" r="24" fill="#fef08a" opacity=".9"/></svg>`,
+    sakura: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="52%" stop-color="#f472b6"/><stop offset="100%" stop-color="#fcd34d"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="56" cy="86" r="34" fill="#fff1f2" opacity=".86"/><circle cx="152" cy="94" r="40" fill="#fff" opacity=".62"/></svg>`,
+    layton: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="55%" stop-color="#d97706"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="144" cy="98" r="46" fill="none" stroke="#fef3c7" stroke-width="10" stroke-dasharray="14 8" opacity=".68"/><rect x="58" y="64" width="68" height="86" rx="9" fill="#292524" opacity=".9"/><rect x="38" y="142" width="108" height="14" rx="7" fill="#292524"/></svg>`,
+    tsukihime: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c3aed"/><stop offset="55%" stop-color="#4c1d95"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="128" cy="94" r="52" fill="#f43f5e" opacity=".92"/><circle cx="110" cy="86" r="44" fill="#4c1d95" opacity=".74"/></svg>`,
+    xeno: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="55%" stop-color="#0284c7"/><stop offset="100%" stop-color="#082f49"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><path d="M30 220 L100 44 L170 220 Z" fill="#e0f2fe" opacity=".25"/><circle cx="100" cy="110" r="38" fill="#38bdf8" opacity=".82"/><path d="M65 80 L135 150 M135 80 L65 150" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>`,
+    expedition: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="55%" stop-color="#7c2d12"/><stop offset="100%" stop-color="#18181b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="100" cy="108" r="56" fill="none" stroke="#fde68a" stroke-width="3" opacity=".8"/><text x="100" y="126" text-anchor="middle" fill="#fef3c7" font-size="46" font-weight="800">33</text></svg>`,
+    umineko: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#eab308"/><stop offset="55%" stop-color="#991b1b"/><stop offset="100%" stop-color="#1c1917"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><path d="M100 110 C70 60 30 70 48 118 C65 150 100 140 100 110 Z M100 110 C130 60 170 70 152 118 C135 150 100 140 100 110 Z" fill="#fde047" opacity=".88"/></svg>`,
+    outer: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e1b4b"/><stop offset="60%" stop-color="#312e81"/><stop offset="100%" stop-color="#f97316"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="100" cy="116" r="46" fill="#fb923c" opacity=".9"/><ellipse cx="100" cy="116" rx="82" ry="20" fill="none" stroke="#fde68a" stroke-width="3" transform="rotate(-18 100 116)"/></svg>`,
+    sentinels: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><circle cx="128" cy="84" r="44" fill="#fef08a" opacity=".82"/><polygon points="20,250 110,90 175,250" fill="#0f172a" opacity=".68"/></svg>`,
+    emblem: `<svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="q${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="50%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="200" height="300" fill="url(#q${id})"/><polygon points="100,40 144,132 100,224 56,132" fill="#fde047" opacity=".9"/></svg>`,
+  };
+  return arts[kind] || arts.steins;
+}
+
+function shotSvg(kind, variant, id){
+  const cols = [['#0f172a','#1d4ed8','#38bdf8','#facc15'],['#1e1b4b','#6d28d9','#f472b6','#fde047'],['#082f49','#0d9488','#2dd4bf','#fb923c']][variant % 3];
+  return `<svg viewBox="0 0 480 270" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="s${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${cols[1]}"/><stop offset="100%" stop-color="${cols[0]}"/></linearGradient></defs>
+    <rect width="480" height="270" fill="url(#s${id})"/>
+    <circle cx="${140 + variant*95}" cy="96" r="54" fill="${cols[3]}" opacity=".75"/>
+    <path d="M0 202 L120 132 L240 184 L360 116 L480 184 L480 270 L0 270Z" fill="${cols[0]}" opacity=".76"/>
+  </svg>`;
+}
+
+let items = [
+  { id:1, title:'Steins;Gate Re:Boot', cat:'jvn', priority:'must', year:2027, month:1, day:14, source:'VNDB', extId:'v49821', acquired:false, inLib:false, addedOrder:12, note:'Edición japonesa día 1 con soporte de lectura JP.', art:'steins', trailer:'PV oficial · 2:15' },
+  { id:2, title:'Hades II: Definitive', cat:'pc', priority:'must', year:2027, month:1, day:6, source:'Steam', extId:'1145350', acquired:false, inLib:false, addedOrder:11, note:'Recién estrenado ayer en Steam.', art:'hades', trailer:'Tráiler de lanzamiento · 1:58' },
+  { id:3, title:'Sakura no Toki (EN)', cat:'vn', priority:'must', year:2027, month:3, day:26, source:'VNDB', extId:'v20431', shiftedFrom:'12 mar', acquired:false, inLib:false, addedOrder:10, note:'Traducción oficial (fecha movida desde el 12 mar).', art:'sakura', trailer:'Opening HD · 2:24' },
+  { id:4, title:'Xenoblade Chronicles X: DE', cat:'switch', priority:'must', year:2025, month:3, day:20, source:'IGDB', extId:'314201', acquired:false, inLib:false, addedOrder:9, note:'Edición definitiva en Nintendo Switch con epílogo nuevo.', art:'xeno', trailer:'Tráiler general · 3:10' },
+  { id:5, title:'Professor Layton: Steam', cat:'switch', priority:'must', year:2027, month:4, day:24, source:'IGDB', extId:'234912', acquired:false, inLib:false, addedOrder:8, note:'Reserva física para Switch.', art:'layton', trailer:'Tráiler Nintendo Direct · 2:05' },
+  { id:6, title:'Slay the Spire 2', cat:'pc', priority:'high', year:2027, month:1, day:28, source:'Steam', extId:'2868840', acquired:false, inLib:false, addedOrder:7, note:'Acceso anticipado en Steam con nuevos personajes.', art:'spire', trailer:'Gameplay reveal · 1:42' },
+  { id:7, title:'Clair Obscur: Expedition 33', cat:'pc', priority:'high', year:2025, month:4, day:24, source:'Steam', extId:'1903340', acquired:false, inLib:true, addedOrder:6, note:'RPG por turnos con combate reactivo.', art:'expedition', trailer:'Tráiler de historia · 2:40' },
+  { id:8, title:'Tsukihime: Red Garden', cat:'jvn', priority:'high', year:2027, month:6, day:18, source:'VNDB', extId:'v27521', acquired:false, inLib:false, addedOrder:5, note:'Segunda parte del remake de Type-Moon.', art:'tsukihime', trailer:'Teaser oficial · 1:30' },
+  { id:9, title:'Umineko: When They Cry', cat:'vn', priority:'high', year:2016, month:7, day:8, source:'VNDB', extId:'v24', acquired:false, inLib:false, addedOrder:4, note:'Question & Answer Arcs con parche de voces.', art:'umineko', trailer:'Opening clásico · 2:00' },
+  { id:10, title:'Persona 6', cat:'pc', priority:'later', year:2027, month:null, day:null, source:'IGDB', extId:'299102', acquired:false, inLib:false, addedOrder:3, note:'Previsto para 2027 sin mes confirmado.', art:'emblem', trailer:'Teaser · 1:10' },
+  { id:11, title:'Outer Wilds', cat:'pc', priority:'later', year:2019, month:5, day:28, source:'Steam', extId:'753640', acquired:false, inLib:false, addedOrder:2, note:'Pendiente de jugar sin spoilers con DLC.', art:'outer', trailer:'Tráiler · 1:50' },
+  { id:12, title:'13 Sentinels: Aegis Rim', cat:'switch', priority:'later', year:2022, month:4, day:12, source:'IGDB', extId:'119388', acquired:false, inLib:false, addedOrder:1, note:'Aventura narrativa de Vanillaware en Switch.', art:'sentinels', trailer:'Tráiler Switch · 2:12' },
+  { id:13, title:'Metaphor: ReFantazio', cat:'pc', priority:'must', year:2024, month:10, day:11, source:'Steam', extId:'2679460', acquired:true, acquiredDate:'dic 2026', inLib:true, addedOrder:0, note:'Conseguido y listo en tu biblioteca de PC.', art:'emblem', trailer:'Tráiler · 2:30' },
+];
+
+let state = {
+  screen: 'wishlist', // 'wishlist' | 'calendar'
+  statusTab: 'active',
+  cat: 'all',
+  sort: 'priority',
+  selectedId: 1,
+  detailOpen: false,
+  detailMode: 'showcase',
+  detailMedia: 0,
+  detailPlaying: false,
+};
+
+function daysLeft(it){
+  if(!it.month) return null;
+  const d = it.day || 15;
+  return Math.ceil((new Date(it.year, it.month - 1, d) - TODAY) / 86400000);
+}
+function isAvailable(it){
+  const dl = daysLeft(it);
+  return dl !== null && dl <= 0;
+}
+function isUpcoming(it){
+  const dl = daysLeft(it);
+  return dl === null || dl > 0;
+}
+function fmtDate(it){
+  if(it.month && it.day) return `${it.day} ${MONTHS[it.month-1].toLowerCase()} ${it.year}`;
+  if(it.month) return `${MONTHS_FULL[it.month-1]} ${it.year}`;
+  return `Sin fecha (${it.year})`;
+}
+function closeness(dl){
+  if(dl === null) return { segs:1, label:'Sin fecha aún' };
+  if(dl <= 0) return { segs:10, label:'Disponible hoy' };
+  if(dl <= 7) return { segs:9, label:'Recta final' };
+  if(dl <= 21) return { segs:8, label:'Muy pronto' };
+  if(dl <= 45) return { segs:7, label:'Este mes / próximo' };
+  if(dl <= 90) return { segs:5, label:'En un par de meses' };
+  if(dl <= 180) return { segs:3, label:'A mitad de año' };
+  return { segs:2, label:'Más adelante' };
+}
+
+function matchesTab(it, tab){
+  if(tab === 'acquired') return it.acquired;
+  if(it.acquired) return false;
+  if(tab === 'available') return isAvailable(it);
+  if(tab === 'upcoming') return isUpcoming(it);
+  return true;
+}
+function tabCount(tab){
+  return items.filter(it => (state.cat === 'all' || it.cat === state.cat) && matchesTab(it, tab)).length;
+}
+function filtered(){
+  const list = items.filter(it => (state.cat === 'all' || it.cat === state.cat) && matchesTab(it, state.statusTab));
+  return list.sort((a, b) => {
+    if(state.sort === 'priority'){
+      const p = PRIO_RANK[a.priority] - PRIO_RANK[b.priority];
+      if(p !== 0) return p;
+      return (daysLeft(a) ?? 9999) - (daysLeft(b) ?? 9999);
+    }
+    if(state.sort === 'date'){
+      const da = a.year * 10000 + (a.month || 13) * 100 + (a.day || 32);
+      const db = b.year * 10000 + (b.month || 13) * 100 + (b.day || 32);
+      return da - db;
+    }
+    return b.addedOrder - a.addedOrder;
+  });
+}
+
+function syncChrome(sel){
+  const tabMeta = STATUS_TABS.find(t => t.id === state.statusTab) || STATUS_TABS[0];
+  const st = document.getElementById('stage');
+  st.style.setProperty('--mc', tabMeta.c);
+  st.style.setProperty('--mc2', tabMeta.c2);
+  if(sel){
+    const c = CATS[sel.cat];
+    st.style.setProperty('--fc', c.color);
+    st.style.setProperty('--fc2', c.c2);
+  }
+
+  document.getElementById('crumbBar').innerHTML = `<span>Inicio</span><span class="sep">›</span><span class="cur">${state.screen === 'calendar' ? 'Lanzamientos' : 'Deseados'}</span>`;
+  document.getElementById('modeSwitch').innerHTML = `
+    <button type="button" class="mode-btn ${state.screen==='calendar'?'on':''}" onclick="setScreen('calendar')">
+      <svg class="ic s" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Calendario
+    </button>
+    <button type="button" class="mode-btn ${state.screen==='wishlist'?'on':''}" onclick="setScreen('wishlist')">
+      <svg class="ic s" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.8-9.3-9.3C1.4 7.8 3.6 4.5 7 4.5c2 0 3.7 1.1 5 2.8 1.3-1.7 3-2.8 5-2.8 3.4 0 5.6 3.3 4.3 6.7-1.8 4.5-9.3 9.3-9.3 9.3z"/></svg>Deseados
+    </button>`;
+
+  document.getElementById('catBar').innerHTML = Object.values(CATS).map(c =>
+    `<button type="button" class="chip ${state.cat===c.id?'on':''}" style="--cc:${c.color}" onclick="setCat('${c.id}')">
+      <span class="dot" style="background:${state.cat===c.id?'#fff':c.color}"></span>${c.short}
+    </button>`).join('');
+
+  const ld = document.getElementById('leftDock');
+  if(state.screen === 'wishlist' && sel && sel.month){
+    ld.innerHTML = `<button type="button" class="jump-cal pill" onclick="jumpToCalendar(${sel.id})">
+      <span class="jump-dot"><svg class="ic s" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18"/></svg></span>
+      <span>Ver en calendario · <em>${MONTHS[sel.month-1]} ${sel.year}</em></span>
+    </button>`;
+  } else {
+    ld.innerHTML = '';
+  }
+
+  document.getElementById('hintsBar').innerHTML = state.screen === 'calendar' ? `
+    <div class="hint pill" onclick="setScreen('wishlist')"><span class="btn sh">Start</span>Deseados</div>
+    <div class="hint pill" onclick="setScreen('wishlist')"><span class="btn b">B</span>Volver</div>
+  ` : `
+    <div class="hint pill" onclick="openDetail()"><span class="btn a">A</span>Ficha</div>
+    <div class="hint pill" onclick="cyclePrioSelected()"><span class="btn x">X</span>Interés</div>
+    <div class="hint pill" onclick="showToast('Abre Descubrir compartido (VNDB · Steam · IGDB · Manual)')"><span class="btn y">Y</span>Descubrir</div>
+    <div class="hint pill" onclick="cycleSort()"><span class="btn sh">View</span>Orden</div>
+    <div class="hint pill" onclick="cycleCat()"><span class="btn sh">LT/RT</span>Cat.</div>
+    <div class="hint pill" onclick="cycleStatus(1)"><span class="btn sh">LB/RB</span>Estado</div>
+    <div class="hint pill" onclick="setScreen('calendar')"><span class="btn sh">Start</span>Calendario</div>
+    <div class="hint pill"><span class="btn b">B</span>Volver</div>
+  `;
+}
+
+function renderCoverCard(it){
+  const cat = CATS[it.cat];
+  const dl = daysLeft(it);
+  const avail = isAvailable(it);
+  let badge = '';
+  if(it.acquired){
+    badge = `<span class="chk-dot"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5 9.5-10"/></svg></span>`;
+  } else if(it.inLib){
+    badge = `<span class="lib-dot">En bib.</span>`;
+  } else if(avail){
+    badge = `<span class="chk-dot"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5 9.5-10"/></svg></span>`;
+  } else if(dl === null){
+    badge = `<span class="cd-pill tba">TBA</span>`;
+  } else {
+    badge = `<span class="cd-pill ${it.shiftedFrom?'warn':''}">${dl} d</span>`;
+  }
+  return `<button type="button" class="w-cover ${avail?'is-avail':''} ${it.acquired?'is-owned':''} ${state.selectedId===it.id?'f':''}"
+    style="--cc:${cat.color}" onmouseenter="selectItem(${it.id})" onclick="if(state.selectedId===${it.id})openDetail();else selectItem(${it.id})">
+    <div class="art-stack">${coverArtSvg(it.art, it.id * 11)}</div>
+    <div class="art-gloss"></div>
+    <div class="w-in">
+      <div class="w-top"><span class="cat-dot"></span>${badge}</div>
+      <div class="w-title">${it.title}</div>
+    </div>
+  </button>`;
+}
+
+function renderStatusWidget(sel){
+  const dl = daysLeft(sel);
+  const avail = isAvailable(sel);
+  if(sel.acquired){
+    return `<div class="c4-box"><div class="d1-box">
+      <div class="chk-orb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5 9.5-10"/></svg></div>
+      <div><b class="d1-title">Conseguido</b><small class="d1-sub">${sel.acquiredDate ? `Añadido en ${sel.acquiredDate} · ` : ''}${fmtDate(sel)}</small></div>
+    </div></div>`;
+  }
+  if(avail){
+    return `<div class="c4-box"><div class="d1-box">
+      <div class="chk-orb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5 9.5-10"/></svg></div>
+      <div><b class="d1-title">Disponible</b><small class="d1-sub">Salió el ${fmtDate(sel)} · ${sel.source}</small></div>
+    </div></div>`;
+  }
+  const prox = closeness(dl);
+  const bigTxt = dl === null ? 'Sin fecha' : (sel.day ? `${dl} ${dl===1?'día':'días'}` : MONTHS_FULL[sel.month-1]);
+  const rightEnd = sel.month ? (sel.day ? `${sel.day} ${MONTHS[sel.month-1].toLowerCase()}` : MONTHS[sel.month-1]) : 'TBA';
+  return `<div class="c4-box">
+    <div class="taco-sheet">
+      <div class="taco-h">${sel.month ? MONTHS[sel.month-1] : 'TBA'}</div>
+      <div class="taco-d">${sel.day ?? '—'}</div>
+    </div>
+    <div class="taco-right">
+      <div class="taco-top-row"><strong>${bigTxt}</strong><span class="prox-tag">${prox.label}</span></div>
+      <div class="prox-segs">${Array.from({length:10}, (_,i) => `<i class="${i<prox.segs?'on':''}"></i>`).join('')}</div>
+      <div class="prox-ends">
+        <span>Hoy</span>
+        ${sel.shiftedFrom ? `<span class="shift-inline"><s>${sel.shiftedFrom}</s><span>→</span><span>${rightEnd}</span></span>` : `<span>Cercanía</span>`}
+        <b>${rightEnd}</b>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderFocusPanel(sel){
+  if(!sel) return `<div class="empty"><h3>Lista vacía</h3><p>Prueba otro filtro o pulsa Descubrir para añadir juegos.</p></div>`;
+  const cat = CATS[sel.cat];
+  const libHtml = sel.inLib && !sel.acquired ? `
+    <div class="lib-banner">
+      <div>Detectado en tu biblioteca<small>Ya aparece en ${cat.name}</small></div>
+      <button type="button" class="b-soft b-ok" onclick="markAcquired(${sel.id})">Marcar conseguido</button>
+    </div>` : '';
+
+  const actHtml = sel.acquired ? `
+    <div class="fp-actions">
+      <button type="button" class="b-soft pill" onclick="showToast('Abriendo ficha de «${sel.title}» en tu biblioteca')">Ver en biblioteca</button>
+      <button type="button" class="b-soft pill" onclick="toggleAcquired(${sel.id})">Devolver a activos</button>
+    </div>` : `
+    <div class="fp-actions">
+      ${sel.month ? `<button type="button" class="b-soft pill" onclick="jumpToCalendar(${sel.id})">Ver en calendario</button>` : ''}
+      <button type="button" class="b-soft ${isAvailable(sel)?'b-ok':'pill'}" onclick="toggleAcquired(${sel.id})">${isAvailable(sel)?'Marcar conseguido':'Ya lo tengo'}</button>
+      <button type="button" class="b-soft pill" onclick="showToast('Abriendo ficha en ${sel.source}')">Abrir en ${sel.source}</button>
+    </div>`;
+
+  return `
+    <div class="fp-head" onclick="openDetail()">
+      <div class="fp-poster">${coverArtSvg(sel.art, sel.id * 17 + 5)}</div>
+      <div class="fp-meta">
+        <div class="fp-badges">
+          <span class="cat-tag">${cat.name}</span>
+          <span class="src-tag">${sel.source}</span>
+        </div>
+        <h2>${sel.title}</h2>
+        <p>${sel.note}</p>
+      </div>
+    </div>
+    <div class="prio-strip">
+      ${PRIOS.map(p => `<button type="button" class="prio-btn ${sel.priority===p.id?'on':''}" style="--pc:${p.color}" onclick="setPriority(${sel.id},'${p.id}')">${p.icon}<span>${p.short}</span></button>`).join('')}
+    </div>
+    ${renderStatusWidget(sel)}
+    ${libHtml}
+    ${actHtml}
+  `;
+}
+
+function render(){
+  const list = filtered();
+  let sel = list.find(x => x.id === state.selectedId) || list[0] || null;
+  if(sel) state.selectedId = sel.id;
+  syncChrome(sel);
+
+  if(state.screen === 'calendar'){
+    const target = items.find(x => x.id === state.selectedId);
+    const mTxt = target && target.month ? `${MONTHS_FULL[target.month-1]} ${target.year}` : 'Enero 2027';
+    document.getElementById('content').innerHTML = `
+      <div class="glass cal-bridge"><div class="face">
+        <span class="cat-tag" style="background:var(--mc)">Calendario de lanzamientos enlazado</span>
+        <h2>${mTxt}${target ? ` · ${target.title}` : ''}</h2>
+        <p>En la app real este conmutador abre directamente el Mural de Lanzamientos posicionado en el mes y día exactos del título enfocado, compartiendo el mismo catálogo, nivel de interés y estado «Conseguido».</p>
+        <button type="button" class="b-main" onclick="setScreen('wishlist')">Volver a Deseados</button>
+      </div></div>`;
+    return;
+  }
+
+  const sortLbl = SORTS.find(s => s.id === state.sort).label;
+  const ribbonHtml = `
+    <div class="glass wish-ribbon"><div class="face">
+      <div class="st-tabs">
+        ${STATUS_TABS.map(t => `<button type="button" class="st-tab ${state.statusTab===t.id?'on':''}" style="--tc:${t.c};--tc2:${t.c2}" onclick="setStatusTab('${t.id}')">
+          <span>${t.label}</span><span class="cnt">${tabCount(t.id)}</span>
+        </button>`).join('')}
+      </div>
+      <div class="rib-spacer"></div>
+      <button type="button" class="sort-pill" onclick="cycleSort()">
+        <svg class="ic s" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+        Orden: <b>${sortLbl}</b>
+      </button>
+      <button type="button" class="b-main" onclick="showToast('Abre el Descubrir compartido con Lanzamientos (VNDB · Steam · IGDB · Manual)')">
+        <svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Descubrir
+      </button>
+    </div></div>`;
+
+  // Propuesta 1: 3 estanterías horizontales por nivel de interés (siempre en orden arcoíris)
+  const shelvesHtml = PRIOS.map(p => {
+    const group = list.filter(it => it.priority === p.id);
+    if(!group.length) return '';
+    return `<section class="shelf-band" style="--pc:${p.color}">
+      <div class="shelf-head">
+        <div class="shelf-title">
+          <span class="shelf-bar"></span>
+          <span class="shelf-ic">${p.icon}</span>
+          <span>${p.label}</span>
+        </div>
+        <span class="shelf-cnt">${group.length} ${group.length===1?'título':'títulos'}</span>
+      </div>
+      <div class="shelf-row">${group.map(renderCoverCard).join('')}</div>
+    </section>`;
+  }).join('') || `<div class="empty"><h3>Sin títulos aquí</h3><p>No hay deseados en este filtro. Cambia de categoría o pulsa Descubrir para añadir nuevos juegos.</p></div>`;
+
+  document.getElementById('content').innerHTML = `
+    ${ribbonHtml}
+    <div class="main-split">
+      <div class="glass shelves-stage"><div class="face">${shelvesHtml}</div></div>
+      <div class="right-col">
+        <div class="glass focus-panel"><div class="face">${renderFocusPanel(sel)}</div></div>
+      </div>
+    </div>`;
+}
+
+function openDetail(){
+  const sel = items.find(x => x.id === state.selectedId);
+  if(!sel) return;
+  state.detailOpen = true; state.detailMode = 'showcase'; state.detailMedia = 0; state.detailPlaying = false;
+  document.getElementById('detailScrim').classList.add('open');
+  renderDetail();
+}
+function closeDetail(){ state.detailOpen = false; document.getElementById('detailScrim').classList.remove('open'); }
+function renderDetail(){
+  const it = items.find(x => x.id === state.selectedId);
+  if(!it) return;
+  const cat = CATS[it.cat];
+  const prio = PRIO_MAP[it.priority];
+  document.getElementById('detailFace').innerHTML = `
+    <div class="mhead">
+      <h2>${state.detailMode==='cfg' ? `Ajustes · ${it.title}` : it.title}</h2>
+      <div class="mhead-r">
+        <button type="button" class="icon-pill pill ${state.detailMode==='cfg'?'on':''}" onclick="state.detailMode=state.detailMode==='cfg'?'showcase':'cfg';renderDetail()">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l.6 2.8a7.5 7.5 0 0 1 2 1.15l2.7-.9 2 3.45-2.1 1.9a7.5 7.5 0 0 1 0 2.3l2.1 1.9-2 3.45-2.7-.9a7.5 7.5 0 0 1-2 1.15L14 22h-4l-.6-2.8a7.5 7.5 0 0 1-2-1.15l-2.7.9-2-3.45 2.1-1.9a7.5 7.5 0 0 1 0-2.3L2.7 9.4l2-3.45 2.7.9a7.5 7.5 0 0 1 2-1.15z"/></svg>
+        </button>
+        <button type="button" class="b-soft pill" onclick="closeDetail()">Cerrar</button>
+      </div>
+    </div>
+    ${state.detailMode === 'cfg' ? `
+      <div class="det-cfg">
+        <div class="det-edit">
+          <label class="field"><span>Categoría</span><select id="edCat">${['switch','pc','vn','jvn'].map(k=>`<option value="${k}" ${it.cat===k?'selected':''}>${CATS[k].name}</option>`).join('')}</select></label>
+          <label class="field"><span>Nivel de interés</span><select id="edPrio">${PRIOS.map(p=>`<option value="${p.id}" ${it.priority===p.id?'selected':''}>${p.label}</option>`).join('')}</select></label>
+          <label class="field span2"><span>Nota personal</span><input id="edNote" type="text" value="${it.note}"></label>
+        </div>
+        <div class="det-actions">
+          <button type="button" class="b-main" onclick="saveDetail()">Guardar cambios</button>
+          <button type="button" class="b-soft pill" onclick="toggleAcquired(${it.id});renderDetail()">${it.acquired?'Devolver a activos':'Marcar conseguido'}</button>
+          <button type="button" class="b-soft b-danger" style="margin-left:auto" onclick="removeItem(${it.id})">Quitar de la lista</button>
+        </div>
+      </div>
+    ` : `
+      <div class="det-showcase">
+        <div class="det-left">
+          <div class="det-top-card">
+            <div class="det-poster">${coverArtSvg(it.art, it.id * 29)}</div>
+            <div class="det-info">
+              <div class="fp-badges">
+                <span class="cat-tag" style="background:${cat.color}">${cat.name}</span>
+                <span class="cat-tag" style="background:${prio.color}">${prio.label}</span>
+              </div>
+              <h3>${it.title}</h3>
+              <p>${fmtDate(it)} · ${it.source}</p>
+            </div>
+          </div>
+          ${renderStatusWidget(it)}
+          <div class="det-note-box"><b>Resumen / Nota</b>${it.note}</div>
+        </div>
+        <div class="det-media">
+          <div class="media-stage" onclick="state.detailMedia=(state.detailMedia+1)%4;renderDetail()">
+            ${shotSvg(it.art, state.detailMedia, it.id * 50 + state.detailMedia)}
+            ${state.detailMedia === 0 ? `<div class="tr-play-overlay"><div class="tr-play-btn"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></div><span class="media-caption" style="position:static">${it.trailer}</span></div>` : `<div class="media-caption">Captura ${state.detailMedia}</div>`}
+          </div>
+          <div class="media-thumbs">
+            ${[0,1,2,3].map(mi => `<button type="button" class="mthumb ${state.detailMedia===mi?'on':''}" onclick="state.detailMedia=${mi};renderDetail()">${shotSvg(it.art, mi, it.id * 90 + mi)}<span class="mthumb-lbl">${mi===0?'Tráiler':'Captura '+mi}</span></button>`).join('')}
+          </div>
+        </div>
+      </div>
+    `}`;
+  document.getElementById('detailHints').innerHTML = state.detailMode === 'cfg'
+    ? `<div class="hint pill" onclick="saveDetail()"><span class="btn a">A</span>Guardar</div><div class="hint pill" onclick="closeDetail()"><span class="btn b">B</span>Cerrar</div>`
+    : `<div class="hint pill" onclick="showToast('Reproduciendo tráiler')"><span class="btn x">X</span>Tráiler</div><div class="hint pill" onclick="state.detailMedia=(state.detailMedia+1)%4;renderDetail()"><span class="btn sh">LB/RB</span>Capturas</div><div class="hint pill" onclick="state.detailMode='cfg';renderDetail()"><span class="btn sh">Start</span>Ajustes</div><div class="hint pill" onclick="closeDetail()"><span class="btn b">B</span>Cerrar</div>`;
+}
+function saveDetail(){
+  const it = items.find(x => x.id === state.selectedId);
+  if(it){ it.cat = document.getElementById('edCat').value; it.priority = document.getElementById('edPrio').value; it.note = document.getElementById('edNote').value; showToast(`Guardado «${it.title}»`); }
+  state.detailMode = 'showcase'; render(); renderDetail();
+}
+function removeItem(id){ items = items.filter(x => x.id !== id); closeDetail(); render(); showToast('Título quitado de Deseados y Calendario'); }
+
+function selectItem(id){ if(state.selectedId === id) return; state.selectedId = id; render(); }
+function setScreen(s){ state.screen = s; render(); }
+function setCat(c){ state.cat = c; render(); }
+function setStatusTab(t){ state.statusTab = t; render(); }
+function cycleStatus(d){ const i = STATUS_TABS.findIndex(t => t.id === state.statusTab); state.statusTab = STATUS_TABS[(i + d + STATUS_TABS.length) % STATUS_TABS.length].id; render(); }
+function cycleCat(){ const ks = Object.keys(CATS); state.cat = ks[(ks.indexOf(state.cat) + 1) % ks.length]; render(); }
+function cycleSort(){ const i = SORTS.findIndex(s => s.id === state.sort); state.sort = SORTS[(i + 1) % SORTS.length].id; render(); }
+function setPriority(id, p){ const it = items.find(x => x.id === id); if(!it) return; it.priority = p; showToast(`«${it.title}» → ${PRIO_MAP[p].label}`); render(); }
+function cyclePrioSelected(){ const it = items.find(x => x.id === state.selectedId); if(!it) return; const i = PRIOS.findIndex(p => p.id === it.priority); setPriority(it.id, PRIOS[(i + 1) % PRIOS.length].id); }
+function toggleAcquired(id){ const it = items.find(x => x.id === id); if(!it) return; it.acquired = !it.acquired; it.acquiredDate = it.acquired ? 'hoy' : ''; showToast(it.acquired ? `«${it.title}» marcado como conseguido` : `«${it.title}» devuelto a activos`); render(); }
+function markAcquired(id){ const it = items.find(x => x.id === id); if(it && !it.acquired) toggleAcquired(id); }
+function jumpToCalendar(id){ state.selectedId = id; state.screen = 'calendar'; render(); }
+function showToast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 2500); }
+
+document.getElementById('themeCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+  document.body.classList.toggle('page-dark', b.dataset.theme === 'dark');
+  document.querySelectorAll('#themeCtrl button').forEach(x => x.classList.toggle('on', x === b));
+};
+window.addEventListener('keydown', e => {
+  if(document.activeElement.tagName === 'INPUT') return;
+  if(state.detailOpen){ if(e.key==='Escape') closeDetail(); else if(e.key==='s'||e.key==='S'){ state.detailMode=state.detailMode==='cfg'?'showcase':'cfg'; renderDetail(); } return; }
+  if(e.key==='a'||e.key==='A'||e.key==='Enter') openDetail();
+  else if(e.key==='x'||e.key==='X') cyclePrioSelected();
+  else if(e.key==='v'||e.key==='V') cycleSort();
+  else if(e.key==='s'||e.key==='S') setScreen(state.screen==='wishlist'?'calendar':'wishlist');
+});
+
+function fit(){
+  const wrap = document.getElementById('stageFit'), st = document.getElementById('stage'), sc = wrap.clientWidth / 1280;
+  wrap.style.height = Math.round(720 * sc) + 'px'; st.style.transform = `scale(${sc})`;
+}
+new ResizeObserver(fit).observe(document.getElementById('stageFit'));
+fit(); render();
+</script>
+</body>
+</html>

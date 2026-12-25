@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+#[cfg(not(windows))]
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tauri::{AppHandle, Emitter};
 use visor_core::framegen::lossless::{
@@ -125,24 +126,30 @@ pub fn inspect_status(configured_exe: &str, config_dir: &Path) -> LosslessStatus
 
 /// PIDs activos de `LosslessScaling.exe`.
 pub fn running_pids() -> Vec<u32> {
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(
-        ProcessesToUpdate::All,
-        true,
-        ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
-    );
-    let mut out = Vec::new();
-    for (pid, proc_) in sys.processes() {
-        let name = proc_.name().to_string_lossy();
-        let exe_match = proc_
-            .exe()
-            .and_then(|p| p.file_name())
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.eq_ignore_ascii_case(LOSSLESS_EXE_NAME));
-        if exe_match || name.eq_ignore_ascii_case(LOSSLESS_EXE_NAME) {
-            out.push(pid.as_u32());
+    #[cfg(windows)]
+    let out = crate::procs::pids_by_name(LOSSLESS_EXE_NAME);
+    #[cfg(not(windows))]
+    let out = {
+        let mut out = Vec::new();
+        let mut sys = System::new();
+        sys.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
+        );
+        for (pid, proc_) in sys.processes() {
+            let name = proc_.name().to_string_lossy();
+            let exe_match = proc_
+                .exe()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.eq_ignore_ascii_case(LOSSLESS_EXE_NAME));
+            if exe_match || name.eq_ignore_ascii_case(LOSSLESS_EXE_NAME) {
+                out.push(pid.as_u32());
+            }
         }
-    }
+        out
+    };
     out
 }
 

@@ -135,7 +135,7 @@ export type ReaderMsg =
   | { type: 'prefs'; prefs: NovelPrefs }
   | { type: 'dicts'; dicts: DictState }
   | { type: 'known'; list: string[] }
-  | { type: 'ai'; lineId: number; kind: 'translate' | 'explain' | 'graph'; text?: string; scene?: string; explanation?: Explanation; graph?: TranslationGraph; model?: string | null; switchedFrom?: string | null; done: boolean; error?: string }
+  | { type: 'ai'; lineId: number; kind: 'translate' | 'explain' | 'graph'; text?: string; explanation?: Explanation; graph?: TranslationGraph; model?: string | null; switchedFrom?: string | null; done: boolean; error?: string }
   | { type: 'phrase'; lineId: number; starred: boolean; inAnki: boolean; hasAudio: boolean; hasSynth: boolean; translation?: string | null; explanation?: Explanation | null; graph?: TranslationGraph | null }
   | { type: 'rec'; state: RecState; secs: number; lineId?: number }
   | { type: 'anki'; state: AnkiState }

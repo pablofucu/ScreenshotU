@@ -29,6 +29,7 @@ import { EVO_KINDS, GMETRICS, SERIES_KINDS, addDays, catPerList, finishedYear } 
 import { nintendoCycleMin, nintendoImportCmd, nintendoToggleAccount, nt, openNintendoImport } from './nintendo.svelte';
 import { al, albumAccountAct, albumEditKey, albumSyncNow, albumToggleAuto } from './album.svelte';
 import { editSgdbKey, openSgdbPicker, openSgdbTitles, sgdbAuto, sgdbCmd, sgdbTitlesCmd, toggleSgdbAuto } from './sgdb.svelte';
+import { editIgdbId, editIgdbSecret, ensureReleasesLoaded, ensureWishSelection, handleReleasesCmd, handleWishlistCmd, reconcileWishlistWithLibrary, refreshReleases, relState } from './releases.svelte';
 import { AUDIO_COMBO_PRESETS, AUDIO_HOTKEY_PRESETS, COMBO_PRESETS, HOTKEY_PRESETS, MOUSE_PRESETS, OVERLAY_COMBO_PRESETS, OVERLAY_HOTKEY_PRESETS, learnKeydown, learnMouse, onLearnKey, onLearnPad, startLearn } from './learn.svelte';
 import { READING_CYCLE, READING_ROWS, isReadingId, readingAct, type ReadingId } from './reading.svelte';
 import { checkUpdate, updateAct } from './updater.svelte';
@@ -60,8 +61,8 @@ const onAllTab = () => app.titlesTab === 'all';
 /** Capturas recientes que enseña la ficha de un juego. */
 export const DETAIL_SHOTS = 5;
 /** Lista de la clasificación: alto visible y posición/alto de cada fila (las 3 primeras, con hero, son más altas). */
-/** Entradas del dock de Inicio (Buscar, Añadir). */
-export const DOCK_N = 2;
+/** Entradas del dock de Inicio (Buscar, Añadir, Lanzamientos, Deseados). */
+export const DOCK_N = 4;
 
 const screenEl = () => document.getElementById('screen');
 
@@ -252,13 +253,11 @@ function validKey(view: View, key: string | undefined): string | undefined {
   } else if (view === 'detail') {
     const t = app.platform?.titles[app.t];
     if (!t) return undefined;
+    const playing = !!t.gameId && app.playing?.id === t.gameId;
     if (key === 'play') return t.launchable ? key : undefined;
     if (key === 'dach') return key;
-    if (key === 'dst') return key;
-    if (key === 'drel') return !t.members ? key : undefined;
-    if (key === 'dreader') return !t.members && !IS_TABLET && !isClient() && app.platform?.id === 'jvn' ? key : undefined;
-    if (key === 'dcopy') return isClient() && !IS_TABLET && !t.members && (!installedHere(t) && canCopyHere(t) || copying.id === t.id) ? key : undefined;
-    if (key === 'dsync') return isClient() && !IS_TABLET && !t.members && installedHere(t) ? key : undefined;
+    if (key === 'dcopy') return t.launchable && !playing && isClient() && !IS_TABLET && !t.members && ((!installedHere(t) && canCopyHere(t)) || copying.id === t.id) ? key : undefined;
+    if (key === 'dsync') return t.launchable && !playing && isClient() && !IS_TABLET && !t.members && installedHere(t) ? key : undefined;
     if (/^ds\d+$/.test(key)) return n < Math.min(DETAIL_SHOTS, t.shots.length) ? key : undefined;
     if (key === 'dall') return t.shots.length ? key : undefined;
     // Los paneles de horas se enfocan si hay partidas o días de consola (Switch); el de la semana sale con lanzador o con consola.
@@ -302,7 +301,7 @@ function defaultKey(view: View): string {
   }
   if (view === 'detail') {
     const t = app.platform?.titles[app.t];
-    return t?.launchable ? 'play' : t?.shots.length ? 'ds0' : 'dst';
+    return t?.launchable ? 'play' : t?.shots.length ? 'ds0' : 'dach';
   }
   if (view === 'shots') return app.cur.shots.length ? 'shot0' : '';
   if (view === 'stats') {
@@ -392,7 +391,7 @@ function chipReveal(k: string) {
   const head = sec?.classList.contains('sh') && top - topIn(sec) < 260 ? topIn(sec) - 10 : top - 16;
   let y = app.goff;
   if (head < y) y = head;
-  if (top + h + 60 > y + H) y = top + h + 60 - H;
+  if (top + h + 60 > y + H) y = Math.min(head, top + h + 60 - H);
   app.goff = Math.max(0, Math.min(max, y));
 }
 
@@ -618,6 +617,18 @@ export function go(v: View, anim: 'fwd' | 'back' | '' = '', origin = '50% 50%') 
     if ((v === 'achievements' || v === 'stats') && k) {
       const targetKey = app.animKey;
       void tick().then(() => { if (app.animKey === targetKey && app.view === v && app.focus === k) chipReveal(k); });
+    }
+    if (anim === 'back' && k && !IS_TABLET && !calm()) {
+      const targetKey = app.animKey;
+      void tick().then(() => requestAnimationFrame(() => {
+        if (app.animKey !== targetKey || app.view !== v) return;
+        const el = screenEl()?.querySelector<HTMLElement>('.fx.f');
+        if (!el) return;
+        el.classList.remove('ret-pulse');
+        void el.offsetWidth;
+        el.classList.add('ret-pulse');
+        setTimeout(() => el.classList.remove('ret-pulse'), 620);
+      }));
     }
   }
   if (v === 'shots') backend.prefetch(app.cur.shots.slice(0, 40).map((s) => s.path));
@@ -1109,6 +1120,27 @@ function openRecent(i: number) {
 function dock(i: number) {
   if (i === 0) openSearch();
   else if (i === 1) openAdd();
+  else if (i === 2) openReleases();
+  else if (i === 3) openWishlist();
+}
+
+export function openReleases() {
+  app.fk.home = 'dock2';
+  void ensureReleasesLoaded().then(() => {
+    if (relState.items.length) void refreshReleases(false);
+  });
+  go('releases', 'fwd');
+}
+
+export function openWishlist() {
+  app.fk.home = 'dock3';
+  relState.wishGrabbingId = null;
+  void ensureReleasesLoaded().then(() => {
+    ensureWishSelection();
+    void reconcileWishlistWithLibrary();
+    if (relState.items.length) void refreshReleases(false);
+  });
+  go('wishlist', 'fwd');
 }
 
 /* ---------- racha de lectura ---------- */
@@ -1437,6 +1469,8 @@ function goHome() {
   if (app.view === 'shots' && app.isAlbum) { app.fk.home = 'space0'; app.homeSpace = 'album'; }
   if (app.view === 'stats') { app.fk.home = 'space1'; app.homeSpace = 'stats'; }
   if (app.view === 'achievements') { app.fk.home = 'space2'; app.homeSpace = 'logros'; }
+  if (app.view === 'releases') { app.fk.home = 'dock2'; }
+  if (app.view === 'wishlist') { app.fk.home = 'dock3'; }
   if (app.selMode) exitSel();
   app.albumMode = 'none'; app.collOpen = null;
   go('home', 'back', fromTitles ? lastPlatOrigin : '50% 50%');
@@ -1684,6 +1718,14 @@ export function back() {
   } else if (app.view === 'achievements') {
     app.fk.home = 'space2';
     app.homeSpace = 'logros';
+    go('home', 'back');
+  } else if (app.view === 'releases') {
+    if (handleReleasesCmd('b')) return;
+    app.fk.home = 'dock2';
+    go('home', 'back');
+  } else if (app.view === 'wishlist') {
+    if (handleWishlistCmd('b')) return;
+    app.fk.home = 'dock3';
     go('home', 'back');
   } else if (app.view === 'streak') {
     if (app.streakFrom === 'home') app.fk.home = streakHomeFocus;
@@ -2110,7 +2152,7 @@ export type SubmenuId =
 export type SettingId =
   | 'root' | 'rescan' | 'addgame' | 'hidden' | 'showhidden' | 'view' | 'shotsview' | 'shotsorder' | 'collstyle' | 'uihaptics' | 'padspeaker' | 'sound' | 'fullscreen' | 'monitor' | 'oncursor'
   | 'audioout' | 'audiocombo' | 'audiohotkey' | 'hotkey' | 'combo' | 'mouse' | 'qmkey' | 'qmpad' | 'qmmouse' | 'qmhold' | 'qmpause' | 'magpiebackend' | 'magpie' | 'magpieexe' | 'capsound' | 'cappeek' | 'caponly' | 'caprumble' | 'bgtray' | 'bgstart' | 'minimize' | 'quit'
-  | 'sgdbkey' | 'sgdbauto' | 'sgdbnow' | 'sgdbgame'
+  | 'sgdbkey' | 'sgdbauto' | 'sgdbnow' | 'sgdbgame' | 'igdbid' | 'igdbsecret'
   | 'ntaccount' | 'ntmin' | 'ntimport'
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
   | 'backup' | 'backupmedia' | 'restore' | 'autobackup'
@@ -2161,7 +2203,7 @@ export function submenuRows(id: SubmenuId): SettingId[] {
   const hasDevs = connView.list.some((d) => !d.revoked);
   switch (id) {
     case 'sub_vistas': return ['view', 'collstyle', 'shotsview', 'shotsorder'];
-    case 'sub_sgdb': return hasSgdb ? ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame'] : ['sgdbkey', 'sgdbgame'];
+    case 'sub_sgdb': return hasSgdb ? ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame', 'igdbid', 'igdbsecret'] : ['sgdbkey', 'sgdbgame', 'igdbid', 'igdbsecret'];
     case 'sub_audio': return ['audioout', 'audiocombo', 'audiohotkey'];
     case 'sub_milista': return app.config.listStalled ? ['listautoplay', 'liststalled', 'liststalleddays', 'liststalledact'] : ['listautoplay', 'liststalled'];
     case 'sub_goals': return ['goalvn', 'goaljvn', 'goalpc', 'goalswitch'];
@@ -2650,6 +2692,8 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
   else if (id === 'ludusavi' && dir === 0) void updateManifestFromSettings();
   else if (id === 'savesscan' && dir === 0) void scanLibrarySavesFromSettings();
   else if (id === 'sgdbkey' && dir === 0) editSgdbKey();
+  else if (id === 'igdbid' && dir === 0) editIgdbId();
+  else if (id === 'igdbsecret' && dir === 0) editIgdbSecret();
   else if (id === 'sgdbauto') toggleSgdbAuto();
   else if (id === 'sgdbnow' && dir === 0) void sgdbAuto(true);
   else if (id === 'sgdbgame' && dir === 0) openSgdbTitles();
@@ -2859,6 +2903,7 @@ async function refreshOnce() {
   else if (app.view === 'shots') setFocus(validKey('shots', 'shot' + app.s) ?? defaultKey('shots'));
   else if (app.view === 'detail') setFocus(validKey('detail', app.focus) ?? defaultKey('detail'));
   else if (app.view === 'home') setFocus(validKey('home', app.focus) ?? defaultKey('home'));
+  if (relState.loaded) void reconcileWishlistWithLibrary();
   else if (app.view === 'stats' || app.view === 'evo' || app.view === 'achievements') setFocus(validKey(app.view, app.focus) ?? defaultKey(app.view));
   const covers = lib.platforms.flatMap((p) => p.titles.map((t) => t.cover ?? t.shots[0]?.path)).filter(Boolean) as string[];
   backend.prefetch(covers.slice(0, 300));
@@ -2945,6 +2990,7 @@ export async function boot() {
     setFocus(defaultKey('home'));
     app.ready = true;
     void refreshAchievementsOverview();
+    void ensureReleasesLoaded().then(() => void reconcileWishlistWithLibrary());
     fresh = softRefresh().catch(() => {});
   } else {
     await rescan();
@@ -2996,6 +3042,8 @@ export function cmd(c: string) {
   if (app.osk.open) { oskCmd(c); return; }
   if (useCmd(c)) return;
   if (app.overlay) { overlayCmd(c); return; }
+  if (app.view === 'releases' && c !== 'home' && handleReleasesCmd(c)) return;
+  if (app.view === 'wishlist' && c !== 'home' && handleWishlistCmd(c)) return;
   if (listTab() && listCmd(c)) return;
   if (collTab() && collCmd(c)) return;
   if (c.startsWith('goal:')) { pickStreak(c.slice(5) as GoalKey); return; }
@@ -3076,7 +3124,15 @@ export function cmd(c: string) {
     case 'y':
       if (app.view === 'titles') void searchTitles();
       else if (app.view === 'detail') {
-        bump(screenEl()?.querySelector('.fx.f'), 0, 0);
+        const t = app.platform?.titles[app.t];
+        const playing = !!t?.gameId && app.playing?.id === t.gameId;
+        if (t?.launchable && !playing && isClient() && !IS_TABLET && t.id && !t.members) {
+          if (!installedHere(t) && (canCopyHere(t) || copying.id === t.id)) void openCopyModal(t.id, t.name);
+          else if (installedHere(t)) void syncGameSave(t.id, t.name);
+          else bump(screenEl()?.querySelector('.fx.f'), 0, 0);
+        } else {
+          bump(screenEl()?.querySelector('.fx.f'), 0, 0);
+        }
       }
       else if (app.view === 'viewer') { app.vinfoMore = !app.vinfoMore; wake(); blip(700); }
       else if (app.view === 'shots') cycleSort();
@@ -3128,6 +3184,7 @@ export function onKeyDown(e: KeyboardEvent) {
   let m = KEYS[e.key];
   if (e.key === 'Escape') m = app.view === 'home' && !app.overlay ? 'menu' : 'b';
   if (!m) return;
+  if (app.inputMode !== 'kbd') app.inputMode = 'kbd';
   e.preventDefault();
   // Tecla mantenida: solo repiten las direcciones y los gatillos (como en el mando); A/B no se saltan confirmaciones.
   if (e.repeat && !REPEAT.includes(m)) return;
@@ -3581,9 +3638,12 @@ function poll(t: number) {
   } else stickZ = 0;
   const inMenu = !!(app.overlay || app.audioMenu || app.osk.open);
   const delay = repeatDelay(inMenu);
+  const isPsPad = () => app.psPad || pads.some((g) => /dualsense|dualshock|054c|sony|playstation|wireless controller/i.test(g.id));
   for (const k of PAD_KEYS) {
     if (st[k]) {
       notePadInput();
+      const padKind = isPsPad() ? 'ps' : 'xbox';
+      if (app.inputMode !== padKind) app.inputMode = padKind;
       try {
         if (!held[k]) { held[k] = { t0: t, last: t }; cmd(k); }
         else if (REPEAT.includes(k) && t - held[k].t0 > delay && t - held[k].last > repeatInterval(t - held[k].t0, inMenu)) { held[k].last = t; cmd(k); }

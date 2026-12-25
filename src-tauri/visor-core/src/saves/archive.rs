@@ -122,15 +122,30 @@ pub struct SaveCopy {
     pub note: String,
     /// Fijada: la poda no la borra.
     pub pinned: bool,
+    /// Huella SHA-256 de contenido (inmune a mtime/DOS).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_fingerprint: Option<String>,
+    /// Equipo de origen ("" = este equipo).
+    pub source: String,
+    /// Ultima vez que esta copia se aplico/restauro al juego (0 = nunca explicitamente).
+    pub applied_ms: i64,
 }
 
-/// Nota y fijado de una copia, tal y como se guardan en `copias.json`.
+fn is_zero_i64(v: &i64) -> bool {
+    *v == 0
+}
+
+/// Nota, fijado, origen y ultima aplicacion de una copia, tal y como se guardan en `copias.json`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct CopyMeta {
     #[serde(default)]
     pub note: String,
     #[serde(default)]
     pub pinned: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub applied_ms: i64,
 }
 type MetaMap = BTreeMap<String, CopyMeta>;
 
@@ -166,6 +181,40 @@ pub fn set_meta(dir: &Path, zip: &Path, note: Option<&str>, pinned: Option<bool>
         m.remove(&file_key(zip));
     }
     meta_save(dir, &m)
+}
+
+/// Registra el equipo de origen de una copia en `copias.json`.
+pub fn set_source(dir: &Path, zip: &Path, source: &str) -> Result<()> {
+    if zip.parent() != Some(dir) || !zip.is_file() {
+        bail!("esa copia ya no existe");
+    }
+    let mut m = meta_load(dir);
+    let e = m.entry(file_key(zip)).or_default();
+    e.source = source.trim().to_string();
+    if *e == CopyMeta::default() {
+        m.remove(&file_key(zip));
+    }
+    meta_save(dir, &m)
+}
+
+/// Registra que `zip` fue aplicada/restaurada al disco en `applied_ms`.
+pub fn mark_applied(dir: &Path, zip: &Path, applied_ms: i64) -> Result<()> {
+    if zip.parent() != Some(dir) || !zip.is_file() {
+        bail!("esa copia ya no existe");
+    }
+    let mut m = meta_load(dir);
+    let e = m.entry(file_key(zip)).or_default();
+    e.applied_ms = applied_ms;
+    meta_save(dir, &m)
+}
+
+fn legacy_source_from_note(note: &str) -> String {
+    note.trim()
+        .strip_prefix("Desde ")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .unwrap_or_default()
 }
 
 /// Borra una copia y sus datos. Solo archivos .zip de la carpeta del juego.
@@ -375,23 +424,11 @@ pub fn current_content_fingerprint(locs: &[(String, LocKind)], tmp_root: &Path) 
     current_content_fingerprint_with_exclusions(locs, tmp_root, &[])
 }
 
-/// Como `current_content_fingerprint`, aplicando filtros de exclusion glob.
-pub fn current_content_fingerprint_with_exclusions(
-    locs: &[(String, LocKind)],
-    tmp_root: &Path,
-    exclusions: &[String],
-) -> Result<Option<String>> {
-    let tmp = tmp_root.join(format!(".tmp-fp-{}-{}", std::process::id(), TMP_SEQ.fetch_add(1, Ordering::Relaxed)));
-    fs::create_dir_all(&tmp)?;
-    let _guard = TempDirGuard(tmp.clone());
-    let opts = CopyOptions { exclusions, zstd: false, env: None, game_dir: None };
-    let (_, items) = collect(locs, &tmp, &opts)?;
-    if items.is_empty() {
-        return Ok(None);
-    }
+/// Calcula la huella de contenido SHA-256 sobre una lista ya ordenada y deduplicada de `Item`.
+fn compute_items_content_fingerprint(items: &[Item]) -> Result<String> {
     let mut ch = Sha256::new();
     let mut buf = [0u8; 64 * 1024];
-    for it in &items {
+    for it in items {
         let zname = it.zip_name.replace('\\', "/");
         if zname.ends_with(".reg") && !zname.contains('/') {
             let raw = fs::read(&it.abs)?;
@@ -416,7 +453,24 @@ pub fn current_content_fingerprint_with_exclusions(
             ch.update(digest);
         }
     }
-    Ok(Some(format!("{:x}", ch.finalize())))
+    Ok(format!("{:x}", ch.finalize()))
+}
+
+/// Como `current_content_fingerprint`, aplicando filtros de exclusion glob.
+pub fn current_content_fingerprint_with_exclusions(
+    locs: &[(String, LocKind)],
+    tmp_root: &Path,
+    exclusions: &[String],
+) -> Result<Option<String>> {
+    let tmp = tmp_root.join(format!(".tmp-fp-{}-{}", std::process::id(), TMP_SEQ.fetch_add(1, Ordering::Relaxed)));
+    fs::create_dir_all(&tmp)?;
+    let _guard = TempDirGuard(tmp.clone());
+    let opts = CopyOptions { exclusions, zstd: false, env: None, game_dir: None };
+    let (_, items) = collect(locs, &tmp, &opts)?;
+    if items.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(compute_items_content_fingerprint(&items)?))
 }
 
 /// Copias de la carpeta, la mas reciente primero.
@@ -429,11 +483,62 @@ pub fn list(dir: &Path) -> Vec<SaveCopy> {
         .filter_map(|e| {
             let m = read_manifest(&e.path()).ok()?;
             let mt = meta.get(&file_key(&e.path())).cloned().unwrap_or_default();
-            Some(SaveCopy { file: e.path().to_string_lossy().into_owned(), created_ms: m.created_ms, kind: m.kind, size: e.metadata().map(|md| md.len()).unwrap_or(0), files: m.files, note: mt.note, pinned: mt.pinned })
+            let source = if mt.source.is_empty() { legacy_source_from_note(&mt.note) } else { mt.source };
+            Some(SaveCopy {
+                file: e.path().to_string_lossy().into_owned(),
+                created_ms: m.created_ms,
+                kind: m.kind,
+                size: e.metadata().map(|md| md.len()).unwrap_or(0),
+                files: m.files,
+                note: mt.note,
+                pinned: mt.pinned,
+                content_fingerprint: m.content_fingerprint,
+                source,
+                applied_ms: mt.applied_ms,
+            })
         })
         .collect();
     v.sort_by(|a, b| b.created_ms.cmp(&a.created_ms).then(b.file.cmp(&a.file)));
     v
+}
+
+/// Busca una copia existente en `copies` que coincida por `content_fingerprint`.
+/// Prefiere copias no-`Antes` y, entre ellas, la mas recientemente aplicada o creada.
+pub fn find_copy_by_content_fp_in<'a>(copies: &'a [SaveCopy], content_fp: &str) -> Option<&'a SaveCopy> {
+    if content_fp.trim().is_empty() {
+        return None;
+    }
+    copies
+        .iter()
+        .filter(|c| c.content_fingerprint.as_deref() == Some(content_fp))
+        .max_by_key(|c| (c.kind != CopyKind::Antes, c.applied_ms, c.created_ms))
+}
+
+/// Busca una copia existente en `dir` que coincida por `content_fingerprint`.
+pub fn find_copy_by_content_fp(dir: &Path, content_fp: &str) -> Option<SaveCopy> {
+    let copies = list(dir);
+    find_copy_by_content_fp_in(&copies, content_fp).cloned()
+}
+
+/// Copia mas reciente segun creacion o ultima aplicacion (ignorando `Antes` salvo que se haya aplicado explicitamente).
+pub fn latest_active_in(copies: &[SaveCopy]) -> Option<&SaveCopy> {
+    copies
+        .iter()
+        .filter(|c| c.kind != CopyKind::Antes || c.applied_ms > 0)
+        .max_by_key(|c| (c.created_ms.max(c.applied_ms), c.applied_ms, c.kind != CopyKind::Antes))
+        .or_else(|| copies.first())
+}
+
+/// Copia activa actual: si se conoce el `content_fingerprint` en disco y coincide con una copia del historial,
+/// devuelve esa; si no, la mas reciente por creacion o ultima aplicacion (sin elegir un `Antes` por error).
+pub fn active_copy(dir: &Path, current_content_fp: Option<&str>) -> Option<SaveCopy> {
+    let copies = list(dir);
+    if let Some(cfp) = current_content_fp {
+        if let Some(found) = find_copy_by_content_fp_in(&copies, cfp) {
+            return Some(found.clone());
+        }
+    }
+    latest_active_in(&copies).cloned()
 }
 
 /// Lo que se va a copiar.
@@ -471,14 +576,29 @@ fn create_in(req: &CopyReq, tmp: &Path, copy_opts: &CopyOptions<'_>) -> Result<O
         return Ok(None);
     }
     let fp = fingerprint(&items)?;
-    if req.skip_if_same
-        && list(req.dir)
-            .first()
-            .and_then(|c| read_manifest(Path::new(&c.file)).ok())
-            .map(|m| m.fingerprint == fp)
-            .unwrap_or(false)
-    {
-        return Ok(None);
+    if req.skip_if_same {
+        let existing = list(req.dir);
+        if !existing.is_empty() {
+            let content_fp = compute_items_content_fingerprint(&items)?;
+            let is_dup = if req.kind == CopyKind::Antes {
+                existing.iter().any(|c| {
+                    c.content_fingerprint.as_deref() == Some(content_fp.as_str())
+                        || read_manifest(Path::new(&c.file)).map(|m| m.fingerprint == fp).unwrap_or(false)
+                })
+            } else {
+                let ref_copies: Vec<&SaveCopy> = [latest_active_in(&existing), existing.first()]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                ref_copies.into_iter().any(|c| {
+                    c.content_fingerprint.as_deref() == Some(content_fp.as_str())
+                        || read_manifest(Path::new(&c.file)).map(|m| m.fingerprint == fp).unwrap_or(false)
+                })
+            };
+            if is_dup {
+                return Ok(None);
+            }
+        }
     }
     let mut name = format!("{}-{}.zip", req.stamp, req.kind.suffix());
     let mut n = 2;
@@ -594,6 +714,9 @@ fn create_in(req: &CopyReq, tmp: &Path, copy_opts: &CopyOptions<'_>) -> Result<O
         files: man.files,
         note: String::new(),
         pinned: false,
+        content_fingerprint: man.content_fingerprint,
+        source: String::new(),
+        applied_ms: 0,
     }))
 }
 
@@ -934,22 +1057,32 @@ fn restore_some(
     }
 
     // Paso 3: Crear copia Antes justo antes de tocar cualquier destino (si no es un rollback).
-    let before = if allow_rollback {
-        create(&CopyReq {
-            dir,
-            game_id: &man.game_id,
-            game_name: &man.game_name,
-            locs: &locs,
-            kind: CopyKind::Antes,
-            now_ms,
-            stamp,
-            skip_if_same: false,
-        })?
+    // Si el contenido actual en disco ya existe identico en el historial de `dir`, no duplicamos
+    // una copia `Antes`: reutilizamos esa copia existente como respaldo de rollback.
+    let (before, rollback_zip, rollback_needs_remap) = if allow_rollback {
+        let cur_cfp = current_content_fingerprint(&locs, &stage).ok().flatten();
+        let existing_same = cur_cfp.as_deref().and_then(|cfp| find_copy_by_content_fp(dir, cfp));
+        if let Some(ex) = existing_same {
+            (None, Some(PathBuf::from(ex.file)), remap.is_some())
+        } else {
+            let b = create(&CopyReq {
+                dir,
+                game_id: &man.game_id,
+                game_name: &man.game_name,
+                locs: &locs,
+                kind: CopyKind::Antes,
+                now_ms,
+                stamp,
+                skip_if_same: true,
+            })?;
+            let rb = b.as_ref().map(|c| PathBuf::from(&c.file));
+            (b, rb, false)
+        }
     } else {
-        None
+        (None, None, false)
     };
 
-    // Paso 4: Aplicar desde staging al destino. Si falla, hacer rollback desde `Antes`.
+    // Paso 4: Aplicar desde staging al destino. Si falla, hacer rollback desde `Antes` (o copia existente).
     let mut rep = RestoreReport { files: 0, registry: 0, before };
     let apply_res: Result<()> = (|| {
         for sf in &staged_files {
@@ -1003,11 +1136,24 @@ fn restore_some(
 
     if let Err(err) = apply_res {
         if allow_rollback {
-            if let Some(ref before_copy) = rep.before {
-                let _ = restore_some(Path::new(&before_copy.file), dir, now_ms, stamp, None, None, false, env, false);
+            if let Some(ref rb_path) = rollback_zip {
+                if rollback_needs_remap {
+                    if let Some((here_locs, _)) = remap {
+                        if let Ok(rb_man) = read_manifest(rb_path) {
+                            let rb_anchors = self::remap(&rb_man, here_locs, env, None);
+                            let _ = restore_some(rb_path, dir, now_ms, stamp, None, Some((here_locs, &rb_anchors)), false, env, false);
+                        }
+                    }
+                } else {
+                    let _ = restore_some(rb_path, dir, now_ms, stamp, None, None, false, env, false);
+                }
             }
         }
         return Err(err);
+    }
+
+    if allow_rollback && only.is_none() && zip.parent() == Some(dir) {
+        let _ = mark_applied(dir, zip, now_ms);
     }
 
     Ok(rep)
@@ -2133,6 +2279,66 @@ mod tests {
         assert_eq!(rep.ok, 1);
         assert_eq!(rep.corrupt.len(), 1);
         assert!(rep.corrupt[0].file.ends_with("roto.zip"));
+    }
+
+    #[test]
+    fn restore_and_roundtrip_never_duplicates_and_tracks_active_copy() {
+        let d = tempfile::tempdir().unwrap();
+        let save = d.path().join("juego/saves");
+        let out = d.path().join("copias");
+        let locs = vec![(save.to_string_lossy().into_owned(), LocKind::Path)];
+
+        // Copia 1 (estado A) y Copia 2 (estado B).
+        put(&save.join("slot1.sav"), "estado-A");
+        let c1 = create(&req(&out, &locs, CopyKind::Auto, 1000, "2026-10-19_100000", true)).unwrap().unwrap();
+        put(&save.join("slot1.sav"), "estado-B");
+        let c2 = create(&req(&out, &locs, CopyKind::Auto, 2000, "2026-10-19_110000", true)).unwrap().unwrap();
+        assert_eq!(list(&out).len(), 2);
+
+        // Restaurar c1 cuando el disco tiene estado-B (ya guardado en c2): NO debe crear `Antes` duplicado.
+        let rep1 = restore(Path::new(&c1.file), &out, 3000, "2026-10-19_120000").unwrap();
+        assert!(rep1.before.is_none(), "no debe crear copia Antes si el estado actual ya existe en el historial");
+        assert_eq!(list(&out).len(), 2, "siguen existiendo exactamente 2 copias");
+        assert_eq!(fs::read_to_string(save.join("slot1.sav")).unwrap(), "estado-A");
+
+        // c1 debe quedar marcada como aplicada y ser la copia activa aunque c2 tenga created_ms mayor.
+        let listed = list(&out);
+        let c1_after = listed.iter().find(|c| c.file == c1.file).unwrap();
+        assert_eq!(c1_after.applied_ms, 3000);
+        let cur_cfp = current_content_fingerprint(&locs, d.path()).unwrap();
+        assert_eq!(active_copy(&out, cur_cfp.as_deref()).unwrap().file, c1.file);
+        assert_eq!(active_copy(&out, None).unwrap().file, c1.file);
+
+        // Aunque el mtime del disco cambio al restaurar, una copia Auto con skip_if_same NO duplica c1.
+        let f = File::options().write(true).open(save.join("slot1.sav")).unwrap();
+        f.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(120)).unwrap();
+        drop(f);
+        assert!(
+            create(&req(&out, &locs, CopyKind::Auto, 4000, "2026-10-19_120500", true)).unwrap().is_none(),
+            "no debe crear copia Auto duplicada tras restaurar aunque cambie mtime"
+        );
+        assert_eq!(list(&out).len(), 2);
+
+        // Volver a restaurar c2 (ida y vuelta): tampoco crea ningun duplicado y c2 pasa a ser la activa.
+        let rep2 = restore(Path::new(&c2.file), &out, 5000, "2026-10-19_121000").unwrap();
+        assert!(rep2.before.is_none());
+        assert_eq!(list(&out).len(), 2);
+        assert_eq!(active_copy(&out, None).unwrap().file, c2.file);
+
+        // Si el usuario tiene cambios NO guardados (estado-C) y restaura c1, SI crea `Antes`,
+        // pero la copia activa sigue siendo c1 (nunca el `Antes`).
+        put(&save.join("slot1.sav"), "estado-C-sin-guardar");
+        let rep3 = restore(Path::new(&c1.file), &out, 6000, "2026-10-19_122000").unwrap();
+        assert_eq!(rep3.before.as_ref().unwrap().kind, CopyKind::Antes);
+        assert_eq!(list(&out).len(), 3);
+        assert_eq!(active_copy(&out, None).unwrap().file, c1.file);
+
+        // set_source y compatibilidad con notas legacy "Desde <equipo>".
+        set_source(&out, Path::new(&c1.file), "Portátil").unwrap();
+        set_meta(&out, Path::new(&c2.file), Some("Desde Sobremesa"), None).unwrap();
+        let listed2 = list(&out);
+        assert_eq!(listed2.iter().find(|c| c.file == c1.file).unwrap().source, "Portátil");
+        assert_eq!(listed2.iter().find(|c| c.file == c2.file).unwrap().source, "Sobremesa");
     }
 }
 

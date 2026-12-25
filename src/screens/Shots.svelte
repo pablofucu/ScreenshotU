@@ -149,7 +149,11 @@
     {/each}
   </div>
   {#if shots.length === 0}
-    <div class="note pill" style="left:50%;top:190px">{app.albumMode === 'favs' ? 'Aún no hay favoritas: pulsa X sobre una captura.' : 'Aún no hay capturas en esta vista.'}</div>
+    <div class="empty gempty">
+      {@html app.albumMode === 'favs' ? ICON.star : ICON.image}
+      <h3>{app.albumMode === 'favs' ? 'Aún no hay favoritas' : 'Sin capturas aquí'}</h3>
+      <p>{app.albumMode === 'favs' ? 'Marca tus mejores capturas con X para reunirlas en esta vista.' : 'Todavía no hay capturas en esta vista.'}</p>
+    </div>
   {/if}
 </div>
 {#if days}

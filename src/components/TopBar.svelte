@@ -105,7 +105,15 @@
   );
 </script>
 
-<div class="top">
+<div class="top" class:has-net={pcView.client}>
+  {#if pcView.client}
+    {@const baseTitle = remoteStatus.online ? `Conectado a ${pcView.hostName} (${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'} · ${pcView.hostAddr}). Clic para comprobar y sincronizar` : `Sin conexión con ${pcView.hostName}. Clic para reconectar`}
+    {@const unsyncTitle = syncSum.unsyncedCount > 0 ? ` · ${syncSum.unsyncedCount} ${syncSum.unsyncedCount === 1 ? 'partida' : 'partidas'} sin sincronizar${syncSum.oldestLabel ? ` desde hace ${syncSum.oldestLabel}` : ''}` : ''}
+    <button type="button" class="netpill" class:off={!remoteStatus.online || syncSum.unsyncedCount > 0} title="{baseTitle}{unsyncTitle}" onclick={reconnectHost}>
+      <i aria-hidden="true"></i>
+      <span>{remoteStatus.online ? `${pcView.hostName || 'Host'} · ${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'}` : `Sin conexión · ${pcView.hostName || 'Host'}`}{syncSum.unsyncedCount > 0 ? ` · Sin sinc.${syncSum.oldestLabel ? ` ${syncSum.oldestLabel}` : ''}` : ''}</span>
+    </button>
+  {/if}
   {#if pad}
     <!-- Inicio: el logo, con su entrada animada (la racha está en su ficha de Inicio). -->
     <LogoAnimado />
@@ -124,14 +132,6 @@
     <div class="pagep pill">Página {#key dot}<span class="pop-n">{dot + 1}</span>{/key} de {dots}<i><b style="left:{(dot / dots) * 100}%;width:{100 / dots}%"></b></i></div>
   {/if}
   <div class="clock">
-    {#if pcView.client}
-      {@const baseTitle = remoteStatus.online ? `Conectado a ${pcView.hostName} (${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'} · ${pcView.hostAddr}). Clic para comprobar y sincronizar` : `Sin conexión con ${pcView.hostName}. Clic para reconectar`}
-      {@const unsyncTitle = syncSum.unsyncedCount > 0 ? ` · ${syncSum.unsyncedCount} ${syncSum.unsyncedCount === 1 ? 'partida' : 'partidas'} sin sincronizar${syncSum.oldestLabel ? ` desde hace ${syncSum.oldestLabel}` : ''}` : ''}
-      <button type="button" class="netpill" class:off={!remoteStatus.online || syncSum.unsyncedCount > 0} title="{baseTitle}{unsyncTitle}" onclick={reconnectHost}>
-        <i aria-hidden="true"></i>
-        <span>{remoteStatus.online ? `${pcView.hostName || 'Host'} · ${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'}` : `Sin conexión · ${pcView.hostName || 'Host'}`}{syncSum.unsyncedCount > 0 ? ` · Sin sinc.${syncSum.oldestLabel ? ` ${syncSum.oldestLabel}` : ''}` : ''}</span>
-      </button>
-    {/if}
     {#if IS_TABLET || pcView.client}
       <button type="button" class="audbtn" title="Despertar el PC (Wake-on-LAN)" aria-label="Despertar el PC" onclick={wakePc}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v7"/><path d="M5.6 7.2a8 8 0 0 0 0 11.3 8 8 0 0 0 12.8 0"/><path d="M18.4 18.5a8 8 0 0 0-3-13.3" stroke-dasharray="1 3.2"/></svg>
@@ -192,12 +192,12 @@
   .crumb.solo { left: 30px; }
   .aud { position: relative; display: flex; }
   .audbtn {
-    width: 34px; height: 30px; padding: 0; display: grid; place-items: center; cursor: pointer;
+    width: 30px; height: 28px; padding: 0; display: grid; place-items: center; cursor: pointer;
     background: transparent; border: 0; border-radius: var(--r-s); color: var(--ink-3); opacity: 0.75;
     transition: opacity 0.15s, color 0.15s, background 0.15s;
   }
   .audbtn.f { box-shadow: inset 0 0 0 2px var(--acc); }
-  .audbtn :global(svg) { width: 22px; height: 22px; }
+  .audbtn :global(svg) { width: 20px; height: 20px; }
   .audbtn.armed { opacity: 1; color: var(--on); background: var(--bad); }
   .audbtn:hover, .audbtn.open, .audbtn.f { opacity: 1; color: var(--acc); background: var(--glass-in); }
   .batt { display: inline-flex; align-items: center; gap: 5px; }
@@ -209,23 +209,24 @@
   .batt.chg .batt-bars i.on { background: var(--ok); }
   .batt.chg .batt-chg { color: var(--ok); }
   .batt-pct { font: 800 12px/1 var(--round); color: var(--ink-2); }
+  .top.has-net :global(.clock) { top: 30px; }
   .netpill {
-    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px;
-    max-width: 240px; overflow: hidden;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--glass-in);
-    color: var(--ink-2); font: 700 var(--t-s)/1 var(--round); cursor: pointer;
+    position: absolute; right: 24px; top: 4px; z-index: 7;
+    display: inline-flex; align-items: center; gap: 6px; height: 21px; padding: 0 10px;
+    max-width: 400px; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass-chip);
+    color: var(--ink-2); font: 700 var(--t-xs)/1 var(--round); cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
   }
   .netpill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  :global(.top:has(~ .ttabs)) .netpill, :global(.top:has(.pagep)) .netpill { max-width: 136px; }
-  .netpill i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+  .netpill i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
   .netpill.off { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
   .netpill.off i { background: var(--warn); }
   .netpill:hover { color: var(--ink); background: var(--face); }
   .fest-date {
-    display: inline-flex; align-items: center; gap: 6px;
-    height: 30px; padding: 0 11px; border-radius: var(--r-pill);
-    font-size: var(--t-s); font-weight: 800; color: var(--ice-ink);
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 26px; padding: 0 9px; border-radius: var(--r-pill);
+    font-size: var(--t-xs); font-weight: 800; color: var(--ice-ink);
     background: var(--ice-soft);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 45%, transparent);
     white-space: nowrap;

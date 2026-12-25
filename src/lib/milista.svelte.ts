@@ -549,6 +549,7 @@ async function statusBarSave(thenColl = false) {
     closeOverlay();
     followFocus();
     toast(`«${t.name}»: Terminado${sb.rating ? ' · ' + '★'.repeat(sb.rating) : ''}`);
+    app.finishBurst = { name: t.name, n: app.finishBurst.n + 1 };
     blip(1320);
     if (thenColl) openAddColl(sb.title);
   }

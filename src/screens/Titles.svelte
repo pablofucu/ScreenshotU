@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { IS_TABLET } from '../lib/backend';
   import { app, coverHue, TITLE_FILTERS, TITLE_ORDER_LABEL, TITLES_TABS, type ListShelf } from '../lib/store.svelte';
-  import { ICON, GLYPH } from '../lib/icons';
+  import { ICON, GLYPH, tileIcon } from '../lib/icons';
   import { fmtAgo, fmtDur, fmtShort, nCapturas } from '../lib/format';
   import { calm, setFocus, titlesGrid, viewPos, setTitlesTab, cycleTitleOrder, searchTitles, setCatalogSearch } from '../lib/controller.svelte';
   import { sfx } from '../lib/sound';
@@ -198,7 +198,7 @@
     {#if i === titles.length}
       <div class="addin"><span>{@html ICON.plus}</span><b>Añadir juego</b></div>
     {:else}
-      {#if coverOf(i)}<Thumb path={coverOf(i)!} />{:else}<div class="noart"><b>{titles[i].name}</b></div>{/if}{#if titles[i].hidden}<span class="hbadge">{@html ICON.eyeOff}</span>{/if}
+      {#if coverOf(i)}<Thumb path={coverOf(i)!} />{:else}<div class="noart"><span class="na-wm" aria-hidden="true">{@html tileIcon(P?.icon ?? 'pc', `na${i}`)}</span><span class="na-kicker">{P?.name ?? ''}</span><div class="na-body"><b>{titles[i].name}</b><i class="na-bar" aria-hidden="true"></i></div></div>{/if}{#if titles[i].hidden}<span class="hbadge">{@html ICON.eyeOff}</span>{/if}
     {/if}
   </div>
   <i class="ring"></i><i class="halo"></i>
@@ -305,6 +305,7 @@
       {#if pageFam}{#key pageFam}<div class="pgfam pill pop-n">{pageFam}</div>{/key}{/if}
     {/if}
   {:else}
+    <div class="cfloor" aria-hidden="true"></div>
     <div class="ctrack" style="transform:translateX({640 - 100 - q * 240}px)">
       {#each idx as pos (realAt(pos))}
         {@const i = realAt(pos)}

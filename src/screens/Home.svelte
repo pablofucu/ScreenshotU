@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { app, accv } from '../lib/store.svelte';
   import { IS_TABLET } from '../lib/backend';
-  import { ICON, RAINBOW } from '../lib/icons';
+  import { ensureReleasesLoaded, relState, soonestBadge } from '../lib/releases.svelte';
+  import { ICON, RAINBOW, tileIcon } from '../lib/icons';
   import { orderedPlatforms, sectionRainbowIdx, type SpaceId } from '../lib/sections';
   import TopBar from '../components/TopBar.svelte';
   import { fmtAgo, fmtDur, fmtShort } from '../lib/format';
@@ -16,12 +18,18 @@
   const DOCK = [
     { n: 'Buscar', ic: ICON.search, c: 0 },
     { n: 'Añadir juego', ic: ICON.plus, c: 4 },
+    { n: 'Lanzamientos', ic: ICON.calendar, c: 5 },
+    { n: 'Deseados', ic: ICON.heart, c: 6 },
   ];
+  const relBadge = $derived(soonestBadge(app.now));
+  onMount(() => {
+    if (app.config.root && !relState.loaded) void ensureReleasesLoaded();
+  });
 
-  const SPACES: ReadonlyArray<{ id: SpaceId; label: string; ic: string }> = [
-    { id: 'album', label: 'Álbum', ic: ICON.album },
-    { id: 'stats', label: 'Estadísticas', ic: ICON.statsTile },
-    { id: 'logros', label: 'Logros', ic: ICON.logros },
+  const SPACES: ReadonlyArray<{ id: SpaceId; label: string; icKey: string }> = [
+    { id: 'album', label: 'Álbum', icKey: 'album' },
+    { id: 'stats', label: 'Estadísticas', icKey: 'statsTile' },
+    { id: 'logros', label: 'Logros', icKey: 'logros' },
   ];
 
   const plats = $derived(app.lib.platforms);
@@ -144,7 +152,7 @@
     >
       {#if isChristmas && k === 2}<CopeteNieve variant="altar" />{/if}
       <span class="plat-glow" aria-hidden="true"></span>
-      <div class="face">{@html ICON[p.icon] ?? ICON.pc}</div>
+      <div class="face">{@html tileIcon(p.icon, `hp${i}`)}</div>
     </div>
     <div class="plabel" class:on={app.focus === 'plat' + i} style="left:{x - 8}px;top:280px;width:{geo.catS + 16}px;--pc:{RAINBOW[rbIdx].c};--pf:{pf.c}">
       {p.name}
@@ -168,7 +176,7 @@
       style="left:{x}px;top:{SP_TOP}px;width:{SP_S}px;height:{SP_S}px;--acc:{a.c};--accv:{accv(a)};--pc:{RAINBOW[rbIdx].c};--pg:{pf.g1};--pf:{pf.c};--g1:{pf.g1};--g2:{pf.g2};--f1:{pf.c};--f2:{pf.c2}"
     >
       <span class="plat-glow" aria-hidden="true"></span>
-      <div class="face">{@html sp.ic}</div>
+      <div class="face">{@html tileIcon(sp.icKey, `hs${si}`)}</div>
     </div>
     <div class="plabel sp-lbl" class:on={app.focus === 'space' + si} style="left:{x - 6}px;top:280px;width:{SP_S + 12}px;--pc:{RAINBOW[rbIdx].c};--pf:{pf.c}">
       {sp.label}
@@ -176,7 +184,11 @@
   {/each}
 
   {#if totalTitles === 0 && !app.scanning}
-    <div class="note pill" style="left:50%;top:452px">No encontré capturas en esta carpeta. Espero <b>Biblioteca/Plataforma/Juego/imagen.png</b>. Cambia la carpeta en Ajustes.</div>
+    <div class="empty hempty">
+      {@html ICON.folder}
+      <h3>Sin capturas en esta carpeta</h3>
+      <p>Espero <b>Biblioteca/Plataforma/Juego/imagen.png</b>. Puedes cambiar la carpeta desde Ajustes.</p>
+    </div>
   {/if}
 
   {#if recent.length}
@@ -207,7 +219,7 @@
   {#each DOCK as d, i}
     {#if !(IS_TABLET && i === 1)}
     <div class="dpill pill fx" class:f={app.focus === 'dock' + i} data-k="dock{i}" data-act="dock:{i}" style="--dc:{RAINBOW[d.c].c}">
-      <i>{@html d.ic}</i>{d.n}
+      <i>{@html d.ic}</i>{d.n}{#if i === 2 && relBadge}<span class="dbadge">{relBadge}</span>{/if}
     </div>
     {/if}
   {/each}

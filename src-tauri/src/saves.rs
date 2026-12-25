@@ -175,6 +175,23 @@ fn enabled_locs(locs: &[SaveLoc]) -> Vec<(String, LocKind)> {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CurrentSaveState {
+    pub exists: bool,
+    pub files: usize,
+    pub size: u64,
+    pub modified_ms: i64,
+    pub content_fingerprint: Option<String>,
+    /// Ruta del `.zip` de `copies` cuyo contenido coincide byte a byte con el disco actual (`None` si hay cambios sin copiar).
+    pub matched_copy_file: Option<String>,
+    /// Hay archivos en disco que no coinciden con ninguna copia del historial.
+    pub unsaved_changes: bool,
+    /// Ultima copia restaurada o aplicada explicitamente (`None` si nunca se aplico ninguna).
+    pub last_applied_file: Option<String>,
+    pub last_applied_ms: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SavesInfo {
     pub game_id: String,
     pub name: String,
@@ -184,6 +201,8 @@ pub struct SavesInfo {
     pub suggestions: Vec<core::activity::SaveSuggestion>,
     pub has_last_session: bool,
     pub copies: Vec<SaveCopy>,
+    /// Estado actual de la partida en disco (que copia coincide, si hay cambios sin guardar y cual se aplico por ultima vez).
+    pub current: CurrentSaveState,
     /// Carpeta de las copias de este juego.
     pub dir: String,
     /// Juegos en la base de Ludusavi (0 = sin descargar).
@@ -213,10 +232,41 @@ pub async fn saves_info(state: State<'_, AppState>, id: String) -> Result<SavesI
     let g = game_of(&state, &id)?;
     let (db, m) = (state.db.clone(), manifest(&state));
     let dir = archive::game_dir(&saves_root(&state), &g.id, &g.name);
+    let cache_dir = state.cache_dir.clone();
+    let keep = state.config.lock().unwrap().saves_keep_auto.max(1) as usize;
     tauri::async_runtime::spawn_blocking(move || {
         let det = detect(&db, m.as_deref(), &g);
         let suggestions = active_suggestions(&db, &g.id, &det.locs);
         let has_last_session = db.with(|c| core::activity::last_session_window(c, &g.id)).ok().flatten().is_some();
+        let copies = archive::list(&dir);
+        let active_locs = enabled_locs(&det.locs);
+        let excl = db.with(|c| core::exclusions_load(c, &g.id)).unwrap_or_default();
+        let cur_cfp = if !active_locs.is_empty() {
+            archive::current_content_fingerprint_with_exclusions(&active_locs, &cache_dir, &excl).ok().flatten()
+        } else {
+            None
+        };
+        let active_meta: Vec<&SaveLoc> = det.locs.iter().filter(|l| l.enabled && l.exists).collect();
+        let cur_files: usize = active_meta.iter().map(|l| l.files).sum();
+        let cur_size: u64 = active_meta.iter().map(|l| l.size).sum();
+        let cur_modified_ms: i64 = active_meta.iter().map(|l| l.modified_ms).max().unwrap_or(0);
+        let cur_exists = !active_meta.is_empty() && active_meta.iter().any(|l| l.files > 0 || l.kind == LocKind::Registry);
+        let matched_copy_file = cur_cfp
+            .as_deref()
+            .and_then(|cfp| archive::find_copy_by_content_fp_in(&copies, cfp))
+            .map(|c| c.file.clone());
+        let last_applied = copies.iter().filter(|c| c.applied_ms > 0).max_by_key(|c| c.applied_ms);
+        let current = CurrentSaveState {
+            exists: cur_exists,
+            files: cur_files,
+            size: cur_size,
+            modified_ms: cur_modified_ms,
+            unsaved_changes: cur_exists && cur_cfp.is_some() && matched_copy_file.is_none(),
+            content_fingerprint: cur_cfp,
+            matched_copy_file,
+            last_applied_file: last_applied.map(|c| c.file.clone()),
+            last_applied_ms: last_applied.map(|c| c.applied_ms).unwrap_or(0),
+        };
         SavesInfo {
             game_id: g.id.clone(),
             name: g.name.clone(),
@@ -225,11 +275,12 @@ pub async fn saves_info(state: State<'_, AppState>, id: String) -> Result<SavesI
             locs: det.locs,
             suggestions,
             has_last_session,
-            copies: archive::list(&dir),
+            copies,
+            current,
             dir: dir.to_string_lossy().into_owned(),
             manifest_games: m.map(|m| m.len()).unwrap_or(0),
             has_exe: exe_of(&g).is_some(),
-            keep: archive::KEEP_AUTO,
+            keep,
         }
     })
     .await
@@ -1273,17 +1324,14 @@ pub fn host_saves_summary(
     for g in targets {
         let dir = archive::game_dir(&root, &g.id, &g.name);
         let copies = archive::list(&dir);
-        let latest = copies
-            .iter()
-            .find(|c| c.kind != CopyKind::Antes)
-            .or_else(|| copies.first());
+        let latest = archive::latest_active_in(&copies);
         let item = match latest {
             Some(c) => {
                 let p = PathBuf::from(&c.file);
                 let man = archive::read_manifest(&p).ok();
                 visor_core::remote::SaveSummaryItem {
                     exists: true,
-                    created_ms: c.created_ms,
+                    created_ms: c.created_ms.max(c.applied_ms),
                     files: c.files,
                     bytes: man.as_ref().map(|m| m.bytes).unwrap_or(c.size),
                     fingerprint: man.as_ref().map(|m| m.fingerprint.clone()).unwrap_or_default(),
@@ -1297,7 +1345,8 @@ pub fn host_saves_summary(
     Ok(out)
 }
 
-/// Prepara y devuelve la copia `.zip` más reciente de un juego en el host (si hay cambios locales, crea una copia al vuelo).
+/// Prepara y devuelve la copia `.zip` activa actual de un juego en el host (si el disco tiene cambios nuevos,
+/// crea una copia al vuelo; si el disco coincide por SHA-256 con una copia existente, reutiliza esa sin duplicar).
 pub fn host_latest_zip(state: &AppState, id: &str) -> Result<Option<visor_core::remote::SaveLatest>, String> {
     let g = resolve_game_for_sync(state, id)?;
     with_game_save_lock(&g.id, || {
@@ -1306,6 +1355,21 @@ pub fn host_latest_zip(state: &AppState, id: &str) -> Result<Option<visor_core::
         }
         let dir = archive::game_dir(&saves_root(state), &g.id, &g.name);
         let locs = local_enabled_locs(state, &g);
+        let excl = state.db.with(|c| core::exclusions_load(c, &g.id)).unwrap_or_default();
+        let cur_cfp = if !locs.is_empty() {
+            archive::current_content_fingerprint_with_exclusions(&locs, &state.cache_dir, &excl).ok().flatten()
+        } else {
+            None
+        };
+        if let Some(ref cfp) = cur_cfp {
+            if let Some(matched) = archive::find_copy_by_content_fp(&dir, cfp) {
+                return Ok(Some(visor_core::remote::SaveLatest {
+                    zip: PathBuf::from(matched.file),
+                    created_ms: matched.created_ms.max(matched.applied_ms),
+                    files: matched.files,
+                }));
+            }
+        }
         if !locs.is_empty() {
             let s = stamp();
             let env = sys_env();
@@ -1321,23 +1385,32 @@ pub fn host_latest_zip(state: &AppState, id: &str) -> Result<Option<visor_core::
                 skip_if_same: true,
             };
             let opts = archive::CopyOptions {
-                exclusions: &[],
+                exclusions: &excl,
                 zstd: true,
                 env: Some(&env),
                 game_dir: gdir.as_deref(),
             };
             match archive::create_with_options(&req, &opts) {
-                Ok(Some(_)) => {
+                Ok(Some(created)) => {
                     archive::prune(&dir, archive::KEEP_AUTO);
+                    return Ok(Some(visor_core::remote::SaveLatest {
+                        zip: PathBuf::from(created.file),
+                        created_ms: created.created_ms,
+                        files: created.files,
+                    }));
                 }
                 Ok(None) => {}
                 Err(e) => return Err(format!("No se pudo preparar la partida en el PC principal: {e:#}")),
             }
         }
-        let Some(c) = archive::list(&dir).into_iter().next() else {
+        let Some(c) = archive::active_copy(&dir, cur_cfp.as_deref()) else {
             return Ok(None);
         };
-        Ok(Some(visor_core::remote::SaveLatest { zip: PathBuf::from(c.file), created_ms: c.created_ms, files: c.files }))
+        Ok(Some(visor_core::remote::SaveLatest {
+            zip: PathBuf::from(c.file),
+            created_ms: c.created_ms.max(c.applied_ms),
+            files: c.files,
+        }))
     })
 }
 
@@ -1382,15 +1455,20 @@ pub fn host_receive_zip_file(app: &AppHandle, device_name: &str, id: &str, tmp: 
 
         let running = restore && st.active.lock().unwrap().as_ref().is_some_and(|a| a.id == g.id);
 
-        // Deduplica solo contra la copia mas reciente (no contra copias viejas enterradas bajo un respaldo `antes`).
-        let fp = archive::content_fingerprint_of(tmp).or_else(|| archive::fingerprint_of(tmp));
-        let newest_non_antes = archive::list(&dir).into_iter().find(|c| c.kind != CopyKind::Antes);
-        let existing = fp.as_deref().and_then(|f| {
-            newest_non_antes.filter(|c| {
-                let cp = Path::new(&c.file);
-                archive::content_fingerprint_of(cp).or_else(|| archive::fingerprint_of(cp)).as_deref() == Some(f)
-            })
-        });
+        // Deduplica contra todo el historial por `content_fingerprint` (inmune a mtime/DOS).
+        let cfp = archive::content_fingerprint_of(tmp);
+        let legacy_fp = archive::fingerprint_of(tmp);
+        let existing = cfp
+            .as_deref()
+            .and_then(|f| archive::find_copy_by_content_fp(&dir, f))
+            .or_else(|| {
+                legacy_fp.as_deref().and_then(|f| {
+                    archive::list(&dir).into_iter().find(|c| {
+                        c.kind != CopyKind::Antes && archive::fingerprint_of(Path::new(&c.file)).as_deref() == Some(f)
+                    })
+                })
+            });
+        let src_device = if device_name.trim().is_empty() { "Otro PC".to_string() } else { device_name.trim().to_string() };
         let dest = match existing {
             Some(c) => PathBuf::from(c.file),
             None => {
@@ -1403,8 +1481,7 @@ pub fn host_receive_zip_file(app: &AppHandle, device_name: &str, id: &str, tmp: 
                 }
                 let d = dir.join(&name);
                 move_file_into(tmp, &d).map_err(|e| format!("No se pudo archivar la copia recibida: {e}"))?;
-                let note = if device_name.trim().is_empty() { "Desde otro PC".to_string() } else { format!("Desde {}", device_name.trim()) };
-                let _ = archive::set_meta(&dir, &d, Some(&note), None);
+                let _ = archive::set_source(&dir, &d, &src_device);
                 d
             }
         };
@@ -1442,16 +1519,37 @@ pub fn host_receive_zip_file(app: &AppHandle, device_name: &str, id: &str, tmp: 
             }));
         }
 
-        // El respaldo `antes` lleva marca anterior a la copia recibida para no desplazarla como la más reciente.
-        let before_ms = plan.created_ms.min(now_ms()).saturating_sub(1000);
-        let rep = archive::restore_import_with_env(&dest, &dir, &here, before_ms, &stamp(), true, Some(&env), gdir.as_deref())
+        // Si el disco del host ya tiene exactamente el mismo contenido SHA-256, no reescribimos ni creamos `Antes`.
+        let host_locs = local_enabled_locs(&st, &g);
+        let excl = st.db.with(|c| core::exclusions_load(c, &g.id)).unwrap_or_default();
+        let disk_cfp = if !host_locs.is_empty() {
+            archive::current_content_fingerprint_with_exclusions(&host_locs, &st.cache_dir, &excl).ok().flatten()
+        } else {
+            None
+        };
+        let applied_at = now_ms();
+        if cfp.is_some() && disk_cfp == cfp {
+            let _ = archive::mark_applied(&dir, &dest, applied_at);
+            return Ok(serde_json::json!({
+                "saved": true,
+                "restored": true,
+                "hostNewer": false,
+                "files": plan.files,
+                "registry": 0,
+                "file": dest.to_string_lossy(),
+                "message": "La partida en el PC principal ya era idéntica",
+            }));
+        }
+
+        let rep = archive::restore_import_with_env(&dest, &dir, &here, applied_at, &stamp(), true, Some(&env), gdir.as_deref())
             .map_err(|e| format!("{e:#}"))?;
+        let _ = archive::mark_applied(&dir, &dest, applied_at.saturating_add(1));
         let _ = app.emit(
             "saves-copied",
             SavesCopied {
                 id: g.id.clone(),
                 name: g.name.clone(),
-                message: format!("Partida de {} recibida desde {}", g.name, if device_name.trim().is_empty() { "otro PC" } else { device_name.trim() }),
+                message: format!("Partida de {} recibida desde {}", g.name, src_device),
                 error: false,
             },
         );

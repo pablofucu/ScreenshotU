@@ -734,6 +734,7 @@
           goals={qmState?.goals ?? { vn: 60, jvn: 45, pc: 60, switch: 30 }}
           goalHist={qmState?.goalHist ?? {}}
           view="tile"
+          active={!!qmState?.open && sheet === null}
           onOpenSheet={() => openSheet('tiempo')}
         />
 
@@ -887,6 +888,7 @@
               goals={qmState?.goals ?? { vn: 60, jvn: 45, pc: 60, switch: 30 }}
               goalHist={qmState?.goalHist ?? {}}
               view="sheet"
+              active={!!qmState?.open}
             />
           {:else if sheet === 'capturas'}
             <TileShots

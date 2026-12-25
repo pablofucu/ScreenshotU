@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta C · Hojas de calendario · Calendario de lanzamientos</title>
+<style>
+:root{--round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 200ms,color 200ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+
+.deck{max-width:1312px;margin:0 auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:12px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.88);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.90);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:220px}
+.bar-t b{font-size:17px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.seg-ctrl{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg-ctrl button{appearance:none;border:0;background:transparent;color:inherit;font:700 13px/1 var(--round);height:30px;padding:0 12px;border-radius:999px;cursor:pointer;opacity:.78}
+.seg-ctrl button.on{background:#0079ab;color:#fff;opacity:1}
+.kb-note{font-size:13px;font-weight:500;opacity:.78;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kb-note code{font:700 13px/1 var(--round);padding:3px 8px;border-radius:6px;background:rgba(128,140,165,.20)}
+
+.stage-fit{width:100%;max-width:1280px;margin:0 auto;position:relative;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px rgba(128,140,165,.28),0 24px 54px -20px rgba(0,0,0,.45)}
+
+#stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;outline:none;
+  font-family:var(--round);user-select:none;-webkit-user-select:none;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(255,255,255,.96);--panel:rgba(255,255,255,.78);--scrim:rgba(20,26,36,.48);
+  --glass-top:rgba(255,255,255,.78);--glass-mid:rgba(255,255,255,.34);--glass-bot:rgba(225,234,246,.26);
+  --glass-in:rgba(255,255,255,.64);--glass-chip:rgba(255,255,255,.86);
+  --pill-top:rgba(255,255,255,.86);--pill-bot:rgba(255,255,255,.58);--pill-glow:rgba(255,255,255,.9);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.60);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:#fff;--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
+  --arco:linear-gradient(90deg,var(--arc));
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --band:64px;--gut:24px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --blur-panel:blur(14px) saturate(1.8);--blur-pill:blur(16px) saturate(1.8);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.40);
+  --i-s:16px;--i-m:20px;--i-l:28px;
+  --fc:#3BB54A;
+  color:var(--ink);background:#eceef2;
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;background:#14161c;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(36,41,54,.96);--panel:rgba(28,32,42,.82);--scrim:rgba(0,0,0,.64);
+  --glass-top:rgba(62,68,84,.64);--glass-mid:rgba(36,40,50,.44);--glass-bot:rgba(20,22,28,.40);
+  --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(42,47,60,.86);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+}
+
+.bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#fafbfe 0%,#eceff5 55%,#e1e5ed 100%)}
+#stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#222634 0%,#151821 60%,#0e1016 100%)}
+.ambwash{position:absolute;inset:0;pointer-events:none;transition:background var(--d-3);
+  background:
+    radial-gradient(ellipse 65% 60% at 15% 15%,color-mix(in srgb,var(--fc) 34%,transparent),transparent 70%),
+    radial-gradient(ellipse 60% 60% at 88% 92%,color-mix(in srgb,var(--arc-violeta) 22%,transparent),transparent 72%)}
+
+.glass{position:relative;--r:var(--r-l);--bw:8px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:var(--blur-panel);backdrop-filter:var(--blur-panel);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),var(--sh-1)}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--panel)}
+.pill{-webkit-backdrop-filter:var(--blur-pill);backdrop-filter:var(--blur-pill);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.4)}
+.ic{width:var(--i-m);height:var(--i-m);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:var(--i-s);height:var(--i-s)}
+.ic.l{width:var(--i-l);height:var(--i-l)}
+
+.b-main{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border:0;border-radius:var(--r-pill);
+  font:800 var(--t-m)/1 var(--round);color:#fff;cursor:pointer;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--fc) 86%,black),color-mix(in srgb,var(--fc) 64%,black));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 10px 18px -10px color-mix(in srgb,var(--fc) 80%,black);
+  transition:transform var(--d-2) var(--e-bounce)}
+.b-main:hover{transform:scale(1.06)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;
+  transition:transform var(--d-2) var(--e-bounce)}
+.chip .dot{width:8px;height:8px;border-radius:50%}
+.chip.on{color:#fff;background:var(--cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);text-shadow:0 1px 2px rgba(0,0,0,.22)}
+.chip:hover{transform:scale(1.06)}
+
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:6}
+.logo{position:absolute;left:22px;top:10px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(from 0deg,var(--arc),var(--arc-rojo));padding:3px;box-shadow:var(--sh-1)}
+.logo-in{width:100%;height:100%;border-radius:50%;background:var(--face-hi);display:grid;place-items:center;color:var(--ink)}
+.crumb{position:absolute;left:98px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{opacity:.45}
+.crumb .cur{color:var(--fc)}
+.cat-bar-top{position:absolute;left:372px;top:24px;display:flex;gap:6px;z-index:6}
+.clock{position:absolute;right:24px;top:22px;height:36px;display:flex;gap:12px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2)}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-3)}
+
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:10px;z-index:6}
+.hint{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:var(--r-pill);font-size:var(--t-m);font-weight:700;color:var(--ink-2);cursor:pointer}
+.btn{min-width:28px;height:28px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:#fff;--b:var(--ink-2);padding:0 7px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) 55%,white),0 1px 2px rgba(0,0,0,.2)}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.y{--b:var(--warn);color:var(--on-warn)}
+.btn.sh{border-radius:var(--r-xs);height:26px;font-size:var(--t-xs);color:var(--btn-n-fg);
+  background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%)}
+
+/* ==========================================================================
+   PROPUESTA C · HOJAS DE CALENDARIO + CINTA ARCOÍRIS DEL AÑO
+   ========================================================================== */
+.content{position:absolute;left:24px;right:24px;top:84px;height:560px;z-index:3;display:flex;flex-direction:column;gap:14px}
+
+/* Cinta arcoíris superior de 12 meses */
+.rainbow-ribbon{height:76px;flex:none}
+.rainbow-ribbon .face{display:flex;align-items:center;gap:12px;padding:0 16px}
+.rb-track{flex:1;display:grid;grid-template-columns:repeat(12,1fr);gap:6px;position:relative}
+.rb-step{height:48px;border:0;border-radius:var(--r-s);cursor:pointer;position:relative;overflow:hidden;
+  background:color-mix(in srgb,var(--c) 16%,var(--glass-in));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 38%,var(--line));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2)}
+.rb-step b{font:800 var(--t-s)/1 var(--round);text-transform:uppercase}
+.rb-step small{font:700 var(--t-xs)/1 var(--round);opacity:.78}
+.rb-step.on{background:linear-gradient(145deg,var(--c),color-mix(in srgb,var(--c) 72%,black));color:#fff;transform:scale(1.07);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 10px 18px -8px color-mix(in srgb,var(--c) 85%,black);text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.rb-step:hover:not(.on){transform:translateY(-3px)}
+
+/* Escaparate de hojas de calendario (taco físico colorido + portada) */
+.sheets-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:14px}
+
+.sheet{position:relative;border-radius:22px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;
+  background:var(--face-hi);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 0 1.5px color-mix(in srgb,var(--sc) 42%,var(--line)),0 14px 26px -14px rgba(20,28,45,.42);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2)}
+.sheet:hover,.sheet.f{transform:scale(1.05) translateY(-4px);z-index:6;
+  box-shadow:0 0 0 3px #fff,0 0 0 6px var(--sc),0 22px 34px -10px color-mix(in srgb,var(--sc) 80%,black)}
+
+/* Lomo superior colorido tipo calendario de anillas */
+.sheet-top{height:38px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;color:#fff;position:relative;
+  background:linear-gradient(110deg,var(--sc),color-mix(in srgb,var(--sc2) 85%,var(--sc)));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.52);text-shadow:0 1px 2px rgba(0,0,0,.24)}
+.rings{display:flex;gap:14px;align-items:center}
+.ring-hole{width:9px;height:9px;border-radius:50%;background:rgba(0,0,0,.28);box-shadow:inset 0 1px 2px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.4)}
+.sheet-month{font:800 var(--t-s)/1 var(--round);letter-spacing:.06em;text-transform:uppercase}
+.sheet-cd{padding:3px 9px;border-radius:var(--r-pill);background:rgba(0,0,0,.26);font:800 var(--t-xs)/1 var(--round)}
+.sheet-cd.warn{background:var(--warn);color:var(--on-warn);text-shadow:none}
+
+/* Cuerpo de la hoja: Arte + gran número de día */
+.sheet-body{flex:1;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px;overflow:hidden}
+.sheet-art{position:absolute;inset:0;z-index:0}
+.sheet-scrim{position:absolute;inset:0;z-index:1;
+  background:linear-gradient(180deg,rgba(14,18,30,.12) 0%,rgba(14,18,30,.28) 42%,rgba(10,14,24,.90) 100%)}
+.sheet-day-row{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start}
+.big-day{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:56px;padding:6px 10px;border-radius:14px;
+  background:rgba(255,255,255,.92);color:#232936;box-shadow:0 8px 18px -6px rgba(0,0,0,.45)}
+#stage[data-theme=dark] .big-day{background:rgba(20,24,34,.88);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),0 8px 18px -6px rgba(0,0,0,.65)}
+.big-day b{font:800 30px/1 var(--round);letter-spacing:-.03em}
+.big-day small{font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;color:var(--sc);margin-top:2px}
+
+.cat-badge{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:var(--r-pill);
+  font:800 var(--t-xs)/1 var(--round);color:#fff;background:var(--cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 12px -4px rgba(0,0,0,.5);text-shadow:0 1px 1px rgba(0,0,0,.25)}
+
+.sheet-foot{position:relative;z-index:2;color:#fff}
+.sheet-foot h3{margin:0;font:800 var(--t-l)/1.18 var(--round);text-shadow:0 2px 6px rgba(0,0,0,.75);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sheet-foot small{display:block;margin-top:4px;font:700 var(--t-xs)/1.1 var(--round);opacity:.88}
+
+/* Modal */
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);display:none;align-items:center;justify-content:center;padding-bottom:64px}
+.scrim.open{display:flex}
+.modal{width:760px;height:440px}
+.modal .face{display:flex;flex-direction:column;padding:var(--s-5);gap:var(--s-3)}
+.add-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r-m);background:var(--glass-in);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line)}
+.add-row:hover{background:var(--face-hi)}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Propuesta C · Hojas de calendario + Cinta arcoíris</b>
+      <span>Inspirado en calendarios físicos de anillas y LiveChart: cada lanzamiento es una hoja de calendario con su lomo arcoíris del mes, el día en grande, portada ilustrada a todo color y cuenta atrás, guiado por una cinta de 12 meses arriba.</span>
+    </div>
+    <div class="seg-ctrl" id="themeCtrl">
+      <button type="button" data-theme="light" class="on">Claro</button>
+      <button type="button" data-theme="dark">Noche ahumada</button>
+    </div>
+  </div>
+
+  <div class="stage-fit" id="stageFit">
+    <div id="stage" data-theme="light" tabindex="0">
+      <div class="bg"><div class="ambwash"></div></div>
+
+      <div class="top">
+        <div class="logo"><div class="logo-in">
+          <svg class="ic l" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+        </div></div>
+        <div class="crumb pill"><span>Inicio</span><span class="sep">›</span><span class="cur">Lanzamientos 2027</span></div>
+        <div class="cat-bar-top" id="catBar"></div>
+        <div class="clock"><small>vie 25/12</small><span>21:40</span></div>
+      </div>
+
+      <div class="content" id="content"></div>
+
+      <div class="hints">
+        <div class="hint pill"><span class="btn a">A</span>Detalle</div>
+        <div class="hint pill" onclick="openModal()"><span class="btn y">Y</span>Añadir</div>
+        <div class="hint pill" onclick="cycleCat()"><span class="btn sh">LT / RT</span>Categoría</div>
+        <div class="hint pill" onclick="stepFilterMonth()"><span class="btn sh">LB / RB</span>Mes</div>
+        <div class="hint pill"><span class="btn b">B</span>Volver</div>
+      </div>
+
+      <div class="scrim" id="scrim" onclick="if(event.target===this)closeModal()">
+        <div class="glass modal"><div class="face">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h2 style="margin:0;font:800 var(--t-2xl)/1 var(--round)">Añadir desde VNDB · Steam · IGDB</h2>
+            <button type="button" class="chip" onclick="closeModal()">Cerrar</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px" id="catPick"></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kb-note">
+    <span>Prueba:</span>
+    <code>Clic en cualquier mes de la cinta arcoíris</code> salta o filtra ese mes (vuelve a pulsar para ver todo el año)
+    <code>Clic en una hoja</code> cambia el halo ambiental al color de ese lanzamiento
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(2026, 11, 25);
+const MC = [
+  ['#E8384F','#F27A1A'],['#F27A1A','#F2B807'],['#F2B807','#3BB54A'],['#3BB54A','#00A0D8'],
+  ['#00A0D8','#3F63E0'],['#3F63E0','#9A4BD8'],['#9A4BD8','#E8384F'],['#E8384F','#F27A1A'],
+  ['#F27A1A','#F2B807'],['#3BB54A','#00A0D8'],['#00A0D8','#3F63E0'],['#3F63E0','#9A4BD8'],
+];
+const CATS = {
+  all:    { id:'all',    name:'Todas',             short:'Todas',   color:'#00A0D8' },
+  switch: { id:'switch', name:'Switch',            short:'Switch',  color:'#E8384F' },
+  pc:     { id:'pc',     name:'PC',                short:'PC',      color:'#F27A1A' },
+  vn:     { id:'vn',     name:'Novelas visuales',  short:'VN',      color:'#F2B807' },
+  jvn:    { id:'jvn',    name:'Novelas japonesas', short:'Nov. JP', color:'#3BB54A' },
+};
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MFULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DOW = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+
+function artSvg(kind, id){
+  const a = {
+    steins:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="55%" stop-color="#2563eb"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><circle cx="215" cy="72" r="64" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity=".45"/><circle cx="215" cy="72" r="42" fill="none" stroke="#facc15" stroke-width="4" stroke-dasharray="16 9" opacity=".88"/><circle cx="215" cy="72" r="20" fill="#fb923c"/></svg>`,
+    spire:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#450a0a"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><polygon points="180,16 244,210 116,210" fill="#1c1917" opacity=".72"/><circle cx="180" cy="62" r="22" fill="#fef08a" opacity=".9"/></svg>`,
+    fate:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f43f5e"/><stop offset="60%" stop-color="#9f1239"/><stop offset="100%" stop-color="#31102f"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><circle cx="225" cy="64" r="54" fill="#fde047" opacity=".88"/><path d="M58 176 L176 30 L198 48 L88 186Z" fill="#fff" opacity=".88"/></svg>`,
+    sakura:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="55%" stop-color="#f472b6"/><stop offset="100%" stop-color="#fcd34d"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><circle cx="222" cy="58" r="42" fill="#fff1f2" opacity=".75"/><circle cx="164" cy="40" r="18" fill="#fff" opacity=".82"/><circle cx="250" cy="108" r="14" fill="#ffe4e6" opacity=".85"/></svg>`,
+    layton:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="55%" stop-color="#d97706"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><circle cx="228" cy="74" r="46" fill="none" stroke="#fef3c7" stroke-width="10" stroke-dasharray="14 8" opacity=".68"/><rect x="112" y="34" width="62" height="72" rx="8" fill="#292524" opacity=".88"/><rect x="92" y="98" width="102" height="12" rx="6" fill="#292524"/><rect x="112" y="82" width="62" height="12" fill="#ef4444"/></svg>`,
+    tsukihime:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c3aed"/><stop offset="55%" stop-color="#4c1d95"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><circle cx="216" cy="70" r="52" fill="#f43f5e" opacity=".92"/><circle cx="196" cy="60" r="44" fill="#4c1d95" opacity=".74"/><path d="M18 156 Q130 82 284 32" stroke="#fda4af" stroke-width="4" fill="none"/></svg>`,
+    subnautica:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="55%" stop-color="#0284c7"/><stop offset="100%" stop-color="#082f49"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><circle cx="222" cy="56" r="34" fill="#67e8f9" opacity=".48"/><circle cx="148" cy="48" r="14" fill="#e0f2fe" opacity=".72"/><path d="M0 144 Q80 110 160 138 T300 120 L300 210 L0 210Z" fill="#0c4a6e" opacity=".78"/></svg>`,
+    emblem:`<svg viewBox="0 0 300 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="c${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="50%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="300" height="210" fill="url(#c${id})"/><polygon points="200,24 244,98 200,166 156,98" fill="#fde047" opacity=".92"/><polygon points="200,44 226,98 200,142 174,98" fill="#fff" opacity=".68"/></svg>`,
+  };
+  return a[kind] || a.steins;
+}
+
+let items = [
+  { id:1, title:'Steins;Gate Re:Boot', cat:'jvn', year:2027, month:1, day:14, source:'VNDB v49821', art:'steins' },
+  { id:2, title:'Slay the Spire 2', cat:'pc', year:2027, month:1, day:28, source:'Steam', art:'spire' },
+  { id:3, title:'Fate/Extra Record', cat:'pc', year:2027, month:2, day:19, source:'IGDB', art:'fate' },
+  { id:4, title:'Sakura no Toki (EN)', cat:'vn', year:2027, month:3, day:12, source:'VNDB v20431', shifted:'+14 d', art:'sakura' },
+  { id:5, title:'Professor Layton: Steam', cat:'switch', year:2027, month:4, day:24, source:'IGDB', art:'layton' },
+  { id:6, title:'Tsukihime: Red Garden', cat:'jvn', year:2027, month:6, day:null, source:'VNDB v27521', art:'tsukihime' },
+  { id:7, title:'Subnautica 2', cat:'pc', year:2027, month:7, day:16, source:'Steam', art:'subnautica' },
+  { id:8, title:'Fire Emblem: Nuevo', cat:'switch', year:2027, month:9, day:18, source:'IGDB', art:'emblem' },
+];
+const CATALOG = [
+  { title:'Clannad: Side Stories HD', cat:'vn', year:2027, month:5, day:15, source:'VNDB v4220', art:'sakura' },
+  { title:'Metroid Prime 4: Beyond', cat:'switch', year:2027, month:8, day:22, source:'IGDB', art:'emblem' },
+];
+
+let state = { cat:'all', monthFilter:0, selectedId:1 };
+function daysLeft(it){ return Math.ceil((new Date(it.year, it.month - 1, it.day || 15) - TODAY) / 86400000); }
+function filtered(){
+  return items.filter(it => (state.cat==='all'||it.cat===state.cat) && (!state.monthFilter || it.month===state.monthFilter));
+}
+
+function render(){
+  document.getElementById('catBar').innerHTML = Object.values(CATS).map(c =>
+    `<button type="button" class="chip ${state.cat===c.id?'on':''}" style="--cc:${c.color}" onclick="setCat('${c.id}')">
+      <span class="dot" style="background:${state.cat===c.id?'#fff':c.color}"></span>${c.short}
+    </button>`).join('');
+
+  const list = filtered();
+  let sel = list.find(i => i.id === state.selectedId) || list[0];
+  if(sel) state.selectedId = sel.id;
+  document.getElementById('stage').style.setProperty('--fc', sel ? MC[sel.month-1][0] : '#00A0D8');
+
+  document.getElementById('content').innerHTML = `
+    <div class="glass rainbow-ribbon">
+      <div class="face">
+        <div class="rb-track">
+          ${MONTHS.map((m, idx) => {
+            const cnt = items.filter(x => (state.cat==='all'||x.cat===state.cat) && x.month===idx+1).length;
+            return `<button type="button" class="rb-step ${state.monthFilter===idx+1?'on':''}" style="--c:${MC[idx][0]}" onclick="toggleMonth(${idx+1})">
+              <b>${m}</b><small>${cnt ? `${cnt}` : '·'}</small>
+            </button>`;
+          }).join('')}
+        </div>
+        <button type="button" class="b-main" onclick="openModal()">
+          <svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Añadir
+        </button>
+      </div>
+    </div>
+
+    <div class="sheets-grid">
+      ${list.slice(0, 8).map(it => {
+        const [sc, sc2] = MC[it.month - 1];
+        const cat = CATS[it.cat];
+        const dl = daysLeft(it);
+        const dow = it.day ? DOW[new Date(it.year, it.month - 1, it.day).getDay()] : 'Mes';
+        return `<div class="sheet ${sel && sel.id===it.id?'f':''}" style="--sc:${sc};--sc2:${sc2};--cc:${cat.color}" onclick="pick(${it.id})">
+          <div class="sheet-top">
+            <div class="rings"><span class="ring-hole"></span><span class="sheet-month">${MFULL[it.month-1]}</span><span class="ring-hole"></span></div>
+            <span class="sheet-cd ${it.shifted?'warn':''}">${it.day ? `${dl} d` : `~${Math.round(dl/30)} m`}</span>
+          </div>
+          <div class="sheet-body">
+            <div class="sheet-art">${artSvg(it.art, it.id)}</div>
+            <div class="sheet-scrim"></div>
+            <div class="sheet-day-row">
+              <div class="big-day"><b>${it.day ?? '—'}</b><small>${dow}</small></div>
+              <span class="cat-badge">${cat.short}</span>
+            </div>
+            <div class="sheet-foot">
+              <h3>${it.title}</h3>
+              <small>${it.source}${it.shifted ? ` · Movido ${it.shifted}` : ''}</small>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function pick(id){ state.selectedId = id; render(); }
+function toggleMonth(m){ state.monthFilter = state.monthFilter === m ? 0 : m; render(); }
+function stepFilterMonth(){ state.monthFilter = (state.monthFilter + 1) % 13; render(); }
+function setCat(c){ state.cat = c; render(); }
+function cycleCat(){ const k = Object.keys(CATS); state.cat = k[(k.indexOf(state.cat)+1)%k.length]; render(); }
+function openModal(){
+  document.getElementById('scrim').classList.add('open');
+  document.getElementById('catPick').innerHTML = CATALOG.map((c,i)=>`
+    <div class="add-row" onclick="addEx(${i})">
+      <div style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;background:${MC[c.month-1][0]}">${c.day}</div>
+      <div style="flex:1"><b>${c.title}</b><div style="font-size:13px;color:var(--ink-2)">${MFULL[c.month-1]} 2027 · ${c.source}</div></div>
+      <span class="chip on" style="--cc:${CATS[c.cat].color}">Seguir</span>
+    </div>`).join('');
+}
+function closeModal(){ document.getElementById('scrim').classList.remove('open'); }
+function addEx(i){
+  const c = CATALOG[i], nid = Math.max(...items.map(x=>x.id))+1;
+  items.unshift({ ...c, id:nid }); state.monthFilter = 0; state.selectedId = nid; closeModal(); render();
+}
+
+document.getElementById('themeCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+  document.body.classList.toggle('page-dark', b.dataset.theme === 'dark');
+  document.querySelectorAll('#themeCtrl button').forEach(x => x.classList.toggle('on', x === b));
+};
+window.addEventListener('keydown', e => { if(e.key==='y'||e.key==='Y') openModal(); if(e.key==='Escape') closeModal(); });
+function fit(){
+  const wrap = document.getElementById('stageFit'), st = document.getElementById('stage'), sc = wrap.clientWidth/1280;
+  wrap.style.height = Math.round(720*sc)+'px'; st.style.transform = `scale(${sc})`;
+}
+new ResizeObserver(fit).observe(document.getElementById('stageFit'));
+fit(); render();
+</script>
+</body>
+</html>

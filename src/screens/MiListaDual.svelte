@@ -3,6 +3,7 @@
   import { buildBoard } from '../lib/milista.svelte';
   import { setTitlesTab } from '../lib/controller.svelte';
   import { fmtDur } from '../lib/format';
+  import { ICON } from '../lib/icons';
   import Thumb from '../components/Thumb.svelte';
 
   const titles = $derived(app.platform?.titles ?? []);
@@ -129,7 +130,9 @@
       tabindex="-1"
       onclick={() => setTitlesTab('all')}
     >
-      <p>Aún no hay juegos en tu lista.</p>
+      <span class="vacio-ic" aria-hidden="true">{@html ICON.collections}</span>
+      <h3>Aún no hay juegos en tu lista</h3>
+      <p>Marca juegos desde el Catálogo para seguir tu progreso aquí.</p>
       <span class="btn-cat">
         <span class="btn a">A</span> Ir al Catálogo para añadir juegos
       </span>
@@ -243,17 +246,40 @@
   }
   .fc :global(.tin) { width: 100%; height: 100%; object-fit: cover; display: block; }
   .noart {
+    position: relative;
     width: 100%;
     height: 100%;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 6px;
     box-sizing: border-box;
-    text-align: center;
+    text-align: left;
     font-size: var(--t-xs);
-    color: var(--ink-2);
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--on);
+    background: linear-gradient(155deg, color-mix(in srgb, var(--p1, var(--v1)) 88%, white) 0%, var(--p1, var(--f1)) 50%, var(--p2, var(--f2)) 100%);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     overflow: hidden;
+  }
+  .noart::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.3), transparent 56%), radial-gradient(circle at 12% 92%, rgba(0, 0, 0, 0.28), transparent 60%);
+  }
+  .noart b {
+    position: relative;
+    z-index: 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .bd {
     position: absolute;
@@ -328,9 +354,25 @@
     box-shadow: var(--ring);
     transform: scale(1.02);
   }
+  .vacio-ic {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+  }
+  .vacio-ic :global(svg) {
+    width: 56px;
+    height: 56px;
+  }
+  .vacio h3 {
+    margin: 0;
+    font: 800 var(--t-xl)/1.2 var(--round);
+    color: var(--ink);
+  }
   .vacio p {
     margin: 0;
-    font-weight: 700;
+    font-weight: 500;
     font-size: var(--t-m);
     color: var(--ink-2);
   }

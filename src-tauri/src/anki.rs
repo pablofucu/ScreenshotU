@@ -338,10 +338,7 @@ fn anki_exe(c: &visor_core::Config) -> Option<std::path::PathBuf> {
 }
 
 fn anki_process_running() -> bool {
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-    sys.processes().values().any(|p| p.name().to_string_lossy().eq_ignore_ascii_case("anki.exe"))
+    !crate::procs::pids_by_name("anki.exe").is_empty()
 }
 
 /// Al lanzar una novela: si AnkiConnect no responde y esta activado en Ajustes, abre Anki minimizado (para no quitar

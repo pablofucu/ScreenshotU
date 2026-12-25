@@ -8,6 +8,7 @@ use serde::Serialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+#[cfg(not(windows))]
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 use visor_core::framegen::lossless::LsHotkey;
 use visor_core::framegen::router::LosslessPlan;
@@ -143,14 +144,25 @@ pub struct PreFlightReport {
 
 /// Detecta overlays de terceros activos en el sistema que pueden secuestrar la captura de Lossless Scaling.
 pub fn detect_overlay_conflicts() -> Vec<OverlayConflict> {
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    #[cfg(windows)]
+    let names: Vec<String> = crate::procs::snapshot_processes()
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    #[cfg(not(windows))]
+    let names: Vec<String> = {
+        let mut sys = System::new();
+        sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+        sys.processes()
+            .values()
+            .map(|p| p.name().to_string_lossy().to_string())
+            .collect()
+    };
 
     let mut seen_ids: HashSet<&'static str> = HashSet::new();
     let mut out = Vec::new();
 
-    for proc_ in sys.processes().values() {
-        let pname = proc_.name().to_string_lossy().to_string();
+    for pname in names {
         let lower = pname.to_ascii_lowercase();
 
         let hit: Option<(&'static str, &'static str, ConflictSeverity, &'static str)> = match lower.as_str() {

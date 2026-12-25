@@ -43,6 +43,14 @@ std::queue<IpcCommand> g_cmdQueue;
 std::atomic<uint64_t> g_currentGen{ 0 };
 std::atomic<bool> g_forceDisableCaches{ false };
 
+HANDLE GetWriteEvent() noexcept {
+	thread_local wil::unique_handle t_writeEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+	if (t_writeEvent) {
+		ResetEvent(t_writeEvent.get());
+	}
+	return t_writeEvent.get();
+}
+
 void SendRawJsonLine(const std::string& line) noexcept {
 	std::lock_guard lock(g_writeMutex);
 	if (g_pipe == INVALID_HANDLE_VALUE) {
@@ -51,13 +59,13 @@ void SendRawJsonLine(const std::string& line) noexcept {
 	std::string payload = line;
 	payload.push_back('\n');
 
-	wil::unique_handle writeEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+	HANDLE writeEvent = GetWriteEvent();
 	if (!writeEvent) {
 		return;
 	}
 
 	OVERLAPPED ov{};
-	ov.hEvent = writeEvent.get();
+	ov.hEvent = writeEvent;
 	DWORD written = 0;
 	if (!WriteFile(g_pipe, payload.data(), static_cast<DWORD>(payload.size()), &written, &ov)) {
 		if (GetLastError() == ERROR_IO_PENDING) {
@@ -66,7 +74,7 @@ void SendRawJsonLine(const std::string& line) noexcept {
 	}
 }
 
-void EmitReady(const fs::path& effectsDir, bool hasCunny) noexcept {
+void EmitReady(const fs::path& effectsDir, bool hasCunny, bool cacheEnabled) noexcept {
 	rapidjson::StringBuffer sb;
 	rapidjson::Writer<rapidjson::StringBuffer> w(sb);
 	w.StartObject();
@@ -74,6 +82,7 @@ void EmitReady(const fs::path& effectsDir, bool hasCunny) noexcept {
 	w.Key("version"); w.String("0.13.0");
 	w.Key("effectsDir"); w.String(Magpie::StrHelper::UTF16ToUTF8(effectsDir.native()).c_str());
 	w.Key("hasCunny"); w.Bool(hasCunny);
+	w.Key("cacheEnabled"); w.Bool(cacheEnabled);
 	w.EndObject();
 	SendRawJsonLine(sb.GetString());
 }
@@ -613,6 +622,9 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 		262144,
 		2
 	);
+	if (g_forceDisableCaches.load(std::memory_order_relaxed)) {
+		Magpie::Logger::Get().Warn("CreateDirectoryJunction fallo: caches de efectos y fuentes desactivadas");
+	}
 
 	winrt::init_apartment(winrt::apartment_type::single_threaded);
 
@@ -646,7 +658,7 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 		parentThread = std::thread(ParentWatcherProc, cli.parentPid, mainThreadId);
 	}
 
-	EmitReady(effectsDir, HasCunnyEffects(effectsDir));
+	EmitReady(effectsDir, HasCunnyEffects(effectsDir), !g_forceDisableCaches.load(std::memory_order_relaxed));
 
 	while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
 		if (msg.message == WM_APP_PARENT_EXIT) {

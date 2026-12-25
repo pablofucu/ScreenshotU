@@ -13,7 +13,7 @@
   const MH = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   // En la tablet el lienzo mide 800 de alto: el tablero se lleva los 80 px de más.
-  const LBL = 132, GAP = 6, BODY = IS_TABLET ? 400 : 320;
+  const LBL = 168, GAP = 6, BODY = IS_TABLET ? 400 : 320;
 
   const F = $derived(finishedYear(app.lib, app.finYear, app.statsCat));
   const plat = (pi: number) => app.lib.platforms[pi];
@@ -50,8 +50,9 @@
     let best = { w: 0, h: 0 };
     for (let c = 1; c <= n; c++) {
       const r = Math.ceil(n / c);
-      const w = Math.min((colW - 8 - 3 * (c - 1)) / c, ((laneH - 8 - 3 * (r - 1)) / r) * 0.7);
-      if (w > best.w) best = { w, h: w / 0.7 };
+      const rawW = Math.min((colW - 10 - 3 * (c - 1)) / c, ((laneH - 10 - 3 * (r - 1)) / r) * 0.7);
+      const w = Math.floor(rawW);
+      if (w > best.w) best = { w, h: Math.floor(w / 0.7) };
     }
     return best;
   }
@@ -137,7 +138,7 @@
   .l span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .l :global(svg){width:20px;height:20px;flex:none;color:var(--v1);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .l em{margin-left:auto;font:800 var(--t-m)/1 var(--round);font-style:normal;color:var(--ink);font-variant-numeric:tabular-nums}
-  .cell{border-radius:10px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:3px;background:color-mix(in srgb,var(--v1) 7%,transparent);box-shadow:none}
+  .cell{border-radius:10px;padding:3px;overflow:hidden;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:3px;background:color-mix(in srgb,var(--v1) 7%,transparent);box-shadow:none}
   .cell.has{background:color-mix(in srgb,var(--v1) 16%,transparent)}
   .cell.fut{background:transparent;opacity:.5}
   .yg :global(.cvf){border-radius:6px;background-color:color-mix(in srgb,var(--v1) 45%,var(--panel));background-size:cover;background-position:center;cursor:pointer;box-shadow:0 4px 10px -5px rgba(20,30,50,.55);transition:transform .25s var(--e-bounce),box-shadow .2s;animation:drop .5s var(--e-bounce) both;animation-delay:calc(var(--i) * 30ms)}

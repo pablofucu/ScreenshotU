@@ -98,18 +98,35 @@
     return () => { dead = true; };
   });
 
-  // Fondo desenfocado: cambia cuando la miniatura nueva ya está decodificada (la anterior se queda hasta entonces).
-  let bg = $state(untrack(() => (cur ? (thumbNow(cur.path) ?? '') : '')));
+  // Fondo desenfocado con doble búfer: cruza opacidad en GPU sin saltos al cambiar de captura.
+  const initBg = untrack(() => (cur ? (thumbNow(cur.path) ?? '') : ''));
+  let bgBufs = $state<[string, string]>([initBg, initBg]);
+  let bgActive = $state<0 | 1>(0);
+  let lastBg = initBg;
+  function swapBg(url: string) {
+    if (!url || url === lastBg) return;
+    if (!lastBg) {
+      lastBg = url;
+      bgBufs = [url, url];
+      bgActive = 0;
+      return;
+    }
+    lastBg = url;
+    const nxt: 0 | 1 = untrack(() => (bgActive === 0 ? 1 : 0));
+    bgBufs[nxt] = url;
+    bgActive = nxt;
+  }
   $effect(() => {
     if (!cur) return;
     const ctl = new AbortController();
-    backend.thumb(cur.path, ctl.signal).then(async (u) => { await decodeImg(u); if (!ctl.signal.aborted) bg = u; }, () => {});
+    backend.thumb(cur.path, ctl.signal).then(async (u) => { await decodeImg(u); if (!ctl.signal.aborted) swapBg(u); }, () => {});
     return () => ctl.abort();
   });
 </script>
 
 <div class="vw" class:idle={app.idle} class:bare={app.vbare}>
-  <div class="vbg" style={bg ? `background-image:url(${bg})` : ''}></div>
+  <div class="vbg" class:on={bgActive === 0 && !!bgBufs[0]} style={bgBufs[0] ? `background-image:url(${bgBufs[0]})` : ''}></div>
+  <div class="vbg" class:on={bgActive === 1 && !!bgBufs[1]} style={bgBufs[1] ? `background-image:url(${bgBufs[1]})` : ''}></div>
   <div class="glass vframe">
     <div class="face">
       <div class="vzoom" style={zoomed ? `transform:translate(${app.vz.x}px,${app.vz.y}px) scale(${app.vz.k})` : ''}>

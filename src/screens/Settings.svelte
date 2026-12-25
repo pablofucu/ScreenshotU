@@ -10,6 +10,7 @@
   import SettingPreview from '../components/settings/SettingPreview.svelte';
   import { comboLabel, hotkeyLabel, mouseLabel } from '../lib/learn.svelte';
   import { sg, sgdbKeyLabel } from '../lib/sgdb.svelte';
+  import { igdbIdLabel, igdbSecretLabel } from '../lib/releases.svelte';
   import { nt, nintendoInit, nintendoStateLabel, minLabel } from '../lib/nintendo.svelte';
   import { al, albumAccountRow, albumAutoRow, albumInit, albumKeyRow, albumNowRow } from '../lib/album.svelte';
   import { libraryScanLabel, ludusaviLabel } from '../lib/saves.svelte';
@@ -157,6 +158,8 @@
     minimize: () => ({ l: 'Minimizar', v: '', d: 'Deja el visor en la barra de tareas sin cerrarlo. Sin ningún juego abierto, el botón del menú rápido (mando, teclado o ratón) también lo minimiza y lo vuelve a traer al monitor donde esté el ratón.' }),
     quit: () => ({ l: 'Salir de la aplicación', v: '', d: 'Cierra el visor del todo, también el icono de la bandeja. Las capturas con el atajo dejan de funcionar hasta que lo vuelvas a abrir.' }),
     sgdbkey: () => ({ l: 'Clave de API', v: sgdbKeyLabel(), d: 'Clave gratuita de steamgriddb.com (inicia sesión → Preferencias → API). Pulsa A para escribirla o pegarla con Ctrl+V.' }),
+    igdbid: () => ({ l: 'IGDB · Client ID (Twitch)', v: igdbIdLabel(), d: 'Opcional. Crea una app gratuita en dev.twitch.tv/console para mostrar eventos (Nintendo Direct, TGA, Summer Game Fest…) y juegos de consola en el calendario de lanzamientos.' }),
+    igdbsecret: () => ({ l: 'IGDB · Client Secret (Twitch)', v: igdbSecretLabel(), d: 'Opcional. Se genera junto al Client ID en dev.twitch.tv/console. VNDB y Steam funcionan sin necesidad de ninguna clave.' }),
     sgdbauto: () => ({ l: 'Descargar grafismos que falten', v: yn(app.config.sgdbAuto), d: 'Al escanear, busca cada juego por su nombre y descarga la portada, el hero y el logo que falten. Se guardan en la carpeta Grafismos de la biblioteca: la carpeta de capturas del juego no se toca y sus grafismos propios siempre ganan.' }),
     sgdbnow: () => ({ l: 'Buscar ahora los que faltan', v: sg.status, d: 'Vuelve a buscar los grafismos que faltan en todos los juegos, también en los que ya se revisaron antes.' }),
     ntaccount: () => ({ l: 'Cuenta de Nintendo', v: nintendoStateLabel(), d: (nt.error ? `${nt.error.replace(/\.$/, '')}. ` : '') + (nt.connected ? 'Cuenta conectada: el visor baja el historial de juego de tu Switch cada 30 minutos (solo lectura). Pulsa A para desconectarla: se borran los permisos guardados en este PC y los tiempos ya descargados se quedan.' : 'Pulsa A para iniciar sesión en tu cuenta de Nintendo en una ventana propia. El visor solo lee el historial de juego; tu contraseña no pasa por la app.') }),
@@ -646,7 +649,7 @@
   .sarr:hover { background: var(--glass-chip); }
   .act { flex: none; height: 32px; padding: 0 14px; border-radius: var(--r-pill); display: flex; align-items: center; font-size: var(--t-m); font-weight: 800; color: var(--f1); background: var(--glass-chip); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
   :global(#stage[data-theme="dark"]) .act:not(.danger) { color: var(--g1); }
-  .st-row:has(.act) .sv { max-width: 140px; }
+  .st-row:has(.act) .sv { max-width: 176px; }
   .st-row.f .act { color: var(--on); background: var(--gf); box-shadow: none; }
   .act.danger { color: var(--bad-f); } .st-row.f .act.danger { color: var(--on); background: var(--bad); }
   :global(#stage[data-theme="dark"]) .act.danger { color: color-mix(in srgb, var(--bad) 80%, white); }

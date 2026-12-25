@@ -304,6 +304,10 @@ pub const MIGRATIONS: &[&str] = &[
     crate::saves::EXCLUSIONS_SCHEMA,
     // 28: Grafico de traduccion v2 (Schema v2 + Diseno A) cacheado por frase en el glosario (GDT-1).
     "ALTER TABLE phrases ADD COLUMN graph_json TEXT;",
+    // 29: Calendario de lanzamientos seguidos (CDL-3).
+    crate::releases::SCHEMA,
+    // 30: Lista de deseados (orden personalizado, flag in_wishlist) y enlaces Steam/VNDB/IGDB por titulo (LDD-3).
+    crate::releases::WISHLIST_SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -330,7 +334,9 @@ pub fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<()> {
 fn prepare(conn: &Connection) -> Result<()> {
     // `journal_mode` devuelve una fila: no vale `execute`.
     let _mode: String = conn.query_row("PRAGMA journal_mode = WAL", [], |r| r.get(0))?;
-    conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;")?;
+    conn.execute_batch(
+        "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16384; PRAGMA mmap_size = 67108864;",
+    )?;
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
     Ok(())
 }
@@ -1219,6 +1225,100 @@ mod tests {
             phrase_save(c, &updated).unwrap();
             let loaded = phrase_get(c, "jvn:1", "abc").unwrap().unwrap();
             assert_eq!(loaded.graph, Some(graph));
+        });
+    }
+
+    #[test]
+    fn migration_29_creates_tracked_releases_table() {
+        use crate::releases::{list, upsert, NewReleaseInput};
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..28]).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let item = upsert(
+                c,
+                &NewReleaseInput {
+                    title: "Steins;Gate Re:Boot".into(),
+                    cat: "jvn".into(),
+                    year: 2027,
+                    month: Some(1),
+                    day: Some(14),
+                    manual_date: false,
+                    source: "vndb".into(),
+                    ext_id: "v49821".into(),
+                    cover_url: None,
+                    cover_local: None,
+                    screenshots: vec![],
+                    trailer_url: None,
+                    trailer_title: None,
+                    summary: String::new(),
+                    note: String::new(),
+                },
+                1000,
+            )
+            .unwrap();
+            assert_eq!(item.title, "Steins;Gate Re:Boot");
+            assert_eq!(list(c).unwrap().len(), 1);
+        });
+    }
+
+    #[test]
+    fn migration_30_adds_wishlist_and_ext_ids() {
+        use crate::releases::{get_by_id, reconcile_wishlist, set_title_ext_ids, set_wishlist_order, upsert, NewReleaseInput};
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..29]).unwrap();
+            c.execute(
+                "INSERT INTO tracked_releases (title, cat, year, source, ext_id, added_ms) VALUES ('Hades II', 'pc', 2027, 'steam', '1145350', 100)",
+                [],
+            )
+            .unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let old = get_by_id(c, 1).unwrap().unwrap();
+            assert!(old.in_wishlist, "los lanzamientos previos entran en Deseados por defecto");
+            let added = upsert(
+                c,
+                &NewReleaseInput {
+                    title: "Sakura no Toki".into(),
+                    cat: "vn".into(),
+                    year: 2027,
+                    month: Some(3),
+                    day: Some(26),
+                    manual_date: false,
+                    source: "vndb".into(),
+                    ext_id: "v20431".into(),
+                    cover_url: None,
+                    cover_local: None,
+                    screenshots: vec![],
+                    trailer_url: None,
+                    trailer_title: None,
+                    summary: String::new(),
+                    note: String::new(),
+                },
+                200,
+            )
+            .unwrap();
+            set_wishlist_order(c, "vn", &[added.id]).unwrap();
+            set_title_ext_ids(c, "vn/sakura", None, Some("v20431"), None, 300).unwrap();
+            let gone = reconcile_wishlist(c, &[], &[], &[], &[]).unwrap();
+            assert_eq!(gone, vec![added.id]);
+            assert!(!get_by_id(c, added.id).unwrap().unwrap().in_wishlist);
         });
     }
 }

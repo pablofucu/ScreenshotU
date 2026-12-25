@@ -230,12 +230,13 @@
   .streak :global(.crumb) {
     max-width: 300px;
   }
-  /* Pestañas de categoría en el hueco libre entre migas y reloj */
+  /* Pestañas de categoría centradas en la barra superior, sin chocar con migas ni reloj */
   .cats {
     position: absolute;
-    left: 414px;
-    top: 20px;
-    max-width: 430px;
+    left: 50%;
+    top: 18px;
+    transform: translateX(-50%);
+    max-width: 390px;
     overflow-x: auto;
     scrollbar-width: none;
     display: flex;

@@ -11,8 +11,9 @@ put('Pantalla', ['fullscreen', 'monitor', 'oncursor']);
 put('Audio e interfaz', ['uihaptics', 'padspeaker', 'sound', 'sub_audio', 'audioout']);
 // Submenú: Vistas y galerías
 put('Vistas y galerías', ['view', 'collstyle', 'shotsview', 'shotsorder']);
-// Submenú: Grafismos (SteamGridDB)
+// Submenú: Grafismos (SteamGridDB) y Calendario (IGDB opcional)
 put('Grafismos · SteamGridDB', ['sgdbkey', 'sgdbauto', 'sgdbnow', 'sgdbgame']);
+put('Calendario · IGDB (opcional)', ['igdbid', 'igdbsecret']);
 // Submenú: Audio del sistema
 put('Audio del sistema', ['audiocombo', 'audiohotkey']);
 
@@ -106,6 +107,7 @@ const ICONS: Record<string, string> = {
   audioout: 'headphones', audiocombo: 'pad', audiohotkey: 'key',
   theme: 'sun', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
   sgdbkey: 'lock', sgdbauto: 'download', sgdbnow: 'reload', sgdbgame: 'image',
+  igdbid: 'key', igdbsecret: 'lock',
   combo: 'pad', mouse: 'mouse', hotkey: 'key', qmkey: 'key', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'clock', qmpause: 'pause',
   capsound: 'speaker', cappeek: 'eye', caprumble: 'rumble', caponly: 'camera', magpiebackend: 'chip', magpieexe: 'folder', magpie: 'expand',
   connname: 'pc', connon: 'wifi', conndev: 'tablet', connrename: 'pencil', connrevoke: 'trash', connadd: 'plus',
@@ -217,6 +219,7 @@ const PREVIEW: Record<string, PreviewKind> = {
   // Apariencia
   theme: 'theme', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',
   sgdbkey: 'sgdb', sgdbauto: 'sgdb', sgdbnow: 'sgdb', sgdbgame: 'sgdb',
+  igdbid: 'sgdb', igdbsecret: 'sgdb',
   // Mando
   combo: 'pad', mouse: 'mouse', hotkey: 'keys',
   qmkey: 'keys', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'qm_hold', qmpause: 'qm_pause',

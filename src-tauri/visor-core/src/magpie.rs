@@ -43,6 +43,13 @@ pub struct SidecarStartOptions {
     /// Interpolacion del cursor escalado (`"bilinear"` para evitar cursor serrado).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor_interpolation_mode: Option<String>,
+    /// Deteccion de fotogramas duplicados: `"always"` (ahorra GPU en VNs/imagenes estaticas sin bajar calidad),
+    /// `"dynamic"` o `"never"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duplicate_frame_detection_mode: Option<String>,
+    /// Limite de FPS de salida de Magpie (acotado al refresco real del monitor).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_frame_rate: Option<f32>,
     /// HWND de ventana overlay exenta de cortar el escalado al recibir foco (p. ej. overlay de lectura JP).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exempt_hwnd: Option<u64>,
@@ -93,6 +100,9 @@ pub enum SidecarEvent {
         version: String,
         effects_dir: String,
         has_cunny: bool,
+        /// `Some(false)` si fallo la junction NTFS y `Magpie.Core` desactivo la cache de shaders.
+        #[serde(default)]
+        cache_enabled: Option<bool>,
     },
     State {
         gen: u64,
@@ -158,6 +168,21 @@ impl Plan {
         reader_overlay: bool,
         exempt_hwnd: Option<u64>,
     ) -> Option<SidecarStartOptions> {
+        self.to_sidecar_options_tuned(reader_overlay, exempt_hwnd, false, None)
+    }
+
+    /// Variante completa para el sidecar:
+    /// - `reader_overlay`: desactiva DirectFlip para que el overlay nativo JP no quede tapado.
+    /// - `exempt_hwnd`: HWND del overlay exento de cortar el escalado al tomar foco.
+    /// - `is_novel`: usa `duplicateFrameDetectionMode: "always"` (misma calidad bit a bit, cero re-escalado en frames quietos).
+    /// - `max_frame_rate`: opcional, acota el escalado al refresco real del monitor.
+    pub fn to_sidecar_options_tuned(
+        &self,
+        reader_overlay: bool,
+        exempt_hwnd: Option<u64>,
+        is_novel: bool,
+        max_frame_rate: Option<f32>,
+    ) -> Option<SidecarStartOptions> {
         if self.scale == 0 {
             return None;
         }
@@ -172,6 +197,8 @@ impl Plan {
             adjust_cursor_speed: true,
             disable_direct_flip: reader_overlay,
             cursor_interpolation_mode: Some("bilinear".into()),
+            duplicate_frame_detection_mode: is_novel.then(|| "always".into()),
+            max_frame_rate: max_frame_rate.filter(|&hz| hz.is_finite() && hz >= 30.0),
             exempt_hwnd: exempt_hwnd.filter(|&h| h != 0),
         })
     }
@@ -700,9 +727,32 @@ mod tests {
             SidecarEvent::Ready {
                 version: "0.13.0".into(),
                 effects_dir: "C:\\effects".into(),
-                has_cunny: true
+                has_cunny: true,
+                cache_enabled: None,
             }
         );
+        let ready_nocache: SidecarEvent = serde_json::from_str(
+            r#"{"event":"ready","version":"0.13.0","effectsDir":"C:\\effects","hasCunny":true,"cacheEnabled":false}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            ready_nocache,
+            SidecarEvent::Ready {
+                version: "0.13.0".into(),
+                effects_dir: "C:\\effects".into(),
+                has_cunny: true,
+                cache_enabled: Some(false),
+            }
+        );
+        let tuned = plan
+            .to_sidecar_options_tuned(false, None, true, Some(60.0))
+            .expect("plantuned");
+        assert_eq!(tuned.duplicate_frame_detection_mode.as_deref(), Some("always"));
+        assert_eq!(tuned.max_frame_rate, Some(60.0));
+        let tuned_raw = serde_json::to_string(&tuned).unwrap();
+        assert!(tuned_raw.contains("\"duplicateFrameDetectionMode\":\"always\""));
+        assert!(tuned_raw.contains("\"maxFrameRate\":60.0"));
+        assert!(plan.to_sidecar_options_tuned(false, None, false, Some(10.0)).unwrap().max_frame_rate.is_none());
         let err: SidecarEvent = serde_json::from_str(r#"{"event":"error","gen":7,"code":"LowIntegrityLevel","message":"elevated"}"#).unwrap();
         assert_eq!(
             err,

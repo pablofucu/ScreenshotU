@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta D · Bento Nintendo + Sellos · Calendario de lanzamientos</title>
+<style>
+:root{--round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 200ms,color 200ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+
+.deck{max-width:1312px;margin:0 auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:12px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.88);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.90);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:220px}
+.bar-t b{font-size:17px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.seg-ctrl{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg-ctrl button{appearance:none;border:0;background:transparent;color:inherit;font:700 13px/1 var(--round);height:30px;padding:0 12px;border-radius:999px;cursor:pointer;opacity:.78}
+.seg-ctrl button.on{background:#0079ab;color:#fff;opacity:1}
+.kb-note{font-size:13px;font-weight:500;opacity:.78;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kb-note code{font:700 13px/1 var(--round);padding:3px 8px;border-radius:6px;background:rgba(128,140,165,.20)}
+
+.stage-fit{width:100%;max-width:1280px;margin:0 auto;position:relative;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px rgba(128,140,165,.28),0 24px 54px -20px rgba(0,0,0,.45)}
+
+#stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;outline:none;
+  font-family:var(--round);user-select:none;-webkit-user-select:none;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(255,255,255,.96);--panel:rgba(255,255,255,.78);--scrim:rgba(20,26,36,.48);
+  --glass-top:rgba(255,255,255,.78);--glass-mid:rgba(255,255,255,.34);--glass-bot:rgba(225,234,246,.26);
+  --glass-in:rgba(255,255,255,.64);--glass-chip:rgba(255,255,255,.86);
+  --pill-top:rgba(255,255,255,.86);--pill-bot:rgba(255,255,255,.58);--pill-glow:rgba(255,255,255,.9);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.60);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:#fff;--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
+  --arco:linear-gradient(90deg,var(--arc));
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --band:64px;--gut:24px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --blur-panel:blur(14px) saturate(1.8);--blur-pill:blur(16px) saturate(1.8);
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.40);
+  --i-s:16px;--i-m:20px;--i-l:28px;
+  --fc:#3BB54A;--fc2:#00A0D8;
+  color:var(--ink);background:#eceef2;
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;background:#14161c;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(36,41,54,.96);--panel:rgba(28,32,42,.82);--scrim:rgba(0,0,0,.64);
+  --glass-top:rgba(62,68,84,.64);--glass-mid:rgba(36,40,50,.44);--glass-bot:rgba(20,22,28,.40);
+  --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(42,47,60,.86);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.08);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+}
+
+.bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#fafbfe 0%,#eceff5 55%,#e1e5ed 100%)}
+#stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#222634 0%,#151821 60%,#0e1016 100%)}
+.ambwash{position:absolute;inset:0;pointer-events:none;transition:background var(--d-3);
+  background:
+    radial-gradient(ellipse 68% 60% at 14% 12%,color-mix(in srgb,var(--fc) 34%,transparent),transparent 70%),
+    radial-gradient(ellipse 62% 58% at 90% 88%,color-mix(in srgb,var(--fc2) 28%,transparent),transparent 72%)}
+
+.glass{position:relative;--r:var(--r-l);--bw:8px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:var(--blur-panel);backdrop-filter:var(--blur-panel);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),var(--sh-1)}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--panel)}
+.pill{-webkit-backdrop-filter:var(--blur-pill);backdrop-filter:var(--blur-pill);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.4)}
+.ic{width:var(--i-m);height:var(--i-m);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:var(--i-s);height:var(--i-s)}
+.ic.l{width:var(--i-l);height:var(--i-l)}
+
+.b-main{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border:0;border-radius:var(--r-pill);
+  font:800 var(--t-m)/1 var(--round);color:#fff;cursor:pointer;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--fc) 86%,black),color-mix(in srgb,var(--fc2) 72%,black));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 10px 18px -10px color-mix(in srgb,var(--fc) 80%,black);
+  transition:transform var(--d-2) var(--e-bounce)}
+.b-main:hover{transform:scale(1.06)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;
+  transition:transform var(--d-2) var(--e-bounce)}
+.chip .dot{width:8px;height:8px;border-radius:50%}
+.chip.on{color:#fff;background:var(--cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);text-shadow:0 1px 2px rgba(0,0,0,.22)}
+.chip:hover{transform:scale(1.06)}
+
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:6}
+.logo{position:absolute;left:22px;top:10px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(from 0deg,var(--arc),var(--arc-rojo));padding:3px;box-shadow:var(--sh-1)}
+.logo-in{width:100%;height:100%;border-radius:50%;background:var(--face-hi);display:grid;place-items:center;color:var(--ink)}
+.crumb{position:absolute;left:98px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{opacity:.45}
+.crumb .cur{color:var(--fc)}
+.cat-bar-top{position:absolute;left:372px;top:24px;display:flex;gap:6px;z-index:6}
+.clock{position:absolute;right:24px;top:22px;height:36px;display:flex;gap:12px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2)}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-3)}
+
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:10px;z-index:6}
+.hint{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:var(--r-pill);font-size:var(--t-m);font-weight:700;color:var(--ink-2);cursor:pointer}
+.btn{min-width:28px;height:28px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:#fff;--b:var(--ink-2);padding:0 7px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) 55%,white),0 1px 2px rgba(0,0,0,.2)}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.y{--b:var(--warn);color:var(--on-warn)}
+.btn.sh{border-radius:var(--r-xs);height:26px;font-size:var(--t-xs);color:var(--btn-n-fg);
+  background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%)}
+
+/* ==========================================================================
+   PROPUESTA D · BENTO NINTENDO + SELLOS COLORIDOS
+   ========================================================================== */
+.content{position:absolute;left:24px;right:24px;top:84px;height:560px;z-index:3;display:grid;grid-template-rows:350px 1fr;gap:14px}
+.bento-top{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;min-height:0}
+
+/* Hero Bento a todo color con reloj de solapa (flip countdown) */
+.hero-bento{height:100%}
+.hero-bento .face{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:22px 24px;color:#fff}
+.hb-art{position:absolute;inset:0;z-index:0}
+.hb-scrim{position:absolute;inset:0;z-index:1;
+  background:linear-gradient(110deg,rgba(10,14,24,.88) 0%,rgba(10,14,24,.56) 55%,rgba(10,14,24,.28) 100%)}
+.hb-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between}
+.hb-pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:var(--r-pill);
+  font:800 var(--t-s)/1 var(--round);background:var(--fc);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.hb-src{height:30px;padding:0 12px;border-radius:var(--r-pill);background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  font:700 var(--t-s)/30px var(--round);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+
+.hb-mid{position:relative;z-index:2;max-width:440px}
+.hb-mid h1{margin:0;font:800 34px/1.08 var(--round);text-shadow:0 3px 12px rgba(0,0,0,.6)}
+.hb-mid p{margin:8px 0 0;font:500 var(--t-m)/1.35 var(--round);opacity:.92}
+
+.hb-bot{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+/* Reloj de solapa (flip cards) */
+.flip-row{display:flex;gap:10px}
+.flip{min-width:78px;padding:10px 12px;border-radius:16px;text-align:center;position:relative;
+  background:rgba(16,20,32,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 22px -8px rgba(0,0,0,.6)}
+.flip::after{content:'';position:absolute;left:6px;right:6px;top:50%;height:1px;background:rgba(255,255,255,.16)}
+.flip b{display:block;font:800 32px/1 var(--round);color:#fff}
+.flip small{display:block;margin-top:4px;font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;color:color-mix(in srgb,var(--fc) 60%,#fff)}
+
+/* Calendario mensual con sellos brillantes estilo Wii U */
+.stamp-cal{height:100%}
+.stamp-cal .face{display:flex;flex-direction:column;padding:16px 18px;gap:10px}
+.sc-head{display:flex;align-items:center;justify-content:space-between}
+.sc-head-l{display:flex;align-items:center;gap:8px}
+.sc-head-l b{font:800 var(--t-xl)/1 var(--round);color:var(--ink)}
+.sc-arr{width:30px;height:30px;border-radius:50%;border:0;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);
+  color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.sc-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);text-transform:uppercase}
+.sc-grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(5,1fr);gap:6px;min-height:0}
+.sc-day{border-radius:12px;background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:800 var(--t-m)/1 var(--round);color:var(--ink-2);position:relative;
+  transition:transform var(--d-2) var(--e-bounce)}
+.sc-day.out{opacity:.28}
+.sc-day.hit{cursor:pointer;color:#fff;
+  background:radial-gradient(120% 100% at 30% 15%,color-mix(in srgb,var(--cc) 45%,#fff),var(--cc) 62%,color-mix(in srgb,var(--cc) 76%,black));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.72),0 8px 16px -6px color-mix(in srgb,var(--cc) 85%,black);text-shadow:0 1px 2px rgba(0,0,0,.28)}
+.sc-day.hit:hover,.sc-day.hit.f{transform:scale(1.14);z-index:5;box-shadow:0 0 0 2.5px #fff,0 0 0 5px var(--cc),0 12px 22px -6px var(--cc)}
+.sc-day.hit small{font:800 9px/1 var(--round);text-transform:uppercase;opacity:.92;letter-spacing:.04em}
+
+/* Fila inferior: Bloques de color (color-blocking) de próximos lanzamientos */
+.bento-bot{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;min-height:0}
+.cblock{border-radius:22px;padding:14px 16px;color:#fff;cursor:pointer;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:space-between;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--bc) 32%,var(--bc)),color-mix(in srgb,var(--bc) 72%,black));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.58),0 14px 24px -12px color-mix(in srgb,var(--bc) 80%,black);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2)}
+.cblock::before{content:'';position:absolute;left:0;right:0;top:0;height:44%;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.28),transparent)}
+.cblock:hover,.cblock.f{transform:scale(1.06) translateY(-4px);z-index:5;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.85),0 0 0 3px #fff,0 0 0 6px var(--bc),0 20px 30px -10px var(--bc)}
+.cb-top{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}
+.cb-date{padding:4px 10px;border-radius:var(--r-pill);background:rgba(0,0,0,.26);font:800 var(--t-xs)/1 var(--round);text-transform:uppercase}
+.cb-cd{font:800 var(--t-l)/1 var(--round);text-shadow:0 1px 2px rgba(0,0,0,.28)}
+.cb-mid{position:relative;z-index:1}
+.cb-mid b{display:block;font:800 var(--t-l)/1.18 var(--round);text-shadow:0 1px 3px rgba(0,0,0,.3);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cb-mid small{display:block;margin-top:4px;font:700 var(--t-xs)/1 var(--round);opacity:.9}
+
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);display:none;align-items:center;justify-content:center;padding-bottom:64px}
+.scrim.open{display:flex}
+.modal{width:760px;height:420px}
+.modal .face{display:flex;flex-direction:column;padding:var(--s-5);gap:var(--s-3)}
+.add-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r-m);background:var(--glass-in);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line)}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Propuesta D · Bento Nintendo + Sellos de calendario</b>
+      <span>Inspirado en Wii U Daily Log + TimeTree + Bento colorido: arriba un gran escaparate con reloj de solapa (días/semanas) y un calendario de sellos brillantes estilo Wii U; abajo bloques de color puro por cada próximo estreno.</span>
+    </div>
+    <div class="seg-ctrl" id="themeCtrl">
+      <button type="button" data-theme="light" class="on">Claro</button>
+      <button type="button" data-theme="dark">Noche ahumada</button>
+    </div>
+  </div>
+
+  <div class="stage-fit" id="stageFit">
+    <div id="stage" data-theme="light" tabindex="0">
+      <div class="bg"><div class="ambwash"></div></div>
+
+      <div class="top">
+        <div class="logo"><div class="logo-in">
+          <svg class="ic l" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+        </div></div>
+        <div class="crumb pill"><span>Inicio</span><span class="sep">›</span><span class="cur">Lanzamientos 2027</span></div>
+        <div class="cat-bar-top" id="catBar"></div>
+        <div class="clock"><small>vie 25/12</small><span>21:40</span></div>
+      </div>
+
+      <div class="content" id="content"></div>
+
+      <div class="hints">
+        <div class="hint pill"><span class="btn a">A</span>Detalle</div>
+        <div class="hint pill" onclick="openModal()"><span class="btn y">Y</span>Añadir</div>
+        <div class="hint pill" onclick="cycleCat()"><span class="btn sh">LT / RT</span>Categoría</div>
+        <div class="hint pill" onclick="stepMonth(1)"><span class="btn sh">LB / RB</span>Mes</div>
+        <div class="hint pill"><span class="btn b">B</span>Volver</div>
+      </div>
+
+      <div class="scrim" id="scrim" onclick="if(event.target===this)closeModal()">
+        <div class="glass modal"><div class="face">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h2 style="margin:0;font:800 var(--t-2xl)/1 var(--round)">Añadir desde VNDB · Steam · IGDB</h2>
+            <button type="button" class="chip" onclick="closeModal()">Cerrar</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px" id="catPick"></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kb-note">
+    <span>Prueba:</span>
+    <code>Clic en los bloques de colores de abajo</code> o <code>en los sellos del calendario</code> cambia todo el escenario al instante
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(2026, 11, 25);
+const CATS = {
+  all:    { id:'all',    name:'Todas',             short:'Todas',   color:'#00A0D8', c2:'#3F63E0' },
+  switch: { id:'switch', name:'Switch',            short:'Switch',  color:'#E8384F', c2:'#F27A1A' },
+  pc:     { id:'pc',     name:'PC',                short:'PC',      color:'#F27A1A', c2:'#F2B807' },
+  vn:     { id:'vn',     name:'Novelas visuales',  short:'VN',      color:'#E5A000', c2:'#F27A1A' },
+  jvn:    { id:'jvn',    name:'Novelas japonesas', short:'Nov. JP', color:'#3BB54A', c2:'#00A0D8' },
+};
+const MFULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const MSHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+function artSvg(kind, id){
+  const a = {
+    steins:`<svg viewBox="0 0 680 350" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="d${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="52%" stop-color="#2563eb"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="680" height="350" fill="url(#d${id})"/><circle cx="520" cy="145" r="130" fill="none" stroke="#38bdf8" stroke-width="3" opacity=".45"/><circle cx="520" cy="145" r="88" fill="none" stroke="#facc15" stroke-width="6" stroke-dasharray="24 14" opacity=".88"/><circle cx="520" cy="145" r="42" fill="#fb923c"/><text x="456" y="54" fill="#fde047" font-size="24" font-weight="800" font-family="monospace">1.048596</text></svg>`,
+    spire:`<svg viewBox="0 0 680 350" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="d${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#450a0a"/></linearGradient></defs><rect width="680" height="350" fill="url(#d${id})"/><polygon points="510,20 620,350 400,350" fill="#1c1917" opacity=".72"/><circle cx="510" cy="108" r="40" fill="#fef08a" opacity=".9"/></svg>`,
+    fate:`<svg viewBox="0 0 680 350" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="d${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f43f5e"/><stop offset="60%" stop-color="#9f1239"/><stop offset="100%" stop-color="#31102f"/></linearGradient></defs><rect width="680" height="350" fill="url(#d${id})"/><circle cx="530" cy="126" r="92" fill="#fde047" opacity=".86"/><path d="M320 310 L540 42 L580 76 L372 328Z" fill="#fff" opacity=".88"/></svg>`,
+    sakura:`<svg viewBox="0 0 680 350" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="d${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="55%" stop-color="#f472b6"/><stop offset="100%" stop-color="#fcd34d"/></linearGradient></defs><rect width="680" height="350" fill="url(#d${id})"/><circle cx="520" cy="110" r="82" fill="#fff1f2" opacity=".72"/><circle cx="430" cy="70" r="34" fill="#fff" opacity=".82"/><circle cx="590" cy="196" r="28" fill="#ffe4e6" opacity=".85"/></svg>`,
+    layton:`<svg viewBox="0 0 680 350" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="d${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="55%" stop-color="#d97706"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><rect width="680" height="350" fill="url(#d${id})"/><circle cx="546" cy="136" r="82" fill="none" stroke="#fef3c7" stroke-width="14" stroke-dasharray="20 12" opacity=".68"/><rect x="424" y="70" width="110" height="126" rx="12" fill="#292524" opacity=".9"/><rect x="388" y="186" width="182" height="22" rx="11" fill="#292524"/><rect x="424" y="156" width="110" height="22" fill="#ef4444"/></svg>`,
+  };
+  return a[kind] || a.steins;
+}
+
+const BLOCK_COLORS = ['#3BB54A','#F27A1A','#E8384F','#00A0D8','#9A4BD8'];
+let items = [
+  { id:1, title:'Steins;Gate Re:Boot', cat:'jvn', year:2027, month:1, day:14, source:'VNDB v49821', note:'Edición japonesa día 1 · fecha confirmada', art:'steins', bc:'#3BB54A' },
+  { id:2, title:'Slay the Spire 2', cat:'pc', year:2027, month:1, day:28, source:'Steam · 2868840', note:'Acceso anticipado en Steam', art:'spire', bc:'#F27A1A' },
+  { id:3, title:'Fate/Extra Record', cat:'pc', year:2027, month:2, day:19, source:'IGDB', note:'Remake de Type-Moon para PC', art:'fate', bc:'#E8384F' },
+  { id:4, title:'Sakura no Toki (EN)', cat:'vn', year:2027, month:3, day:12, source:'VNDB v20431', note:'Traducción oficial · movido +14 d', art:'sakura', bc:'#00A0D8' },
+  { id:5, title:'Professor Layton: Steam', cat:'switch', year:2027, month:4, day:24, source:'IGDB', note:'Exclusivo Nintendo Switch', art:'layton', bc:'#9A4BD8' },
+];
+const CATALOG = [
+  { title:'Hades II: Definitive', cat:'pc', year:2027, month:1, day:8, source:'Steam', note:'Actualización 1.0+', art:'fate', bc:'#E8384F' },
+  { title:'Clannad: Side Stories HD', cat:'vn', year:2027, month:1, day:21, source:'VNDB v4220', note:'Edición HD en VNDB', art:'sakura', bc:'#3F63E0' },
+];
+
+let state = { cat:'all', month:1, selectedId:1 };
+function daysLeft(it){ return Math.ceil((new Date(it.year, it.month - 1, it.day) - TODAY) / 86400000); }
+function filtered(){ return items.filter(it => state.cat === 'all' || it.cat === state.cat); }
+
+function render(){
+  document.getElementById('catBar').innerHTML = Object.values(CATS).map(c =>
+    `<button type="button" class="chip ${state.cat===c.id?'on':''}" style="--cc:${c.color}" onclick="setCat('${c.id}')">
+      <span class="dot" style="background:${state.cat===c.id?'#fff':c.color}"></span>${c.short}
+    </button>`).join('');
+
+  const list = filtered();
+  let sel = list.find(i => i.id === state.selectedId) || list[0];
+  if(sel) state.selectedId = sel.id;
+  const sc = sel ? CATS[sel.cat] : CATS.all;
+  document.getElementById('stage').style.setProperty('--fc', sc.color);
+  document.getElementById('stage').style.setProperty('--fc2', sc.c2);
+
+  // Cuadrícula mensual con sellos brillantes Wii U
+  const mHits = list.filter(x => x.month === state.month);
+  const first = new Date(2027, state.month - 1, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const total = new Date(2027, state.month, 0).getDate();
+  const prev = new Date(2027, state.month - 1, 0).getDate();
+  let calCells = '';
+  for(let i = 0; i < 35; i++){
+    const d = i - offset + 1;
+    let out = false, lbl = d;
+    if(d < 1){ out = true; lbl = prev + d; }
+    else if(d > total){ out = true; lbl = d - total; }
+    const hit = !out ? mHits.find(x => x.day === d) : null;
+    if(hit){
+      calCells += `<div class="sc-day hit ${sel && sel.id===hit.id?'f':''}" style="--cc:${CATS[hit.cat].color}" title="${hit.title}" onclick="pick(${hit.id})">
+        <span>${lbl}</span><small>${CATS[hit.cat].short}</small>
+      </div>`;
+    } else {
+      calCells += `<div class="sc-day ${out?'out':''}">${lbl}</div>`;
+    }
+  }
+
+  const dl = sel ? daysLeft(sel) : 0;
+  const weeks = Math.floor(dl / 7);
+  const remD = dl % 7;
+
+  document.getElementById('content').innerHTML = `
+    <div class="bento-top">
+      <div class="glass hero-bento">
+        <div class="face">
+          ${sel ? `
+          <div class="hb-art">${artSvg(sel.art, sel.id)}</div>
+          <div class="hb-scrim"></div>
+          <div class="hb-top">
+            <span class="hb-pill">${CATS[sel.cat].name}</span>
+            <span class="hb-src">${sel.source} · ${sel.day} ${MSHORT[sel.month-1]} ${sel.year}</span>
+          </div>
+          <div class="hb-mid">
+            <h1>${sel.title}</h1>
+            <p>${sel.note}</p>
+          </div>
+          <div class="hb-bot">
+            <div class="flip-row">
+              <div class="flip"><b>${dl}</b><small>Días</small></div>
+              <div class="flip"><b>${weeks}</b><small>Semanas</small></div>
+              <div class="flip"><b>${remD}</b><small>+ Días</small></div>
+            </div>
+            <button type="button" class="b-main" onclick="openModal()">
+              <svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Añadir
+            </button>
+          </div>` : ''}
+        </div>
+      </div>
+
+      <div class="glass stamp-cal">
+        <div class="face">
+          <div class="sc-head">
+            <div class="sc-head-l">
+              <button type="button" class="sc-arr" onclick="stepMonth(-1)"><svg class="ic s" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <b>${MFULL[state.month-1]} 2027</b>
+              <button type="button" class="sc-arr" onclick="stepMonth(1)"><svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
+            <span style="font:700 var(--t-s)/1 var(--round);color:var(--ink-2)">${mHits.length} estrenos este mes</span>
+          </div>
+          <div class="sc-dow"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+          <div class="sc-grid">${calCells}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bento-bot">
+      ${list.slice(0, 5).map((it, idx) => `
+        <div class="cblock ${sel && sel.id===it.id?'f':''}" style="--bc:${it.bc || BLOCK_COLORS[idx%5]}" onclick="pick(${it.id})">
+          <div class="cb-top">
+            <span class="cb-date">${it.day} ${MSHORT[it.month-1]}</span>
+            <span class="cb-cd">${daysLeft(it)} d</span>
+          </div>
+          <div class="cb-mid">
+            <b>${it.title}</b>
+            <small>${CATS[it.cat].short} · ${it.source.split(' ')[0]}</small>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function pick(id){ const it = items.find(x=>x.id===id); if(it){ state.selectedId = id; state.month = it.month; render(); } }
+function stepMonth(d){ state.month = ((state.month - 1 + d + 12) % 12) + 1; const h = filtered().find(x=>x.month===state.month); if(h) state.selectedId = h.id; render(); }
+function setCat(c){ state.cat = c; render(); }
+function cycleCat(){ const k = Object.keys(CATS); state.cat = k[(k.indexOf(state.cat)+1)%k.length]; render(); }
+function openModal(){
+  document.getElementById('scrim').classList.add('open');
+  document.getElementById('catPick').innerHTML = CATALOG.map((c,i)=>`
+    <div class="add-row" onclick="addEx(${i})">
+      <div style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;background:${c.bc}">${c.day}</div>
+      <div style="flex:1"><b>${c.title}</b><div style="font-size:13px;color:var(--ink-2)">${MFULL[c.month-1]} 2027 · ${c.source}</div></div>
+      <span class="chip on" style="--cc:${CATS[c.cat].color}">Seguir</span>
+    </div>`).join('');
+}
+function closeModal(){ document.getElementById('scrim').classList.remove('open'); }
+function addEx(i){
+  const c = CATALOG[i], nid = Math.max(...items.map(x=>x.id))+1;
+  items.unshift({ ...c, id:nid }); state.month = c.month; state.selectedId = nid; closeModal(); render();
+}
+
+document.getElementById('themeCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+  document.body.classList.toggle('page-dark', b.dataset.theme === 'dark');
+  document.querySelectorAll('#themeCtrl button').forEach(x => x.classList.toggle('on', x === b));
+};
+window.addEventListener('keydown', e => {
+  if(e.key==='y'||e.key==='Y') openModal();
+  if(e.key==='Escape') closeModal();
+  if(e.key==='ArrowRight') stepMonth(1);
+  if(e.key==='ArrowLeft') stepMonth(-1);
+});
+function fit(){
+  const wrap = document.getElementById('stageFit'), st = document.getElementById('stage'), sc = wrap.clientWidth/1280;
+  wrap.style.height = Math.round(720*sc)+'px'; st.style.transform = `scale(${sc})`;
+}
+new ResizeObserver(fit).observe(document.getElementById('stageFit'));
+fit(); render();
+</script>
+</body>
+</html>

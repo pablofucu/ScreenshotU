@@ -238,10 +238,13 @@ pub fn start(app: AppHandle, ctx: PerfSessionContext) {
                 collector = None;
             }
 
-            sys.refresh_cpu_usage();
-            if qm_open || hud_on {
-                sys.refresh_memory();
+            // Si no hay menú abierto, ni HUD fijado ni ventana inicial de salud FG: no muestrear PDH/CPU/DXGI/NVML («Juego primero»).
+            if !want_fps {
+                continue;
             }
+
+            sys.refresh_cpu_usage();
+            sys.refresh_memory();
             let sample = counters.as_mut().map(|c| c.sample()).unwrap_or_default();
             let dxgi_mem = vram_budget_reader.as_mut().and_then(|r| r.query());
             let vram_used = dxgi_mem.map(|(u, _)| u).or(sample.vram);
@@ -1247,9 +1250,12 @@ mod gpu {
     }
 
     /// Temperatura con `nvml.dll` (la instala el controlador de NVIDIA). AMD e Intel no tienen API comun sencilla.
+    type NvmlGetTempFn = unsafe extern "C" fn(*mut std::ffi::c_void, i32, *mut u32) -> i32;
+
     pub struct Temperature {
-        lib: libloading::Library,
+        _lib: libloading::Library,
         device: *mut std::ffi::c_void,
+        get_temp: NvmlGetTempFn,
     }
 
     unsafe impl Send for Temperature {}
@@ -1268,18 +1274,17 @@ mod gpu {
                 if by_index(0, &mut device) != 0 {
                     return None;
                 }
+                let get_temp: NvmlGetTempFn = *lib.get::<NvmlGetTempFn>(b"nvmlDeviceGetTemperature").ok()?;
                 drop(by_index);
                 drop(init);
-                Some(Temperature { lib, device })
+                Some(Temperature { _lib: lib, device, get_temp })
             }
         }
 
         pub fn read(&self) -> Option<u32> {
             unsafe {
-                let f: libloading::Symbol<unsafe extern "C" fn(*mut std::ffi::c_void, i32, *mut u32) -> i32> =
-                    self.lib.get(b"nvmlDeviceGetTemperature").ok()?;
                 let mut t = 0u32;
-                (f(self.device, 0, &mut t) == 0).then_some(t)
+                ((self.get_temp)(self.device, 0, &mut t) == 0).then_some(t)
             }
         }
     }

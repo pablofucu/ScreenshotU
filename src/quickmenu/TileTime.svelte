@@ -1,6 +1,5 @@
 <script lang="ts">
   // Baldosa y hoja de tiempo de juego y racha de la meta diaria (novelas, PC o Switch) o récord de sesión.
-  import { onDestroy } from 'svelte';
   import type { QuickMenuState } from './data';
   import { goalHistOf, goalTrack, readDetail, GOAL_COL, localDay, type GoalHist, type GoalKey } from '../lib/readgoals';
   import type { Platform, Title } from '../lib/types';
@@ -14,6 +13,7 @@
     goals = { vn: 60, jvn: 45, pc: 60, switch: 30 },
     goalHist = {},
     view = 'tile',
+    active = true,
     onOpenSheet,
   }: {
     context: QuickMenuState['context'];
@@ -21,12 +21,17 @@
     goals: QuickMenuState['goals'];
     goalHist?: QuickMenuState['goalHist'];
     view?: 'tile' | 'sheet';
+    active?: boolean;
     onOpenSheet?: () => void;
   } = $props();
 
   let now = $state(Date.now());
-  const timer = setInterval(() => { now = Date.now(); }, 1000);
-  onDestroy(() => clearInterval(timer));
+  $effect(() => {
+    if (!active) return;
+    now = Date.now();
+    const timer = setInterval(() => { now = Date.now(); }, 1000);
+    return () => clearInterval(timer);
+  });
 
   const gameId = $derived(game?.id ?? context?.gameId ?? 'game');
   const since = $derived(game?.since ?? now);

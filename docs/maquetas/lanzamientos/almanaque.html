@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 2 · Almanaque mensual · Calendario de lanzamientos · Visor de capturas</title>
+<style>
+:root{
+  --round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e;transition:background 200ms,color 200ms}
+body.page-dark{background:#0f1116;color:#e6e9f0}
+
+.deck{max-width:1312px;margin:0 auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:12px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.86);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.90);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:220px}
+.bar-t b{font-size:17px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.8;line-height:1.35}
+.seg-ctrl{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.24)}
+.seg-ctrl button{appearance:none;border:0;background:transparent;color:inherit;font:700 13px/1 var(--round);
+  height:30px;padding:0 12px;border-radius:999px;cursor:pointer;opacity:.78;transition:background 120ms,opacity 120ms,color 120ms}
+.seg-ctrl button:hover{opacity:1}
+.seg-ctrl button.on{background:#0079ab;color:#fff;opacity:1}
+.kb-note{font-size:13px;font-weight:500;opacity:.78;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kb-note code{font:700 13px/1 var(--round);padding:3px 8px;border-radius:6px;background:rgba(128,140,165,.20)}
+
+.stage-fit{width:100%;max-width:1280px;margin:0 auto;position:relative;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px rgba(128,140,165,.28),0 24px 54px -20px rgba(0,0,0,.45)}
+
+#stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;outline:none;
+  font-family:var(--round);user-select:none;-webkit-user-select:none;
+
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.75);--scrim:rgba(20,26,36,.45);
+  --glass-top:rgba(255,255,255,.72);--glass-mid:rgba(255,255,255,.30);--glass-bot:rgba(225,234,246,.22);
+  --glass-in:rgba(255,255,255,.55);--glass-chip:rgba(255,255,255,.80);
+  --pill-top:rgba(255,255,255,.80);--pill-bot:rgba(255,255,255,.52);--pill-glow:rgba(255,255,255,.9);
+  --tile-bg:rgba(255,255,255,.62);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.55);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:var(--on);--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --arc:var(--arc-rojo),var(--arc-naranja),var(--arc-amarillo),var(--arc-verde),var(--arc-azul),var(--arc-anil),var(--arc-violeta);
+  --arco:linear-gradient(90deg,var(--arc));
+
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --band:64px;--gut:24px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --blur-panel:blur(14px) saturate(1.7);--blur-pill:blur(16px) saturate(1.7);
+
+  --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+  --sh-1:0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black);
+  --sh-3:0 0 0 1px rgba(95,110,135,.24),0 8px 14px -6px rgba(20,26,36,.22),0 36px 64px -22px rgba(20,26,36,.55);
+  --i-s:16px;--i-m:20px;--i-l:28px;
+
+  --on:#ffffff;
+  --g1:#00A0D8;--g2:#3F63E0;--grad:linear-gradient(115deg,#00A0D8,#3F63E0);
+  --f1:#0079ab;--f2:#2f52c4;--gf:linear-gradient(115deg,#0079ab,#2f52c4);
+  --v1:#00A0D8;--v2:#3F63E0;--gv:linear-gradient(115deg,#00A0D8,#3F63E0);
+  color:var(--ink);background:#eceef2;
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;color:#e6e9f0;background:#14161c;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.78);--scrim:rgba(0,0,0,.6);
+  --glass-top:rgba(60,66,80,.62);--glass-mid:rgba(36,40,50,.42);--glass-bot:rgba(20,22,28,.38);
+  --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.82);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(40,44,56,.62);
+  --hl:rgba(255,255,255,.10);--hl-ring:rgba(255,255,255,.06);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 60%,transparent);
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+  --sh-2:0 0 0 1px color-mix(in srgb,var(--g1) 55%,white),0 0 30px 4px color-mix(in srgb,var(--g1) 50%,transparent),0 22px 34px -16px rgba(0,0,0,.8);
+  --sh-3:0 0 0 1px rgba(200,210,235,.16),0 8px 14px -6px rgba(0,0,0,.5),0 36px 64px -22px rgba(0,0,0,.85);
+}
+
+.bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#f8f9fb 0%,#eceef2 55%,#e2e5ea 100%)}
+#stage[data-theme=dark] .bg{background:radial-gradient(120% 90% at 50% 0%,#232631 0%,#16181e 60%,#0f1115 100%)}
+.blob{position:absolute;border-radius:50%;opacity:.42;pointer-events:none;
+  background:radial-gradient(circle,var(--b),color-mix(in srgb,var(--b) 38%,transparent) 38%,transparent 70%)}
+#stage[data-theme=dark] .blob{opacity:.30}
+
+.glass{position:relative;--r:var(--r-l);--bw:8px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:var(--blur-panel);backdrop-filter:var(--blur-panel);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),var(--sh-1);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.glass::before{content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:32%;pointer-events:none;
+  border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 0 0;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.12) 55%,rgba(255,255,255,0) 100%);opacity:.55}
+.glass::after{content:'';position:absolute;z-index:3;left:10%;top:3px;width:28%;height:4px;border-radius:var(--r-xs);pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.92) 45%,transparent);filter:blur(.5px);opacity:.78}
+#stage[data-theme=dark] .glass::after{opacity:.30}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--panel)}
+.glass-in{border-radius:var(--r-m);background:var(--glass-in);box-shadow:inset 0 1px 0 var(--hl-ring),inset 0 0 0 1px var(--line);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.pill{-webkit-backdrop-filter:var(--blur-pill);backdrop-filter:var(--blur-pill);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),inset 0 -1px 0 rgba(110,125,150,.22),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.4)}
+
+.ic{width:var(--i-m);height:var(--i-m);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.s{width:var(--i-s);height:var(--i-s)}
+.ic.l{width:var(--i-l);height:var(--i-l)}
+
+.b-main{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);height:44px;padding:0 var(--s-5);border:0;border-radius:var(--r-pill);
+  font:800 var(--t-l)/1 var(--round);color:var(--on);background:var(--gf);cursor:pointer;white-space:nowrap;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -8px 12px -8px rgba(0,0,0,.25),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 12px 20px -12px color-mix(in srgb,var(--f2) 70%,black);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.b-main:hover{transform:scale(1.06);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),var(--ring)}
+.b-main:active{transform:scale(.97)}
+.b-soft{display:inline-flex;align-items:center;gap:var(--s-2);height:40px;padding:0 var(--s-4);border:0;border-radius:var(--r-pill);
+  font:700 var(--t-m)/1 var(--round);color:var(--ink);cursor:pointer;white-space:nowrap}
+.b-soft:hover{transform:scale(1.06);box-shadow:var(--ring)}
+
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2);white-space:nowrap;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2),color var(--d-2)}
+.chip .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.chip.on{color:var(--on);background:var(--gf);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white)}
+.chip:hover{transform:scale(1.06);box-shadow:var(--ring)}
+
+/* Barra superior y banda inferior */
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:6}
+.logo{position:absolute;left:22px;top:10px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(from 0deg,var(--arc),var(--arc-rojo));padding:3px;box-shadow:var(--sh-1)}
+.logo-in{width:100%;height:100%;border-radius:50%;background:var(--face-hi);display:grid;place-items:center;color:var(--ink)}
+.crumb{position:absolute;left:98px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{opacity:.45}
+.crumb .cur{color:var(--f1)}
+#stage[data-theme=dark] .crumb .cur{color:var(--g1)}
+.clock{position:absolute;right:24px;top:22px;height:36px;display:flex;gap:12px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2)}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-3)}
+.sync-pill{position:absolute;right:190px;top:22px;height:36px;display:flex;align-items:center;gap:var(--s-2);padding:0 var(--s-3);border-radius:var(--r-pill);
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px)/2);display:flex;gap:10px;z-index:6}
+.hint{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:var(--r-pill);font-size:var(--t-m);font-weight:700;color:var(--ink-2);cursor:pointer}
+.btn{min-width:28px;height:28px;border-radius:var(--r-s);display:grid;place-items:center;font-size:var(--t-s);font-weight:800;color:#fff;--b:var(--ink-2);padding:0 7px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--b) 55%,var(--tint-base)) 0%,var(--b) 55%,color-mix(in srgb,var(--b) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px color-mix(in srgb,var(--b) 55%,white),0 1px 2px rgba(0,0,0,.2)}
+.btn.a{--b:var(--ok-f)}.btn.b{--b:var(--bad-f)}.btn.y{--b:var(--warn);color:var(--on-warn)}
+.btn.sh{border-radius:var(--r-xs);height:26px;font-size:var(--t-xs);color:var(--btn-n-fg);
+  background:linear-gradient(180deg,var(--btn-n-top) 0%,var(--btn-n) 55%,color-mix(in srgb,var(--btn-n) 85%,black) 100%);
+  box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px var(--btn-n-edge),0 1px 2px rgba(0,0,0,.25)}
+
+/* ==========================================================================
+   PROPUESTA 2 · ALMANAQUE MENSUAL (x: 24..1256, y: 88..644)
+   ========================================================================== */
+.content{position:absolute;left:24px;right:24px;top:88px;height:556px;z-index:3;display:grid;grid-template-columns:754px 1fr;gap:var(--s-4)}
+
+/* Panel izquierdo: calendario real L–D */
+.cal-panel{height:100%}
+.cal-panel .face{display:flex;flex-direction:column;padding:var(--s-4);gap:var(--s-3)}
+
+.cal-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
+.m-switch{display:flex;align-items:center;gap:var(--s-2)}
+.m-switch b{font:800 var(--t-2xl)/1 var(--round);color:var(--ink);min-width:210px;text-align:center}
+.m-btn{width:34px;height:34px;border-radius:50%;border:0;background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);
+  color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:transform var(--d-2) var(--e-bounce)}
+.m-btn:hover{transform:scale(1.08);box-shadow:var(--ring)}
+
+/* Tira rápida de los 12 meses del año */
+.m-strip{display:grid;grid-template-columns:repeat(13,1fr);gap:4px}
+.m-pill{height:28px;border:0;border-radius:var(--r-s);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);
+  font:700 var(--t-xs)/1 var(--round);color:var(--ink-2);cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;gap:3px;
+  transition:transform var(--d-2) var(--e-bounce),background var(--d-2)}
+.m-pill.on{background:var(--gf);color:var(--on);box-shadow:none}
+.m-pill:hover{transform:scale(1.06)}
+.m-pill .pip{width:5px;height:5px;border-radius:50%;background:var(--v1)}
+.m-pill.on .pip{background:#fff}
+
+.dow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}
+.cal-grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(5,1fr);gap:6px;min-height:0}
+
+.day-cell{border-radius:var(--r-s);padding:6px;background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);
+  display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;min-height:0}
+.day-cell.out{opacity:.34}
+.day-cell.has{cursor:pointer;background:var(--face-hi);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--dc) 65%,var(--line))}
+.day-cell.has:hover,.day-cell.f{transform:scale(1.05);box-shadow:var(--ring);z-index:4}
+.day-n{font:800 var(--t-s)/1 var(--round);color:var(--ink-2);display:flex;justify-content:space-between;align-items:center}
+.day-cell.has .day-n{color:var(--ink)}
+.day-dot{width:8px;height:8px;border-radius:50%;background:var(--dc)}
+.day-item{display:flex;align-items:center;gap:5px;min-width:0}
+.day-mini{width:26px;height:34px;border-radius:4px;overflow:hidden;flex:none}
+.day-ttl{font:700 var(--t-xs)/1.15 var(--round);color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Franja inferior del calendario: sin día fijo del mes o TBA */
+.no-day-bar{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-3);min-height:46px}
+.no-day-bar small{font:800 var(--t-xs)/1 var(--round);color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.tba-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:var(--r-pill);border:0;cursor:pointer;
+  background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line);font:700 var(--t-s)/1 var(--round);color:var(--ink)}
+.tba-chip i{width:7px;height:7px;border-radius:50%}
+.tba-chip.f{background:var(--gf);color:var(--on)}
+
+/* Panel derecho: Ficha protagonista del lanzamiento enfocado */
+.detail-panel{height:100%}
+.detail-panel .face{display:flex;flex-direction:column;padding:var(--s-5);gap:var(--s-4);justify-content:space-between}
+.det-top{display:flex;gap:var(--s-4);align-items:flex-start}
+.det-cov{width:132px;height:176px;border-radius:var(--r-m);overflow:hidden;box-shadow:var(--sh-1);flex:none}
+.det-head{display:flex;flex-direction:column;gap:var(--s-2);min-width:0;flex:1}
+.det-head h1{margin:0;font:800 var(--t-xl)/1.2 var(--round);color:var(--ink)}
+.badge{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--r-pill);align-self:flex-start;
+  font:700 var(--t-s)/1 var(--round);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.badge i{width:8px;height:8px;border-radius:50%}
+.badge.warn{background:color-mix(in srgb,var(--warn) 25%,var(--tint-base));color:var(--ink)}
+
+.det-cd{display:flex;align-items:center;justify-content:space-between;padding:var(--s-4)}
+.det-cd-left b{display:block;font:800 var(--t-3xl)/1 var(--round);color:var(--f1)}
+#stage[data-theme=dark] .det-cd-left b{color:var(--g1)}
+.det-cd-left span{font:700 var(--t-m)/1.2 var(--round);color:var(--ink-2)}
+.det-cd-right{text-align:right;display:flex;flex-direction:column;gap:4px}
+.det-cd-right strong{font:800 var(--t-l)/1 var(--round);color:var(--ink)}
+.det-cd-right small{font:500 var(--t-s)/1 var(--round);color:var(--ink-2)}
+
+.det-info{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3) var(--s-4)}
+.det-row{display:flex;justify-content:space-between;font:500 var(--t-m)/1.3 var(--round);color:var(--ink-2)}
+.det-row b{font-weight:700;color:var(--ink)}
+
+.det-foot{display:flex;flex-direction:column;gap:var(--s-2)}
+.next-strip{display:flex;align-items:center;justify-content:space-between;font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+.empty-box{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-3);text-align:center;padding:var(--s-5)}
+.empty-box svg{width:56px;height:56px;fill:none;stroke:var(--ink-3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.empty-box h3{margin:0;font:800 var(--t-xl)/1.2 var(--round);color:var(--ink)}
+.empty-box p{margin:0;max-width:420px;font:500 var(--t-m)/1.35 var(--round);color:var(--ink-2)}
+
+/* Modal compartido */
+.scrim{position:absolute;inset:0;z-index:20;background:var(--scrim);display:none;align-items:center;justify-content:center;padding-bottom:64px}
+.scrim.open{display:flex}
+.modal{width:820px;height:520px;box-shadow:var(--sh-3)}
+.modal .face{display:flex;flex-direction:column;padding:var(--s-5);gap:var(--s-3)}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
+.mhead h2{margin:0;font:800 var(--t-2xl)/1.2 var(--round);color:var(--ink)}
+.src-tabs{display:flex;gap:var(--s-2)}
+.sinput-row{display:flex;gap:var(--s-2)}
+.sinput{flex:1;height:44px;padding:0 var(--s-4);border:0;border-radius:var(--r-s);background:var(--glass-in);
+  box-shadow:inset 0 0 0 1px var(--line-2);font:500 var(--t-l)/1 var(--round);color:var(--ink);outline:none}
+.res-list{flex:1;display:flex;flex-direction:column;gap:var(--s-2);overflow:auto}
+.res-row{display:grid;grid-template-columns:46px 1fr auto auto;gap:var(--s-3);align-items:center;padding:var(--s-2) var(--s-3);cursor:pointer}
+.res-row:hover{box-shadow:var(--ring);background:var(--face-hi)}
+.res-cov{width:46px;height:60px;border-radius:var(--r-xs);overflow:hidden}
+.res-row b{font:700 var(--t-l)/1.2 var(--round);color:var(--ink);display:block}
+.res-row small{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+.toast{position:absolute;left:50%;top:88px;transform:translateX(-50%);z-index:30;padding:10px 20px;border-radius:var(--r-pill);
+  font:700 var(--t-m)/1 var(--round);color:var(--ink);display:none}
+.toast.show{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Propuesta 2 · Almanaque mensual</b>
+      <span>Cuadrícula real de días L–D a la izquierda con acceso directo a cada mes y panel de ficha con gran cuenta atrás a la derecha.</span>
+    </div>
+    <div class="seg-ctrl" id="themeCtrl">
+      <button type="button" data-theme="light" class="on">Claro</button>
+      <button type="button" data-theme="dark">Noche ahumada</button>
+    </div>
+    <div class="seg-ctrl" id="stateCtrl">
+      <button type="button" data-state="data" class="on">Con datos</button>
+      <button type="button" data-state="empty">Estado vacío</button>
+    </div>
+  </div>
+
+  <div class="stage-fit" id="stageFit">
+    <div id="stage" data-theme="light" tabindex="0">
+      <div class="bg">
+        <div class="blob" style="--b:var(--arc-azul);width:680px;height:680px;left:-120px;top:-180px"></div>
+        <div class="blob" style="--b:var(--arc-violeta);width:620px;height:620px;right:-140px;bottom:-180px"></div>
+      </div>
+
+      <div class="top">
+        <div class="logo"><div class="logo-in">
+          <svg class="ic l" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+        </div></div>
+        <div class="crumb pill">
+          <span>Inicio</span><span class="sep">›</span><span class="cur">Lanzamientos</span>
+        </div>
+        <div class="sync-pill pill"><span class="sync-dot"></span><span>VNDB · Steam · IGDB al día</span></div>
+        <div class="clock"><small>vie 25/12</small><span>21:40</span></div>
+      </div>
+
+      <div class="content" id="content"></div>
+
+      <div class="hints">
+        <div class="hint pill"><span class="btn a">A</span>Detalle</div>
+        <div class="hint pill" onclick="openModal()"><span class="btn y">Y</span>Añadir</div>
+        <div class="hint pill" onclick="cycleCat()"><span class="btn sh">LT / RT</span>Categoría</div>
+        <div class="hint pill" onclick="stepMonth(1)"><span class="btn sh">LB / RB</span>Mes</div>
+        <div class="hint pill"><span class="btn b">B</span>Volver</div>
+      </div>
+
+      <div class="scrim" id="scrim" onclick="if(event.target===this)closeModal()">
+        <div class="glass modal">
+          <div class="face">
+            <div class="mhead">
+              <h2>Añadir lanzamiento</h2>
+              <div class="src-tabs" id="srcTabs"></div>
+            </div>
+            <div class="sinput-row">
+              <input class="sinput" id="searchInput" type="text" placeholder="Busca en VNDB, Steam o IGDB..." oninput="renderSearch()">
+              <button type="button" class="b-soft pill" onclick="closeModal()">Cerrar</button>
+            </div>
+            <div class="res-list" id="resList"></div>
+          </div>
+        </div>
+        <div class="hints">
+          <div class="hint pill"><span class="btn a">A</span>Seguir título</div>
+          <div class="hint pill" onclick="cycleSrc()"><span class="btn sh">LB / RB</span>Fuente</div>
+          <div class="hint pill" onclick="closeModal()"><span class="btn b">B</span>Cancelar</div>
+        </div>
+      </div>
+
+      <div class="toast pill" id="toast"></div>
+    </div>
+  </div>
+
+  <div class="kb-note">
+    <span>Interacción:</span>
+    <code>Clic en mes o ← / →</code> cambia de mes
+    <code>Clic en día con estreno</code> actualiza la ficha derecha
+    <code>Y</code> abre el buscador VNDB / Steam / IGDB
+    <code>[ / ]</code> filtra por categoría
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(2026, 11, 25);
+const CATS = {
+  all:    { id:'all',    name:'Todas',             short:'Todas',   color:'var(--arc-azul)' },
+  switch: { id:'switch', name:'Switch',            short:'Switch',  color:'var(--arc-rojo)' },
+  pc:     { id:'pc',     name:'PC',                short:'PC',      color:'var(--arc-naranja)' },
+  vn:     { id:'vn',     name:'Novelas visuales',  short:'VN',      color:'var(--arc-amarillo)' },
+  jvn:    { id:'jvn',    name:'Novelas japonesas', short:'Nov. JP', color:'var(--arc-verde)' },
+};
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MONTHS_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+let items = [
+  { id:1, title:'Steins;Gate Re:Boot', cat:'jvn', year:2027, month:1, day:14, source:'VNDB', extId:'v49821', note:'Edición japonesa día 1', c1:'#10b981', c2:'#065f46', mono:'SG' },
+  { id:2, title:'Slay the Spire 2', cat:'pc', year:2027, month:1, day:28, source:'Steam', extId:'2868840', note:'Acceso anticipado Steam', c1:'#f97316', c2:'#7c2d12', mono:'S2' },
+  { id:3, title:'Fate/Extra Record', cat:'pc', year:2027, month:2, day:19, source:'IGDB', extId:'135920', note:'Remake de Type-Moon', c1:'#ef4444', c2:'#7f1d1d', mono:'FE' },
+  { id:4, title:'Sakura no Toki (EN)', cat:'vn', year:2027, month:3, day:12, source:'VNDB', extId:'v20431', shifted:'+14 d', note:'Traducción oficial', c1:'#eab308', c2:'#713f12', mono:'ST' },
+  { id:5, title:'Professor Layton: New World of Steam', cat:'switch', year:2027, month:4, day:24, source:'IGDB', extId:'234912', note:'Exclusivo Switch', c1:'#e11d48', c2:'#881337', mono:'PL' },
+  { id:6, title:'Tsukihime: Red Garden', cat:'jvn', year:2027, month:6, day:null, source:'VNDB', extId:'v27521', note:'Mes confirmado en VNDB', c1:'#14b8a6', c2:'#134e4a', mono:'RG' },
+  { id:7, title:'Subnautica 2', cat:'pc', year:2027, month:7, day:16, source:'Steam', extId:'1962700', note:'Cooperativo en PC', c1:'#0284c7', c2:'#1e3a8a', mono:'SN' },
+  { id:8, title:'Fire Emblem: Nuevo capítulo', cat:'switch', year:2027, month:9, day:18, source:'IGDB', extId:'310440', note:'Reserva física', c1:'#dc2626', c2:'#450a0a', mono:'FE' },
+  { id:9, title:'Hakuoki: Edo Remaster', cat:'vn', year:2027, month:10, day:null, source:'VNDB', extId:'v19820', note:'Otoño 2027', c1:'#d97706', c2:'#78350f', mono:'HK' },
+  { id:10, title:'Persona 6', cat:'pc', year:2027, month:null, day:null, source:'IGDB', extId:'299102', note:'Previsto para 2027', c1:'#22c55e', c2:'#14532d', mono:'P6' },
+  { id:11, title:'Mahoutsukai no Yoru 2', cat:'jvn', year:2027, month:null, day:null, source:'VNDB', extId:'v42108', note:'Sin fecha exacta en VNDB', c1:'#6366f1', c2:'#312e81', mono:'MY' },
+];
+const CATALOG = [
+  { title:'White Album 2 Complete (VNDB)', cat:'jvn', year:2027, month:5, day:22, source:'VNDB', extId:'v7771', c1:'#0ea5e9', c2:'#0c4a6e', mono:'WA' },
+  { title:'Clannad: Side Stories HD', cat:'vn', year:2027, month:8, day:8, source:'VNDB', extId:'v4220', c1:'#f59e0b', c2:'#78350f', mono:'CL' },
+  { title:'Hollow Knight: Silksong DLC', cat:'pc', year:2027, month:5, day:9, source:'Steam', extId:'1030300', c1:'#ef4444', c2:'#450a0a', mono:'HK' },
+  { title:'Metroid Prime 4: Beyond Edition', cat:'switch', year:2027, month:11, day:13, source:'IGDB', extId:'55190', c1:'#9333ea', c2:'#3b0764', mono:'MP' },
+  { title:'Hades II: Definitive Update', cat:'pc', year:2027, month:1, day:9, source:'Steam', extId:'1145350', c1:'#f97316', c2:'#7c2d12', mono:'H2' },
+];
+
+let state = { cat:'all', year:2027, month:1, selectedId:1, empty:false, src:'VNDB' };
+
+function coverSvg(it){
+  return `<svg viewBox="0 0 120 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="g${it.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${it.c1}"/><stop offset="100%" stop-color="${it.c2}"/></linearGradient></defs>
+    <rect width="120" height="160" fill="url(#g${it.id})"/>
+    <circle cx="96" cy="30" r="46" fill="#fff" opacity=".14"/>
+    <text x="60" y="92" text-anchor="middle" font-size="38" font-weight="800" fill="#fff" opacity=".92" font-family="sans-serif">${it.mono}</text>
+  </svg>`;
+}
+function daysLeft(it){
+  if(!it.month) return null;
+  return Math.ceil((new Date(it.year, it.month - 1, it.day || 15) - TODAY) / 86400000);
+}
+function fmtDate(it){
+  if(it.month && it.day) return `${it.day} ${MONTHS[it.month-1].toLowerCase()} ${it.year}`;
+  if(it.month) return `${MONTHS_FULL[it.month-1]} ${it.year}`;
+  return `Sin fecha (${it.year})`;
+}
+function fmtCd(it){
+  const d = daysLeft(it);
+  if(d === null) return { big:'TBA', unit:'Sin fecha fija' };
+  if(d <= 0) return { big:'¡Hoy!', unit:'Ya disponible' };
+  if(it.day) return { big:`${d} d`, unit:d===1?'falta 1 día':`faltan ${d} días` };
+  const m = Math.max(1, Math.round(d/30));
+  return { big:`~${m} m`, unit:m===1?'falta ~1 mes':`faltan ~${m} meses` };
+}
+
+function filtered(){
+  if(state.empty) return [];
+  return items.filter(it => it.year === state.year && (state.cat === 'all' || it.cat === state.cat));
+}
+
+function render(){
+  const list = filtered();
+  const root = document.getElementById('content');
+  const mItems = list.filter(i => i.month === state.month);
+  const tbaItems = list.filter(i => !i.month);
+  const noDay = mItems.filter(i => !i.day);
+
+  // Construir 35 celdas (5 semanas, empezando lunes)
+  const first = new Date(state.year, state.month - 1, 1);
+  const startOffset = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(state.year, state.month, 0).getDate();
+  const prevDays = new Date(state.year, state.month - 1, 0).getDate();
+
+  let cells = '';
+  for(let i = 0; i < 35; i++){
+    const dNum = i - startOffset + 1;
+    let out = false, label = dNum;
+    if(dNum < 1){ out = true; label = prevDays + dNum; }
+    else if(dNum > daysInMonth){ out = true; label = dNum - daysInMonth; }
+    const hit = !out ? mItems.find(x => x.day === dNum) : null;
+    const cat = hit ? CATS[hit.cat] : null;
+    cells += `<div class="day-cell ${out?'out':''} ${hit?'has':''} ${hit && hit.id===state.selectedId?'f':''}"
+      style="${hit?`--dc:${cat.color}`:''}" ${hit?`onclick="selectItem(${hit.id})"`:''}>
+      <div class="day-n"><span>${label}</span>${hit?`<span class="day-dot"></span>`:''}</div>
+      ${hit ? `<div class="day-item"><div class="day-mini">${coverSvg(hit)}</div><div class="day-ttl">${hit.title}</div></div>` : ''}
+    </div>`;
+  }
+
+  let sel = list.find(i => i.id === state.selectedId) || mItems[0] || list[0];
+  if(sel) state.selectedId = sel.id;
+
+  const extraChips = [...noDay, ...tbaItems];
+
+  root.innerHTML = `
+    <div class="glass cal-panel">
+      <div class="face">
+        <div class="cal-top">
+          <div class="m-switch">
+            <button type="button" class="m-btn" onclick="stepMonth(-1)"><svg class="ic s" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <b>${MONTHS_FULL[state.month-1]} ${state.year}</b>
+            <button type="button" class="m-btn" onclick="stepMonth(1)"><svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+          <div style="display:flex;gap:6px">
+            ${Object.values(CATS).map(c => `<button type="button" class="chip ${state.cat===c.id?'on':''}" onclick="setCat('${c.id}')">
+              ${c.id!=='all'?`<span class="dot" style="background:${c.color}"></span>`:''}${c.short}
+            </button>`).join('')}
+          </div>
+        </div>
+
+        <div class="m-strip">
+          ${MONTHS.map((mn, idx) => {
+            const has = list.some(i => i.month === idx + 1);
+            return `<button type="button" class="m-pill ${state.month===idx+1?'on':''}" onclick="setMonth(${idx+1})">${mn}${has?'<span class="pip"></span>':''}</button>`;
+          }).join('')}
+          <button type="button" class="m-pill" onclick="selectTba()" title="Ver títulos sin fecha">TBA${tbaItems.length?'<span class="pip"></span>':''}</button>
+        </div>
+
+        <div class="dow"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+        <div class="cal-grid">${cells}</div>
+
+        <div class="glass-in no-day-bar">
+          <small>${noDay.length ? 'Sin día fijo:' : 'Sin fecha (TBA):'}</small>
+          <div style="display:flex;gap:6px;overflow:hidden;flex:1">
+            ${extraChips.length ? extraChips.slice(0,3).map(it =>
+              `<button type="button" class="tba-chip ${sel && sel.id===it.id?'f':''}" onclick="selectItem(${it.id})">
+                <i style="background:${CATS[it.cat].color}"></i>${it.title}
+              </button>`).join('') : `<span style="font:500 var(--t-s)/1 var(--round);color:var(--ink-2)">Todos los lanzamientos de esta vista tienen día exacto.</span>`}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass detail-panel">
+      <div class="face">
+        ${sel ? renderDetail(sel, list.length) : `
+          <div class="empty-box">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M9 14.5h6"/></svg>
+            <h3>Calendario vacío</h3>
+            <p>Busca juegos en Steam o IGDB y novelas en VNDB para llenar tu año.</p>
+            <button type="button" class="b-main" onclick="openModal()"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Añadir lanzamiento</button>
+          </div>`}
+      </div>
+    </div>
+  `;
+}
+
+function renderDetail(sel, total){
+  const cat = CATS[sel.cat];
+  const cd = fmtCd(sel);
+  return `
+    <div style="display:flex;flex-direction:column;gap:var(--s-4)">
+      <div class="det-top">
+        <div class="det-cov">${coverSvg(sel)}</div>
+        <div class="det-head">
+          <span class="badge"><i style="background:${cat.color}"></i>${cat.name}</span>
+          <h1>${sel.title}</h1>
+          <span class="badge">${sel.source} · ${sel.extId}</span>
+          ${sel.shifted ? `<span class="badge warn">Fecha cambiada ${sel.shifted}</span>` : ''}
+        </div>
+      </div>
+
+      <div class="glass-in det-cd">
+        <div class="det-cd-left">
+          <b>${cd.big}</b>
+          <span>${cd.unit}</span>
+        </div>
+        <div class="det-cd-right">
+          <strong>${fmtDate(sel)}</strong>
+          <small>Comprobado hoy</small>
+        </div>
+      </div>
+
+      <div class="glass-in det-info">
+        <div class="det-row"><span>Nota personal</span><b>${sel.note}</b></div>
+        <div class="det-row"><span>Fuente de fecha</span><b>${sel.source} (auto)</b></div>
+        <div class="det-row"><span>Total en ${state.year}</span><b>${total} títulos</b></div>
+      </div>
+    </div>
+
+    <div class="det-foot">
+      <div class="next-strip"><span>Sincroniza con VNDB, Steam o IGDB</span><span>Y para añadir</span></div>
+      <button type="button" class="b-main" style="width:100%" onclick="openModal()">
+        <svg class="ic s" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>Añadir lanzamiento
+      </button>
+    </div>
+  `;
+}
+
+function selectItem(id){
+  state.selectedId = id;
+  const it = items.find(x => x.id === id);
+  if(it && it.month) state.month = it.month;
+  render();
+}
+function selectTba(){
+  const t = filtered().find(x => !x.month);
+  if(t){ state.selectedId = t.id; render(); }
+}
+function setMonth(m){
+  state.month = m;
+  const hit = filtered().find(x => x.month === m);
+  if(hit) state.selectedId = hit.id;
+  render();
+}
+function stepMonth(d){
+  let m = state.month + d;
+  if(m < 1) m = 12; else if(m > 12) m = 1;
+  setMonth(m);
+}
+function setCat(c){ state.cat = c; render(); }
+function cycleCat(){
+  const keys = Object.keys(CATS);
+  state.cat = keys[(keys.indexOf(state.cat)+1)%keys.length]; render();
+}
+
+const SOURCES = ['VNDB','Steam','IGDB','Manual'];
+function openModal(){ document.getElementById('scrim').classList.add('open'); renderSearch(); setTimeout(()=>document.getElementById('searchInput').focus(),40); }
+function closeModal(){ document.getElementById('scrim').classList.remove('open'); }
+function setSrc(s){ state.src = s; renderSearch(); }
+function cycleSrc(){ state.src = SOURCES[(SOURCES.indexOf(state.src)+1)%SOURCES.length]; renderSearch(); }
+function renderSearch(){
+  document.getElementById('srcTabs').innerHTML = SOURCES.map(s => `<button type="button" class="chip ${state.src===s?'on':''}" onclick="setSrc('${s}')">${s}</button>`).join('');
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  const box = document.getElementById('resList');
+  if(state.src === 'Manual'){
+    box.innerHTML = `<div class="glass-in" style="padding:var(--s-4);display:flex;flex-direction:column;gap:var(--s-3)">
+      <b style="font-size:var(--t-l)">Añadir título a mano</b>
+      <span style="color:var(--ink-2)">Para títulos sin ficha todavía. El año basta; mes y día son opcionales.</span>
+      <button type="button" class="b-main" style="align-self:flex-start" onclick="addManual()">Añadir «Proyecto sin título (ene 2027)»</button>
+    </div>`;
+    return;
+  }
+  const matches = CATALOG.filter(c => c.source === state.src && (!q || c.title.toLowerCase().includes(q)));
+  box.innerHTML = matches.length ? matches.map((m, idx) => `<div class="glass-in res-row" onclick="addCatalog(${CATALOG.indexOf(m)})">
+    <div class="res-cov">${coverSvg({ ...m, id:100+idx })}</div>
+    <div><b>${m.title}</b><small>${fmtDate(m)} · ${m.source} ${m.extId}</small></div>
+    <span class="badge"><i style="background:${CATS[m.cat].color}"></i>${CATS[m.cat].short}</span>
+    <button type="button" class="b-main" style="height:36px;padding:0 16px;font-size:var(--t-m)">Seguir</button>
+  </div>`).join('') : `<div class="empty-box"><p>Sin resultados en ${state.src}.</p></div>`;
+}
+function addCatalog(idx){
+  const m = CATALOG[idx];
+  const nid = Math.max(...items.map(i=>i.id)) + 1;
+  items.push({ ...m, id:nid, note:`Añadido desde ${m.source}` });
+  state.empty = false; state.cat = 'all'; if(m.month) state.month = m.month; state.selectedId = nid;
+  closeModal(); render(); showToast(`«${m.title}» añadido al calendario`);
+}
+function addManual(){
+  const nid = Math.max(...items.map(i=>i.id)) + 1;
+  items.push({ id:nid, title:'Proyecto sin título', cat:'pc', year:2027, month:1, day:22, source:'Manual', extId:'local', note:'Añadido manualmente', c1:'#3F63E0', c2:'#1e1b4b', mono:'MN' });
+  state.empty = false; state.cat = 'all'; state.month = 1; state.selectedId = nid;
+  closeModal(); render(); showToast('Título manual añadido');
+}
+function showToast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 2600); }
+
+document.getElementById('themeCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.getElementById('stage').dataset.theme = b.dataset.theme;
+  document.body.classList.toggle('page-dark', b.dataset.theme === 'dark');
+  document.querySelectorAll('#themeCtrl button').forEach(x => x.classList.toggle('on', x === b));
+};
+document.getElementById('stateCtrl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  state.empty = b.dataset.state === 'empty';
+  document.querySelectorAll('#stateCtrl button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+};
+window.addEventListener('keydown', e => {
+  if(document.activeElement.tagName === 'INPUT'){ if(e.key==='Escape') closeModal(); return; }
+  if(e.key==='y'||e.key==='Y') openModal();
+  else if(e.key==='Escape') closeModal();
+  else if(e.key==='['||e.key===']') cycleCat();
+  else if(e.key==='ArrowRight') stepMonth(1);
+  else if(e.key==='ArrowLeft') stepMonth(-1);
+});
+
+function fit(){
+  const wrap = document.getElementById('stageFit');
+  const st = document.getElementById('stage');
+  const sc = wrap.clientWidth / 1280;
+  wrap.style.height = Math.round(720 * sc) + 'px';
+  st.style.transform = `scale(${sc})`;
+}
+new ResizeObserver(fit).observe(document.getElementById('stageFit'));
+fit(); render();
+</script>
+</body>
+</html>

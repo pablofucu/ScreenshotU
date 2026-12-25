@@ -736,7 +736,7 @@
   }
   .cols {
     position: relative;
-    padding-right: 104px;
+    padding-right: 120px;
     display: flex;
     justify-content: space-between;
     align-items: flex-end;

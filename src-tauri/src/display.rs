@@ -80,6 +80,11 @@ pub fn of_window(hwnd: isize) -> Option<Monitor> {
     imp::of_window(hwnd)
 }
 
+/// Frecuencia de refresco actual (Hz) del monitor donde esta la ventana `hwnd`.
+pub fn refresh_rate(hwnd: isize) -> Option<f32> {
+    imp::refresh_rate(hwnd)
+}
+
 /// Lleva la ventana `hwnd` al monitor `device` si esta en otro (manteniendo tamano nativo).
 pub fn move_to_monitor(hwnd: isize, device: &str) {
     imp::move_to_monitor(hwnd, device);
@@ -201,6 +206,13 @@ mod imp {
 
     pub fn of_window(hwnd: isize) -> Option<Monitor> {
         info(unsafe { MonitorFromWindow(HWND(hwnd as _), MONITOR_DEFAULTTONEAREST) })
+    }
+
+    pub fn refresh_rate(hwnd: isize) -> Option<f32> {
+        let m = of_window(hwnd)?;
+        let mut dm = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
+        let ok = unsafe { EnumDisplaySettingsW(PCWSTR(wide(&m.device).as_ptr()), ENUM_CURRENT_SETTINGS, &mut dm) }.as_bool();
+        (ok && dm.dmDisplayFrequency >= 24).then_some(dm.dmDisplayFrequency as f32)
     }
 
     pub fn of_cursor() -> Option<Monitor> {
@@ -394,6 +406,9 @@ mod imp {
         None
     }
     pub fn of_window(_: isize) -> Option<Monitor> {
+        None
+    }
+    pub fn refresh_rate(_: isize) -> Option<f32> {
         None
     }
     pub fn of_cursor() -> Option<Monitor> {

@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Candidata final · M4 + R1 con transiciones fluidas entre estados</title>
+<style>
+:root{--round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI','Hiragino Maru Gothic ProN',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#101319;color:#e6e9f0;-webkit-font-smoothing:antialiased}
+body.page-light{background:#dfe3e9;color:#3a414e}
+button{font-family:var(--round)}
+
+.deck{max-width:1280px;margin:0 auto;padding:14px 16px 32px;display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:13px 16px;border-radius:20px;
+  background:rgba(30,34,43,.92);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+body.page-light .bar{background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:240px}
+.bar-t b{font-size:16px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.bar-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.22)}
+.seg button{appearance:none;border:0;background:transparent;color:inherit;font:700 12.5px/1 var(--round);height:30px;padding:0 11px;border-radius:999px;cursor:pointer;opacity:.78;transition:opacity .15s,background .15s,transform .12s;display:inline-flex;align-items:center;gap:6px}
+.seg button:hover{opacity:1}
+.seg button:active{transform:scale(.96)}
+.seg button.on{background:linear-gradient(115deg,#0089be,#3253c5);color:#fff;opacity:1}
+.sw{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
+.qbtn{appearance:none;border:0;height:31px;padding:0 13px;border-radius:999px;cursor:pointer;font:800 12px/1 var(--round);background:rgba(0,160,216,.22);color:#7bd7f7;box-shadow:inset 0 0 0 1px rgba(0,160,216,.4);transition:transform .12s,background .15s}
+body.page-light .qbtn{background:rgba(0,130,180,.14);color:#006e99}
+.qbtn:hover{background:rgba(0,160,216,.34)}
+.qbtn:active{transform:scale(.95)}
+
+.stage-wrap{width:100%;position:relative;overflow:hidden;border-radius:22px;box-shadow:0 24px 60px -22px rgba(0,0,0,.62)}
+#stage{
+  width:1280px;height:720px;position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;user-select:none;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.24);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.78);
+  --glass-top:rgba(255,255,255,.72);--glass-mid:rgba(255,255,255,.30);--glass-bot:rgba(225,234,246,.22);
+  --glass-in:rgba(255,255,255,.55);--glass-chip:rgba(255,255,255,.82);
+  --pill-top:rgba(255,255,255,.80);--pill-bot:rgba(255,255,255,.52);--pill-glow:rgba(255,255,255,.9);
+  --tile-bg:rgba(255,255,255,.62);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.55);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --btn-n:var(--ink);--btn-n-fg:#fff;
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#2b2000;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;
+  --band:64px;--gut:24px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --g1:#00A0D8;--g2:#3F63E0;--f1:#0089be;--f2:#3253c5;--gf:linear-gradient(115deg,var(--f1),var(--f2));
+  --v1:#00A0D8;--v2:#3F63E0;--gv:linear-gradient(115deg,var(--v1),var(--v2));
+  --acc:var(--f1);--on:#fff;
+  --ring:0 0 0 3px var(--f1),0 0 22px 2px color-mix(in srgb,var(--f2) 45%,transparent);
+  color:var(--ink);
+  background:radial-gradient(120% 90% at 50% 0%,#f8f9fb 0%,#eceef2 55%,#e2e5ea 100%);
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;background:radial-gradient(120% 90% at 50% 0%,#232631 0%,#16181e 60%,#0f1115 100%);
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.80);
+  --glass-top:rgba(60,66,80,.62);--glass-mid:rgba(36,40,50,.42);--glass-bot:rgba(20,22,28,.38);
+  --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.82);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(40,44,56,.62);
+  --hl:rgba(255,255,255,.10);--hl-ring:rgba(255,255,255,.06);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-n:var(--face);--btn-n-fg:var(--ink);
+  --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 60%,transparent);
+}
+
+.blob{position:absolute;border-radius:50%;pointer-events:none;filter:blur(26px);opacity:.38}
+.b1{width:540px;height:540px;left:-120px;top:-110px;background:radial-gradient(circle,var(--v1),transparent 70%)}
+.b2{width:500px;height:500px;right:-110px;bottom:-140px;background:radial-gradient(circle,var(--v2),transparent 70%);opacity:.30}
+
+/* CRISTAL WII U EXACTO DE src/app.css */
+.glass{
+  position:absolute;--r:28px;--bw:10px;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft);
+}
+.glass::before{
+  content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:38%;pointer-events:none;
+  border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 50% 50% / calc(var(--r) - 2px) calc(var(--r) - 2px) 22% 22%;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.22) 65%,rgba(255,255,255,.04) 100%);opacity:.85;
+}
+.glass::after{
+  content:'';position:absolute;z-index:3;left:12%;top:3px;width:34%;height:5px;border-radius:var(--r-xs);pointer-events:none;
+  background:radial-gradient(ellipse 50% 50% at 45% 50%,rgba(255,255,255,.95),rgba(255,255,255,.45) 55%,rgba(255,255,255,0) 100%);opacity:.9;
+}
+.glass>.face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--face)}
+.glass>.face::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(20,30,50,.20),inset 0 3px 6px -2px rgba(0,0,0,.35),inset 0 -2px 4px -2px var(--hl-ring)}
+.glass.fx{cursor:pointer}
+.glass.fx.f{
+  transform:scale(1.06);z-index:10;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--g1) 55%,var(--tint-base)) 0%,var(--f1) 50%,var(--f2) 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 0 0 1px color-mix(in srgb,white 45%,transparent),inset 0 -10px 14px -8px color-mix(in srgb,var(--g2) 40%,var(--tint-base)),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black);
+}
+.glass.fx.f::after{animation:rimGlint 380ms var(--e-soft) 1}
+.glass.fx:active{transform:scale(.97);transition-duration:var(--d-1)}
+@keyframes rimGlint{0%{transform:translateX(-18%) scaleX(.85);opacity:.35}45%{transform:translateX(85%) scaleX(1.25);opacity:1}100%{transform:translateX(0) scaleX(1);opacity:.9}}
+
+.pill{-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),inset 0 -1px 0 rgba(110,125,150,.22),0 0 0 1px rgba(95,110,135,.22),0 10px 20px -12px rgba(40,50,70,.4);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft)}
+.pill.fx{cursor:pointer}
+.pill.fx.f{transform:scale(1.045);box-shadow:var(--ring);z-index:10}
+
+/* Barra superior y banner 100% limpio */
+.avatar{left:22px;top:12px;width:60px;height:60px;--r:18px;--bw:5px}
+.avatar .face{background:var(--gf);display:grid;place-items:center;color:var(--on);font:800 22px/1 var(--round)}
+.crumb{position:absolute;left:98px;top:22px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{color:var(--ink-3);font-weight:500}.crumb .cur{color:var(--f1)}
+.clock{position:absolute;right:24px;top:24px;display:flex;gap:10px;align-items:center;font-size:var(--t-xl);font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+.banner{left:64px;top:88px;width:922px;height:280px;--r:32px;--bw:10px;cursor:default}
+.banner .bshade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,10,18,.52),rgba(8,10,18,0) 56%);pointer-events:none}
+.dlogo{position:absolute;left:102px;top:268px;z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:2px}
+.dlogo .sub-k{font:800 12px/1 var(--round);letter-spacing:.26em;text-transform:uppercase;color:rgba(255,255,255,.78);text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.dlogo .main-t{font:800 44px/1.02 var(--round);color:#fff;letter-spacing:-.02em;text-shadow:0 6px 20px rgba(0,0,0,.62),0 1px 2px rgba(0,0,0,.5)}
+
+.dach{left:1016px;top:88px;width:200px;height:280px;--r:26px;--bw:9px;z-index:4}
+.dach .face{background:linear-gradient(165deg,color-mix(in srgb,var(--v1) 24%,var(--face-hi)),var(--panel));display:flex;flex-direction:column;padding:16px 14px;justify-content:space-between}
+.ach-top{display:flex;align-items:center;justify-content:space-between;font:800 var(--t-xs)/1 var(--round);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+.ach-ring{width:92px;height:92px;margin:6px auto;position:relative;display:grid;place-items:center}
+.ach-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ach-ring b{position:absolute;font:800 22px/1 var(--round);color:var(--ink)}
+.ach-row{display:flex;justify-content:center;gap:6px}
+.ach-med{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 10px -4px rgba(0,0,0,.35);color:#fff}
+.ach-foot{text-align:center;font:700 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+/* PROPORCIONES EXACTAS ORIGINALES: 290 | 400 | 414 */
+.dpanel{position:absolute;top:388px;height:112px;border-radius:var(--r-l);padding:12px 22px 18px;display:flex;flex-direction:column;justify-content:center}
+.hsub{font-size:var(--t-m);line-height:18px;font-weight:700;color:var(--ink-2);white-space:nowrap;margin:0 0 8px}
+.dhours{left:378px;width:400px}
+.dweek{left:802px;width:414px;padding:12px 20px 18px}
+.odo{display:flex;align-items:center;gap:6px;--ch:52px}
+.odo .c{width:42px;height:var(--ch);border-radius:var(--r-s);display:grid;place-items:center;background:var(--tint-base);box-shadow:inset 0 2px 4px rgba(0,0,0,.18),0 0 0 1px rgba(110,125,150,.25);position:relative;font:800 38px/1 var(--round);color:var(--f1)}
+.odo .c::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.10)}
+.odo .u{font-size:var(--t-xl);font-weight:800;color:var(--ink-2);margin:0 8px 0 2px;align-self:flex-end;padding-bottom:6px}
+.weekbars{display:flex;gap:22px;align-items:flex-end;height:46px}
+.weekbars i{display:block;width:30px;border-radius:var(--r-xs) var(--r-xs) 3px 3px;background:linear-gradient(180deg,var(--v1),var(--v2));box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.weekbars i.z{background:var(--line-2);box-shadow:none}
+
+/* =====================================================================
+   CANDIDATA FINAL · M4 (LENTE DE AGUA Y AURORA) + R1 (DISCO BLANCO HERMANO)
+   CON TRANSICIONES COREOGRAFIADAS ENTRE TODOS LOS ESTADOS (290×112 EXACTOS)
+   ===================================================================== */
+.play-slot{
+  position:absolute;left:64px;top:388px;width:290px;height:112px;
+  display:flex;align-items:stretch;gap:0;
+  transition:gap 380ms var(--e-bounce);
+}
+.play-slot.split{gap:6px}
+
+/* --- BOTÓN JUGAR (IZQUIERDA ORIGINAL + M4) --- */
+.play-m4{
+  position:relative;flex:1 1 auto;min-width:0;height:112px;--r:30px;--bw:8px;left:auto;top:auto;
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft),border-radius 360ms var(--e-soft);
+}
+.play-slot.split .play-m4{border-top-right-radius:16px;border-bottom-right-radius:16px}
+.play-m4::before{transition:border-radius 360ms var(--e-soft)}
+.play-slot.split .play-m4::before{border-top-right-radius:14px}
+
+.play-m4>.face{
+  display:flex;align-items:center;justify-content:flex-start;gap:18px;padding:0 24px;
+  background:var(--gf);color:var(--on);position:relative;overflow:hidden;
+  transition:gap 340ms var(--e-soft),padding 340ms var(--e-soft),border-radius 360ms var(--e-soft);
+}
+.play-slot.split .play-m4>.face{gap:11px;padding:0 15px;border-top-right-radius:10px;border-bottom-right-radius:10px}
+
+/* Aurora viva M4 (acelera suavemente al estar jugando) */
+.m4-aur{
+  position:absolute;inset:-42%;pointer-events:none;z-index:0;opacity:.62;
+  background:radial-gradient(58% 58% at 20% 22%,color-mix(in srgb,var(--v1) 88%,#fff),transparent 60%),
+             radial-gradient(55% 55% at 85% 84%,color-mix(in srgb,var(--v2) 78%,#fff),transparent 60%);
+  animation:aurDrift 6.5s ease-in-out infinite alternate;
+  transition:opacity 400ms var(--e-soft);
+}
+.play-m4.playing .m4-aur{opacity:.88;animation-duration:3.4s}
+@keyframes aurDrift{0%{transform:translate(-8%,-5%) scale(1)}100%{transform:translate(9%,7%) scale(1.16)}}
+
+/* Barrido prismático al cambiar de estado o lanzar */
+.m4-prism{
+  position:absolute;inset:-10% -95%;pointer-events:none;z-index:4;opacity:0;
+  background:linear-gradient(102deg,transparent 25%,rgba(255,255,255,.18) 39%,rgba(255,255,255,.92) 50%,rgba(255,255,255,.18) 61%,transparent 75%);
+  transform:translateX(-65%);
+}
+.play-m4.sweep .m4-prism{animation:prismGo 620ms var(--e-soft) forwards}
+@keyframes prismGo{0%{opacity:1;transform:translateX(-65%)}100%{opacity:0;transform:translateX(75%)}}
+
+/* Aura líquida del borde interior cuando está Jugando (entra y sale suavemente) */
+.m4-play-glow{
+  position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;
+  box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.78),inset 0 0 24px rgba(255,255,255,.35);
+  opacity:0;transition:opacity 420ms var(--e-soft);
+}
+.play-m4.playing .m4-play-glow{opacity:1;animation:liquidGlow 1.9s ease-in-out infinite}
+@keyframes liquidGlow{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* Disco blanco M4 con lente de agua y morph de tamaño + squash-stretch */
+.m4-pi{
+  flex:none;width:50px;height:50px;border-radius:50%;position:relative;z-index:2;overflow:hidden;
+  background:linear-gradient(180deg,var(--on),var(--face));
+  display:grid;place-items:center;
+  box-shadow:inset 0 -2px 3px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.25);
+  transition:width 340ms var(--e-bounce),height 340ms var(--e-bounce),transform 260ms var(--e-bounce);
+}
+.play-slot.split .m4-pi{width:44px;height:44px}
+.m4-pi::before{
+  content:'';position:absolute;left:-25%;top:-45%;width:150%;height:78%;border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0));
+  transition:transform 360ms var(--e-soft);
+}
+.play-m4.f .m4-pi::before{transform:translate(8px,5px)}
+.play-m4.f .m4-pi{transform:scale(1.08)}
+.play-m4.squash .m4-pi{animation:m4Squash 480ms var(--e-bounce)}
+@keyframes m4Squash{0%{transform:scale(1)}28%{transform:scale(1.22,.82)}62%{transform:scale(.92,1.12)}100%{transform:scale(1)}}
+.play-m4.playing .m4-pi{animation:playLiquidBeat 1.8s ease-in-out infinite}
+@keyframes playLiquidBeat{0%,100%{transform:scale(1)}50%{transform:scale(.93)}}
+
+.m4-pi svg{position:relative;z-index:1;width:22px;height:22px;margin-left:3px;transition:width 320ms,height 320ms,transform 300ms var(--e-bounce)}
+.play-slot.split .m4-pi svg{width:19px;height:19px;margin-left:2.5px}
+.m4-pi svg path{fill:var(--f1)}
+.play-m4.f .m4-pi svg{transform:translateX(1.5px) scale(1.06)}
+
+/* Texto con transición animada al cambiar entre Jugar ↔ Volver a la partida y subtítulos */
+.m4-txt{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;gap:1px}
+.m4-title-wrap,.m4-sub-wrap{overflow:hidden;position:relative;max-width:100%}
+.m4-txt b{
+  display:block;font-size:34px;font-weight:800;line-height:1.04;text-shadow:0 1px 2px rgba(0,0,0,.2);white-space:nowrap;
+  transition:font-size 320ms var(--e-soft);
+}
+.play-slot.split .m4-txt b{font-size:27px}
+.play-m4.long .m4-txt b{font-size:22px;line-height:1.08}
+.m4-txt small{
+  display:inline-flex;align-items:center;gap:6px;font-size:var(--t-m);font-weight:600;opacity:.92;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-variant-numeric:tabular-nums;line-height:1.18;
+  transition:font-size 320ms var(--e-soft);
+}
+.play-slot.split .m4-txt small{font-size:13px}
+
+/* Rollo suave al cambiar texto de estado */
+.txt-roll{animation:txtRollIn 340ms var(--e-bounce) both}
+@keyframes txtRollIn{0%{opacity:0;transform:translateY(11px) scale(.96)}100%{opacity:1;transform:translateY(0) scale(1)}}
+
+.live-dot{width:0;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;opacity:0;transition:width 280ms var(--e-bounce),opacity 240ms;flex:none}
+.play-m4.playing .live-dot{width:7px;opacity:1;animation:dotPulse 1.3s ease-in-out infinite}
+@keyframes dotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.55);opacity:.45}}
+
+/* --- PÍLDORA DERECHA R1 (DISCO BLANCO HERMANO) CON TRANSICIONES FLUIDAS --- */
+.r1-wrap{
+  flex:0 0 0px;width:0px;height:112px;overflow:visible;opacity:0;pointer-events:none;
+  transform:scale(.82) translateX(-14px);transform-origin:left center;
+  transition:flex-basis 380ms var(--e-bounce),width 380ms var(--e-bounce),opacity 260ms var(--e-soft),transform 380ms var(--e-bounce);
+}
+.play-slot.split .r1-wrap{
+  flex-basis:80px;width:80px;opacity:1;pointer-events:auto;
+  transform:scale(1) translateX(0);
+}
+
+.r1-side{
+  position:relative;width:80px;height:112px;--r:30px;--bw:8px;left:auto;top:auto;
+  border-top-left-radius:16px;border-bottom-left-radius:16px;
+}
+.r1-side::before{border-top-left-radius:14px}
+
+/* Fondo con capas apiladas para crossfade real de degradados entre estados (CSS no interpola linear-gradient directo!) */
+.r1-side>.face{
+  border-top-left-radius:10px;border-bottom-left-radius:10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px 4px;
+  position:relative;overflow:hidden;text-align:center;color:#fff;
+  background:var(--gf);
+  transition:color 280ms var(--e-soft);
+}
+.r1-bg{position:absolute;inset:0;opacity:0;transition:opacity 380ms var(--e-soft);pointer-events:none;z-index:0}
+.r1-bg.bg-ok{background:linear-gradient(155deg,#34b349,#1f7d32)}
+.r1-bg.bg-warn{background:linear-gradient(155deg,#ffd33d,#e09b00)}
+.r1-bg.bg-bad{background:linear-gradient(155deg,#f5475e,#c71e35)}
+.r1-bg.bg-dl{background:var(--gf)}
+.r1-side.st-ok .bg-ok,.r1-side.st-warn .bg-warn,.r1-side.st-bad .bg-bad,.r1-side.st-dl .bg-dl{opacity:1}
+.r1-side.st-warn>.face{color:#2b2000}
+
+/* Onda líquida de progreso al descargar */
+.r1-liq{
+  position:absolute;left:0;right:0;bottom:0;height:0%;z-index:1;pointer-events:none;
+  background:rgba(255,255,255,.28);transition:height 360ms var(--e-soft),opacity 280ms;
+}
+.r1-liq svg{position:absolute;left:0;top:-8px;width:200%;height:10px;fill:rgba(255,255,255,.32);animation:waveSlide 1.8s linear infinite}
+@keyframes waveSlide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* Destello cristalino en R1 al completar sync / descarga o cambiar estado */
+.r1-flash{
+  position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0;
+  background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.92),transparent 70%);
+}
+.r1-side.flash .r1-flash{animation:r1Flash 560ms var(--e-soft) forwards}
+@keyframes r1Flash{0%{opacity:.95;transform:scale(.35)}100%{opacity:0;transform:scale(2.1)}}
+
+/* Pulso sutil en pendiente y micro-sacudido al entrar en conflicto */
+.r1-side.st-warn{animation:warnSoft 2.4s ease-in-out infinite}
+@keyframes warnSoft{0%,100%{filter:brightness(1)}50%{filter:brightness(1.09)}}
+.r1-side.shake{animation:conflictJolt 420ms ease-in-out}
+@keyframes conflictJolt{0%,100%{transform:translateX(0)}22%{transform:translateX(-4px) rotate(-2deg)}48%{transform:translateX(4px) rotate(2deg)}74%{transform:translateX(-2px)}}
+
+/* Disco blanco hermano R1 con lente de agua igual que M4 + morph de iconos */
+.r1-disc{
+  width:38px;height:38px;border-radius:50%;display:grid;place-items:center;position:relative;z-index:2;overflow:hidden;
+  background:linear-gradient(180deg,#ffffff,var(--face));color:var(--f1);
+  box-shadow:inset 0 -2px 3px rgba(0,0,0,.14),0 3px 8px rgba(0,0,0,.22);
+  transition:transform 260ms var(--e-bounce),color 320ms var(--e-soft);
+}
+.r1-disc::before{
+  content:'';position:absolute;left:-25%;top:-45%;width:150%;height:78%;border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0));
+  transition:transform 320ms var(--e-soft);
+}
+.r1-side.f .r1-disc{transform:scale(1.10)}
+.r1-side.f .r1-disc::before{transform:translate(6px,4px)}
+.r1-side.st-ok .r1-disc{color:var(--ok-f)}
+.r1-side.st-warn .r1-disc{color:#b87b00}
+.r1-side.st-bad .r1-disc{color:var(--bad-f)}
+.r1-side.st-dl .r1-disc{color:var(--f1)}
+.r1-side.pop .r1-disc{animation:m4Squash 420ms var(--e-bounce)}
+
+.r1-ic{position:relative;z-index:1;display:grid;place-items:center}
+.r1-ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.r1-ic.morph{animation:icMorph 340ms var(--e-bounce) both}
+@keyframes icMorph{0%{opacity:0;transform:scale(.45) rotate(-65deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+.r1-side.syncing .r1-ic svg{animation:magSpin 880ms cubic-bezier(.5,.1,.5,.9) infinite}
+@keyframes magSpin{to{transform:rotate(360deg)}}
+.chk-path{stroke-dasharray:34;stroke-dashoffset:34;animation:drawChk 360ms var(--e-soft) forwards}
+@keyframes drawChk{to{stroke-dashoffset:0}}
+
+.r1-lbl{position:relative;z-index:2;font:800 11.5px/1 var(--round);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Capturas */
+.dsect{position:absolute;left:64px;top:516px;font-size:var(--t-l);font-weight:800;color:var(--ink-2)}
+.dsect span{font-weight:600;color:var(--ink-3);margin-left:8px}
+.dshot{top:548px;width:176px;height:96px;--r:16px;--bw:5px}
+.dall{top:548px;width:140px;height:96px;--r:16px;--bw:5px}
+.dall .face{display:grid;place-items:center;text-align:center;font-size:var(--t-l);font-weight:800;color:var(--f1);background:linear-gradient(180deg,var(--face-hi),color-mix(in srgb,var(--f1) 12%,var(--tint-base)))}
+.dall .face span{display:block;font-size:var(--t-s);font-weight:600;color:var(--ink-2)}
+
+.hints{position:absolute;right:var(--gut);bottom:calc((var(--band) - 38px) / 2);display:flex;gap:10px;z-index:12}
+.hint{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:var(--r-pill);font:700 var(--t-m)/1 var(--round);color:var(--ink)}
+.btn{min-width:28px;height:28px;border-radius:var(--r-s);display:grid;place-items:center;font:800 var(--t-s)/1 var(--round);color:#fff;padding:0 6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 4px rgba(0,0,0,.2)}
+.btn.a{background:var(--ok-f)}.btn.b{background:var(--bad-f)}.btn.x{background:var(--arc-azul)}.btn.y{background:var(--warn);color:var(--on-warn)}.btn.menu{background:var(--btn-n);color:var(--btn-n-fg);padding:0 9px;font-size:12px}
+
+.demo-toast{position:absolute;left:50%;bottom:74px;transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:20;
+  padding:9px 18px;border-radius:var(--r-pill);font:700 var(--t-m)/1.2 var(--round);color:var(--ink);
+  transition:opacity var(--d-2) var(--e-soft),transform var(--d-2) var(--e-bounce)}
+.demo-toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Candidata final · M4 (Lente de agua y aurora) + R1 (Disco blanco hermano)</b>
+      <span>Prueba cambiar entre cualquier par de estados o pulsa las secuencias rápidas para ver todas las transiciones coreografiadas en la ficha real (290×112 exactos, banner 100 % limpio).</span>
+    </div>
+    <div class="seg" id="themeSeg">
+      <button type="button" data-theme="light">Claro</button>
+      <button type="button" data-theme="dark" class="on">Noche ahumada</button>
+    </div>
+    <div class="seg" id="accSeg">
+      <button type="button" data-acc="blue" class="on"><i class="sw" style="background:#00A0D8"></i>Azul</button>
+      <button type="button" data-acc="red"><i class="sw" style="background:#E8384F"></i>Rojo</button>
+      <button type="button" data-acc="violet"><i class="sw" style="background:#9A4BD8"></i>Violeta</button>
+      <button type="button" data-acc="green"><i class="sw" style="background:#3BB54A"></i>Verde</button>
+      <button type="button" data-acc="orange"><i class="sw" style="background:#F27A1A"></i>Naranja</button>
+    </div>
+    <div class="bar-row">
+      <div class="seg" id="stateSeg">
+        <button type="button" data-st="host">PC principal</button>
+        <button type="button" data-st="playing">Jugando</button>
+        <button type="button" data-st="synced" class="on">Al día</button>
+        <button type="button" data-st="pending">Pendiente</button>
+        <button type="button" data-st="conflict">Conflicto</button>
+        <button type="button" data-st="stream">Streaming</button>
+        <button type="button" data-st="copying">Copiando %</button>
+      </div>
+      <button type="button" class="qbtn" id="seqLaunch">Secuencia: Jugar → Jugando → Cerrar</button>
+      <button type="button" class="qbtn" id="seqSync">Secuencia: Pendiente → Sync → ✓ Al día</button>
+      <button type="button" class="qbtn" id="seqDl">Secuencia: Streaming → Copiar 100 % → Al día</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="wrap">
+    <div id="stage" data-theme="dark">
+      <div class="blob b1"></div>
+      <div class="blob b2"></div>
+
+      <div class="glass avatar"><div class="face">P</div></div>
+      <div class="crumb pill"><span>Inicio</span><span class="sep">›</span><span>Juegos</span><span class="sep">›</span><span class="cur">Metaphor: ReFantazio</span></div>
+      <div class="clock"><span>21:48</span></div>
+
+      <!-- Banner 100% limpio -->
+      <div class="glass banner">
+        <div class="face">
+          <svg viewBox="0 0 922 280" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#141e3c"/><stop offset="48%" stop-color="#2b3d7a"/><stop offset="100%" stop-color="#6e3c6b"/></linearGradient>
+              <radialGradient id="moon" cx="72%" cy="32%" r="36%"><stop offset="0%" stop-color="#fff4d6" stop-opacity=".95"/><stop offset="35%" stop-color="#f6c77a" stop-opacity=".42"/><stop offset="100%" stop-color="#f6c77a" stop-opacity="0"/></radialGradient>
+              <linearGradient id="mtn1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#262c54"/><stop offset="100%" stop-color="#12162b"/></linearGradient>
+              <linearGradient id="mtn2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3c3468"/><stop offset="100%" stop-color="#1a1c36"/></linearGradient>
+            </defs>
+            <rect width="922" height="280" fill="url(#sky)"/><rect width="922" height="280" fill="url(#moon)"/>
+            <circle cx="668" cy="84" r="44" fill="#fff6df" opacity=".92"/><circle cx="668" cy="84" r="78" fill="none" stroke="rgba(255,244,214,.22)" stroke-width="1.5"/><circle cx="668" cy="84" r="118" fill="none" stroke="rgba(255,244,214,.12)" stroke-width="1"/>
+            <g fill="#fff" opacity=".6"><circle cx="130" cy="48" r="1.5"/><circle cx="240" cy="72" r="1.2"/><circle cx="385" cy="42" r="2"/><circle cx="490" cy="64" r="1.4"/><circle cx="810" cy="44" r="1.8"/><circle cx="855" cy="96" r="1.2"/></g>
+            <path d="M0 205 L140 132 L265 178 L420 108 L590 170 L760 116 L922 182 L922 280 L0 280 Z" fill="url(#mtn2)"/>
+            <path d="M0 232 L190 176 L350 218 L545 152 L735 206 L922 162 L922 280 L0 280 Z" fill="url(#mtn1)"/>
+            <path d="M645 176 L668 96 L691 176 Z" fill="#171a33" opacity=".88"/><path d="M628 164 L668 152 L708 164 L668 186 Z" fill="#2e3a6e" opacity=".7"/>
+          </svg>
+          <div class="bshade"></div>
+        </div>
+      </div>
+      <div class="dlogo"><span class="sub-k">ATLUS · STUDIO ZERO</span><span class="main-t">Metaphor: ReFantazio</span></div>
+
+      <div class="glass dach fx" data-k="dach">
+        <div class="face">
+          <div class="ach-top"><span>Logros</span><span>31 / 44</span></div>
+          <div class="ach-ring">
+            <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line-2)" stroke-width="9"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--v1)" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="75"/></svg>
+            <b>70 %</b>
+          </div>
+          <div class="ach-row">
+            <span class="ach-med" style="background:var(--arc-violeta)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.8 5.5 21l2-7.5L2 9h7z"/></svg></span>
+            <span class="ach-med" style="background:var(--arc-rojo)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6m12 5h1.5a2.5 2.5 0 0 0 0-5H18M6 4h12v7a6 6 0 0 1-12 0V4zM12 17v4M8 21h8"/></svg></span>
+            <span class="ach-med" style="background:var(--arc-naranja)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+          </div>
+          <div class="ach-foot">Colección · 3 raros</div>
+        </div>
+      </div>
+
+      <!-- CANDIDATA FINAL M4 + R1 CON TRANSICIONES FLUIDAS (290×112 EXACTOS) -->
+      <div class="play-slot split" id="playSlot">
+        <div class="glass play-m4 fx f" id="playBtn" data-k="play" role="button" tabindex="0">
+          <div class="face">
+            <span class="m4-aur" aria-hidden="true"></span>
+            <span class="m4-prism" aria-hidden="true"></span>
+            <span class="m4-play-glow" aria-hidden="true"></span>
+            <span class="m4-pi">
+              <svg viewBox="0 0 24 24"><path d="M6.5 4.2c0-1.1 1.2-1.8 2.2-1.2l11.2 7.8c.8.6.8 1.8 0 2.4L8.7 21c-1 .6-2.2-.1-2.2-1.2V4.2z"/></svg>
+            </span>
+            <span class="m4-txt">
+              <span class="m4-title-wrap"><b id="playTitle">Jugar</b></span>
+              <span class="m4-sub-wrap"><small><i class="live-dot"></i><span id="playSub">En este PC</span></small></span>
+            </span>
+          </div>
+        </div>
+
+        <div class="r1-wrap" id="r1Wrap">
+          <div class="glass r1-side st-ok fx" id="r1Side" data-k="part" role="button" tabindex="0">
+            <div class="face">
+              <span class="r1-bg bg-ok"></span>
+              <span class="r1-bg bg-warn"></span>
+              <span class="r1-bg bg-bad"></span>
+              <span class="r1-bg bg-dl"></span>
+              <div class="r1-liq" id="r1Liq">
+                <svg viewBox="0 0 200 10" preserveAspectRatio="none"><path d="M0 5 Q25 0 50 5 T100 5 T150 5 T200 5 V10 H0 Z"/></svg>
+              </div>
+              <span class="r1-flash"></span>
+              <span class="r1-disc">
+                <span class="r1-ic" id="r1Ic"></span>
+              </span>
+              <span class="r1-lbl" id="r1Lbl">4 min</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dpanel dhours pill fx" data-k="dhrs">
+        <div class="hsub">Horas jugadas · 29 sesiones</div>
+        <div class="odo"><span class="c">0</span><span class="c">8</span><span class="c">4</span><span class="u">h</span><span class="c">3</span><span class="c">5</span><span class="u">min</span></div>
+      </div>
+
+      <div class="dpanel dweek pill fx" data-k="dwk">
+        <div class="hsub">Últimos 7 días · 6 h 20 min · 5 sesiones</div>
+        <div class="weekbars"><i style="height:18px"></i><i class="z" style="height:4px"></i><i style="height:28px"></i><i style="height:40px"></i><i class="z" style="height:4px"></i><i style="height:24px"></i><i style="height:36px"></i></div>
+      </div>
+
+      <div class="dsect">Capturas<span>42</span></div>
+      <div class="glass dshot fx" data-k="ds0" style="left:64px"><div class="face"><svg viewBox="0 0 176 96" width="100%" height="100%"><rect width="176" height="96" fill="#232c4d"/><circle cx="130" cy="28" r="18" fill="#f2c47c" opacity=".8"/><path d="M0 70 Q50 40 100 62 T176 54 V96 H0Z" fill="#161b34"/></svg></div></div>
+      <div class="glass dshot fx" data-k="ds1" style="left:256px"><div class="face"><svg viewBox="0 0 176 96" width="100%" height="100%"><rect width="176" height="96" fill="#3a2548"/><circle cx="48" cy="34" r="22" fill="#e86f88" opacity=".6"/><path d="M0 64 L64 42 L120 66 L176 38 V96 H0Z" fill="#1e152b"/></svg></div></div>
+      <div class="glass dshot fx" data-k="ds2" style="left:448px"><div class="face"><svg viewBox="0 0 176 96" width="100%" height="100%"><rect width="176" height="96" fill="#173847"/><circle cx="92" cy="36" r="20" fill="#63d2e8" opacity=".55"/><path d="M0 74 L58 52 L112 68 L176 48 V96 H0Z" fill="#0d212b"/></svg></div></div>
+      <div class="glass dshot fx" data-k="ds3" style="left:640px"><div class="face"><svg viewBox="0 0 176 96" width="100%" height="100%"><rect width="176" height="96" fill="#3b3120"/><circle cx="118" cy="32" r="24" fill="#f2b807" opacity=".5"/><path d="M0 68 L74 44 L176 62 V96 H0Z" fill="#211a10"/></svg></div></div>
+      <div class="glass dshot fx" data-k="ds4" style="left:832px"><div class="face"><svg viewBox="0 0 176 96" width="100%" height="100%"><rect width="176" height="96" fill="#1f3830"/><circle cx="54" cy="28" r="18" fill="#5ce08b" opacity=".5"/><path d="M0 62 L88 48 L176 70 V96 H0Z" fill="#11211b"/></svg></div></div>
+      <div class="glass dall fx" data-k="dall" style="left:1024px"><div class="face"><div>Ver todas<span>42 capturas</span></div></div></div>
+
+      <div class="demo-toast pill" id="demoToast"></div>
+      <div class="hints" id="hints"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ACCENTS = {
+  blue:   { g1:'#00A0D8', g2:'#3F63E0', f1:'#0089be', f2:'#3253c5', v1:'#00A0D8', v2:'#3F63E0' },
+  red:    { g1:'#ff6b7e', g2:'#f27a1a', f1:'#d92c44', f2:'#bf5012', v1:'#E8384F', v2:'#F27A1A' },
+  violet: { g1:'#b97cf0', g2:'#6c7cf5', f1:'#7d36b8', f2:'#3b4fc7', v1:'#9A4BD8', v2:'#3F63E0' },
+  green:  { g1:'#5cd46c', g2:'#29b6d8', f1:'#27833a', f2:'#007fa6', v1:'#3BB54A', v2:'#00A0D8' },
+  orange: { g1:'#ff9e42', g2:'#ff5c72', f1:'#c45500', f2:'#c92642', v1:'#F27A1A', v2:'#E8384F' },
+};
+const IC = {
+  sync: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>',
+  dl:   '<svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M10.3 3.8 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z"/></svg>',
+  chk:  '<svg viewBox="0 0 24 24"><path class="chk-path" d="M4.5 12.5 L9.5 17.5 L19.5 6.5"/></svg>',
+};
+
+const stage = document.getElementById('stage');
+const wrap = document.getElementById('wrap');
+const playSlot = document.getElementById('playSlot');
+const playBtn = document.getElementById('playBtn');
+const playTitle = document.getElementById('playTitle');
+const playSub = document.getElementById('playSub');
+const r1Side = document.getElementById('r1Side');
+const r1Ic = document.getElementById('r1Ic');
+const r1Lbl = document.getElementById('r1Lbl');
+const r1Liq = document.getElementById('r1Liq');
+const hintsEl = document.getElementById('hints');
+const demoToast = document.getElementById('demoToast');
+
+let curState = '', curFocus = 'play', sessSecs = 4468, dlPct = 0, dlTimer = 0, toastTimer = 0, seqTimers = [];
+
+function fit() { const w = wrap.clientWidth, s = w / 1280; wrap.style.height = Math.round(720 * s) + 'px'; stage.style.transform = `scale(${s})`; }
+new ResizeObserver(fit).observe(wrap); fit();
+
+function clearSeq() { seqTimers.forEach(clearTimeout); seqTimers = []; clearInterval(dlTimer); dlTimer = 0; }
+function showToast(msg) { demoToast.textContent = msg; demoToast.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => demoToast.classList.remove('on'), 2300); }
+function fmtSess(s) { const z = n => String(n).padStart(2,'0'); return `Sesión ${z(Math.floor(s/3600))}:${z(Math.floor(s/60)%60)}:${z(s%60)}`; }
+
+function pulseAnim(el, cls, ms = 640) {
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms);
+}
+function rollText(el, next) {
+  if (el.textContent === next) return;
+  el.textContent = next;
+  pulseAnim(el, 'txt-roll', 380);
+}
+function morphIcon(svgHtml, force = false) {
+  if (!force && r1Ic.innerHTML === svgHtml) return;
+  r1Ic.innerHTML = svgHtml;
+  pulseAnim(r1Ic, 'morph', 380);
+}
+
+function setFocus(k) {
+  if (k === 'part' && !playSlot.classList.contains('split')) k = 'play';
+  curFocus = k;
+  document.querySelectorAll('#stage .fx').forEach(el => el.classList.toggle('f', el.dataset.k === k));
+  renderHints();
+}
+
+function renderHints() {
+  const list = [];
+  if (curFocus === 'play') list.push(['A', curState === 'playing' ? 'Volver' : 'Jugar', 'a']);
+  else if (curFocus === 'part') list.push(['A', curState === 'stream' ? 'Descargar' : curState === 'copying' ? 'Ver descarga' : curState === 'conflict' ? 'Resolver' : 'Sincronizar', 'a']);
+  else if (curFocus === 'dhrs' || curFocus === 'dwk') list.push(['A', 'Estadísticas', 'a']);
+  else if (curFocus === 'dach') list.push(['A', 'Ver logros', 'a']);
+  else list.push(['A', 'Abrir', 'a']);
+  if (curFocus !== 'play' && curState !== 'playing') list.push(['X', 'Jugar', 'x']);
+  if (playSlot.classList.contains('split')) list.push(['Y', curState === 'stream' ? 'Descargar' : curState === 'copying' ? 'Descarga' : curState === 'conflict' ? 'Resolver' : 'Sincronizar', 'y']);
+  list.push(['Start', 'Ajustes', 'menu'], ['B', 'Volver', 'b']);
+  hintsEl.innerHTML = list.map(([b, l, c]) => `<span class="hint pill"><span class="btn ${c}">${b}</span>${l}</span>`).join('');
+}
+
+function applyState(st, opts = {}) {
+  const prev = curState;
+  curState = st;
+  document.querySelectorAll('#stateSeg button').forEach(b => b.classList.toggle('on', b.dataset.st === st));
+
+  const isClient = !['host','playing'].includes(st);
+  const isPlaying = st === 'playing';
+  const wasPlaying = prev === 'playing';
+
+  // Transición de tamaño / acople de la doble píldora
+  playSlot.classList.toggle('split', isClient);
+  playBtn.classList.toggle('playing', isPlaying);
+  playBtn.classList.toggle('long', isPlaying);
+
+  // Al cambiar entre Jugar y Jugando: destello prismático + squash líquido + rollo de texto
+  if (prev && (isPlaying !== wasPlaying || prev === 'host' && isClient || !isClient && prev)) {
+    pulseAnim(playBtn, 'sweep', 650);
+    pulseAnim(playBtn, 'squash', 500);
+  }
+
+  const nextTitle = isPlaying ? 'Volver a la partida' : 'Jugar';
+  const nextSub = isPlaying ? fmtSess(sessSecs) : st === 'host' ? 'Con Steam' : (st === 'stream' || st === 'copying') ? 'Streaming' : 'En este PC';
+  if (prev) { rollText(playTitle, nextTitle); rollText(playSub, nextSub); }
+  else { playTitle.textContent = nextTitle; playSub.textContent = nextSub; }
+
+  // Estado de R1 (transición suave por crossfade de fondos + morph de icono + rollo de etiqueta)
+  r1Side.classList.remove('st-ok','st-warn','st-bad','st-dl','syncing');
+  if (st === 'synced') {
+    r1Side.classList.add('st-ok');
+    r1Liq.style.height = '0%';
+    morphIcon(opts.check ? IC.chk : IC.sync, !!opts.check);
+    rollText(r1Lbl, opts.lbl || '4 min');
+    if (opts.flash) { pulseAnim(r1Side, 'flash', 580); pulseAnim(r1Side, 'pop', 440); }
+  } else if (st === 'pending') {
+    r1Side.classList.add('st-warn');
+    r1Liq.style.height = '0%';
+    morphIcon(IC.sync);
+    rollText(r1Lbl, '2 h');
+    if (prev && prev !== 'pending') pulseAnim(r1Side, 'pop', 440);
+  } else if (st === 'conflict') {
+    r1Side.classList.add('st-bad');
+    r1Liq.style.height = '0%';
+    morphIcon(IC.warn);
+    rollText(r1Lbl, 'Conflicto');
+    pulseAnim(r1Side, 'shake', 460);
+  } else if (st === 'stream') {
+    r1Side.classList.add('st-dl');
+    r1Liq.style.height = '0%';
+    morphIcon(IC.dl);
+    rollText(r1Lbl, 'Bajar');
+    if (prev && prev !== 'stream') pulseAnim(r1Side, 'pop', 440);
+  } else if (st === 'copying') {
+    r1Side.classList.add('st-dl');
+    dlPct = opts.pct ?? (dlPct > 0 && dlPct < 100 ? dlPct : 58);
+    r1Liq.style.height = dlPct + '%';
+    morphIcon(IC.dl);
+    rollText(r1Lbl, `${dlPct} %`);
+  }
+
+  if (!isClient && curFocus === 'part') setFocus('play');
+  else renderHints();
+}
+
+function runLaunch() {
+  clearSeq();
+  pulseAnim(playBtn, 'sweep', 650);
+  pulseAnim(playBtn, 'squash', 500);
+  if (curState === 'playing') {
+    showToast('Volviendo a la partida…');
+  } else {
+    showToast('Lanzando Metaphor: ReFantazio…');
+    seqTimers.push(setTimeout(() => applyState('playing'), 380));
+  }
+}
+
+function runSyncSequence() {
+  clearSeq();
+  if (!playSlot.classList.contains('split')) applyState('pending');
+  r1Side.classList.add('syncing');
+  rollText(r1Lbl, 'Sincr…');
+  showToast('Sincronizando partida con PC principal…');
+  seqTimers.push(setTimeout(() => {
+    applyState('synced', { check: true, flash: true, lbl: 'Al día' });
+    showToast('Partida sincronizada');
+    seqTimers.push(setTimeout(() => {
+      if (curState === 'synced') {
+        morphIcon(IC.sync, true);
+        rollText(r1Lbl, 'ahora');
+      }
+    }, 1450));
+  }, 1250));
+}
+
+function runDownloadSequence() {
+  clearSeq();
+  applyState('stream');
+  showToast('Iniciando descarga a este PC…');
+  seqTimers.push(setTimeout(() => {
+    dlPct = 10;
+    applyState('copying', { pct: dlPct });
+    dlTimer = setInterval(() => {
+      dlPct = Math.min(100, dlPct + 12);
+      r1Liq.style.height = dlPct + '%';
+      r1Lbl.textContent = `${dlPct} %`;
+      if (dlPct >= 100) {
+        clearInterval(dlTimer); dlTimer = 0;
+        setTimeout(() => {
+          applyState('synced', { check: true, flash: true, lbl: 'Listo' });
+          pulseAnim(playBtn, 'sweep', 650);
+          showToast('Instalado en este equipo · Partida al día');
+          seqTimers.push(setTimeout(() => {
+            if (curState === 'synced') { morphIcon(IC.sync, true); rollText(r1Lbl, 'ahora'); }
+          }, 1500));
+        }, 320);
+      }
+    }, 240);
+  }, 550));
+}
+
+// Tick en vivo para sesión jugando
+setInterval(() => {
+  if (curState === 'playing') { sessSecs++; playSub.textContent = fmtSess(sessSecs); }
+}, 1000);
+
+// Controles
+document.getElementById('themeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  stage.dataset.theme = b.dataset.theme;
+  document.body.classList.toggle('page-light', b.dataset.theme === 'light');
+  document.querySelectorAll('#themeSeg button').forEach(x => x.classList.toggle('on', x === b));
+});
+document.getElementById('accSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  Object.entries(ACCENTS[b.dataset.acc]).forEach(([k, v]) => stage.style.setProperty('--' + k, v));
+  document.querySelectorAll('#accSeg button').forEach(x => x.classList.toggle('on', x === b));
+});
+document.getElementById('stateSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  clearSeq();
+  applyState(b.dataset.st);
+});
+
+document.getElementById('seqLaunch').addEventListener('click', () => {
+  clearSeq();
+  applyState('synced');
+  setFocus('play');
+  seqTimers.push(setTimeout(() => runLaunch(), 550));
+  seqTimers.push(setTimeout(() => {
+    showToast('Partida cerrada · Subiendo guardado…');
+    applyState('pending');
+  }, 3100));
+  seqTimers.push(setTimeout(() => runSyncSequence(), 3900));
+});
+document.getElementById('seqSync').addEventListener('click', () => {
+  clearSeq();
+  applyState('pending');
+  setFocus('part');
+  seqTimers.push(setTimeout(() => runSyncSequence(), 600));
+});
+document.getElementById('seqDl').addEventListener('click', runDownloadSequence);
+
+document.querySelectorAll('#stage .fx').forEach(el => {
+  el.addEventListener('mouseenter', () => setFocus(el.dataset.k));
+  el.addEventListener('click', () => {
+    setFocus(el.dataset.k);
+    if (el.dataset.k === 'play') runLaunch();
+    else if (el.dataset.k === 'part') {
+      if (curState === 'stream') runDownloadSequence();
+      else if (curState === 'conflict') showToast('Abriendo selector de conflicto…');
+      else runSyncSequence();
+    }
+  });
+});
+
+document.addEventListener('keydown', e => {
+  const row = playSlot.classList.contains('split') ? ['play','part','dhrs','dwk'] : ['play','dhrs','dwk'];
+  const idx = row.indexOf(curFocus);
+  if (e.key === 'ArrowRight') { e.preventDefault(); setFocus(row[(idx + 1 + row.length) % row.length]); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); setFocus(row[(idx - 1 + row.length) % row.length]); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setFocus('dach'); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); setFocus(curFocus === 'dach' ? 'dwk' : 'ds0'); }
+  else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (curFocus === 'play') runLaunch();
+    else if (curFocus === 'part') runSyncSequence();
+  } else if (e.key.toLowerCase() === 'y' && playSlot.classList.contains('split')) {
+    if (curState === 'stream') runDownloadSequence();
+    else runSyncSequence();
+  }
+});
+
+applyState('synced');
+setFocus('play');
+</script>
+</body>
+</html>

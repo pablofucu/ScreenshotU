@@ -2,7 +2,7 @@
 // elegida (miniatura, restaurar, fijar, menú) y la comparación de sus archivos con los de ahora. «Dónde guarda»
 // (ubicaciones detectadas con Ludusavi o por el motor, o añadidas a mano) es un cajón que se abre desde la cabecera.
 import { IS_TAURI, IS_TABLET, backend } from './backend';
-import { installedHere, isClient } from './clientgames';
+import { installedHere, isClient, localSavesInfo, type LocalSavesSummary } from './clientgames';
 import { pickLocalSaveFolder } from './clientsync.svelte';
 import { blip } from './sound';
 import { CONFIRM_MS } from './confirm';
@@ -34,7 +34,29 @@ export interface SaveSuggestion {
   modifiedMs: number;
   detectedMs: number;
 }
-export interface SaveCopy { file: string; createdMs: number; kind: 'auto' | 'manual' | 'antes'; size: number; files: number; note: string; pinned: boolean }
+export interface SaveCopy {
+  file: string;
+  createdMs: number;
+  kind: 'auto' | 'manual' | 'antes';
+  size: number;
+  files: number;
+  note: string;
+  pinned: boolean;
+  contentFingerprint?: string | null;
+  source?: string;
+  appliedMs?: number;
+}
+export interface CurrentSaveState {
+  exists: boolean;
+  files: number;
+  size: number;
+  modifiedMs: number;
+  contentFingerprint?: string | null;
+  matchedCopyFile?: string | null;
+  unsavedChanges: boolean;
+  lastAppliedFile?: string | null;
+  lastAppliedMs: number;
+}
 export interface SavesInfo {
   gameId: string;
   name: string;
@@ -44,6 +66,7 @@ export interface SavesInfo {
   suggestions: SaveSuggestion[];
   hasLastSession: boolean;
   copies: SaveCopy[];
+  current?: CurrentSaveState;
   dir: string;
   manifestGames: number;
   hasExe: boolean;
@@ -105,6 +128,10 @@ export const sv = $state({
   pendingImport: null as { file: string; plan: ImportPlan } | null,
   /** Eliminar archivos nuevos no presentes en la copia al restaurar. */
   cleanNew: false,
+  /** Mostrar también respaldos automáticos «Antes de restaurar» en el historial. */
+  showSafety: false,
+  /** Resumen local en modo PC cliente (para saber qué partida hay en este PC vs el principal). */
+  localSummary: null as LocalSavesSummary | null,
   /** Plantillas rápidas de emuladores para juegos sin ejecutable propio. */
   emulatorTemplates: [] as EmulatorTemplate[],
 });
@@ -125,23 +152,36 @@ const MOCK_INFO = (): SavesInfo => (mockInfo ??= {
   suggestions: [],
   hasLastSession: true,
   copies: [
-    { file: 'a.zip', createdMs: Date.now() - 2 * 36e5, kind: 'auto', size: 380_000, files: 7, note: '', pinned: false },
-    { file: 'a2.zip', createdMs: Date.now() - 5 * 36e5, kind: 'manual', size: 372_000, files: 7, note: 'Antes de elegir el poema', pinned: true },
-    { file: 'b.zip', createdMs: Date.now() - 26 * 36e5, kind: 'auto', size: 375_000, files: 7, note: '', pinned: false },
-    { file: 'b2.zip', createdMs: Date.now() - 27 * 36e5, kind: 'antes', size: 370_000, files: 7, note: '', pinned: false },
-    { file: 'c.zip', createdMs: Date.now() - 3 * 864e5, kind: 'manual', size: 350_000, files: 6, note: 'Ruta de Yuri completada', pinned: true },
-    { file: 'd.zip', createdMs: Date.now() - 6 * 864e5, kind: 'auto', size: 310_000, files: 6, note: '', pinned: false },
+    { file: 'a.zip', createdMs: Date.now() - 2 * 36e5, kind: 'auto', size: 380_000, files: 7, note: '', pinned: false, contentFingerprint: 'fp-a', source: '', appliedMs: 0 },
+    { file: 'a2.zip', createdMs: Date.now() - 5 * 36e5, kind: 'manual', size: 372_000, files: 7, note: 'Antes de elegir el poema', pinned: true, contentFingerprint: 'fp-a2', source: 'Portátil', appliedMs: Date.now() - 18e5 },
+    { file: 'b.zip', createdMs: Date.now() - 26 * 36e5, kind: 'auto', size: 375_000, files: 7, note: '', pinned: false, contentFingerprint: 'fp-b', source: '', appliedMs: 0 },
+    { file: 'b2.zip', createdMs: Date.now() - 27 * 36e5, kind: 'antes', size: 370_000, files: 7, note: '', pinned: false, contentFingerprint: 'fp-b2', source: '', appliedMs: 0 },
+    { file: 'c.zip', createdMs: Date.now() - 3 * 864e5, kind: 'manual', size: 350_000, files: 6, note: 'Ruta de Yuri completada', pinned: true, contentFingerprint: 'fp-c', source: '', appliedMs: 0 },
+    { file: 'd.zip', createdMs: Date.now() - 6 * 864e5, kind: 'auto', size: 310_000, files: 6, note: '', pinned: false, contentFingerprint: 'fp-d', source: '', appliedMs: 0 },
   ],
+  current: {
+    exists: true,
+    files: 7,
+    size: 372_000,
+    modifiedMs: Date.now() - 18e5,
+    contentFingerprint: 'fp-a2',
+    matchedCopyFile: 'a2.zip',
+    unsavedChanges: false,
+    lastAppliedFile: 'a2.zip',
+    lastAppliedMs: Date.now() - 18e5,
+  },
   dir: 'C:/Users/yo/AppData/Roaming/visor/partidas/Juego de ejemplo [abc123]', manifestGames: 22479, hasExe: true, keep: 10,
 });
 function mockFiles(file: string): CopyFilesInfo {
-  const n = MOCK_INFO().copies.findIndex((c) => c.file === file);
+  const m = MOCK_INFO();
+  const isCurrent = m.current?.matchedCopyFile === file;
+  const n = m.copies.findIndex((c) => c.file === file);
   const files: CopyFile[] = MOCK_FILES.map(([name, loc, size], j) => {
-    const state: FileState = (j + n) % 4 === 0 ? 'changed' : (j + n) % 7 === 3 ? 'onlyCopy' : 'same';
+    const state: FileState = isCurrent ? 'same' : (j + n) % 4 === 0 ? 'changed' : (j + n) % 7 === 3 ? 'onlyCopy' : 'same';
     return { entry: `e${loc}/${name}`, loc, name, size, copyMs: Date.now() - (n + 1) * 864e5, nowSize: state === 'onlyCopy' ? 0 : size + (state === 'changed' ? 300 : 0), nowMs: state === 'onlyCopy' ? 0 : Date.now() - 36e5, state, registry: false };
   });
-  if (n % 2 === 1) files.push({ entry: 'e0/auto-3-LT1.save', loc: 0, name: 'auto-3-LT1.save', size: 0, copyMs: 0, nowSize: 60000, nowMs: Date.now() - 36e5, state: 'newNow', registry: false });
-  return { locs: MOCK_INFO().locs.slice(0, 2).map((l) => ({ path: l.path, kind: l.kind, place: l.place })), files };
+  if (!isCurrent && n % 2 === 1) files.push({ entry: 'e0/auto-3-LT1.save', loc: 0, name: 'auto-3-LT1.save', size: 0, copyMs: 0, nowSize: 60000, nowMs: Date.now() - 36e5, state: 'newNow', registry: false });
+  return { locs: m.locs.slice(0, 2).map((l) => ({ path: l.path, kind: l.kind, place: l.place })), files };
 }
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!IS_TAURI) {
@@ -150,11 +190,17 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     if (cmd === 'saves_info') return structuredClone(m) as T;
     if (cmd === 'saves_status') return { games: 22479, fetchedMs: Date.now() - 864e5, defaultDir: 'C:/…/partidas', busy: false } as T;
     if (cmd === 'saves_backup') {
-      const n = { file: `m${Date.now()}.zip`, createdMs: Date.now(), kind: 'manual' as const, size: 381_000, files: 7, note: '', pinned: false };
+      const fp = `fp-${Date.now()}`;
+      const n: SaveCopy = { file: `m${Date.now()}.zip`, createdMs: Date.now(), kind: 'manual', size: 381_000, files: 7, note: '', pinned: false, contentFingerprint: fp, source: '', appliedMs: 0 };
       m.copies.unshift(n);
+      m.current = { exists: true, files: 7, size: 381_000, modifiedMs: n.createdMs, contentFingerprint: fp, matchedCopyFile: n.file, unsavedChanges: false, lastAppliedFile: n.file, lastAppliedMs: n.createdMs };
       return n as T;
     }
-    if (cmd === 'saves_restore') return { files: 7, registry: 0, before: null } as T;
+    if (cmd === 'saves_restore' && c) {
+      c.appliedMs = Date.now();
+      m.current = { exists: true, files: c.files, size: c.size, modifiedMs: c.appliedMs, contentFingerprint: c.contentFingerprint ?? null, matchedCopyFile: c.file, unsavedChanges: false, lastAppliedFile: c.file, lastAppliedMs: c.appliedMs };
+      return { files: c.files, registry: 0, before: null } as T;
+    }
     if (cmd === 'saves_restore_file') return { files: 1, registry: 0, before: null } as T;
     if (cmd === 'saves_copy_files') return mockFiles(String(args?.file)) as T;
     if (cmd === 'saves_set_note' && c) c.note = String(args?.note ?? '').trim();
@@ -222,11 +268,116 @@ export function dayLabel(ms: number): string {
   const rel = d === now.toDateString() ? 'Hoy · ' : d === new Date(now.getTime() - 864e5).toDateString() ? 'Ayer · ' : '';
   return rel + dayShort(ms);
 }
-export const KIND_LABEL: Record<SaveCopy['kind'], string> = { auto: 'Al cerrar el juego', manual: 'Copia manual', antes: 'Antes de restaurar' };
-export const KIND_SHORT: Record<SaveCopy['kind'], string> = { auto: 'Al cerrar', manual: 'Manual', antes: 'Antes de restaurar' };
-export const STATE_LABEL: Record<FileState, string> = { same: 'Igual', changed: 'Cambia', onlyCopy: 'Solo en la copia', newNow: 'Nuevo ahora' };
+export const KIND_LABEL: Record<SaveCopy['kind'], string> = { auto: 'Al cerrar el juego', manual: 'Copia manual', antes: 'Respaldo previo' };
+export const KIND_SHORT: Record<SaveCopy['kind'], string> = { auto: 'Al cerrar', manual: 'Manual', antes: 'Respaldo previo' };
+export const STATE_LABEL: Record<FileState, string> = { same: 'Igual', changed: 'Cambiará', onlyCopy: 'Volverá', newNow: 'Se conserva' };
 /** Origen corto de una ubicación: «Ren'Py», «Ludusavi», «A mano». */
 export const originLabel = (l: SaveLoc) => (l.origin === 'manual' ? 'A mano' : l.label.split(' · ')[0]);
+
+/** Comprueba si una copia coincide exactamente con la partida activa del equipo principal (o este equipo en local). */
+export function isCopyActive(c: SaveCopy | undefined, info = sv.info): boolean {
+  if (!c || !info?.current) return false;
+  return info.current.matchedCopyFile === c.file;
+}
+
+/** En modo PC cliente: comprueba si esta copia coincide por SHA-256 con la partida guardada en este PC cliente. */
+export function isCopyLocal(c: SaveCopy | undefined, local = sv.localSummary): boolean {
+  if (!c?.contentFingerprint || !local?.contentFingerprint) return false;
+  return c.contentFingerprint === local.contentFingerprint;
+}
+
+/** Copias visibles en el historial: oculta los respaldos «Antes de restaurar» salvo si el usuario los activa o alguno está aplicado ahora. */
+export function visibleCopies(info = sv.info, showSafety = sv.showSafety): SaveCopy[] {
+  const all = info?.copies ?? [];
+  if (showSafety) return all;
+  return all.filter((c) => c.kind !== 'antes' || isCopyActive(c, info) || isCopyLocal(c));
+}
+
+/** Número de respaldos automáticos «Antes de restaurar» ocultos en el historial. */
+export function hiddenSafetyCount(info = sv.info): number {
+  const all = info?.copies ?? [];
+  return all.filter((c) => c.kind === 'antes' && !isCopyActive(c, info) && !isCopyLocal(c)).length;
+}
+
+/** Copia seleccionada actualmente dentro de `visibleCopies()`. */
+export function selectedCopy(): SaveCopy | undefined {
+  return visibleCopies()[sv.sel];
+}
+
+/** Copia que coincide exactamente con el disco actual (si existe). */
+export function activeCopy(info = sv.info): SaveCopy | undefined {
+  const f = info?.current?.matchedCopyFile;
+  if (!f) return undefined;
+  return info?.copies.find((c) => c.file === f);
+}
+
+/** Diferencia temporal compacta entre dos instantes (`2 h`, `35 min`, `3 días`). */
+export function fmtDelta(diffMs: number): string {
+  const abs = Math.abs(diffMs);
+  if (abs < 60_000) return 'menos de 1 min';
+  const mins = Math.round(abs / 60_000);
+  if (mins < 60) return `${mins} min`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 48) return `${hrs} h`;
+  const days = Math.round(hrs / 24);
+  return `${days} ${days === 1 ? 'día' : 'días'}`;
+}
+
+export type CopyOrderRelation = 'active' | 'newer' | 'older' | 'unsaved';
+
+/** Relación clara de una copia respecto a la partida aplicada ahora mismo (qué va antes o después). */
+export function copyRelation(c: SaveCopy, info = sv.info): { kind: CopyOrderRelation; label: string; detail: string } {
+  const cur = info?.current;
+  if (isCopyActive(c, info)) {
+    const applied = c.appliedMs && c.appliedMs > c.createdMs + 30_000 ? `Aplicada ${when(c.appliedMs).toLowerCase()}` : 'Coincide con el juego ahora';
+    return { kind: 'active', label: 'Aplicada ahora', detail: applied };
+  }
+  if (cur?.unsavedChanges) {
+    const refMs = cur.modifiedMs || Date.now();
+    const d = c.createdMs < refMs - 60_000 ? `${fmtDelta(refMs - c.createdMs)} antes` : '';
+    return { kind: 'unsaved', label: 'Anterior a tu partida actual', detail: d ? `${d} de los cambios sin copiar` : 'Hay cambios sin copiar en el juego' };
+  }
+  const act = activeCopy(info);
+  if (act) {
+    if (c.createdMs > act.createdMs + 1000) {
+      return { kind: 'newer', label: 'Más reciente que la activa', detail: `${fmtDelta(c.createdMs - act.createdMs)} después de la activa` };
+    }
+    if (c.createdMs < act.createdMs - 1000) {
+      return { kind: 'older', label: 'Anterior a la activa', detail: `${fmtDelta(act.createdMs - c.createdMs)} antes de la activa` };
+    }
+  }
+  return { kind: 'older', label: 'Copia del historial', detail: when(c.createdMs) };
+}
+
+/** Título limpio de una copia (evita repetir «Desde X» cuando el origen ya se enseña aparte). */
+export function copyTitle(c: SaveCopy): string {
+  const note = c.note.trim();
+  if (note && !(c.source && note.toLowerCase() === `desde ${c.source.toLowerCase()}`)) {
+    return note;
+  }
+  if (c.source) return `Partida de ${c.source}`;
+  return KIND_LABEL[c.kind];
+}
+
+/** Título corto para la fila de la lista. */
+export function copyShortTitle(c: SaveCopy): string {
+  const note = c.note.trim();
+  if (note && !(c.source && note.toLowerCase() === `desde ${c.source.toLowerCase()}`)) {
+    return note;
+  }
+  if (c.source) return `De ${c.source}`;
+  return KIND_SHORT[c.kind];
+}
+
+export function toggleSafetyCopies() {
+  const curFile = selectedCopy()?.file;
+  sv.showSafety = !sv.showSafety;
+  const list = visibleCopies();
+  const idx = curFile ? list.findIndex((c) => c.file === curFile) : -1;
+  sv.sel = idx >= 0 ? idx : Math.max(0, Math.min(sv.sel, list.length - 1));
+  disarm();
+  loadCmp();
+}
 
 /** Resumen de las ubicaciones: de dónde salen las partidas, cuánto ocupan y cuándo cambiaron. */
 export function savesSummary(): string {
@@ -272,7 +423,7 @@ export function rowHelp(r: SaveRow | undefined): string {
 
 /** Entradas del menú ⋯ de la copia elegida. */
 export function menuItems(): Array<{ id: MenuId; label: string }> {
-  const c = sv.info?.copies[sv.sel];
+  const c = selectedCopy();
   if (!c) return [];
   // Exportar el .zip y abrir en el explorador solo existen en el PC.
   return [
@@ -299,7 +450,7 @@ let cmpSeq = 0;
 /** Carga la comparación de la copia elegida (con un respiro por si se recorre la lista deprisa). */
 function loadCmp() {
   clearTimeout(cmpTimer);
-  const c = sv.info?.copies[sv.sel];
+  const c = selectedCopy();
   const seq = ++cmpSeq;
   sv.cmp = null;
   if (!c) { sv.cmpLoading = false; return; }
@@ -325,22 +476,39 @@ function arm(key: string, sticky = false) {
 }
 function disarm() { sv.confirm = ''; clearTimeout(confirmTimer); }
 
-export async function reloadSaves() {
-  if (!sv.info) return;
-  const keep = sv.info.copies[sv.sel]?.file;
+async function refreshLocalSummary(gameId: string) {
+  if (!IS_TAURI || IS_TABLET || !isClient()) { sv.localSummary = null; return; }
+  const t = app.lib.platforms.flatMap((p) => p.titles).find((x) => x.gameId === gameId || x.id === gameId);
+  if (!t || !installedHere(t)) { sv.localSummary = null; return; }
   try {
-    sv.info = await call<SavesInfo>('saves_info', { id: sv.info.gameId });
+    sv.localSummary = await localSavesInfo(t.id);
+  } catch {
+    sv.localSummary = null;
+  }
+}
+
+export async function reloadSaves(preferFile?: string) {
+  if (!sv.info) return;
+  const keep = preferFile ?? selectedCopy()?.file;
+  try {
+    const [info] = await Promise.all([
+      call<SavesInfo>('saves_info', { id: sv.info.gameId }),
+      refreshLocalSummary(sv.info.gameId),
+    ]);
+    sv.info = info;
   } catch (e) { toastErr('No se pudieron cargar las copias', e, 3200); }
-  const at = sv.info.copies.findIndex((c) => c.file === keep);
-  const changed = at < 0 || at !== sv.sel;
-  sv.sel = Math.max(0, Math.min(at >= 0 ? at : sv.sel, sv.info.copies.length - 1));
+  const vis = visibleCopies();
+  const at = keep ? vis.findIndex((c) => c.file === keep) : -1;
+  const nextSel = at >= 0 ? at : Math.max(0, Math.min(sv.sel, vis.length - 1));
+  const changed = at < 0 || nextSel !== sv.sel;
+  sv.sel = nextSel;
   sv.row = Math.max(0, Math.min(sv.row, savesRows().length - 1));
   if (changed) loadCmp();
 }
 
 /** Recarga solo la comparación (tras restaurar, cambian los archivos de ahora). */
-async function refreshAll() {
-  await reloadSaves();
+async function refreshAll(preferFile?: string) {
+  await reloadSaves(preferFile);
   loadCmp();
 }
 
@@ -350,13 +518,21 @@ export async function openSaves(gameId: string, name: string) {
   const seq = ++openSeq;
   sv.info = { gameId, name, matched: null, engine: null, locs: [], suggestions: [], hasLastSession: false, copies: [], dir: '', manifestGames: 1, hasExe: false, keep: 10 };
   sv.focus = 'list'; sv.sel = 0; sv.row = 0; sv.fileRow = 0; sv.filter = 'all'; sv.menuXY = null; sv.cmp = null;
+  sv.showSafety = false; sv.localSummary = null;
   sv.busy = ''; sv.loading = true; disarm();
   pushOverlay('saves');
   blip(1320);
   try {
-    const info = await call<SavesInfo>('saves_info', { id: gameId });
+    const [info] = await Promise.all([
+      call<SavesInfo>('saves_info', { id: gameId }),
+      refreshLocalSummary(gameId),
+    ]);
     if (seq !== openSeq) return;
     sv.info = info;
+    // Selecciona por defecto la copia aplicada ahora mismo si existe, para ver de inmediato cuál está activa.
+    const vis = visibleCopies(info, false);
+    const activeIdx = info.current?.matchedCopyFile ? vis.findIndex((c) => c.file === info.current!.matchedCopyFile) : -1;
+    sv.sel = activeIdx >= 0 ? activeIdx : 0;
     // Sin ubicaciones no hay nada que copiar: se empieza por «Dónde guarda».
     if (!sv.info.locs.length) sv.focus = 'locs';
     // La primera vez, la base de Ludusavi se descarga sola.
@@ -485,31 +661,37 @@ export async function backupNow() {
   try {
     const c = await call<SaveCopy>('saves_backup', { id: i.gameId });
     toast(`Copia guardada (${c.files} archivos, ${fmtBytes(c.size)})`, 3200);
-    sv.sel = 0; sv.fileRow = 0; sv.filter = 'all';
-    await refreshAll();
+    sv.fileRow = 0; sv.filter = 'all';
+    await refreshAll(c.file);
   } catch (e) { toastErr('No se pudo guardar la copia', e, 4200); }
   sv.busy = '';
 }
 
 /** Restaurar la copia elegida: dos pulsaciones. */
 export async function restoreCopy() {
-  const i = sv.info, c = i?.copies[sv.sel];
+  const i = sv.info, c = selectedCopy();
   if (!i || !c || sv.busy || sv.loading) return;
+  if (isCopyActive(c, i) && !sv.cleanNew) {
+    toast('Esta copia ya es la partida aplicada ahora', 2400);
+    blip(520);
+    return;
+  }
   if (sv.confirm !== 'all') { arm('all'); return; }
   disarm();
   sv.busy = 'restore';
   toast('Restaurando…', 0);
   try {
-    const rep = await call<{ files: number; registry: number }>('saves_restore', { id: i.gameId, file: c.file, cleanNew: sv.cleanNew });
-    toast(`Restaurados ${rep.files} archivos${rep.registry ? ` y ${rep.registry} claves del registro` : ''}. Lo que había quedó en otra copia`, 4200);
+    const rep = await call<{ files: number; registry: number; before?: SaveCopy | null }>('saves_restore', { id: i.gameId, file: c.file, cleanNew: sv.cleanNew });
+    const extra = rep.before ? '. Tus cambios previos quedaron en un respaldo' : '';
+    toast(`Aplicada: ${rep.files} archivos${rep.registry ? ` y ${rep.registry} claves` : ''}${extra}`, 4200);
+    await refreshAll(c.file);
   } catch (e) { toastErr('No se pudo restaurar la copia', e, 4200); }
   sv.busy = '';
-  await refreshAll();
 }
 
 /** Restaurar un solo archivo de la copia: dos pulsaciones. */
 export async function restoreFile(f: CopyFile) {
-  const i = sv.info, c = i?.copies[sv.sel];
+  const i = sv.info, c = selectedCopy();
   if (!i || !c || sv.busy || sv.loading) return;
   if (f.state === 'newNow') { toast('Ese archivo no está en la copia'); return; }
   if (sv.confirm !== f.entry) { arm(f.entry); return; }
@@ -517,38 +699,38 @@ export async function restoreFile(f: CopyFile) {
   sv.busy = 'restore';
   toast('Restaurando…', 0);
   try {
-    await call('saves_restore_file', { id: i.gameId, file: c.file, entry: f.entry });
-    toast(`Restaurado ${f.name}. Lo que había quedó en otra copia`, 4200);
+    const rep = await call<{ before?: SaveCopy | null }>('saves_restore_file', { id: i.gameId, file: c.file, entry: f.entry });
+    toast(`Restaurado ${f.name}${rep?.before ? '. Tus cambios previos quedaron en un respaldo' : ''}`, 4200);
   } catch (e) { toastErr('No se pudo restaurar el archivo', e, 4200); }
   sv.busy = '';
-  await refreshAll();
+  await refreshAll(c.file);
 }
 
 export async function togglePin() {
-  const i = sv.info, c = i?.copies[sv.sel];
+  const i = sv.info, c = selectedCopy();
   if (!i || !c) return;
   try {
     await call('saves_set_pinned', { id: i.gameId, file: c.file, pinned: !c.pinned });
     toast(c.pinned ? 'Copia sin fijar' : 'Copia fijada: no se borrará al rotar', 2400);
     blip(1320);
-    await reloadSaves();
+    await reloadSaves(c.file);
   } catch (e) { toastErr('No se pudo fijar la copia', e, 3200); }
 }
 
 function editNote() {
-  const i = sv.info, c = i?.copies[sv.sel];
+  const i = sv.info, c = selectedCopy();
   if (!i || !c) return;
   const file = c.file;
   openOsk({
     label: 'Nota de la copia', value: c.note, maxLen: 80, capitalize: true, hint: 'Para reconocerla luego («antes del final», «ruta de Yuri»)',
     onDone: async (v) => {
-      try { await call('saves_set_note', { id: i.gameId, file, note: v }); await reloadSaves(); } catch (e) { toastErr('No se pudo guardar la nota', e, 3200); }
+      try { await call('saves_set_note', { id: i.gameId, file, note: v }); await reloadSaves(file); } catch (e) { toastErr('No se pudo guardar la nota', e, 3200); }
     },
   });
 }
 
 async function exportCopy() {
-  const i = sv.info, c = i?.copies[sv.sel];
+  const i = sv.info, c = selectedCopy();
   if (!i || !c) return;
   if (!IS_TAURI) { toast('Exportar .zip (simulado en el navegador)'); return; }
   try {
@@ -561,7 +743,7 @@ async function exportCopy() {
 }
 
 async function openCopy() {
-  const c = sv.info?.copies[sv.sel];
+  const c = selectedCopy();
   if (!c) return;
   try {
     if (IS_TAURI) await backend.reveal(c.file);
@@ -570,15 +752,16 @@ async function openCopy() {
 }
 
 async function deleteCopy() {
-  const i = sv.info, c = i?.copies[sv.sel];
+  const i = sv.info, c = selectedCopy();
   if (!i || !c) return;
   if (sv.confirm !== 'del') { arm('del'); return; }
   disarm();
   closeMenu();
+  const visLen = visibleCopies().length;
   try {
     await call('saves_delete_copy', { id: i.gameId, file: c.file });
     toast('Copia borrada');
-    sv.sel = Math.max(0, sv.sel - (sv.sel >= i.copies.length - 1 ? 1 : 0));
+    sv.sel = Math.max(0, sv.sel - (sv.sel >= visLen - 1 ? 1 : 0));
     await refreshAll();
   } catch (e) { toastErr('No se pudo borrar la copia', e, 3200); }
 }
@@ -611,7 +794,7 @@ export function runMenu(id: MenuId) {
 }
 
 export function openMenu(xy: [number, number] | null = null) {
-  if (!sv.info?.copies[sv.sel]) return;
+  if (!selectedCopy()) return;
   disarm();
   sv.menuXY = xy; sv.menuRow = 0; sv.focus = 'menu';
   blip(880);
@@ -674,9 +857,9 @@ async function reveal(r: SaveRow | undefined) {
   } catch (e) { toastErr('No se pudo mostrar en el Explorador', e, 3200); }
 }
 
-/** Elige una copia de la lista. */
+/** Elige una copia de la lista visible. */
 export function selectCopy(n: number) {
-  const max = (sv.info?.copies.length ?? 1) - 1;
+  const max = Math.max(0, visibleCopies().length - 1);
   n = Math.max(0, Math.min(max, n));
   if (n === sv.sel) return;
   sv.sel = n; sv.fileRow = 0; sv.filter = 'all';
@@ -730,8 +913,7 @@ export function focusTable() {
 export function locsClick(n: number) { sv.row = n; const r = savesRows()[n]; if (r) void act(r); }
 
 export function savesCmd(c: string) {
-  const i = sv.info;
-  const copy = i?.copies[sv.sel];
+  const copy = selectedCopy();
   if (sv.focus === 'locs') {
     const rows = savesRows();
     const r = rows[sv.row];

@@ -96,6 +96,9 @@ pub struct Config {
     pub sgdb_key: String,
     /// Descargar solos los grafismos que falten.
     pub sgdb_auto: bool,
+    /// Credenciales opcionales de Twitch/IGDB para eventos (Nintendo Direct, TGA, SGF) y juegos de Switch/consolas.
+    pub igdb_client_id: String,
+    pub igdb_client_secret: String,
     /// Minutos minimos de juego para crear una ficha al importar de Nintendo.
     pub nintendo_min_minutes: u32,
     /// Traer solas las capturas del album de Nintendo Switch Online (al abrir y cada hora).
@@ -294,6 +297,8 @@ impl Default for Config {
             show_hidden: false,
             sgdb_key: String::new(),
             sgdb_auto: true,
+            igdb_client_id: String::new(),
+            igdb_client_secret: String::new(),
             nintendo_min_minutes: 60,
             nintendo_album_auto: false,
             nintendo_album_ack: false,
@@ -441,6 +446,8 @@ impl Config {
         }
         c.reader_mode = crate::jp::overlay::normalize_reader_mode(&c.reader_mode).into();
         c.sgdb_key = c.sgdb_key.trim().to_string();
+        c.igdb_client_id = c.igdb_client_id.trim().to_string();
+        c.igdb_client_secret = c.igdb_client_secret.trim().to_string();
         c.ai_provider = crate::jp::prompt::normalize_provider(&c.ai_provider).into();
         c.gemini_key = c.gemini_key.trim().to_string();
         c.gemini_model = c.gemini_model.trim().to_string();

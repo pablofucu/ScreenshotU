@@ -1,7 +1,7 @@
 // Biblioteca simulada para desarrollo en navegador (sin Tauri). El arte procede del mockup aprobado.
 import { hash, rng } from './rng';
 import type {
-  Achievement, AchievementSummary, AchievementsOverview, ConsoleTime, GameDetection, AccentInfo, AudioOutput, Backend, BackendEvent, Config, FrameGenPref, GameFgOverview, GameSource, HardwareSummary, HiddenEntry, Library, OptiPackagesStatus, PairedDevice, Platform, PreFlightReport, Collection, ReleaseDate, Shot, SortMode, Swatch, Title,
+  Achievement, AchievementSummary, AchievementsOverview, ConsoleTime, GameDetection, AccentInfo, AudioOutput, Backend, BackendEvent, Config, FrameGenPref, GameFgOverview, GameSource, HardwareSummary, HiddenEntry, Library, NewReleaseInput, OptiPackagesStatus, PairedDevice, Platform, PreFlightReport, Collection, ReleaseCandidate, ReleaseDate, ReleaseDiscoverResult, ReleaseItem, ReleaseRefreshResult, Shot, SortMode, Swatch, Title, UpdateReleaseInput,
 } from './types';
 import { normalizeHex } from './oklch';
 
@@ -410,6 +410,113 @@ export async function mockBackend(): Promise<Backend> {
   // Datos del usuario (en el navegador, en localStorage): ocultos y preferencias por juego.
   const load = <T,>(k: string, d: T): T => { try { const v = store()?.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
   const save = (k: string, v: unknown) => { try { store()?.setItem(k, JSON.stringify(v)); } catch {} };
+  const mockCoverData = (title: string, c1: string, c2: string) => {
+    const safe = title.replace(/[<>&]/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="300" height="450" fill="url(#g)"/><circle cx="220" cy="110" r="88" fill="#fff" opacity=".18"/><circle cx="70" cy="360" r="110" fill="#000" opacity=".12"/><rect x="0" y="300" width="300" height="150" fill="rgba(0,0,0,.38)"/><text x="20" y="405" font-size="26" font-weight="800" font-family="sans-serif" fill="#fff">${safe.slice(0, 18)}</text></svg>`;
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  };
+  const mockShotData = (label: string, c1: string, c2: string) => {
+    const safe = label.replace(/[<>&]/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><path d="M0 260 Q160 190 340 245 T640 215 L640 360 L0 360Z" fill="rgba(0,0,0,.22)"/><text x="32" y="325" font-size="24" font-weight="800" font-family="sans-serif" fill="rgba(255,255,255,.92)">${safe}</text></svg>`;
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  };
+  const mockSeedReleases = (): ReleaseItem[] => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const dToday = now.getDate();
+    const maxD = new Date(y, m, 0).getDate();
+    const daySoon = Math.min(maxD, dToday + 4);
+    const dayPast = Math.max(1, dToday - 2);
+    const dayShared = Math.min(maxD, dToday + 12 <= maxD ? dToday + 12 : Math.max(1, dToday - 5));
+    const nm = m === 12 ? 1 : m + 1;
+    const ny = m === 12 ? y + 1 : y;
+    const ts = Date.now();
+    return [
+      {
+        id: 1, title: 'Echoes of Astral', cat: 'pc', year: y, month: m, day: daySoon, manualDate: false,
+        prevYear: null, prevMonth: null, prevDay: null, shiftedAtMs: null,
+        source: 'steam', extId: 'demo-1',
+        coverUrl: mockCoverData('Echoes of Astral', '#E8384F', '#F27A1A'), coverLocal: null,
+        screenshots: [mockShotData('Paisaje orbital', '#3F63E0', '#00A0D8'), mockShotData('Combate nocturno', '#9A4BD8', '#E8384F')],
+        trailerUrl: null, trailerTitle: 'Tráiler oficial',
+        summary: 'Aventura de acción y exploración espacial (datos demo).', note: '', lastCheckedMs: ts, addedMs: ts, inWishlist: true, wishPos: 1,
+      },
+      {
+        id: 2, title: 'Hoshi no Shiori', cat: 'jvn', year: y, month: m, day: dayShared, manualDate: false,
+        prevYear: null, prevMonth: null, prevDay: null, shiftedAtMs: null,
+        source: 'vndb', extId: 'vdemo-2',
+        coverUrl: mockCoverData('Hoshi no Shiori', '#3BB54A', '#00A0D8'), coverLocal: null,
+        screenshots: [mockShotData('Capítulo I', '#3BB54A', '#16AC96')],
+        trailerUrl: null, trailerTitle: null,
+        summary: 'Novela visual japonesa ambientada en un observatorio costero (datos demo).', note: '', lastCheckedMs: ts, addedMs: ts, inWishlist: true, wishPos: 1,
+      },
+      {
+        id: 3, title: 'Crimson Relay', cat: 'switch', year: y, month: m, day: dayShared, manualDate: false,
+        prevYear: y, prevMonth: m, prevDay: Math.max(1, dayShared - 6), shiftedAtMs: ts,
+        source: 'igdb', extId: 'igdemo-3',
+        coverUrl: mockCoverData('Crimson Relay', '#2282DC', '#9A4BD8'), coverLocal: null,
+        screenshots: [mockShotData('Circuito alpino', '#E8384F', '#F2B807')],
+        trailerUrl: null, trailerTitle: null,
+        summary: 'Carreras arcade con cambio de fecha detectado (datos demo).', note: '', lastCheckedMs: ts, addedMs: ts, inWishlist: true, wishPos: 1,
+      },
+      {
+        id: 4, title: 'Garden of Glass', cat: 'vn', year: y, month: m, day: dayPast, manualDate: false,
+        prevYear: null, prevMonth: null, prevDay: null, shiftedAtMs: null,
+        source: 'vndb', extId: 'vdemo-4',
+        coverUrl: mockCoverData('Garden of Glass', '#F2B807', '#F27A1A'), coverLocal: null,
+        screenshots: [mockShotData('Invernadero', '#F2B807', '#3BB54A')],
+        trailerUrl: null, trailerTitle: null,
+        summary: 'Ya disponible este mes (datos demo).', note: '', lastCheckedMs: ts, addedMs: ts, inWishlist: true, wishPos: 1,
+      },
+      {
+        id: 5, title: 'Viento de Otoño', cat: 'switch', year: y, month: m, day: null, manualDate: false,
+        prevYear: null, prevMonth: null, prevDay: null, shiftedAtMs: null,
+        source: 'manual', extId: 'mdemo-5',
+        coverUrl: mockCoverData('Viento de Otoño', '#9A4BD8', '#E8384F'), coverLocal: null,
+        screenshots: [], trailerUrl: null, trailerTitle: null,
+        summary: 'Previsto para este mes sin día exacto (datos demo).', note: '', lastCheckedMs: null, addedMs: ts, inWishlist: true, wishPos: 2,
+      },
+      {
+        id: 6, title: 'Solstice Drift', cat: 'pc', year: ny, month: nm, day: 18, manualDate: false,
+        prevYear: null, prevMonth: null, prevDay: null, shiftedAtMs: null,
+        source: 'steam', extId: 'demo-6',
+        coverUrl: mockCoverData('Solstice Drift', '#00A0D8', '#3F63E0'), coverLocal: null,
+        screenshots: [mockShotData('Bahía polar', '#00A0D8', '#1D83DC')],
+        trailerUrl: null, trailerTitle: null,
+        summary: 'Próximo lanzamiento en el mes siguiente (datos demo).', note: '', lastCheckedMs: ts, addedMs: ts, inWishlist: true, wishPos: 2,
+      },
+      {
+        id: 7, title: 'Proyecto Aurora', cat: 'switch', year: y, month: null, day: null, manualDate: false,
+        prevYear: null, prevMonth: null, prevDay: null, shiftedAtMs: null,
+        source: 'manual', extId: 'mdemo-7',
+        coverUrl: mockCoverData('Proyecto Aurora', '#EE5B32', '#F2B807'), coverLocal: null,
+        screenshots: [], trailerUrl: null, trailerTitle: null,
+        summary: 'Sin fecha todavía (TBA, datos demo).', note: '', lastCheckedMs: null, addedMs: ts, inWishlist: true, wishPos: 3,
+      },
+    ];
+  };
+  const loadMockReleases = (): ReleaseItem[] => {
+    const saved = load<ReleaseItem[] | null>('visor.mock.releases', null);
+    if (saved) return saved;
+    const seed = mockSeedReleases();
+    save('visor.mock.releases', seed);
+    return seed;
+  };
+  const mockDiscoverCatalog = (): ReleaseCandidate[] => {
+    const y = new Date().getFullYear();
+    const m = new Date().getMonth() + 1;
+    const nm = m === 12 ? 1 : m + 1;
+    const ny = m === 12 ? y + 1 : y;
+    return [
+      { title: 'Starlight Crossing', cat: 'switch', year: ny, month: nm, day: 21, source: 'igdb', extId: 'disc-1', coverUrl: mockCoverData('Starlight Crossing', '#E8384F', '#9A4BD8'), screenshots: [mockShotData('Estación celeste', '#E8384F', '#3F63E0')], trailerUrl: null, trailerTitle: 'Nintendo Direct', summary: 'Plataformas 3D entre islas flotantes (demo).' },
+      { title: 'Paper Harbor', cat: 'switch', year: y, month: null, day: null, source: 'igdb', extId: 'disc-2', coverUrl: mockCoverData('Paper Harbor', '#00A0D8', '#3BB54A'), screenshots: [mockShotData('Puerto de papel', '#00A0D8', '#F2B807')], trailerUrl: null, trailerTitle: 'Nintendo Direct', summary: 'Aventura tranquila en un archipiélago artesanal (demo).' },
+      { title: 'Kiri no Machi', cat: 'jvn', year: ny, month: nm, day: 9, source: 'vndb', extId: 'disc-3', coverUrl: mockCoverData('Kiri no Machi', '#3BB54A', '#00A0D8'), screenshots: [mockShotData('Callejón con niebla', '#16AC96', '#3F63E0')], trailerUrl: null, trailerTitle: null, summary: 'Misterio rural japonés sin traducción oficial aún (demo).' },
+      { title: 'Amber Chronicle', cat: 'vn', year: y, month: m, day: null, source: 'vndb', extId: 'disc-4', coverUrl: mockCoverData('Amber Chronicle', '#F2B807', '#EE5B32'), screenshots: [mockShotData('Biblioteca', '#F2B807', '#9A4BD8')], trailerUrl: null, trailerTitle: null, summary: 'Novela visual de fantasía y relojería (demo).' },
+      { title: 'Neon Foundry', cat: 'pc', year: ny, month: nm, day: 14, source: 'steam', extId: 'disc-5', coverUrl: mockCoverData('Neon Foundry', '#F27A1A', '#E8384F'), screenshots: [mockShotData('Fábrica', '#F27A1A', '#3F63E0')], trailerUrl: null, trailerTitle: 'Reveal Trailer', summary: 'Roguelike táctico industrial (demo).' },
+      { title: 'Frost Lantern', cat: 'pc', year: ny, month: nm, day: 28, source: 'steam', extId: 'disc-6', coverUrl: mockCoverData('Frost Lantern', '#3F63E0', '#00A0D8'), screenshots: [mockShotData('Bosque nevado', '#3F63E0', '#9A4BD8')], trailerUrl: null, trailerTitle: 'Teaser', summary: 'Exploración narrativa en el norte (demo).' },
+    ];
+  };
   let hidden: HiddenEntry[] = load('visor.mock.hidden', []);
   type MockPref = { accent?: string; sort?: string; status?: string; finishedMs?: number; rating?: number; listPos?: number; statusMs?: number; snoozeMs?: number; release?: ReleaseDate };
   const prefs: Record<string, MockPref> = load('visor.mock.prefs', mockStates(lib));
@@ -953,6 +1060,108 @@ export async function mockBackend(): Promise<Backend> {
     async pickFile(kind) {
       if (kind === 'image') return 'C:\\Users\\Mock\\Pictures\\arte.png';
       return kind === 'exe' ? 'C:\\Juegos\\Mi_Juego\\mi_juego.exe' : 'D:\\ROMs\\Super Mario Odyssey.nsp';
+    },
+    async releasesList(): Promise<ReleaseItem[]> {
+      return loadMockReleases();
+    },
+    async releasesAdd(input: NewReleaseInput): Promise<ReleaseItem> {
+      const list = loadMockReleases();
+      const existing = list.find((x) => x.source === input.source && x.extId === input.extId && input.source !== 'manual');
+      const now = Date.now();
+      const item: ReleaseItem = {
+        id: existing ? existing.id : Math.max(0, ...list.map((x) => x.id)) + 1,
+        title: input.title,
+        cat: input.cat,
+        year: input.year,
+        month: input.month,
+        day: input.day,
+        manualDate: !!input.manualDate,
+        prevYear: existing?.prevYear ?? null,
+        prevMonth: existing?.prevMonth ?? null,
+        prevDay: existing?.prevDay ?? null,
+        shiftedAtMs: existing?.shiftedAtMs ?? null,
+        source: input.source,
+        extId: input.extId,
+        coverUrl: input.coverUrl,
+        coverLocal: null,
+        screenshots: input.screenshots ?? [],
+        trailerUrl: input.trailerUrl ?? null,
+        trailerTitle: input.trailerTitle ?? null,
+        summary: input.summary ?? '',
+        note: input.note ?? '',
+        lastCheckedMs: now,
+        addedMs: existing?.addedMs ?? now,
+        inWishlist: true,
+        wishPos: existing?.wishPos ?? (list.filter((x) => x.cat === input.cat && x.inWishlist).length + 1),
+      };
+      const next = existing ? list.map((x) => (x.id === existing.id ? item : x)) : [...list, item];
+      save('visor.mock.releases', next);
+      return item;
+    },
+    async releasesUpdate(input: UpdateReleaseInput): Promise<ReleaseItem | null> {
+      const list = loadMockReleases();
+      const cur = list.find((x) => x.id === input.id);
+      if (!cur) return null;
+      const upd: ReleaseItem = {
+        ...cur,
+        title: input.title ?? cur.title,
+        cat: input.cat ?? cur.cat,
+        year: input.year ?? cur.year,
+        month: input.month !== undefined ? input.month : cur.month,
+        day: input.day !== undefined ? input.day : cur.day,
+        manualDate: input.manualDate ?? cur.manualDate,
+        note: input.note ?? cur.note,
+        inWishlist: input.inWishlist ?? cur.inWishlist,
+      };
+      save('visor.mock.releases', list.map((x) => (x.id === upd.id ? upd : x)));
+      return upd;
+    },
+    async releasesRemove(id: number): Promise<boolean> {
+      const list = loadMockReleases();
+      const next = list.filter((x) => x.id !== id);
+      save('visor.mock.releases', next);
+      return next.length !== list.length;
+    },
+    async releasesSearch(query: string): Promise<ReleaseCandidate[]> {
+      const q = query.trim().toLowerCase();
+      return mockDiscoverCatalog().filter((g) => g.title.toLowerCase().includes(q) || g.summary.toLowerCase().includes(q));
+    },
+    async releasesDiscover(): Promise<ReleaseDiscoverResult> {
+      const y = new Date().getFullYear();
+      const m = new Date().getMonth() + 1;
+      const cat = mockDiscoverCatalog();
+      return {
+        igdbConfigured: false,
+        errors: [],
+        events: [
+          { id: 'mock-direct', name: 'Nintendo Direct (demo)', dateLabel: 'Showcase · demo', source: 'igdb', startTime: null, color: '#E8384F', games: cat.filter((g) => g.cat === 'switch') },
+          { id: 'mock-vndb', name: 'Próximas en VNDB', dateLabel: 'Sin clave · Auto', source: 'vndb', startTime: null, color: '#3BB54A', games: cat.filter((g) => g.cat === 'vn' || g.cat === 'jvn') },
+          { id: 'mock-steam', name: 'Próximamente Steam', dateLabel: 'Sin clave · Auto', source: 'steam', startTime: null, color: '#F27A1A', games: cat.filter((g) => g.cat === 'pc' && (g.year > y || (g.year === y && (g.month ?? 12) >= m))) },
+        ],
+      };
+    },
+    async releasesRefresh(): Promise<ReleaseRefreshResult> {
+      return { items: loadMockReleases(), checked: 0, shifted: [] };
+    },
+    async releasesOpenUrl(url: string) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    },
+    async releasesReorderWishlist(cat, ids) {
+      const list = loadMockReleases();
+      const map = new Map(ids.map((id, i) => [id, i + 1]));
+      const next = list.map((x) => (x.cat === cat && map.has(x.id) ? { ...x, wishPos: map.get(x.id)! } : x));
+      save('visor.mock.releases', next);
+      return next;
+    },
+    async releasesReconcileLibrary() {
+      return loadMockReleases();
+    },
+    async releasesSendToPending(id) {
+      const list = loadMockReleases();
+      const it = list.find((x) => x.id === id);
+      const next = list.map((x) => (x.id === id ? { ...x, inWishlist: false } : x));
+      save('visor.mock.releases', next);
+      return { titleId: it ? `${it.cat}/${it.title.toLowerCase()}` : '', platformId: it?.cat ?? 'pc', items: next };
     },
     onEvent(cb: (e: BackendEvent) => void) {
       emit = cb;

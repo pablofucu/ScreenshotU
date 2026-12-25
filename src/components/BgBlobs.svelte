@@ -24,8 +24,16 @@
   const W = 320;
   const H = 180;
   const SPECS = blobSpecs();
+  // Ruido determinista ligero (sin animación) para eliminar banding de gradientes en teles 4K/OLED.
+  const DITHER = new Int8Array(W * H);
+  for (let i = 0; i < DITHER.length; i++) {
+    const x = i % W;
+    const y = (i / W) | 0;
+    DITHER[i] = (((x * 37 + y * 17) ^ (x * y)) & 7) - 3;
+  }
 
   let canvas: HTMLCanvasElement | undefined;
+  let cachedCtx: CanvasRenderingContext2D | null = null;
   let curH1 = untrack(() => h1);
   let curH2 = untrack(() => h2);
   let fromH1 = curH1;
@@ -44,7 +52,8 @@
 
   function renderFrame(now: number) {
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    if (!cachedCtx) cachedCtx = canvas.getContext('2d', { willReadFrequently: !IS_TABLET });
+    const ctx = cachedCtx;
     if (!ctx) return;
 
     if (trDur > 0) {
@@ -93,6 +102,22 @@
       ctx.beginPath();
       ctx.arc(cx, cy, rad, 0, Math.PI * 2);
       ctx.fill();
+    }
+    if (!IS_TABLET) {
+      const img = ctx.getImageData(0, 0, W, H);
+      const data = img.data;
+      const amp = dark ? 3 : 2;
+      for (let i = 0, p = 0; i < DITHER.length; i++, p += 4) {
+        if (data[p + 3] < 6) continue;
+        const n = DITHER[i] * amp;
+        const r = data[p] + n;
+        const g = data[p + 1] + n;
+        const b = data[p + 2] + n;
+        data[p] = r < 0 ? 0 : r > 255 ? 255 : r;
+        data[p + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+        data[p + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+      }
+      ctx.putImageData(img, 0, 0);
     }
   }
 

@@ -171,7 +171,7 @@
         {/each}
       </span>
       {#if focusedGame}
-        <span class="ah-note">{focusedGame.ref.title.name}{#if focusedGame.ov.lastUnlockedAt} · último logro {formatUnlockDate(focusedGame.ov.lastUnlockedAt).toLowerCase()}{/if}</span>
+        <span class="ah-note">{focusedGame.ref.title.name}{#if focusedGame.ov.lastUnlockedAt}&nbsp;· último logro {formatUnlockDate(focusedGame.ov.lastUnlockedAt).toLowerCase()}{/if}</span>
       {/if}
     </div>
   {/if}
@@ -517,7 +517,7 @@
     text-overflow: ellipsis;
   }
   .ahub :global(.cvp) {
-    top: 320px;
+    top: 322px;
     bottom: 94px;
     -webkit-mask: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent);
     mask: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent);

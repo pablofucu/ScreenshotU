@@ -50,7 +50,7 @@
           </div>
           <div class="txt">
             <strong>Disponible</strong>
-            <small>{track.holiday ? 'Protegido en Navidad' : 'Cubre 1 fallo'}</small>
+            <small>{track.holiday ? 'Tregua navideña' : 'Cubre 1 fallo'}</small>
           </div>
         </div>
       {/if}

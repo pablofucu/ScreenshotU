@@ -42,6 +42,7 @@ pub fn game_ended(app: &AppHandle) {
     FRONT_SECS.store(0, Ordering::SeqCst);
     wake_main(app);
     set_low(false);
+    crate::flush_pending_thumbs(app);
 }
 
 /// Una vez por segundo desde el vigilante. `game_front`: el juego esta en primer plano.
@@ -206,7 +207,6 @@ pub fn set_low(low: bool) {
 
 #[cfg(windows)]
 fn set_children_low(low: bool) {
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
         OpenProcess, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
@@ -214,8 +214,7 @@ fn set_children_low(low: bool) {
     };
 
     let own = std::process::id();
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    let procs = crate::procs::snapshot_processes();
 
     // Recoge todo el arbol de hijos propios (msedgewebview2 y sus subprocesos GPU/renderer),
     // excluyendo al sidecar VisorMagpie.exe para no estrangular sus shaders GPU con EcoQoS.
@@ -223,16 +222,15 @@ fn set_children_low(low: bool) {
     let mut tree = vec![own];
     loop {
         let before = tree.len();
-        for (pid, p) in sys.processes() {
-            let id = pid.as_u32();
-            if tree.contains(&id)
-                || exclude_pid == Some(id)
-                || p.name().to_string_lossy().eq_ignore_ascii_case("VisorMagpie.exe")
+        for p in &procs {
+            if tree.contains(&p.pid)
+                || exclude_pid == Some(p.pid)
+                || p.name.eq_ignore_ascii_case("VisorMagpie.exe")
             {
                 continue;
             }
-            if p.parent().map(|pp| tree.contains(&pp.as_u32())).unwrap_or(false) {
-                tree.push(id);
+            if tree.contains(&p.parent_pid) {
+                tree.push(p.pid);
             }
         }
         if tree.len() == before {

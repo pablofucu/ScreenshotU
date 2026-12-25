@@ -8,6 +8,7 @@
   import { bl, rbGrad, variablesCSS } from './lib/atmos';
   import { lchToRgb } from './lib/oklch';
   import { syncLightbarAtmos } from './lib/nexus.svelte';
+  import { ICON, RAINBOW } from './lib/icons';
   import BgBlobs from './components/BgBlobs.svelte';
   import NieveNavidad from './components/racha/NieveNavidad.svelte';
   import { isHoliday, localDay } from './lib/readgoals';
@@ -34,6 +35,8 @@
   import Streak from './screens/Streak.svelte';
   import GameStats from './screens/GameStats.svelte';
   import AchievementsHub from './screens/AchievementsHub.svelte';
+  import Releases from './screens/Releases.svelte';
+  import Wishlist from './screens/Wishlist.svelte';
   import Settings from './screens/Settings.svelte';
   import ActionMenu from './screens/ActionMenu.svelte';
   import GameSettings from './screens/GameSettings.svelte';
@@ -99,7 +102,7 @@
       .filter(([k]) => k !== '--b1' && k !== '--b2' && k !== '--b3')
       .map(([k, v]) => `${k}:${v}`)
       .join(';');
-    const isHome = app.view === 'home' || app.view === 'stats' || app.overlay === 'settings';
+    const isHome = app.view === 'home' || app.view === 'stats' || app.view === 'releases' || app.view === 'wishlist' || app.overlay === 'settings';
     const [r, g, b] = lchToRgb(0.68, 0.19, ((h1 % 360) + 360) % 360);
     syncLightbarAtmos(isHome ? 'home' : 'app', [r, g, b]);
   }
@@ -215,6 +218,27 @@
     return { duration: 130, easing: (t) => 1 - (1 - t) ** 2, css: (t) => `opacity:${t};pointer-events:none` };
   }
 
+  let finishShow = $state(false);
+  let finishTimer: ReturnType<typeof setTimeout> | undefined;
+  const FINISH_CF = Array.from({ length: 18 }, (_, i) => {
+    const ang = (Math.PI * 2 * i) / 18;
+    const dist = 48 + (i % 4) * 26;
+    return {
+      dx: Math.round(Math.cos(ang) * dist),
+      dy: Math.round(Math.sin(ang) * dist + 34),
+      dr: (i * 67) % 360,
+      col: RAINBOW[i % RAINBOW.length].c,
+    };
+  });
+  $effect(() => {
+    const n = app.finishBurst.n;
+    if (!n || IS_TABLET || calm()) return;
+    finishShow = true;
+    clearTimeout(finishTimer);
+    finishTimer = setTimeout(() => { finishShow = false; }, 1650);
+    return () => clearTimeout(finishTimer);
+  });
+
   let bgPar = $state({ gx: 0, gy: 0, bx: 0, by: 0 });
   $effect(() => {
     void app.focus;
@@ -273,6 +297,8 @@
         {:else if app.view === 'gstats'}<GameStats />
         {:else if app.view === 'streak'}<Streak />
         {:else if app.view === 'achievements'}<AchievementsHub />
+        {:else if app.view === 'releases'}<Releases />
+        {:else if app.view === 'wishlist'}<Wishlist />
         {:else}<Viewer />{/if}
       </div>
     {/key}
@@ -330,8 +356,21 @@
     </button>
   {/if}
   {#if IS_TABLET && !remoteStatus.online}
-    <!-- Tablet: el PC no responde; se enseñan los últimos datos guardados y los cambios esperan para enviarse. -->
-    <div class="offpill" role="status" style="position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 16px;border-radius:var(--r-pill);background:rgba(40,46,58,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 24px -10px rgba(0,0,0,.5);color:var(--on);font-size:var(--t-m);font-weight:700;z-index:49;pointer-events:none;white-space:nowrap">Sin conexión{lastSyncLabel() ? ` · datos de ${lastSyncLabel()}` : ''}{remoteStatus.pending ? ` · ${remoteStatus.pending} cambio${remoteStatus.pending === 1 ? '' : 's'} por enviar` : ''}</div>
+    <!-- Tablet: el PC no responde; arriba a la derecha para no tapar pestañas ni migas. -->
+    <div class="offpill" role="status" style="position:absolute;right:24px;top:4px;height:22px;display:inline-flex;align-items:center;padding:0 12px;border-radius:var(--r-pill);background:rgba(40,46,58,.84);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px -8px rgba(0,0,0,.5);color:var(--on);font-size:var(--t-xs);font-weight:700;z-index:49;pointer-events:none;white-space:nowrap">Sin conexión{lastSyncLabel() ? ` · datos de ${lastSyncLabel()}` : ''}{remoteStatus.pending ? ` · ${remoteStatus.pending} cambio${remoteStatus.pending === 1 ? '' : 's'} por enviar` : ''}</div>
+  {/if}
+  {#if finishShow}
+    {#key app.finishBurst.n}
+      <div class="finish-burst" aria-hidden="true">
+        <div class="fb-stamp">
+          <span class="fb-ic">{@html ICON.check}</span>
+          <span>Terminado</span>
+        </div>
+        {#each FINISH_CF as p}
+          <i class="fb-cf" style="background:{p.col};--dx:{p.dx}px;--dy:{p.dy}px;--dr:{p.dr}deg"></i>
+        {/each}
+      </div>
+    {/key}
   {/if}
   <div id="toast" class:on={app.toastOn} onclick={hideToast} role="presentation">{app.toastMsg}</div>
   {#if isChristmas && app.view !== 'viewer'}

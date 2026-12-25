@@ -325,6 +325,15 @@ pub fn active_scaled_rect() -> Option<(visor_core::jp::ScreenRect, visor_core::j
     imp::read_magpie_window_rect()
 }
 
+fn game_is_novel(st: &AppState, game_id: &str) -> bool {
+    st.games
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|g| g.id == game_id)
+        .is_some_and(|g| g.platform == visor_core::config::NOVELS_PLATFORM || g.platform == "vn")
+}
+
 fn game_uses_reader_overlay(st: &AppState, game_id: &str) -> bool {
     let is_jvn = st
         .games
@@ -385,9 +394,13 @@ fn start_sidecar_for_window(app: &AppHandle, game_id: &str, w: &GameWindow, targ
         (m.reader_overlay_active, m.exempt_overlay_hwnd)
     };
     let use_reader_overlay = ov_active || game_uses_reader_overlay(&st, game_id);
-    let Some(options) = plan.to_sidecar_options_with_overlay(
+    let is_novel = game_is_novel(&st, game_id);
+    let max_fps = crate::display::refresh_rate(w.hwnd);
+    let Some(options) = plan.to_sidecar_options_tuned(
         use_reader_overlay,
         (exempt_hwnd != 0).then_some(exempt_hwnd),
+        is_novel,
+        max_fps,
     ) else {
         stop_if_running();
         return Ok(Some(summary));
@@ -620,9 +633,8 @@ mod imp {
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
     use std::sync::atomic::Ordering;
-    use std::sync::{mpsc, Arc, Mutex};
+    use std::sync::{mpsc, Arc, Condvar, Mutex, OnceLock};
     use std::time::{Duration, Instant};
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
     use tauri::{AppHandle, Manager};
     use visor_core::magpie::{SidecarCommand, SidecarEvent, SidecarStartOptions};
     use windows::core::{BOOL, PCWSTR, PWSTR};
@@ -732,12 +744,23 @@ mod imp {
         }
 
         fn send_cmd(&self, cmd: &SidecarCommand) -> Result<(), String> {
+            thread_local! {
+                static WRITE_EV: std::cell::RefCell<Option<RawHandle>> = const { std::cell::RefCell::new(None) };
+            }
             let mut line = serde_json::to_string(cmd).map_err(|e| e.to_string())?;
             line.push('\n');
             let _g = self.write_lock.lock().unwrap();
             unsafe {
-                let ev = CreateEventW(None, true, false, None).map_err(|e| e.to_string())?;
-                let _ev_guard = RawHandle(ev);
+                let ev = WRITE_EV.with(|slot| -> Result<HANDLE, String> {
+                    let mut opt = slot.borrow_mut();
+                    if let Some(h) = opt.as_ref() {
+                        let _ = ResetEvent(h.0);
+                        return Ok(h.0);
+                    }
+                    let h = CreateEventW(None, true, false, None).map_err(|e| e.to_string())?;
+                    *opt = Some(RawHandle(h));
+                    Ok(h)
+                })?;
                 let mut ov = OVERLAPPED { hEvent: ev, ..Default::default() };
                 let bytes = line.as_bytes();
                 let mut written = 0u32;
@@ -779,6 +802,22 @@ mod imp {
                     }
                     std::thread::sleep(Duration::from_millis(40));
                 }
+            }
+        }
+    }
+
+    /// Señal de respuesta del sidecar tras enviar `start`: evita dormir 250 ms fijos cuando ya ha respondido.
+    static START_SIGNAL: OnceLock<(Mutex<u64>, Condvar)> = OnceLock::new();
+
+    fn start_signal() -> &'static (Mutex<u64>, Condvar) {
+        START_SIGNAL.get_or_init(|| (Mutex::new(0), Condvar::new()))
+    }
+
+    fn notify_start_signal(gen: u64) {
+        if let Ok(mut g) = start_signal().0.lock() {
+            if gen >= *g {
+                *g = gen;
+                start_signal().1.notify_all();
             }
         }
     }
@@ -956,7 +995,10 @@ mod imp {
                         }
                         let Ok(ev) = serde_json::from_str::<SidecarEvent>(&line) else { continue };
                         match ev {
-                            SidecarEvent::Ready { has_cunny, .. } => {
+                            SidecarEvent::Ready { has_cunny, cache_enabled, .. } => {
+                                if cache_enabled == Some(false) {
+                                    crate::quickmenu::log("magpie: cache de shaders desactivada (fallo la junction NTFS)");
+                                }
                                 if let Some(tx) = ready_tx.take() {
                                     let _ = tx.send(Ok(has_cunny));
                                 }
@@ -964,11 +1006,15 @@ mod imp {
                             SidecarEvent::State { gen, state } => {
                                 let cur_gen = SIDECAR_GEN.load(Ordering::Relaxed);
                                 if gen == 0 || gen >= cur_gen.saturating_sub(1) {
+                                    let notify = state == "scaling";
                                     if let Ok(mut m) = side_mgr().lock() {
                                         if state == "idle" {
                                             m.scaled_rect = None;
                                         }
                                         m.scaling_state = state;
+                                    }
+                                    if notify && gen != 0 {
+                                        notify_start_signal(gen);
                                     }
                                 }
                             }
@@ -1007,6 +1053,9 @@ mod imp {
                                         let conflict = external_scaling_window_open() || super::is_running();
                                         super::emit_status(&app_r, &id, super::sidecar_error_message(&code, conflict), true);
                                     }
+                                }
+                                if gen != 0 {
+                                    notify_start_signal(gen);
                                 }
                             }
                         }
@@ -1121,8 +1170,23 @@ mod imp {
                 }
             }
 
-            // Breve espera para detectar si Magpie.Core rechazo la ventana por Integrity Level superior.
-            std::thread::sleep(Duration::from_millis(250));
+            // Esperar confirmacion del sidecar (State::scaling o Error) con limite de 250 ms.
+            {
+                let (lock, cvar) = start_signal();
+                let deadline = Instant::now() + Duration::from_millis(250);
+                let mut seen = lock.lock().unwrap();
+                while *seen < gen {
+                    let rem = deadline.saturating_duration_since(Instant::now());
+                    if rem.is_zero() {
+                        break;
+                    }
+                    let (g2, res) = cvar.wait_timeout(seen, rem).unwrap_or_else(|e| e.into_inner());
+                    seen = g2;
+                    if res.timed_out() {
+                        break;
+                    }
+                }
+            }
             let uac = side_mgr().lock().unwrap().pending_uac;
             if uac && attempt == 0 && !need_elevated {
                 need_elevated = true;
@@ -1243,14 +1307,7 @@ mod imp {
     }
 
     pub fn magpie_pids() -> impl Iterator<Item = u32> {
-        let mut sys = System::new();
-        sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-        sys.processes()
-            .iter()
-            .filter(|(_, p)| p.name().to_string_lossy().eq_ignore_ascii_case("Magpie.exe"))
-            .map(|(pid, _)| pid.as_u32())
-            .collect::<Vec<_>>()
-            .into_iter()
+        crate::procs::pids_by_name("Magpie.exe").into_iter()
     }
 
     /// Ruta completa del ejecutable de un proceso (funciona tambien con procesos elevados).

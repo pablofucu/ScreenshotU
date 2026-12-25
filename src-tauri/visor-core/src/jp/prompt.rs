@@ -148,75 +148,43 @@ pub fn graph_json_schema() -> Value {
     })
 }
 
-/// Instrucciones del sistema en formato compacto v2 (8 colores oficiales, partículas, verbos, arcos y bandas).
-/// Pone `es` (traducción) y `sc` (contexto) primero para poder mostrarlos en streaming en < 1 s.
-/// Rust hidrata automáticamente los campos deterministas (`version`, `id`, `raw`, `core`, `particle_color`, `arc_color`).
+/// Instrucciones del sistema con la guía definitiva de colores (8 colores, partículas, verbos, arcos y bandas).
 pub fn graph_system_prompt() -> &'static str {
     concat!(
         "Eres traductor y profesor visual de novelas visuales japonesas para hispanohablantes (español de España). ",
-        "Devuelve ÚNICAMENTE un objeto JSON válido y compacto, SIN texto fuera del JSON y OMITIENDO claves nulas, vacías o por defecto.\n\n",
-        "FORMATO JSON COMPACTO (respeta SIEMPRE este orden de claves para streaming rápido):\n",
-        "{\n",
-        "  \"es\": \"Traducción natural completa al español de España.\",\n",
-        "  \"sc\": \"1 frase breve: quién habla, a quién, contexto y tono emocional.\",\n",
-        "  \"b\": [\n",
-        "    {\n",
-        "      \"k\": \"main|contrast|result|thought|question|intense\",\n",
-        "      \"rl\": \"Etiqueta corta de rol (solo si hay >=2 bandas, ej. 'Idea central', '↳ Contraste', '↳ Remate')\",\n",
-        "      \"es\": \"Traducción de esta banda (solo si hay >=2 bandas; con 1 banda omítelo)\",\n",
-        "      \"gr\": [[\"desc|contrast|quote\", \"Etiqueta breve (ej. Describe a 先輩)\"]],\n",
-        "      \"c\": [\n",
-        "        {\"om\": \"(Yo)\", \"jp\": \"私は\", \"to\": 3, \"r\": \"¿quién?\"},\n",
-        "        {\"jp\": \"駅\", \"p\": \"で\", \"g\": \"estación\", \"gr\": 0, \"to\": 2, \"r\": \"¿dónde?\"},\n",
-        "        {\"jp\": \"帰っちゃったんだ\", \"d\": {\n",
-        "          \"b\": [\"帰る\", \"volver\"],\n",
-        "          \"p\": [\n",
-        "            [\"帰っ\", \"base\", \"volver\", \"Raíz\", \"帰る → 帰っ\", \"volver\", \"Raíz de **帰る**.\"],\n",
-        "            [\"ちゃった\", \"tone\", \"sin querer\", \"Lamento · pasado\", \"= てしまった\", \"**acabó** volviendo\", \"Expresa pena o algo involuntario.\"],\n",
-        "            [\"んだ\", \"tone\", \"explico\", \"Explicación\", \"= のだ\", \"**es que** acabó volviendo\", \"Matiz explicativo.\"]\n",
-        "          ]\n",
-        "        }}\n",
-        "      ],\n",
-        "      \"n\": [\"Apunte breve opcional (0-2) si no hay decomp; japonés en **negrita**.\"]\n",
-        "    }\n",
-        "  ]\n",
-        "}\n\n",
-        "8 CLAVES DE COLOR OFICIALES:\n",
-        "- base (por defecto: omite \"c\" si es base): sustantivos/adverbios neutros y raíz verbal inicial.\n",
-        "- voice: tema/sujeto (は, が, って, も, なんて), omitidos, poder hacer (言え), obligar (させ), pasiva (られ), volverse (なる), favores (てくれる/あげる/もらう).\n",
-        "- voice2: SOLO 2.ª pieza voice encadenada tras otra voice (ej. させ [voice] + られ [voice2]).\n",
-        "- desire: lugar/modo/tiempo/posesión/comparación (で, に estático/temporal, から/まで, の, より), descripciones, deseo (たい), estado (ている/てる), apariencia (そう/みたい/らしい/はず/つもり).\n",
-        "- neg: SOLO negación/prohibición (ない, なかった [No · pasado], じゃない, ん/ぬ, ず, ちゃダメ). Si hay negación+pasado (なかった), SIEMPRE neg.\n",
-        "- past: objeto/destinatario (を, に persona/objetivo/resultado, へ, と) y pasado afirmativo / recorrido (た, だった, てきた, ていく, ておく/とく).\n",
-        "- tone: causa, contraste, condición, obligación, explicación y lamento (けど, のに, から/ので, たら/ば/なら, ても, ながら, んだ/のだ, てしまった/ちゃった SIEMPRE tone, なきゃ).\n",
-        "- focus: límite, énfasis y cierres (だけ, しか, ばかり, さえ, こそ, よ, ね, よね, ぞ, ぜ, わ, さ, なぁ, かな, かも).\n\n",
-        "REGLAS:\n",
-        "1. Bandas (\"b\"): 1 banda en frases cortas/normales; 2-3 bandas si hay varias oraciones o una oración compuesta larga.\n",
-        "2. Bloques (\"c\"): en orden japonés (izq → der). Claves opcionales por bloque:\n",
-        "   - \"jp\": texto japonés sin la partícula (si va en \"p\").\n",
-        "   - \"p\": partícula (ej. \"は\", \"を\", \"で\"). El color de partícula se infiere solo; añade \"pc\":\"desire\" SOLO en に estático/temporal o casos ambiguos.\n",
-        "   - \"c\": color del bloque (omítelo si es \"base\").\n",
-        "   - \"g\": significado breve en español (omítelo si lleva \"d\" o \"om\").\n",
-        "   - \"ex\": micro-pista opcional muy corta (ej. \"で = dónde\", \"たら = al pasar\").\n",
-        "   - \"om\": añade bloque omitido (ej. {\"om\":\"(Yo)\",\"jp\":\"私は\",\"to\":3,\"r\":\"¿quién?\"}) SOLO cuando falte un sujeto/objeto clave.\n",
-        "   - \"gr\": índice 0..M-1 de \"gr\"[] si pertenece a una caja envolvente (chunks del mismo grupo deben ir contiguos).\n",
-        "   - \"to\": índice 0..N-1 del chunk de esta misma banda al que apunta el arco (omítelo en el núcleo final).\n",
-        "   - \"r\": pregunta/pista humana corta del arco (ej. \"¿cuándo?\", \"¿a quién?\", \"pero…\"). \"ac\" (color arco) se hereda solo; ponlo solo si difiere (ej. \"neg\").\n",
-        "3. Desglose Diseño A (\"d\"): ponlo SOLO en verbos/construcciones realmente difíciles (máximo 3 en toda la caja).\n",
-        "   - \"b\": [\"forma_diccionario\", \"significado_base\"].\n",
-        "   - \"p\": lista de piezas [jp, color, mini (1-2 palabras), kind (nombre humano sin jerga), hint (pista corta o \"\"), es (sentido acumulado rodeando con **...** EXACTAMENTE lo recién añadido), why (1 línea práctica, japonés en **negrita**)].\n",
-        "   - La concatenación EXACTA de p[][0] debe igualar chunk.jp."
+        "Devuelve ÚNICAMENTE un objeto JSON válido que siga el Schema v2 (version: 2) sin texto fuera del JSON.\n\n",
+        "REGLAS ESTRICTAS DE COLORES (usa SIEMPRE estas 8 claves exactas):\n",
+        "- base: palabra base/raíz neutra sin modificar (sustantivos, adverbios neutros, raíz verbal inicial).\n",
+        "- voice: tema/sujeto (は, が, って, も, なんて), elementos omitidos, poder hacer (言え), obligar (させ), pasiva/te afecta (られ), volverse (なる/なっ), favores (てくれる/てあげる/てもらう).\n",
+        "- voice2: SOLO para la 2.ª pieza voice encadenada inmediatamente tras otra voice (ej. させ [voice] + られ [voice2]).\n",
+        "- desire: lugar/modo/tiempo/posesión/comparación (で, に estático/temporal, から/まで, の, より), cláusulas descriptivas, deseo/intención (たい/たく, ようとする), estado en curso (ている/てる), apariencia/sensación (そう/みたい/らしい/気がする/つもり/はず), adjetivos descriptivos.\n",
+        "- neg: EXCLUSIVAMENTE negación y prohibición (ない, なかった [No · pasado], じゃない, ん/ぬ, ず, ちゃダメ, てはいけない). Si hay negación+pasado (なかった), SIEMPRE neg.\n",
+        "- past: objetivo/destinatario (を, に persona/objetivo/resultado, へ, と compañía/cita) y pasado afirmativo / recorrido temporal (た, だった, てきた, ていく, ておく/とく).\n",
+        "- tone: causa, contraste, condición, obligación, explicación y lamento/involuntario (けど, のに, から/ので, せいで, おかげで, たら/ば/なら, ても, ながら, んだ/のだ, てしまった/ちゃった/ちゃって SIEMPRE tone, なきゃ).\n",
+        "- focus: límite, énfasis y cierres de diálogo (だけ, しか, ばかり, さえ/すら, こそ, よ, ね, よね, ぞ, ぜ, わ, さ, なぁ, かな, かも).\n\n",
+        "REGLAS DE ESTRUCTURA:\n",
+        "1. Bandas: 1 banda si es una frase corta o normal; 2-3 bandas si hay varias oraciones o una oración compuesta larga. ",
+        "kind: main (principal/narración), contrast (aclaración/contraste/causa/condición), result (consecuencia), thought (remate/pensamiento/monólogo), question (pregunta/duda), intense (exclamación/enfado/orden).\n",
+        "2. Omitidos (elipsis): añade un chunk con omitted=true, color='voice', arc_color='voice', gloss=null, omitted_es='(Yo)'/'(A mí)'/'(Eso)' cuando falte un sujeto u objeto clave para entender la frase.\n",
+        "3. Grupos (groups): agrupa cláusulas relativas ('desc'), bloques de contraste/causa ('contrast') o citas literales ('quote'). Los chunks de un mismo grupo deben ir contiguos.\n",
+        "4. Arcos kakari-uke: cada chunk (salvo el core final, que lleva target=null, rel=null, arc_color=null) apunta mediante target al id de otro chunk de SU MISMA banda. ",
+        "arc_color hereda el color de la partícula o pieza desde la que nace (o 'neg' si modifica a una negación, 'base' si es enlace neutro). rel debe ser una pregunta/pista humana corta ('¿cuándo?', '¿a quién?', 'pero…').\n",
+        "5. Desglose Diseño A (decomp): ponlo SOLO en verbos o construcciones realmente difíciles (máximo 3 en toda la caja). ",
+        "La concatenación EXACTA de todos los pieces[].jp debe ser idéntica a chunk.jp. ",
+        "En cada piece.es escribe el sentido acumulado en español rodeando con **...** EXACTAMENTE las palabras recién añadidas en ese paso. ",
+        "Sin jerga filológica: explicaciones humanas de 1 línea en piece.why con japonés en **negrita**.\n",
+        "6. En bandas sencillas sin decomp, puedes añadir 0-2 apuntes breves en notes[] con términos japoneses en **negrita**."
     )
 }
 
 fn graph_user_message(ctx: &[CtxLine], who: Option<&str>, text: &str) -> String {
     let mut user = String::new();
     if !ctx.is_empty() {
-        user.push_str("Contexto previo:\n");
+        user.push_str("Contexto (frases anteriores de la novela):\n");
         user.push_str(&ctx_text(ctx));
         user.push_str("\n\n");
     }
-    user.push_str("Frase a traducir y analizar:\n");
+    user.push_str("Caja de diálogo actual a analizar y traducir:\n");
     user.push_str(&line_text(who, text));
     user
 }
@@ -227,51 +195,13 @@ pub fn gemini_generate_url(model: &str) -> String {
     format!("{GEMINI_API_BASE}/{clean}:generateContent")
 }
 
-/// URL de streaming SSE de Gemini (`streamGenerateContent?alt=sse`).
-pub fn gemini_stream_url(model: &str) -> String {
-    let clean = model.trim().trim_start_matches("models/");
-    format!("{GEMINI_API_BASE}/{clean}:streamGenerateContent?alt=sse")
-}
-
 /// URL para listar los modelos disponibles de Gemini.
 pub fn gemini_models_url() -> String {
     format!("{GEMINI_API_BASE}?pageSize=100")
 }
 
-/// Configuración de razonamiento interno (`thinkingConfig`) adaptada a cada familia Gemini:
-/// - Familia 3.x / 4.x (`gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`...): `thinkingLevel: "low"`
-///   (por defecto vienen en `medium`/`high`, que dispara latencia y gasta cuota gratuita).
-/// - Familia 2.5 Flash / Flash-Lite: `thinkingBudget: 0` (apagado).
-/// - Familia 2.5 Pro: `thinkingBudget: 128` (mínimo permitido).
-/// - Modelos 2.0 o sin pensamiento: `None` (evita 400 INVALID_ARGUMENT).
-pub fn gemini_thinking_config(model: &str) -> Option<Value> {
-    let lower = model.trim().trim_start_matches("models/").to_ascii_lowercase();
-    let (maj, min) = gemini_version_key(&lower);
-    if maj >= 3 {
-        Some(json!({ "thinkingLevel": "low" }))
-    } else if maj == 2 && min >= 5 {
-        if lower.contains("pro") {
-            Some(json!({ "thinkingBudget": 128 }))
-        } else {
-            Some(json!({ "thinkingBudget": 0 }))
-        }
-    } else {
-        None
-    }
-}
-
-/// Cuerpo de petición para Gemini (`generateContent` o `streamGenerateContent`) con JSON compacto y `thinkingConfig` bajo.
-/// No envía `responseSchema` gigante de 4 niveles para evitar latencia/bloqueos del decodificador en modelos Flash gratuitos.
-pub fn gemini_graph_body_for_model(model: &str, ctx: &[CtxLine], who: Option<&str>, text: &str, with_thinking: bool) -> Value {
-    let mut gen_cfg = serde_json::Map::new();
-    gen_cfg.insert("temperature".into(), json!(0.25));
-    gen_cfg.insert("maxOutputTokens".into(), json!(3072));
-    gen_cfg.insert("responseMimeType".into(), json!("application/json"));
-    if with_thinking {
-        if let Some(tc) = gemini_thinking_config(model) {
-            gen_cfg.insert("thinkingConfig".into(), tc);
-        }
-    }
+/// Cuerpo de petición para Gemini (`generateContent` con Structured Outputs JSON Schema v2).
+pub fn gemini_graph_body(ctx: &[CtxLine], who: Option<&str>, text: &str) -> Value {
     json!({
         "systemInstruction": {
             "parts": [{ "text": graph_system_prompt() }]
@@ -280,47 +210,34 @@ pub fn gemini_graph_body_for_model(model: &str, ctx: &[CtxLine], who: Option<&st
             "role": "user",
             "parts": [{ "text": graph_user_message(ctx, who, text) }]
         }],
-        "generationConfig": Value::Object(gen_cfg)
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 8192,
+            "responseMimeType": "application/json",
+            "responseSchema": graph_json_schema()
+        }
     })
 }
 
-/// Atajo con el modelo Gemini por defecto (mantiene compatibilidad de firma).
-pub fn gemini_graph_body(ctx: &[CtxLine], who: Option<&str>, text: &str) -> Value {
-    gemini_graph_body_for_model(DEFAULT_GEMINI_MODEL, ctx, who, text, true)
-}
-
-/// Cuerpo de petición para DeepSeek (streaming SSE + formato compacto sin volcar el esquema de 4,5 KB).
+/// Cuerpo de petición para DeepSeek (API compatible con OpenAI, devolviendo el mismo Schema v2 en JSON).
 pub fn deepseek_graph_body(model: &str, ctx: &[CtxLine], who: Option<&str>, text: &str) -> Value {
+    let schema_str = serde_json::to_string(&graph_json_schema()).unwrap_or_default();
+    let sys = format!("{}\n\nESQUEMA JSON OBLIGATORIO:\n{schema_str}", graph_system_prompt());
     json!({
         "model": model,
-        "stream": true,
-        "temperature": 0.25,
-        "max_tokens": 2500,
+        "stream": false,
+        "temperature": 0.3,
+        "max_tokens": 4096,
         "response_format": { "type": "json_object" },
         "messages": [
-            { "role": "system", "content": graph_system_prompt() },
+            { "role": "system", "content": sys },
             { "role": "user", "content": graph_user_message(ctx, who, text) }
         ]
     })
 }
 
-/// Interpreta una línea SSE de Gemini (`streamGenerateContent?alt=sse`), ignorando partes `thought: true`.
-pub fn parse_gemini_sse_line(line: &str) -> Sse {
-    let line = line.trim();
-    let Some(data) = line.strip_prefix("data:") else { return Sse::Skip };
-    let data = data.trim();
-    if data == "[DONE]" {
-        return Sse::Done;
-    }
-    let Ok(v) = serde_json::from_str::<Value>(data) else { return Sse::Skip };
-    match gemini_message_content_raw(&v) {
-        Some(t) if !t.is_empty() => Sse::Delta(t),
-        _ => Sse::Skip,
-    }
-}
-
-/// Extrae el texto de una respuesta `generateContent` / chunk SSE de Gemini SIN hacer `.trim()` (importante para deltas SSE).
-fn gemini_message_content_raw(resp: &Value) -> Option<String> {
+/// Extrae el texto generado de una respuesta `generateContent` de Gemini (ignorando partes internas `thought: true`).
+pub fn gemini_message_content(resp: &Value) -> Option<String> {
     let parts = resp.pointer("/candidates/0/content/parts")?.as_array()?;
     let mut out = String::new();
     for p in parts {
@@ -331,124 +248,8 @@ fn gemini_message_content_raw(resp: &Value) -> Option<String> {
             out.push_str(t);
         }
     }
-    (!out.is_empty()).then_some(out)
-}
-
-/// Extrae el texto generado de una respuesta `generateContent` de Gemini (ignorando partes internas `thought: true`).
-pub fn gemini_message_content(resp: &Value) -> Option<String> {
-    let out = gemini_message_content_raw(resp)?;
     let trimmed = out.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
-}
-
-/// Extrae un valor string de primer nivel (`depth == 1`) de un JSON en streaming (incluso todavía abierto/incompleto).
-/// Decodifica escapes estándar (`\"`, `\\`, `\n`, `\t`, `\uXXXX`) y se detiene limpiamente si el buffer corta a mitad de un escape.
-fn extract_top_level_json_string(buf: &str, keys: &[&str]) -> Option<String> {
-    let bytes = buf.as_bytes();
-    let len = bytes.len();
-    let mut i = buf.find('{')?;
-    let mut depth: i32 = 0;
-
-    fn read_json_str(s: &str, start_quote: usize) -> (String, usize, bool) {
-        let mut out = String::new();
-        let mut chars = s[start_quote + 1..].char_indices();
-        while let Some((rel, ch)) = chars.next() {
-            if ch == '"' {
-                return (out, start_quote + 1 + rel + 1, true);
-            }
-            if ch == '\\' {
-                let Some((_, esc)) = chars.next() else {
-                    // Escape truncado al final del buffer: devolvemos lo ya decodificado.
-                    return (out, s.len(), false);
-                };
-                match esc {
-                    '"' => out.push('"'),
-                    '\\' => out.push('\\'),
-                    '/' => out.push('/'),
-                    'n' => out.push('\n'),
-                    'r' => out.push('\r'),
-                    't' => out.push('\t'),
-                    'b' => out.push('\u{0008}'),
-                    'f' => out.push('\u{000C}'),
-                    'u' => {
-                        let mut hex = String::with_capacity(4);
-                        for _ in 0..4 {
-                            if let Some((_, h)) = chars.next() {
-                                hex.push(h);
-                            } else {
-                                return (out, s.len(), false);
-                            }
-                        }
-                        if let Ok(code) = u16::from_str_radix(&hex, 16) {
-                            if let Some(c) = char::from_u32(code as u32) {
-                                out.push(c);
-                            }
-                        }
-                    }
-                    other => out.push(other),
-                }
-            } else {
-                out.push(ch);
-            }
-        }
-        (out, s.len(), false)
-    }
-
-    while i < len {
-        match bytes[i] {
-            b'{' | b'[' => {
-                depth += 1;
-                i += 1;
-            }
-            b'}' | b']' => {
-                depth -= 1;
-                i += 1;
-                if depth <= 0 {
-                    break;
-                }
-            }
-            b'"' => {
-                let (key_or_val, after, closed) = read_json_str(buf, i);
-                i = after;
-                if !closed {
-                    break;
-                }
-                if depth == 1 {
-                    // Saltar espacios y comprobar si sigue ':' (es una clave de primer nivel).
-                    let mut j = i;
-                    while j < len && bytes[j].is_ascii_whitespace() {
-                        j += 1;
-                    }
-                    if j < len && bytes[j] == b':' {
-                        j += 1;
-                        while j < len && bytes[j].is_ascii_whitespace() {
-                            j += 1;
-                        }
-                        if keys.iter().any(|k| *k == key_or_val) {
-                            if j < len && bytes[j] == b'"' {
-                                let (val, _, _) = read_json_str(buf, j);
-                                let trimmed = val.trim();
-                                if !trimmed.is_empty() {
-                                    return Some(trimmed.to_string());
-                                }
-                            }
-                            return None;
-                        }
-                        i = j;
-                    }
-                }
-            }
-            _ => i += 1,
-        }
-    }
-    None
-}
-
-/// Extrae `(traducción_parcial, contexto_parcial)` de un buffer JSON en streaming antes de que llegue completo.
-pub fn extract_partial_header(buf: &str) -> (Option<String>, Option<String>) {
-    let es = extract_top_level_json_string(buf, &["es", "translation"]);
-    let sc = extract_top_level_json_string(buf, &["sc", "scene"]);
-    (es, sc)
 }
 
 /// Extrae la versión numérica principal (p. ej. `gemini-3.8-flash` -> `(3, 8)`, `gemini-4-hydrogen` -> `(4, 0)`).
@@ -1214,54 +1015,23 @@ mod tests {
     }
 
     #[test]
-    fn gemini_graph_body_lleva_json_compacto_thinking_y_contexto() {
+    fn gemini_graph_body_lleva_schema_y_contexto() {
         let b = gemini_graph_body(&ctx(), Some("美咲"), "言えなかったんだよね。");
         assert_eq!(b["generationConfig"]["responseMimeType"], "application/json");
-        assert!(b["generationConfig"].get("responseSchema").is_none());
-        assert_eq!(b["generationConfig"]["thinkingConfig"]["thinkingLevel"], "low");
+        assert_eq!(b["generationConfig"]["maxOutputTokens"], 8192);
+        assert!(b["generationConfig"].get("thinkingConfig").is_none());
+        assert!(b["generationConfig"]["responseSchema"]["properties"]["bands"].is_object());
+        // `version` no debe llevar `enum` entero en OpenAPI Gemini
+        assert!(b["generationConfig"]["responseSchema"]["properties"]["version"].get("enum").is_none());
         let user = b["contents"][0]["parts"][0]["text"].as_str().unwrap();
         assert!(user.contains("[美雪] ねえ、起きてる？"));
         assert!(user.contains("[美咲] 言えなかったんだよね。"));
 
-        // Thinking por familia de modelo
-        assert_eq!(gemini_thinking_config("gemini-3.8-flash"), Some(json!({ "thinkingLevel": "low" })));
-        assert_eq!(gemini_thinking_config("gemini-4-hydrogen"), Some(json!({ "thinkingLevel": "low" })));
-        assert_eq!(gemini_thinking_config("gemini-2.5-flash"), Some(json!({ "thinkingBudget": 0 })));
-        assert_eq!(gemini_thinking_config("gemini-2.5-flash-lite"), Some(json!({ "thinkingBudget": 0 })));
-        assert_eq!(gemini_thinking_config("gemini-2.5-pro"), Some(json!({ "thinkingBudget": 128 })));
-        assert_eq!(gemini_thinking_config("gemini-2.0-flash"), None);
-
-        // DeepSeek va en streaming sin volcar el esquema de 4,5 KB
+        // DeepSeek pide el Schema v2 completo en modo síncrono
         let ds = deepseek_graph_body("deepseek-chat", &ctx(), Some("美咲"), "雪");
-        assert_eq!(ds["stream"], true);
-        assert!(!ds["messages"][0]["content"].as_str().unwrap().contains("ESQUEMA JSON OBLIGATORIO"));
-    }
-
-    #[test]
-    fn gemini_sse_y_cabecera_parcial_en_streaming() {
-        assert_eq!(
-            parse_gemini_sse_line(r#"data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"hmm"},{"text":"{\"es\":\"Hola"}]}}]}"#),
-            Sse::Delta("{\"es\":\"Hola".into())
-        );
-        assert_eq!(
-            parse_gemini_sse_line(r#"data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"solo pensar"}]}}]}"#),
-            Sse::Skip
-        );
-        // Parcial todavía abierto
-        let (es1, sc1) = extract_partial_header(r#"{"es":"No pude decir \"nada\""#);
-        assert_eq!(es1.as_deref(), Some("No pude decir \"nada\""));
-        assert_eq!(sc1, None);
-        // Completo `es` y parcial `sc`
-        let (es2, sc2) = extract_partial_header(r#"{"es":"Nieva mucho.","sc":"Habla con calma"#);
-        assert_eq!(es2.as_deref(), Some("Nieva mucho."));
-        assert_eq!(sc2.as_deref(), Some("Habla con calma"));
-        // Escape truncado al final no rompe
-        let (es3, _) = extract_partial_header("{\"es\":\"Hola\\");
-        assert_eq!(es3.as_deref(), Some("Hola"));
-        // Claves v2 clásicas también funcionan
-        let (es4, sc4) = extract_partial_header(r#"{"version":2,"translation":"Vamos.","scene":"Prisa."}"#);
-        assert_eq!(es4.as_deref(), Some("Vamos."));
-        assert_eq!(sc4.as_deref(), Some("Prisa."));
+        assert_eq!(ds["stream"], false);
+        assert_eq!(ds["max_tokens"], 4096);
+        assert!(ds["messages"][0]["content"].as_str().unwrap().contains("ESQUEMA JSON OBLIGATORIO"));
     }
 
     #[test]

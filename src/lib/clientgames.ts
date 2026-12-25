@@ -142,7 +142,13 @@ export interface SaveSyncResult {
   syncedMs: number;
   dirtySinceMs: number;
 }
-export interface LocalSavesSummary { hasFiles: boolean; locs: number; files: number; modifiedMs: number }
+export interface LocalSavesSummary {
+  hasFiles: boolean;
+  locs: number;
+  files: number;
+  modifiedMs: number;
+  contentFingerprint?: string | null;
+}
 
 export const copyInfo = (id: string) => invoke<CopyInfo>('client_copy_info', { id });
 export const copyDestInfo = (dest?: string) => invoke<CopyDestInfo>('client_copy_dest_info', dest ? { dest } : {});

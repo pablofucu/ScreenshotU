@@ -10,7 +10,7 @@ import { GOAL_COL, GOAL_KEYS, goalMin, type GoalKey } from './readgoals';
 import { firstHomePlat, sectionRainbowIdx, sectionRainbowT, type SpaceId } from './sections';
 import { categoryStats, evoBuckets, playedPlatforms, playYears, titleStats, yearHeat, yearReview, type EvoKind, type GMetric } from './stats';
 
-export type View = 'home' | 'titles' | 'detail' | 'shots' | 'viewer' | 'stats' | 'evo' | 'streak' | 'gstats' | 'achievements';
+export type View = 'home' | 'titles' | 'detail' | 'shots' | 'viewer' | 'stats' | 'evo' | 'streak' | 'gstats' | 'achievements' | 'releases' | 'wishlist';
 export type SortMode = SortModeT;
 
 export const DEFAULT_CONFIG: Config = {
@@ -43,6 +43,8 @@ export const DEFAULT_CONFIG: Config = {
   showHidden: false,
   sgdbKey: '',
   sgdbAuto: true,
+  igdbClientId: '',
+  igdbClientSecret: '',
   aiProvider: 'gemini',
   geminiKey: '',
   geminiModel: 'gemini-3.8-flash',
@@ -427,6 +429,9 @@ class Store {
   transOrigin = $state('50% 50%');
   favBurst = $state<{ path: string; n: number }>({ path: '', n: 0 });
   selBurst = $state<{ path: string; n: number }>({ path: '', n: 0 });
+  finishBurst = $state<{ name: string; n: number }>({ name: '', n: 0 });
+  inputMode = $state<'xbox' | 'ps' | 'kbd'>('xbox');
+  psPad = $state(false);
   orderKey = $state(0);
 
   p = $state(0); // plataforma

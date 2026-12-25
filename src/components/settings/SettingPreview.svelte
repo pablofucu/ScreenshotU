@@ -131,7 +131,7 @@
 
 <div class="pv">
   <div class="pv-cap">
-    {#if kind !== 'plain'}<i class="live"></i>Vista previa · {caption[kind] ?? 'Ajuste'}{:else}Detalles{/if}
+    <span class="pv-cap-txt">{#if kind !== 'plain'}<i class="live"></i>Vista previa · {caption[kind] ?? 'Ajuste'}{:else}Detalles{/if}</span>
     {#if secName}<span class="pv-tag">{secName}</span>{/if}
   </div>
 
@@ -818,7 +818,7 @@
 
   <h4>{label}</h4>
   {#if ctl.kind === 'switch'}
-    <div class="state" class:on={ctl.on}><i></i>{ctl.on ? 'Activado' : 'Desactivado'}{#if ctl.extra} · {ctl.extra}{/if}</div>
+    <div class="state" class:on={ctl.on}><i></i><span>{ctl.on ? 'Activado' : 'Desactivado'}{#if ctl.extra} · {ctl.extra}{/if}</span></div>
   {:else if value && ctl.kind !== 'seg'}
     <div class="state val">{value}</div>
   {/if}
@@ -829,8 +829,9 @@
 <style>
   .pv { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   .pv-cap { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-s); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+  .pv-cap-txt { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); flex: none; }
-  .pv-tag { margin-left: auto; font-size: 11px; padding: 2px 9px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--v1) 16%, transparent); color: var(--f1); }
+  .pv-tag { margin-left: auto; flex: none; white-space: nowrap; font-size: 11px; padding: 2px 9px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--v1) 16%, transparent); color: var(--f1); }
   :global(#stage[data-theme="dark"]) .pv-tag,
   :global(#stage[data-theme="dark"]) .state.val,
   :global(#stage[data-theme="dark"]) .pv-foot b { color: var(--g1); }
@@ -934,8 +935,8 @@
   .radar-wrap { width: 292px; height: 150px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
   .radar-wrap.auto-row { justify-content: center; gap: 12px; height: auto; }
   .auto-arr { font-weight: 900; color: var(--f1); }
-  .node { width: 76px; height: 76px; border-radius: 18px; background: var(--panel); box-shadow: var(--sh-2), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 800; color: var(--ink); transition: opacity 220ms; }
-  .node span { max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node { width: 96px; height: 76px; padding: 0 6px; border-radius: 18px; background: var(--panel); box-shadow: var(--sh-2), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 800; color: var(--ink); transition: opacity 220ms; }
+  .node span { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .node.host { background: var(--gf); color: var(--on); }
   .node :global(svg) { width: 24px; height: 24px; }
   .link-line { flex: 1; height: 3px; background: var(--line-2); position: relative; margin: 0 8px; border-radius: 4px; overflow: hidden; }
@@ -1178,8 +1179,8 @@
   .nx-sn-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--gv); transition: width var(--d-2) var(--e-soft); }
 
   /* Ciclo de vida e IPC (MDM-4 · Pulso de canal vivo) */
-  .nx-lc { width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
-  .nx-pipe-box { padding: 8px 10px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .nx-lc { width: 100%; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+  .nx-pipe-box { padding: 6px 9px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 5px; }
   .nx-pipe-nodes { display: grid; grid-template-columns: 84px 1fr 88px; align-items: center; gap: 8px; }
   .nx-pnode { padding: 7px 6px; border-radius: var(--r-s); background: var(--glass-in); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
   .nx-pico { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--gv); color: var(--on); }
@@ -1201,10 +1202,10 @@
   .nx-mcell { padding: 4px 6px; border-radius: 9px; background: var(--glass-in); text-align: center; }
   .nx-mcell small { display: block; font-size: 9.5px; font-weight: 700; color: var(--ink-2); }
   .nx-mcell b { display: block; font-size: 11.5px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .nx-suite { padding: 8px 10px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 4px; }
-  .nx-shead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
+  .nx-suite { padding: 6px 9px; border-radius: var(--r-m); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 3px; }
+  .nx-shead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 1px; }
   .nx-shead b { font-size: 11.5px; font-weight: 800; color: var(--ink); }
-  .nx-srow { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; border-radius: 8px; background: var(--glass-in); font-size: 11px; font-weight: 700; color: var(--ink); }
+  .nx-srow { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px; border-radius: 8px; background: var(--glass-in); font-size: 11px; font-weight: 700; color: var(--ink); }
   .nx-sl { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .nx-stxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nx-sdot { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 800; color: var(--on); background: var(--ink-3); flex: none; }
