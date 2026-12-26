@@ -199,21 +199,21 @@
     if (motionOn()) { leave(node as HTMLElement, app.anim); return { duration: LEAVE_MS }; }
     return { duration: 220, css: (t) => `opacity:${Math.min(1, t / 0.6).toFixed(3)}` };
   }
-  // Los modales (.modal) crecen desde lo enfocado de la pantalla; los paneles laterales llevan su animación CSS.
+  // Los modales (.modal) y Ajustes nacen en abanico con onda de color desde lo enfocado; los laterales siguen con CSS.
   function modalIn(node: HTMLElement) {
     if (!motionOn()) return;
-    const panel = node.querySelector<HTMLElement>('.modal');
-    if (panel) menuIn(panel);
-    hold(360);
+    menuIn(node);
+    hold(580);
   }
   function modalOut(node: Element): TransitionConfig {
     if (calm()) return { duration: 0 };
     const panel = node.querySelector<HTMLElement>('.modal');
     if (motionOn()) {
-      if (panel) menuOut(panel, 130);
-      fadeOut(node as HTMLElement, 130, panel);
-      hold(200);
-      return { duration: 130, css: () => 'pointer-events:none' };
+      const ms = 220;
+      if (panel) menuOut(panel, ms);
+      fadeOut(node as HTMLElement, ms, panel);
+      hold(260);
+      return { duration: ms, css: () => 'pointer-events:none' };
     }
     return { duration: 130, easing: (t) => 1 - (1 - t) ** 2, css: (t) => `opacity:${t};pointer-events:none` };
   }
@@ -275,12 +275,13 @@
 <svelte:window bind:innerWidth={w} bind:innerHeight={h} onkeydown={onKeyDown} onkeyup={learnKeydown} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : 'acercar'} style="{stageTransform}{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
+<div id="stage" onclick={onStageClick} data-theme={app.config.theme === 'dark' ? 'dark' : 'light'} data-motion={IS_TABLET ? undefined : app.config.motionStyle} style="{stageTransform}{atmosCss};--rby:{RBY};--rbsec:{rbsec};--acc:var(--f1);--accv:var(--v1);--acc-ink:var(--on)">
   <div class="bg" style={ghostCss}>
     <BgBlobs h1={blobH1} h2={blobH2} dur={blobDur} dark={app.config.theme === 'dark'} paused={!!(app.overlay || app.audioMenu || app.osk.open)} />
     <div class="bg-layer bg-ghosts" style="transform:translate3d({bgPar.gx}px,{bgPar.gy}px,0)">{@html bg.ghosts}</div>
     <div class="bg-layer bg-bokeh" style="transform:translate3d({bgPar.bx}px,{bgPar.by}px,0)">{@html bg.bokeh}</div>
   </div>
+  <div id="fx-back" aria-hidden="true"></div>
   {#if isChristmas && app.view !== 'viewer'}
     <NieveNavidad plane="back" dark={app.config.theme === 'dark'} paused={!!(app.overlay || app.audioMenu || app.osk.open)} height={SH} />
   {/if}
@@ -376,4 +377,6 @@
   {#if isChristmas && app.view !== 'viewer'}
     <NieveNavidad plane="front" dark={app.config.theme === 'dark'} paused={!!(app.overlay || app.audioMenu || app.osk.open)} height={SH} />
   {/if}
+  <div id="fx-front" aria-hidden="true"></div>
+  <div id="flight-layer" aria-hidden="true"></div>
 </div>

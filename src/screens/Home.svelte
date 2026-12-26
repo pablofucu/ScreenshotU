@@ -16,12 +16,13 @@
   import AmbWash from '../components/AmbWash.svelte';
 
   const DOCK = [
-    { n: 'Buscar', ic: ICON.search, c: 0 },
-    { n: 'Añadir juego', ic: ICON.plus, c: 4 },
-    { n: 'Lanzamientos', ic: ICON.calendar, c: 5 },
-    { n: 'Deseados', ic: ICON.heart, c: 6 },
+    { n: 'Buscar', ic: ICON.search, kind: 'util' as const, c: 4 },
+    { n: 'Añadir juego', ic: ICON.plus, kind: 'util' as const, c: 3 },
+    { n: 'Lanzamientos', ic: ICON.calendarDock, kind: 'sec' as const, c: 5, varName: '--arc-anil' },
+    { n: 'Deseados', ic: ICON.heartDock, kind: 'sec' as const, c: 6, varName: '--arc-violeta' },
   ];
   const relBadge = $derived(soonestBadge(app.now));
+  const wishCount = $derived(relState.items.filter((it) => it.inWishlist).length);
   onMount(() => {
     if (app.config.root && !relState.loaded) void ensureReleasesLoaded();
   });
@@ -96,7 +97,7 @@
       if (r) return app.pipStyle(r.pi, r.ti);
     } else if (f.startsWith('dock')) {
       const d = DOCK[+f.slice(4)];
-      if (d) return `--p1:${RAINBOW[d.c].c};--p2:${RAINBOW[(d.c + 1) % RAINBOW.length].c}`;
+      if (d?.kind === 'sec') return `--p1:${RAINBOW[d.c].c};--p2:${RAINBOW[(d.c + 1) % RAINBOW.length].c}`;
     } else if (f === 'read') {
       const k = (app.homeGoal && app.goalKeys.includes(app.homeGoal) ? app.homeGoal : app.goalKeys[0]) as GoalKey | undefined;
       const g = k ? GOAL_COL[k] : undefined;
@@ -148,6 +149,7 @@
       class:f={app.focus === 'plat' + i}
       data-k="plat{i}"
       data-act="plat:{i}"
+      data-hero="cat:{p.id}"
       style="left:{x}px;top:{geo.catTop}px;width:{geo.catS}px;height:{geo.catS}px;--acc:{a.c};--accv:{accv(a)};--pc:{RAINBOW[rbIdx].c};--pg:{pf.g1};--pf:{pf.c};--g1:{pf.g1};--g2:{pf.g2};--f1:{pf.c};--f2:{pf.c2}"
     >
       {#if isChristmas && k === 2}<CopeteNieve variant="altar" />{/if}
@@ -173,6 +175,7 @@
       class:f={app.focus === 'space' + si}
       data-k="space{si}"
       data-act="space:{sp.id}"
+      data-hero="space:{sp.id}"
       style="left:{x}px;top:{SP_TOP}px;width:{SP_S}px;height:{SP_S}px;--acc:{a.c};--accv:{accv(a)};--pc:{RAINBOW[rbIdx].c};--pg:{pf.g1};--pf:{pf.c};--g1:{pf.g1};--g2:{pf.g2};--f1:{pf.c};--f2:{pf.c2}"
     >
       <span class="plat-glow" aria-hidden="true"></span>
@@ -196,7 +199,7 @@
     {#each recent as r, i (r.t.id)}
       {@const x = cx0 + i * (CW + CGAP)}
       {@const m = meta(r.t, app.lib.platforms[r.pi])}
-      <div class="glass rcard fx" class:f={app.focus === 'rec' + i} data-k="rec{i}" data-act="rec:{i}" style="left:{x}px;--acc:{app.titleAcc(r.pi, r.ti).c};--accv:{accv(app.titleAcc(r.pi, r.ti))};{app.pipStyle(r.pi, r.ti)}">
+      <div class="glass rcard fx" class:f={app.focus === 'rec' + i} data-k="rec{i}" data-act="rec:{i}" data-hero="game:{r.t.gameId ?? r.t.dir}" style="left:{x}px;--acc:{app.titleAcc(r.pi, r.ti).c};--accv:{accv(app.titleAcc(r.pi, r.ti))};{app.pipStyle(r.pi, r.ti)}">
         <span class="card-glow" aria-hidden="true"></span>
         <RecentCard t={r.t} />
       </div>
@@ -217,10 +220,30 @@
 {#if app.config.root}
 <div class="hdock">
   {#each DOCK as d, i}
+    {#if i === 2}<span class="dsep" aria-hidden="true"></span>{/if}
     {#if !(IS_TABLET && i === 1)}
-    <div class="dpill pill fx" class:f={app.focus === 'dock' + i} data-k="dock{i}" data-act="dock:{i}" style="--dc:{RAINBOW[d.c].c}">
-      <i>{@html d.ic}</i>{d.n}{#if i === 2 && relBadge}<span class="dbadge">{relBadge}</span>{/if}
-    </div>
+      {@const tag = i === 2 ? relBadge : i === 3 && wishCount > 0 ? String(wishCount) : ''}
+      <div
+        class="dbtn fx"
+        class:dutil={d.kind === 'util'}
+        class:dsec={d.kind === 'sec'}
+        class:f={app.focus === 'dock' + i}
+        data-k="dock{i}"
+        data-act="dock:{i}"
+        data-hero="dock:{i}"
+        title={d.n}
+        aria-label={d.n}
+        style={d.varName ? `--dc:var(${d.varName});--df:color-mix(in srgb,var(${d.varName}) 78%,black)` : undefined}
+      >
+        {#if i === 2 && relBadge}<span class="dpip">{relBadge}</span>{/if}
+        <span class="dic">{@html d.ic}</span>
+        <span class="dexp">
+          <span class="din">
+            <span class="dlbl">{d.n}</span>
+            {#if tag}<span class="dtag">{tag}</span>{/if}
+          </span>
+        </span>
+      </div>
     {/if}
   {/each}
 </div>

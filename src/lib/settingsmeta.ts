@@ -6,7 +6,7 @@
 const GROUP: Record<string, string> = {};
 const put = (g: string, ids: string[]) => { for (const id of ids) GROUP[id] = g; };
 // 1.1 General y apariencia
-put('Aspecto', ['theme', 'sub_vistas', 'sub_sgdb']);
+put('Aspecto', ['theme', 'motion', 'sub_vistas', 'sub_sgdb']);
 put('Pantalla', ['fullscreen', 'monitor', 'oncursor']);
 put('Audio e interfaz', ['uihaptics', 'padspeaker', 'sound', 'sub_audio', 'audioout']);
 // Submenú: Vistas y galerías
@@ -105,7 +105,7 @@ export const groupOf = (id: string): string => GROUP[id] ?? (id.startsWith('gmap
 const ICONS: Record<string, string> = {
   uihaptics: 'rumble', padspeaker: 'speaker', sound: 'speaker', fullscreen: 'expand', monitor: 'monitor', oncursor: 'cursor',
   audioout: 'headphones', audiocombo: 'pad', audiohotkey: 'key',
-  theme: 'sun', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
+  theme: 'sun', motion: 'spark', view: 'grid', shotsview: 'image', shotsorder: 'sort', collstyle: 'layers',
   sgdbkey: 'lock', sgdbauto: 'download', sgdbnow: 'reload', sgdbgame: 'image',
   igdbid: 'key', igdbsecret: 'lock',
   combo: 'pad', mouse: 'mouse', hotkey: 'key', qmkey: 'key', qmpad: 'pad', qmmouse: 'mouse', qmhold: 'clock', qmpause: 'pause',
@@ -217,7 +217,7 @@ const PREVIEW: Record<string, PreviewKind> = {
   uihaptics: 'rumble', padspeaker: 'sound', sound: 'sound', fullscreen: 'fullscreen', monitor: 'monitor', oncursor: 'oncursor',
   audioout: 'audio', audiocombo: 'pad', audiohotkey: 'keys',
   // Apariencia
-  theme: 'theme', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',
+  theme: 'theme', motion: 'theme', view: 'titles', shotsview: 'shots', shotsorder: 'shots', collstyle: 'coll',
   sgdbkey: 'sgdb', sgdbauto: 'sgdb', sgdbnow: 'sgdb', sgdbgame: 'sgdb',
   igdbid: 'sgdb', igdbsecret: 'sgdb',
   // Mando

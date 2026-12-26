@@ -1,6 +1,6 @@
 // Estado reactivo y helpers del Calendario de lanzamientos (Mural de portadas + Descubrir y Eventos).
 // Nunca mezcla títulos con las categorías de la biblioteca.
-import { backend } from './backend';
+import { backend, IS_TABLET } from './backend';
 import { app } from './store.svelte';
 import { go, openReleases, openWishlist, patchConfig, softRefresh, toast, toastErr } from './controller.svelte';
 import { openOsk } from './osk.svelte';
@@ -455,6 +455,10 @@ export async function openTrailerUrl(url: string | null) {
     return;
   }
   if (isDirectVideo(url)) return;
+  if (IS_TABLET) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
   try {
     await backend.releasesOpenUrl?.(url);
   } catch (e) {

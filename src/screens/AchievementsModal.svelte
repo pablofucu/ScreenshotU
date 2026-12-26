@@ -154,7 +154,7 @@
 </script>
 
 <div class="root">
-  <TopBar crumbs={['Inicio', app.platform?.name ?? '', achState.gameTitle || 'Detalles', 'Logros']} />
+  <TopBar overlay crumbs={['Inicio', app.platform?.name ?? '', achState.gameTitle || 'Detalles', 'Logros']} />
 
   <aside class="ac-side glass-in">
     <div class="ac-cov">

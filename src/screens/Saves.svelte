@@ -221,7 +221,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="scrim spage" role="presentation" bind:this={root} onclick={onScrim}>
-  <TopBar crumbs={[info?.name ?? '', 'Partidas guardadas']} />
+  <TopBar overlay crumbs={[info?.name ?? '', 'Partidas guardadas']} />
 
   <!-- Franja superior: qué guardado está aplicado ahora (y comparativa Este PC ↔ Principal en modo cliente) -->
   <div class="panel now-bar">

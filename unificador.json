@@ -20210,6 +20210,579 @@
           }
         }
       ]
+    },
+    {
+      "key": "TH",
+      "name": "Transiciones heredadas",
+      "goal": "Renovar todas las transiciones entre menús con herencia visual clara, animación rica y cero parpadeo",
+      "icon": "✨",
+      "color": 4,
+      "created": "2026-12-25T21:13:03+01:00",
+      "by": "ia",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Laboratorio",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TH-1",
+              "title": "Laboratorio interactivo con 5 estilos comparables",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-25T21:13:37+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-25T21:20:26+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Creado docs/maquetas/transiciones-v2/laboratorio.html (comparador interactivo 0-5 con ingredientes, claro/oscuro, cámara lenta, demo auto y mando Xbox) y 5 propuestas autocontenidas; JS y autocontención validados"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-25T21:20:26+01:00",
+              "result": "Creado docs/maquetas/transiciones-v2/laboratorio.html (comparador interactivo 0-5 con ingredientes, claro/oscuro, cámara lenta, demo auto y mando Xbox) y 5 propuestas autocontenidas; JS y autocontención validados"
+            },
+            {
+              "id": "TH-2",
+              "title": "Elegir estilo e ingredientes de transición",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-25T21:20:26+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-25T21:45:50+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Elegidas A (Doble Onda Prismática) y B (Cristal Líquido) + primer estallido con forma heredada + insignia pequeña en barra superior"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-25T21:45:50+01:00",
+              "result": "Elegidas A (Doble Onda Prismática) y B (Cristal Líquido) + primer estallido con forma heredada + insignia pequeña en barra superior"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-26T02:35:14+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Motor",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TH-3",
+              "title": "Nuevo motor de transiciones con vuelo compartido y herencia",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-25T21:45:50+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-25T21:49:22+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Reescrito src/lib/motion.ts con Doble Onda Prismática ('cristal') y Cristal Líquido ('burbuja'), primer estallido adaptado a la forma exacta del elemento, vuelo parabólico FLIP, abanico elástico, pestañas y modales; capas GPU añadidas en App.svelte y app.css"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-25T21:49:22+01:00",
+              "result": "Reescrito src/lib/motion.ts con Doble Onda Prismática ('cristal') y Cristal Líquido ('burbuja'), primer estallido adaptado a la forma exacta del elemento, vuelo parabólico FLIP, abanico elástico, pestañas y modales; capas GPU añadidas en App.svelte y app.css"
+            },
+            {
+              "id": "TH-4",
+              "title": "Integrar pantallas, pestañas, modales y menús",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-25T21:49:23+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-25T21:51:46+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Integradas insignia heredada en TopBar, vuelos FLIP (data-hero) en Inicio/Títulos/Ficha/Capturas/Visor/Estadísticas/Logros, pestañas con tabEnter, y selector Transiciones (Doble onda / Cristal líquido) en Ajustes; npm run check limpio (0 errores, 0 avisos)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-25T21:51:46+01:00",
+              "result": "Integradas insignia heredada en TopBar, vuelos FLIP (data-hero) en Inicio/Títulos/Ficha/Capturas/Visor/Estadísticas/Logros, pestañas con tabEnter, y selector Transiciones (Doble onda / Cristal líquido) en Ajustes; npm run check limpio (0 errores, 0 avisos)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-26T02:35:15+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Pulido",
+          "icon": "",
+          "steps": [
+            {
+              "id": "TH-5",
+              "title": "Verificar en claro, oscuro y sin parpadeo",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-25T21:51:47+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T02:20:04+01:00",
+                  "by": "ia",
+                  "kind": "done",
+                  "text": "Ajustadas curvas sedosas (~540-620 ms), ondas con forma exacta clavadas al despegue (~310-345 ms), arreglado Logros en Detail y restauradas las animaciones SVG de apertura de los 7 iconos en vuelo (.hero-open); comprobado con npm run check (0 errores, 0 avisos) y npm run test:unit (142/142 OK)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-26T02:20:04+01:00",
+              "result": "Ajustadas curvas sedosas (~540-620 ms), ondas con forma exacta clavadas al despegue (~310-345 ms), arreglado Logros en Detail y restauradas las animaciones SVG de apertura de los 7 iconos en vuelo (.hero-open); comprobado con npm run check (0 errores, 0 avisos) y npm run test:unit (142/142 OK)"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-26T02:35:15+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "RDT",
+      "name": "Rediseño de Terminados",
+      "goal": "Carátulas más grandes y mejor selección de años en Estadísticas › Terminados",
+      "icon": "🏆",
+      "color": 5,
+      "created": "2026-12-25T21:19:06+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDT-1",
+              "title": "Maquetas de Terminados",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-25T21:19:11+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-25T21:22:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creadas 3 maquetas HTML autocontenidas (claro y oscuro, 1280x720) en docs/maquetas/terminados/"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-25T21:22:09+01:00",
+              "result": "Creadas 3 maquetas HTML autocontenidas (claro y oscuro, 1280x720) en docs/maquetas/terminados/"
+            },
+            {
+              "id": "RDT-2",
+              "title": "Elegir propuesta",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-25T21:22:09+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-25T21:22:09+01:00"
+            }
+          ]
+        },
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDT-3",
+              "title": "Nuevo tablero de Terminados",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "RDT-4",
+              "title": "Navegación con mando y selector de años",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "codigo"
+            }
+          ]
+        },
+        {
+          "name": "Comprobación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "RDT-5",
+              "title": "Revisar en claro, oscuro y npm run check",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "PDM",
+      "name": "Pistas del mando mas limpias",
+      "goal": "Reducir el ruido visual y el exceso de texto e iconos en la guia inferior de botones",
+      "icon": "G",
+      "color": 6,
+      "created": "2026-12-26T01:12:31+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PDM-1",
+              "title": "Maquetas visuales para simplificar la banda de pistas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:12:38+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:14:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creadas 4 maquetas HTML autocontenidas y registradas como propuesta P-57"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-26T01:14:48+01:00",
+              "result": "Creadas 4 maquetas HTML autocontenidas y registradas como propuesta P-57"
+            },
+            {
+              "id": "PDM-2",
+              "title": "Elegir el estilo y comportamiento de las pistas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:14:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:37:34+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Elegido estilo B (ficha ceramica con aro de color) y distribucion en dos bloques separados izq/dcha"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-26T01:37:34+01:00",
+              "result": "Elegido estilo B (ficha ceramica con aro de color) y distribucion en dos bloques separados izq/dcha"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-26T02:35:15+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Implementacion",
+          "icon": "",
+          "steps": [
+            {
+              "id": "PDM-3",
+              "title": "Actualizar Hints.svelte y estilos de glifos en app.css",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:37:34+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:40:04+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Hints.svelte en dos bloques (menus izq, botones frontales dcha) con SVG para Start/View/PS y acabado ceramica + aro en tokens.css y app.css"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T01:40:04+01:00",
+              "result": "Hints.svelte en dos bloques (menus izq, botones frontales dcha) con SVG para Start/View/PS y acabado ceramica + aro en tokens.css y app.css"
+            },
+            {
+              "id": "PDM-4",
+              "title": "Recortar y ordenar las pistas por pantalla",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:40:04+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:40:40+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Recortadas las pistas de Titles, Shots y Viewer; LB/RB integrados en las pestañas de Titles"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T01:40:40+01:00",
+              "result": "Recortadas las pistas de Titles, Shots y Viewer; LB/RB integrados en las pestañas de Titles"
+            },
+            {
+              "id": "PDM-5",
+              "title": "Comprobar claro, oscuro, mando, teclado y tablet",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:40:41+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:40:41+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "npm run check limpio (0 errores, 0 avisos); verificados finales de linea, clics data-hact, modo tablet y convivencia con hdock y cpfloat"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T01:40:41+01:00",
+              "result": "npm run check limpio (0 errores, 0 avisos); verificados finales de linea, clics data-hact, modo tablet y convivencia con hdock y cpfloat"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-26T02:35:15+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "DDI",
+      "name": "Dock de Inicio",
+      "goal": "Rediseñar y reestructurar los accesos inferiores del menú principal (Buscar, Añadir juego, Lanzamientos y Deseados)",
+      "icon": "🧭",
+      "color": 7,
+      "created": "2026-12-26T01:22:24+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Propuestas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DDI-1",
+              "title": "Crear maquetas interactivas de las cuatro propuestas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:25:06+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:25:19+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creadas 4 maquetas HTML autocontenidas e interactivas (claro y Noche ahumada) en docs/maquetas/dock-inicio/"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-26T01:25:19+01:00",
+              "result": "Creadas 4 maquetas HTML autocontenidas e interactivas (claro y Noche ahumada) en docs/maquetas/dock-inicio/"
+            },
+            {
+              "id": "DDI-2",
+              "title": "Elegir la propuesta de estructura y diseño",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:25:19+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:36:31+01:00",
+                  "by": "antigravity",
+                  "kind": "note",
+                  "text": "Descartados los 4 estilos de P-60 por demasiado coloridos y llamativos; nueva tanda sobria, neutra y más cercana a los iconos de la app."
+                },
+                {
+                  "at": "2026-12-26T01:45:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Elegida variante 3 (h3-tinte-satinado.html): utilidades sueltas sin caja + Lanzamientos y Deseados en cuadrados de cristal tintados con iconos sólidos y despliegue satinado al enfocar"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-26T01:45:48+01:00",
+              "result": "Elegida variante 3 (h3-tinte-satinado.html): utilidades sueltas sin caja + Lanzamientos y Deseados en cuadrados de cristal tintados con iconos sólidos y despliegue satinado al enfocar"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-26T02:35:16+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DDI-3",
+              "title": "Aplicar la nueva estructura y diseño en Inicio",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:45:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:48:36+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Aplicado el dock híbrido acordeón en Home.svelte, icons.ts y app.css usando tokens del sistema (utilidades sin caja + Lanzamientos/Deseados tintados con iconos sólidos); comprobado con npm run check sin errores"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T01:48:36+01:00",
+              "result": "Aplicado el dock híbrido acordeón en Home.svelte, icons.ts y app.css usando tokens del sistema (utilidades sin caja + Lanzamientos/Deseados tintados con iconos sólidos); comprobado con npm run check sin errores"
+            },
+            {
+              "id": "DDI-4",
+              "title": "Ajustar navegación de mando, atajos y tablet",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:45:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:48:37+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Ajustado AmbWash (neutro en utilidades, color en secciones), posición de .cpfloat, prefers-reduced-motion y variante táctil expandida a 44 px en tablet; comprobado revisando coordenadas espaciales y npm run check"
+                }
+              ],
+              "cat": "codigo",
+              "together": true,
+              "updated": "2026-12-26T01:48:37+01:00",
+              "result": "Ajustado AmbWash (neutro en utilidades, color en secciones), posición de .cpfloat, prefers-reduced-motion y variante táctil expandida a 44 px en tablet; comprobado revisando coordenadas espaciales y npm run check"
+            },
+            {
+              "id": "DDI-5",
+              "title": "Comprobar claro, oscuro y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T01:48:37+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T01:48:37+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Comprobado svelte-check (0 errores, 0 avisos), ausencia de colores fijos fuera de tokens y conservación de finales de línea; limpiadas maquetas descartadas dejando solo h3-tinte-satinado.html"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-26T01:48:37+01:00",
+              "result": "Comprobado svelte-check (0 errores, 0 avisos), ausencia de colores fijos fuera de tokens y conservación de finales de línea; limpiadas maquetas descartadas dejando solo h3-tinte-satinado.html"
+            }
+          ],
+          "review": {
+            "state": "approved",
+            "text": "",
+            "by": "persona",
+            "at": "2026-12-26T02:35:16+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -22057,9 +22630,376 @@
       },
       "by": "antigravity",
       "created": "2026-12-25T14:15:51+01:00"
+    },
+    {
+      "id": "P-53",
+      "kind": "proposal",
+      "title": "Estilo de transiciones heredadas entre menús",
+      "text": "Cinco familias muy animadas y con herencia visual clara (vuelo compartido FLIP, cero parpadeo en cristal Wii U). También puedes compararlas todas juntas en docs/maquetas/transiciones-v2/laboratorio.html.",
+      "step": "TH-2",
+      "branch": "TH",
+      "options": [
+        {
+          "label": "Vuelo de Cristal",
+          "desc": "Hero FLIP con resorte Wii U, vecinas que se apartan y brote radial",
+          "file": ".unificador/propuestas/P-53/1.html"
+        },
+        {
+          "label": "Escenario 3D",
+          "desc": "Cámara en perspectiva 3D, inclinación especular y profundidad por planos",
+          "file": ".unificador/propuestas/P-53/2.html"
+        },
+        {
+          "label": "Abanico Elástico",
+          "desc": "Salto parabólico del elemento elegido y reparto en abanico con rebote",
+          "file": ".unificador/propuestas/P-53/3.html"
+        },
+        {
+          "label": "Carril Magnético",
+          "desc": "Flujo horizontal continuo con héroe anclado y paralaje por columnas",
+          "file": ".unificador/propuestas/P-53/4.html"
+        },
+        {
+          "label": "Pulso de Prisma",
+          "desc": "Onda radial del color exacto que despierta cada cristal al pasar",
+          "file": ".unificador/propuestas/P-53/5.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 3,
+        "text": "Abanico Elástico potenciando mucho las ondas de color (tipo Pulso de Prisma / Vuelo de Cristal); se abre laboratorio dedicado",
+        "by": "persona",
+        "at": "2026-12-25T21:40:30+01:00",
+        "seen": true
+      },
+      "by": "ia",
+      "created": "2026-12-25T21:20:26+01:00"
+    },
+    {
+      "id": "P-54",
+      "kind": "proposal",
+      "title": "Rediseño de Terminados",
+      "text": "Carátulas grandes y selector de años unificado en Estadísticas › Terminados, sin mezclar categorías.",
+      "step": "RDT-2",
+      "branch": "RDT",
+      "options": [
+        {
+          "label": "Estanterías cronológicas",
+          "desc": "Carátulas grandes fijas agrupadas por mes, sin huecos vacíos; al filtrar 1 categoría pasa a cuadrícula grande",
+          "file": ".unificador/propuestas/P-54/1.html"
+        },
+        {
+          "label": "Calendario con pilas",
+          "desc": "Mantiene las 12 columnas del año con pilas +N y bandeja grande abajo para el mes elegido",
+          "file": ".unificador/propuestas/P-54/2.html"
+        },
+        {
+          "label": "Vitrina lateral",
+          "desc": "Estanterías a la izquierda y ficha destacada con póster grande a la derecha",
+          "file": ".unificador/propuestas/P-54/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "antigravity",
+      "created": "2026-12-25T21:22:09+01:00"
+    },
+    {
+      "id": "P-55",
+      "kind": "proposal",
+      "title": "Terminados · Acordeón con los 12 meses",
+      "text": "Refinamiento sobre la 1: los 12 meses siempre visibles con todos los juegos de cada mes, y la categoría enfocada se expande en altura.",
+      "step": "RDT-2",
+      "branch": "RDT",
+      "options": [
+        {
+          "label": "Acordeón + meses elásticos",
+          "desc": "Los meses vacíos se estrechan y los que tienen varios juegos se ensanchan solos; todos los juegos se ven grandes a la vez",
+          "file": ".unificador/propuestas/P-55/1.html"
+        },
+        {
+          "label": "Acordeón + 12 meses simétricos con lupa",
+          "desc": "Mantiene las 12 columnas iguales y abre en ancho el mes con varios juegos al pasar por encima",
+          "file": ".unificador/propuestas/P-55/2.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "antigravity",
+      "created": "2026-12-25T21:38:53+01:00"
+    },
+    {
+      "id": "P-56",
+      "kind": "proposal",
+      "title": "Abanico Elástico + Ondas de Color (4 variantes potenciadas)",
+      "text": "Evolución centrada en Abanico Elástico + ondas de color mucho más visibles a velocidad real (1x), con núcleo de impacto, onda cromática delante/detrás del cristal, vuelo parabólico con anillo de aterrizaje y borde iluminado en cada tarjeta al pasar la onda. Comparador completo con selectores de Onda, Abanico y Ritmo en docs/maquetas/transiciones-v2/laboratorio-abanico-onda.html.",
+      "step": "TH-2",
+      "branch": "TH",
+      "options": [
+        {
+          "label": "A · Doble Onda Prismática",
+          "desc": "Doble anillo luminoso concéntrico, chispas de cristal y abanico equilibrado",
+          "file": ".unificador/propuestas/P-56/1.html"
+        },
+        {
+          "label": "B · Cristal Líquido",
+          "desc": "Gran ola ancha translúcida en doble tono y abanico flotante y sedoso",
+          "file": ".unificador/propuestas/P-56/2.html"
+        },
+        {
+          "label": "C · Estallido de Facetas",
+          "desc": "Prismas octogonales giratorios, 8 rayos de luz y abanico con máxima pegada",
+          "file": ".unificador/propuestas/P-56/3.html"
+        },
+        {
+          "label": "D · Arcoíris en Cascada",
+          "desc": "Tres ondas espectrales del arcoíris Wii U encadenadas tras la estela del héroe",
+          "file": ".unificador/propuestas/P-56/4.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Implementar A (Doble Onda Prismática) y B (Cristal Líquido) con primer estallido adaptado a la forma del elemento e insignia pequeña heredada en la barra superior",
+        "by": "persona",
+        "at": "2026-12-25T21:45:49+01:00",
+        "seen": true
+      },
+      "by": "ia",
+      "created": "2026-12-25T21:40:30+01:00"
+    },
+    {
+      "id": "P-57",
+      "kind": "proposal",
+      "title": "Guía inferior de botones más limpia",
+      "text": "4 enfoques para quitar el exceso de pastillas, texto e iconos abajo a la derecha (todas incluyen selector Claro/Oscuro, Xbox/PS/Teclado y botón Hoy/Propuesta para comparar).",
+      "step": "PDM-1",
+      "branch": "PDM",
+      "options": [
+        {
+          "label": "Barra cristal única + 4 pistas",
+          "desc": "Una sola pastilla fina de cristal, glifos planos con color suave, iconos SVG en Start/View y LB/RB en las pestañas",
+          "file": ".unificador/propuestas/P-57/1.html"
+        },
+        {
+          "label": "Línea desnuda estilo Switch/PS5",
+          "desc": "Sin cajas ni pastillas, glifos 100 % monocromos y texto ligero flotando sobre el fondo",
+          "file": ".unificador/propuestas/P-57/2.html"
+        },
+        {
+          "label": "Mínima + cajón de atajos",
+          "desc": "Solo 2–3 pistas vitales abajo y un botón Atajos que despliega la chuleta completa al pulsar",
+          "file": ".unificador/propuestas/P-57/3.html"
+        },
+        {
+          "label": "Banda contextual que se recoge",
+          "desc": "Completa 3 s al entrar, luego se pliega a micro-iconos discretos y con ratón desaparece",
+          "file": ".unificador/propuestas/P-57/4.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Elige barra cristal unificada (1), con menus/otros botones a la izquierda, botones frontales a la derecha e iconos mas bonitos sobre todo en modo claro",
+        "by": "persona",
+        "at": "2026-12-26T01:34:14+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-26T01:14:42+01:00"
+    },
+    {
+      "id": "P-58",
+      "kind": "proposal",
+      "title": "Rediseño de los botones inferiores de Inicio",
+      "text": "Cuatro propuestas con el mismo Inicio real (1280x720, claro y Noche ahumada, navegables con flechas o raton) para resolver la mezcla de acciones/secciones y el choque visual con las pistas del mando.",
+      "step": "DDI-2",
+      "branch": "DDI",
+      "options": [
+        {
+          "label": "Separar utilidades arriba + radar",
+          "desc": "Buscar (Y) y Añadir suben junto a Inicio; Lanzamientos y Deseados pasan a dos fichas con dato vivo; banda inferior 100% libre para pistas",
+          "file": ".unificador/propuestas/P-58/1.html"
+        },
+        {
+          "label": "Bandeja dock unificada",
+          "desc": "Un único carril de cristal con separador interno y foco deslizante; neutro en reposo y pistas ligeras a la derecha",
+          "file": ".unificador/propuestas/P-58/2.html"
+        },
+        {
+          "label": "Burbujas Wii U acordeón",
+          "desc": "4 botones circulares de cristal en reposo que se expanden en pastilla con color y nombre al enfocar",
+          "file": ".unificador/propuestas/P-58/3.html"
+        },
+        {
+          "label": "Franja inferior en tres zonas",
+          "desc": "Barra continua de cristal de lado a lado: utilidades izquierda, Lanzamientos/Deseados con tesela y dato en centro, pistas separadas a la derecha",
+          "file": ".unificador/propuestas/P-58/4.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 3,
+        "text": "Le ha gustado el foco acordeon, pero pide botones mas bonitos tanto sin foco como enfocados",
+        "by": "persona",
+        "at": "2026-12-26T01:33:33+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-26T01:25:19+01:00"
+    },
+    {
+      "id": "P-59",
+      "kind": "proposal",
+      "title": "Barra cristal v2 · Acabado de iconos y reparto izq/dcha",
+      "text": "Refinamiento de la opción 1: menús y otros botones a la izquierda, botones frontales a la derecha, y 3 estilos de iconos pensados para lucir especialmente bien en modo claro (por defecto) y oscuro.",
+      "step": "PDM-2",
+      "branch": "PDM",
+      "options": [
+        {
+          "label": "A · Botón de mando real",
+          "desc": "Grafito satinado con letra/símbolo a color vivo (contraste impecable en claro)",
+          "file": ".unificador/propuestas/P-59/1.html"
+        },
+        {
+          "label": "B · Ficha cerámica blanca + aro de color",
+          "desc": "Iconos blancos pulidos con anillo de color nítido en claro y grafito en oscuro",
+          "file": ".unificador/propuestas/P-59/2.html"
+        },
+        {
+          "label": "C · Gema acrílica Wii U",
+          "desc": "Gotas redondas de color pulido para A/B/X/Y y teclas nacaradas para Menú/Vista/LB-RB",
+          "file": ".unificador/propuestas/P-59/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 2,
+        "text": "Elige acabado B (ceramica blanca + aro de color) y dos bloques separados (menus/otros a la izquierda, botones frontales a la derecha)",
+        "by": "persona",
+        "at": "2026-12-26T01:37:34+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-26T01:34:14+01:00"
+    },
+    {
+      "id": "P-60",
+      "kind": "proposal",
+      "title": "Estilo visual de los botones del dock acordeón",
+      "text": "Cuatro acabados distintos con el mismo foco acordeón (compactos en reposo, se despliegan al enfocar). Incluye selector de estado y tema Claro / Noche ahumada.",
+      "step": "DDI-2",
+      "branch": "DDI",
+      "options": [
+        {
+          "label": "Gema de cristal Wii U",
+          "desc": "Bisel de cristal + lente radial viva con cúpula de brillo como las teselas de arriba; al enfocar se ilumina y se estira",
+          "file": ".unificador/propuestas/P-60/1.html"
+        },
+        {
+          "label": "Cristal tintado luminoso",
+          "desc": "Gotas de cristal grueso con velo suave de color e icono tintado en reposo; cristal líquido y medallón al enfocar",
+          "file": ".unificador/propuestas/P-60/2.html"
+        },
+        {
+          "label": "Squircles en estuche de cristal",
+          "desc": "Silueta squircle (como el logo y teselas) dentro de una bandeja translúcida; mini-gema en reposo y ficha al enfocar",
+          "file": ".unificador/propuestas/P-60/3.html"
+        },
+        {
+          "label": "Esfera nacarada con aro de color",
+          "desc": "Esfera abombada (porcelana o vidrio ahumado) rodeada por aro luminoso que inunda la cápsula al enfocar",
+          "file": ".unificador/propuestas/P-60/4.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "antigravity",
+      "created": "2026-12-26T01:34:58+01:00"
+    },
+    {
+      "id": "P-61",
+      "kind": "proposal",
+      "title": "Dock acordeón sobrio (sin colorines ni halos)",
+      "text": "Nueva tanda mucho más tranquila y coherente con los iconos de Inicio: superficies neutras de cristal, cero degradados chillones y cero halos exagerados.",
+      "step": "DDI-2",
+      "branch": "DDI",
+      "options": [
+        {
+          "label": "Monocromo en cristal",
+          "desc": "Círculos de cristal neutro en reposo que se abren en cápsula sólida de tinta (grafito en claro, marfil en oscuro)",
+          "file": ".unificador/propuestas/P-61/1.html"
+        },
+        {
+          "label": "Iconos sin caja (como la barra superior)",
+          "desc": "Solo los 4 iconos limpios en reposo; la pastilla de cristal aparece únicamente al enfocar",
+          "file": ".unificador/propuestas/P-61/2.html"
+        },
+        {
+          "label": "Cuadrados de cristal + iconos estilo tesela",
+          "desc": "Misma geometría e iconos sólidos en dos planos que las teselas de arriba, en cristal neutro con foco fino",
+          "file": ".unificador/propuestas/P-61/3.html"
+        },
+        {
+          "label": "Carril neutro con ficha elevada",
+          "desc": "Un solo carril discreto de cristal; al enfocar se eleva una ficha limpia donde solo el icono lleva un toque de color",
+          "file": ".unificador/propuestas/P-61/4.html"
+        }
+      ],
+      "recommend": 3,
+      "answer": {
+        "option": 2,
+        "text": "Le gusta la opcion 2 (iconos sueltos sin caja que sacan pastilla al enfocar) para Buscar y Añadir juego; quiere algo un poco mas vistoso para Lanzamientos y Deseados",
+        "by": "persona",
+        "at": "2026-12-26T01:41:24+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-26T01:37:32+01:00"
+    },
+    {
+      "id": "P-62",
+      "kind": "proposal",
+      "title": "Buscar/Añadir sobrios + estilo para Lanzamientos y Deseados",
+      "text": "Buscar y Añadir mantienen la Opción 2 (iconos sueltos sin caja que despliegan pastilla al foco). Lo único que cambia es cuánto protagonismo y formato tienen Lanzamientos y Deseados.",
+      "step": "DDI-2",
+      "branch": "DDI",
+      "options": [
+        {
+          "label": "Mini-teselas en acordeón",
+          "desc": "Dos mini-teselas cuadradas (Añil y Violeta, como su emblema en TopBar) con cristal sobrio que se despliegan al enfocar",
+          "file": ".unificador/propuestas/P-62/1.html"
+        },
+        {
+          "label": "Fichas con emblema siempre visibles",
+          "desc": "Pastillas limpias de cristal con nombre, contador y mini-emblema cuadrado de color siempre legibles",
+          "file": ".unificador/propuestas/P-62/2.html"
+        },
+        {
+          "label": "Cuadrados tintados en acordeón",
+          "desc": "Cristal con tinte suave e icono en su color en reposo; se abren en relleno satinado limpio al enfocar",
+          "file": ".unificador/propuestas/P-62/3.html"
+        },
+        {
+          "label": "Cápsula doble Lanzamientos y Deseados",
+          "desc": "Los dos juntos en una única cápsula de cristal limpia con iconos en color y dato, foco por mitades",
+          "file": ".unificador/propuestas/P-62/4.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 3,
+        "text": "Implementar variante 3: Buscar y Añadir sin caja en acordeón + Lanzamientos y Deseados en cuadrados tintados en acordeón",
+        "by": "persona",
+        "at": "2026-12-26T01:45:48+01:00",
+        "seen": true
+      },
+      "by": "antigravity",
+      "created": "2026-12-26T01:42:23+01:00"
     }
   ],
-  "next_ask": 53,
+  "next_ask": 63,
   "next_tweak": 23,
   "tweaks": [
     {
@@ -22261,7 +23201,75 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "✨ Transiciones heredadas: Laboratorio",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-25T21:45:50+01:00",
+      "ref": "TH/Laboratorio"
+    },
+    {
+      "text": "✨ Transiciones heredadas: Motor",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-25T21:51:46+01:00",
+      "ref": "TH/Motor"
+    },
+    {
+      "text": "G Pistas del mando mas limpias: Propuestas",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T01:37:34+01:00",
+      "ref": "PDM/Propuestas"
+    },
+    {
+      "text": "G Pistas del mando mas limpias: Implementacion",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T01:40:41+01:00",
+      "ref": "PDM/Implementacion"
+    },
+    {
+      "text": "🧭 Dock de Inicio: Propuestas",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T01:45:48+01:00",
+      "ref": "DDI/Propuestas"
+    },
+    {
+      "text": "🧭 Dock de Inicio: Implementación",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T01:48:37+01:00",
+      "ref": "DDI/Implementación"
+    },
+    {
+      "text": "✨ Transiciones heredadas: Pulido",
+      "kind": "fase",
+      "by": "ia",
+      "at": "2026-12-26T02:20:04+01:00",
+      "ref": "TH/Pulido"
+    },
+    {
+      "text": "Lanzamientos y Deseados en modo remoto y tablet",
+      "kind": "nuevo",
+      "by": "antigravity",
+      "at": "2026-12-26T02:35:16+01:00"
+    },
+    {
+      "text": "Comandos asíncronos y arranque serializado en Nexus sin bloquear la interfaz",
+      "kind": "arreglo",
+      "by": "antigravity",
+      "at": "2026-12-26T02:35:16+01:00"
+    },
+    {
+      "text": "BgBlobs sin dithering CPU y arreglos de convergencia en pistas, dock y transiciones",
+      "kind": "arreglo",
+      "by": "antigravity",
+      "at": "2026-12-26T02:35:17+01:00"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

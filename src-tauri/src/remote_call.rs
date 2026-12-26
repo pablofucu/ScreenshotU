@@ -6,7 +6,7 @@
 //! copias de seguridad y biblioteca, abrir carpetas o elegir rutas del PC, texthook, Anki, el lector de novelas y
 //! los datos del propio servidor remoto.
 use crate::state::AppState;
-use crate::{achievements, glossary, novel, saves, sgdb};
+use crate::{achievements, glossary, novel, releases, saves, sgdb};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
@@ -58,6 +58,7 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
             c.sgdb_key.clear();
             c.deepseek_key.clear();
             c.gemini_key.clear();
+            c.igdb_client_secret.clear();
             c.remote_token.clear();
             val(c)
         }
@@ -143,6 +144,17 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
         "set_magpie_mode" => out(crate::set_magpie_mode(app.clone(), st(), arg(a, "id")?, arg(a, "mode")?)),
         "set_title_status" => out(crate::set_title_status(st(), arg(a, "id")?, arg(a, "status")?, arg(a, "finishedMs")?, arg(a, "rating")?)),
         "set_release_date" => out(crate::set_release_date(st(), arg(a, "id")?, arg(a, "year")?, arg(a, "month")?, arg(a, "day")?)),
+        /* --- calendario de lanzamientos, descubrir y lista de deseados --- */
+        "releases_list" => out(releases::releases_list(app.clone(), st())),
+        "releases_add" => out(block(releases::releases_add(app.clone(), st(), arg(a, "input")?))),
+        "releases_update" => out(releases::releases_update(st(), arg(a, "input")?)),
+        "releases_remove" => out(releases::releases_remove(st(), arg(a, "id")?)),
+        "releases_search" => out(block(releases::releases_search(st(), arg(a, "query")?, arg(a, "source")?))),
+        "releases_discover" => out(block(releases::releases_discover(st()))),
+        "releases_refresh" => out(block(releases::releases_refresh(app.clone(), st(), arg(a, "force")?))),
+        "releases_reorder_wishlist" => out(releases::releases_reorder_wishlist(st(), arg(a, "cat")?, arg(a, "ids")?)),
+        "releases_reconcile_library" => out(releases::releases_reconcile_library(st(), arg(a, "steamIds")?, arg(a, "normNames")?)),
+        "releases_send_to_pending" => out(releases::releases_send_to_pending(app.clone(), st(), arg(a, "id")?)),
         "game_stats" => out(crate::game_stats(st(), arg(a, "id")?)),
         "set_pending_order" => out(crate::set_pending_order(st(), arg(a, "ids")?)),
         "snooze_stalled" => out(crate::snooze_stalled(st(), arg(a, "ids")?)),

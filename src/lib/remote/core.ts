@@ -22,7 +22,7 @@ const READS = new Set([
   'get_game_achievements', 'get_achievements_summary', 'week_achievements', 'achievements_overview', 'get_achievements_card_variant',
   'saves_info', 'saves_status', 'saves_copy_files', 'readstats_get', 'readstats_live',
   'phrases_list', 'phrases_get', 'phrases_due_count', 'phrases_media_dir', 'novel_get_prefs',
-  'sgdb_local', 'sgdb_info', 'magpie_status', 'audio_outputs', 'startup_notices', 'library_info',
+  'sgdb_local', 'sgdb_info', 'magpie_status', 'audio_outputs', 'startup_notices', 'library_info', 'releases_list',
 ]);
 /** Sin caché propia, se responde con la de otro comando (el escaneo completo cae a la última biblioteca guardada). */
 const FALLBACK: Record<string, string> = { scan_library: 'cached_library', cached_library: 'scan_library' };

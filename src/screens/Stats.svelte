@@ -5,6 +5,7 @@
   import { STATS_TABS, YEAR_CARDS, statsCats } from '../lib/controller.svelte';
   import TopBar from '../components/TopBar.svelte';
   import Hints from '../components/Hints.svelte';
+  import { tabEnter } from '../lib/motion';
   import Year from './Year.svelte';
   import StatsWeek from './StatsWeek.svelte';
   import StatsFin from './StatsFin.svelte';
@@ -34,6 +35,12 @@
   // Si las pestañas no caben, la activa se desplaza hasta verse.
   let vswEl = $state<HTMLElement>();
   let vswSlide = $state({ x: 0, w: 0, ready: false });
+  // En el montaje inicial la pantalla ya entra con motion.enter(); tabEnter solo corre al cambiar de pestaña.
+  let tabMounted = false;
+  function onTabEnter(node: HTMLElement, dir: number) {
+    if (!tabMounted) { tabMounted = true; return; }
+    tabEnter(node, dir);
+  }
   $effect(() => {
     void app.statsTab;
     void app.statsPrev;
@@ -51,7 +58,7 @@
   });
 </script>
 
-<TopBar avatar={false} crumbs={app.statsTab === 'year' ? ['Inicio', 'Estadísticas', VIEW_LABEL.year] : ['Inicio', 'Estadísticas', 'Mi actividad']} />
+<TopBar crumbs={app.statsTab === 'year' ? ['Inicio', 'Estadísticas', VIEW_LABEL.year] : ['Inicio', 'Estadísticas', 'Mi actividad']} />
 
 <div class="sx">
   {#if app.statsTab === 'year'}
@@ -104,7 +111,7 @@
 {/snippet}
 
 {#key app.statsTab}
-<div class="tab-stage {app.tabDir >= 0 ? 'tab-r' : 'tab-l'}">
+<div class="tab-stage {app.tabDir >= 0 ? 'tab-r' : 'tab-l'}" use:onTabEnter={app.tabDir}>
 {#if app.statsTab === 'week'}
   <StatsWeek />
 {:else if app.statsTab === 'fin'}

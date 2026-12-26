@@ -464,12 +464,12 @@
 
   <div class="dsect">Capturas<span>{shots.length}</span></div>
   {#each row as s, i (s.path)}
-    <div class="glass dshot fx" class:f={app.focus === 'ds' + i} data-k="ds{i}" data-act="dshot:{i}" style="left:{64 + i * 192}px">
+    <div class="glass dshot fx" class:f={app.focus === 'ds' + i} data-k="ds{i}" data-act="dshot:{i}" data-hero="shot:{s.path}" style="left:{64 + i * 192}px">
       <div class="face"><Thumb path={s.path} /></div>
     </div>
   {/each}
   {#if shots.length}
-    <div class="glass dall fx" class:f={app.focus === 'dall'} data-k="dall" data-act="dall" style="left:{64 + row.length * 192}px;width:{Math.round(176 * 0.8)}px">
+    <div class="glass dall fx" class:f={app.focus === 'dall'} data-k="dall" data-act="dall" data-hero="shots-all:{achKey}" style="left:{64 + row.length * 192}px;width:{Math.round(176 * 0.8)}px">
       <div class="face"><div>Ver todas<span>{nCapturas(shots.length)}</span></div></div>
     </div>
   {:else}

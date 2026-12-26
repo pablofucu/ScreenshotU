@@ -228,7 +228,11 @@ impl Provider for AppProvider {
 
     fn asset_roots(&self) -> Vec<PathBuf> {
         let st = self.app.state::<AppState>();
-        let mut v = vec![st.thumbs_dir(), st.previews_dir(), st.paths.art.clone(), st.paths.saves.clone(), st.paths.glossary.clone()];
+        let rel_dir = st.cache_dir.join("releases");
+        if !rel_dir.exists() {
+            let _ = std::fs::create_dir_all(&rel_dir);
+        }
+        let mut v = vec![st.thumbs_dir(), st.previews_dir(), rel_dir, st.paths.art.clone(), st.paths.saves.clone(), st.paths.glossary.clone()];
         v.extend(st.paths.captures.clone());
         // Raiz de la biblioteca de juegos (capturas, portadas, hero y logos que viven junto a ellas).
         if let Some(r) = st.config.lock().unwrap().root.as_deref().filter(|r| !r.trim().is_empty()) {

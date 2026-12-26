@@ -85,7 +85,7 @@
       </span>
     </div>
   {/if}
-  <div class="glass rcard rread fx" class:frosted-rim={isChristmas} class:f={app.focus === 'read'} data-k="read" data-act="read" style="left:{left}px;width:{w}px;--acc:var(--acc)">
+  <div class="glass rcard rread fx" class:frosted-rim={isChristmas} class:f={app.focus === 'read'} data-k="read" data-act="read" data-hero="home:read" style="left:{left}px;width:{w}px;--acc:var(--acc)">
     {#if isChristmas}<CopeteNieve variant="card" />{/if}
     <span class="card-glow" aria-hidden="true"></span>
     <div class="face">

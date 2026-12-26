@@ -29,9 +29,17 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 static PIPE_SEQ: AtomicU64 = AtomicU64::new(1);
 static RPC_ID: AtomicU64 = AtomicU64::new(1);
 static MANAGER: OnceLock<Mutex<SidecarState>> = OnceLock::new();
+static SPAWN_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 fn manager() -> &'static Mutex<SidecarState> {
     MANAGER.get_or_init(|| Mutex::new(SidecarState::default()))
+}
+
+/// Serializa arranques concurrentes de `VisorNexusEngine.exe` sin retener `MANAGER`
+/// durante `spawn_sidecar` (que espera hasta 12 s a `ready` + conexión de pipe).
+/// Orden de locks estricto: siempre `SPAWN_LOCK` -> `MANAGER`, nunca al revés.
+fn spawn_lock() -> &'static Mutex<()> {
+    SPAWN_LOCK.get_or_init(|| Mutex::new(()))
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1264,14 +1272,31 @@ fn ensure_running(
     app: Option<&AppHandle>,
     data_dir: &Path,
 ) -> Result<(Arc<Mutex<RpcChannel>>, PathBuf, PathBuf), String> {
-    let mut guard = manager().lock().unwrap();
-    if guard.is_alive() {
-        let sc = guard.running.as_ref().unwrap();
-        return Ok((
-            Arc::clone(&sc.rpc),
-            sc.binary_path.clone(),
-            sc.data_dir.clone(),
-        ));
+    // Ruta rápida: ya está vivo, sin tocar SPAWN_LOCK.
+    {
+        let mut guard = manager().lock().unwrap();
+        if guard.is_alive() {
+            let sc = guard.running.as_ref().unwrap();
+            return Ok((
+                Arc::clone(&sc.rpc),
+                sc.binary_path.clone(),
+                sc.data_dir.clone(),
+            ));
+        }
+    }
+
+    // Serializamos solo el arranque del proceso; MANAGER queda libre mientras el sidecar sube.
+    let _spawn_guard = spawn_lock().lock().unwrap();
+    {
+        let mut guard = manager().lock().unwrap();
+        if guard.is_alive() {
+            let sc = guard.running.as_ref().unwrap();
+            return Ok((
+                Arc::clone(&sc.rpc),
+                sc.binary_path.clone(),
+                sc.data_dir.clone(),
+            ));
+        }
     }
 
     let res_dir = app.and_then(|a| a.path().resource_dir().ok());
@@ -1284,10 +1309,13 @@ fn ensure_running(
             let rpc = Arc::clone(&sc.rpc);
             let bp = sc.binary_path.clone();
             let dd = sc.data_dir.clone();
-            guard.running = Some(sc);
-            guard.last_error = None;
-            if guard.recovery_state == "stopped" || guard.recovery_state == "failed" {
-                guard.recovery_state = "ok".into();
+            {
+                let mut guard = manager().lock().unwrap();
+                guard.running = Some(sc);
+                guard.last_error = None;
+                if guard.recovery_state == "stopped" || guard.recovery_state == "failed" {
+                    guard.recovery_state = "ok".into();
+                }
             }
             if let Some(a) = app {
                 let open = current_main_open(a);
@@ -1299,7 +1327,9 @@ fn ensure_running(
             Ok((rpc, bp, dd))
         }
         Err(e) => {
-            guard.last_error = Some(e.clone());
+            if let Ok(mut guard) = manager().lock() {
+                guard.last_error = Some(e.clone());
+            }
             Err(e)
         }
     }
@@ -1420,9 +1450,7 @@ fn stop_sidecar_process(sc: &mut RunningSidecar) -> bool {
     false
 }
 
-#[tauri::command]
-pub fn nexus_status(app: AppHandle, state: State<'_, AppState>) -> NexusStatus {
-    let data_dir = nexus_data_dir(&state);
+fn nexus_status_blocking(app: &AppHandle, data_dir: &Path) -> NexusStatus {
     let res_dir = app.path().resource_dir().ok();
     let binary = find_sidecar_binary(res_dir.as_deref());
 
@@ -1480,44 +1508,65 @@ pub fn nexus_status(app: AppHandle, state: State<'_, AppState>) -> NexusStatus {
 }
 
 #[tauri::command]
-pub fn nexus_start(app: AppHandle, state: State<'_, AppState>) -> Result<NexusStatus, String> {
+pub async fn nexus_status(app: AppHandle, state: State<'_, AppState>) -> Result<NexusStatus, String> {
     let data_dir = nexus_data_dir(&state);
-    let (rpc, bp, _) = ensure_running(Some(&app), &data_dir)?;
-    let t0 = Instant::now();
-    let val = rpc.lock().unwrap().call("engine.start", None)?;
-    let rtt = (t0.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
-    let mut guard = manager().lock().unwrap();
-    guard.want_engine_running = true;
-    guard.recovery_count = 0;
-    guard.recovery_state = "ok".into();
-    guard.last_latency_ms = Some(rtt);
-    guard.last_error = None;
-    parse_status_with_state(val, &bp, true, &guard)
+    Ok(
+        tauri::async_runtime::spawn_blocking(move || nexus_status_blocking(&app, &data_dir))
+            .await
+            .unwrap_or_default(),
+    )
 }
 
 #[tauri::command]
-pub fn nexus_stop(
+pub async fn nexus_start(app: AppHandle, state: State<'_, AppState>) -> Result<NexusStatus, String> {
+    let data_dir = nexus_data_dir(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        let (rpc, bp, _) = ensure_running(Some(&app), &data_dir)?;
+        let t0 = Instant::now();
+        let val = rpc.lock().unwrap().call("engine.start", None)?;
+        let rtt = (t0.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
+        let mut guard = manager().lock().unwrap();
+        guard.want_engine_running = true;
+        guard.recovery_count = 0;
+        guard.recovery_state = "ok".into();
+        guard.last_latency_ms = Some(rtt);
+        guard.last_error = None;
+        parse_status_with_state(val, &bp, true, &guard)
+    })
+    .await
+    .map_err(|e| format!("Error interno al arrancar Nexus: {e}"))?
+}
+
+#[tauri::command]
+pub async fn nexus_stop(
     app: AppHandle,
     state: State<'_, AppState>,
     immediate_unplug: Option<bool>,
 ) -> Result<NexusStatus, String> {
     let data_dir = nexus_data_dir(&state);
-    let mut guard = manager().lock().unwrap();
-    guard.want_engine_running = false;
-    if guard.running.is_none() {
+    tauri::async_runtime::spawn_blocking(move || {
+        // Orden estricto SPAWN_LOCK -> MANAGER: serializa con un arranque en curso de `ensure_running`.
+        let _spawn_guard = spawn_lock().lock().unwrap();
+        let mut guard = manager().lock().unwrap();
+        guard.want_engine_running = false;
+        if guard.running.is_none() {
+            drop(guard);
+            drop(_spawn_guard);
+            return Ok(nexus_status_blocking(&app, &data_dir));
+        }
+        let sc = guard.running.as_ref().unwrap();
+        let rpc = Arc::clone(&sc.rpc);
+        let bp = sc.binary_path.clone();
         drop(guard);
-        return Ok(nexus_status(app, state));
-    }
-    let sc = guard.running.as_ref().unwrap();
-    let rpc = Arc::clone(&sc.rpc);
-    let bp = sc.binary_path.clone();
-    drop(guard);
-    let val = rpc.lock().unwrap().call(
-        "engine.stop",
-        Some(json!({ "immediateUnplug": immediate_unplug.unwrap_or(false) })),
-    )?;
-    let _ = data_dir;
-    parse_status(val, &bp, true)
+        drop(_spawn_guard);
+        let val = rpc.lock().unwrap().call(
+            "engine.stop",
+            Some(json!({ "immediateUnplug": immediate_unplug.unwrap_or(false) })),
+        )?;
+        parse_status(val, &bp, true)
+    })
+    .await
+    .map_err(|e| format!("Error interno al detener Nexus: {e}"))?
 }
 
 #[tauri::command]
@@ -1863,13 +1912,17 @@ fn probe_event_pipe_active() -> Result<f64, String> {
 }
 
 #[tauri::command]
-pub fn nexus_controllers(
+pub async fn nexus_controllers(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<NexusControllerInfo>, String> {
     let data_dir = nexus_data_dir(&state);
-    let val = rpc_call(Some(&app), &data_dir, "controllers.list", None)?;
-    serde_json::from_value(val).map_err(|e| format!("Error decodificando mandos Nexus: {e}"))
+    tauri::async_runtime::spawn_blocking(move || {
+        let val = rpc_call(Some(&app), &data_dir, "controllers.list", None)?;
+        serde_json::from_value(val).map_err(|e| format!("Error decodificando mandos Nexus: {e}"))
+    })
+    .await
+    .map_err(|e| format!("Error interno leyendo mandos Nexus: {e}"))?
 }
 
 #[tauri::command]
@@ -2592,7 +2645,7 @@ pub fn nexus_lightbar_reset(
 }
 
 #[tauri::command]
-pub fn nexus_lightbar_set_atmos(
+pub async fn nexus_lightbar_set_atmos(
     app: AppHandle,
     state: State<'_, AppState>,
     context: String,
@@ -2600,45 +2653,57 @@ pub fn nexus_lightbar_set_atmos(
     g: u8,
     b: u8,
 ) -> Result<bool, String> {
-    if !is_sidecar_alive() {
-        return Ok(false);
-    }
     let data_dir = nexus_data_dir(&state);
-    let val = rpc_call(
-        Some(&app),
-        &data_dir,
-        "lightbar.setAtmos",
-        Some(json!({ "context": context, "r": r, "g": g, "b": b })),
-    )?;
-    Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
+    tauri::async_runtime::spawn_blocking(move || {
+        if !is_sidecar_alive() {
+            return Ok(false);
+        }
+        let val = rpc_call(
+            Some(&app),
+            &data_dir,
+            "lightbar.setAtmos",
+            Some(json!({ "context": context, "r": r, "g": g, "b": b })),
+        )?;
+        Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
+    })
+    .await
+    .map_err(|e| format!("Error interno ajustando atmósfera de luz Nexus: {e}"))?
 }
 
 #[tauri::command]
-pub fn nexus_lightbar_runtime(
+pub async fn nexus_lightbar_runtime(
     app: AppHandle,
     state: State<'_, AppState>,
     patch: NexusLightbarRuntimeState,
 ) -> Result<bool, String> {
-    if !is_sidecar_alive() {
-        return Ok(false);
-    }
     let data_dir = nexus_data_dir(&state);
-    let params = serde_json::to_value(&patch).map_err(|e| e.to_string())?;
-    let val = rpc_call(Some(&app), &data_dir, "lightbar.setRuntimeState", Some(params))?;
-    Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
+    tauri::async_runtime::spawn_blocking(move || {
+        if !is_sidecar_alive() {
+            return Ok(false);
+        }
+        let params = serde_json::to_value(&patch).map_err(|e| e.to_string())?;
+        let val = rpc_call(Some(&app), &data_dir, "lightbar.setRuntimeState", Some(params))?;
+        Ok(val.get("ok").and_then(Value::as_bool).unwrap_or(false))
+    })
+    .await
+    .map_err(|e| format!("Error interno actualizando estado de luz Nexus: {e}"))?
 }
 
 #[tauri::command]
-pub fn nexus_lightbar_status(
+pub async fn nexus_lightbar_status(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<NexusLightbarStatus, String> {
-    if !is_sidecar_alive() {
-        return Ok(NexusLightbarStatus::default());
-    }
     let data_dir = nexus_data_dir(&state);
-    let val = rpc_call(Some(&app), &data_dir, "lightbar.getStatus", Some(json!({})))?;
-    serde_json::from_value(val).map_err(|e| format!("Error leyendo estado de luz Nexus: {e}"))
+    tauri::async_runtime::spawn_blocking(move || {
+        if !is_sidecar_alive() {
+            return Ok(NexusLightbarStatus::default());
+        }
+        let val = rpc_call(Some(&app), &data_dir, "lightbar.getStatus", Some(json!({})))?;
+        serde_json::from_value(val).map_err(|e| format!("Error leyendo estado de luz Nexus: {e}"))
+    })
+    .await
+    .map_err(|e| format!("Error interno leyendo estado de luz Nexus: {e}"))?
 }
 
 #[tauri::command]
@@ -2683,7 +2748,7 @@ pub fn nexus_lightbar_meter(
 }
 
 #[tauri::command]
-pub fn nexus_lightbar_flash(
+pub async fn nexus_lightbar_flash(
     app: AppHandle,
     state: State<'_, AppState>,
     kind: String,
@@ -2695,27 +2760,31 @@ pub fn nexus_lightbar_flash(
     slot: Option<i32>,
     bypass_filter: Option<bool>,
 ) -> Result<bool, String> {
-    // No arranca el sidecar si está detenido (0 overhead cuando el motor está apagado).
-    if !is_sidecar_alive() {
-        return Ok(false);
-    }
     let data_dir = nexus_data_dir(&state);
-    let val = rpc_call(
-        Some(&app),
-        &data_dir,
-        "lightbar.flash",
-        Some(json!({
-            "kind": kind,
-            "r": r,
-            "g": g,
-            "b": b,
-            "durationMs": duration_ms.unwrap_or(0),
-            "pulses": pulses.unwrap_or(0),
-            "slot": slot.unwrap_or(-1),
-            "bypassFilter": bypass_filter.unwrap_or(true),
-        })),
-    )?;
-    Ok(val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
+    tauri::async_runtime::spawn_blocking(move || {
+        // No arranca el sidecar si está detenido (0 overhead cuando el motor está apagado).
+        if !is_sidecar_alive() {
+            return Ok(false);
+        }
+        let val = rpc_call(
+            Some(&app),
+            &data_dir,
+            "lightbar.flash",
+            Some(json!({
+                "kind": kind,
+                "r": r,
+                "g": g,
+                "b": b,
+                "durationMs": duration_ms.unwrap_or(0),
+                "pulses": pulses.unwrap_or(0),
+                "slot": slot.unwrap_or(-1),
+                "bypassFilter": bypass_filter.unwrap_or(true),
+            })),
+        )?;
+        Ok(val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
+    })
+    .await
+    .map_err(|e| format!("Error interno en destello de luz Nexus: {e}"))?
 }
 
 /// Helper interno sin bloqueo para disparar destellos desde Rust (capturas, logros, batería).
@@ -3116,8 +3185,10 @@ pub fn force_sync_visor_window_state(app: &AppHandle, open: bool) {
 
 fn dispatch_visor_window_state(app: &AppHandle, open: bool) {
     let _ = app.emit("nexus-visor-window-open", open);
+    // Llamado desde eventos Win32 en el hilo principal: nunca bloquear esperando a MANAGER.
+    // Si el sidecar aún está arrancando, `ensure_running` leerá `current_main_open` al terminar.
     let rpc = {
-        let Ok(mut guard) = manager().lock() else { return };
+        let Ok(mut guard) = manager().try_lock() else { return };
         if !guard.is_alive() {
             return;
         }

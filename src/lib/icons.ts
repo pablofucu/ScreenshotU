@@ -43,6 +43,8 @@ export const ICON: Record<string, string> = {
   move:`${ic('<path d="M3.5 12h15M13 6.5l5.5 5.5-5.5 5.5"/>')}`,
   check:`${ic('<path d="M5 12.5l4.5 4.5 9.5-10"/>')}`,
   calendar:`${ic('<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/>')}`,
+  calendarDock:`<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="3.5" fill="currentColor" opacity=".24"/><path fill="currentColor" d="M8 2.5a1.1 1.1 0 0 1 1.1 1.1V5h5.8V3.6a1.1 1.1 0 1 1 2.2 0V5h.4A3.5 3.5 0 0 1 21 8.5V10H3V8.5A3.5 3.5 0 0 1 6.5 5h.4V3.6A1.1 1.1 0 0 1 8 2.5Z"/><rect x="6.5" y="12.5" width="3" height="2.6" rx=".8" fill="currentColor"/><rect x="10.5" y="12.5" width="3" height="2.6" rx=".8" fill="currentColor"/><rect x="14.5" y="12.5" width="3" height="2.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="6.5" y="16.3" width="3" height="2.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="10.5" y="16.3" width="3" height="2.6" rx=".8" fill="currentColor" opacity=".6"/></svg>`,
+  heartDock:`<svg viewBox="0 0 24 24" fill="none"><path fill="currentColor" d="M12 20.5s-7.8-4.9-9.5-9.5C1.2 7.5 3.5 4.2 7 4.2c2.1 0 3.8 1.1 5 2.9 1.2-1.8 2.9-2.9 5-2.9 3.5 0 5.8 3.3 4.5 6.8-1.7 4.6-9.5 9.5-9.5 9.5Z"/><path fill="var(--on)" opacity=".32" d="M6.8 6.8c-1.4.4-2.3 1.8-1.9 3.4.2.7.8.8 1.1.2.4-.9 1-1.5 1.8-1.9.6-.3.3-1.9-1-1.7Z"/></svg>`,
   checks:`${ic('<path d="M2.5 12.5l4 4 7-8.5M12 16.5l2 2 7.5-9"/>')}`,
   pad:`${ic('<path d="M7 6h10a4.5 4.5 0 0 1 4.5 4.5V14a3.5 3.5 0 0 1-6 2.5L14 15h-4l-1.5 1.5a3.5 3.5 0 0 1-6-2.5v-3.5A4.5 4.5 0 0 1 7 6z"/><path d="M7.5 10v3M6 11.5h3"/>')}`,
   mouse:`${ic('<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 6v4"/>')}`,

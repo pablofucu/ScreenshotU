@@ -14,8 +14,15 @@
   --pill-top:rgba(255,255,255,.80);--pill-bot:rgba(255,255,255,.52);--pill-glow:rgba(255,255,255,.9);
   --soft-top:rgba(255,255,255,.55);--soft-bot:rgba(214,220,230,.4);--bub-bg:rgba(255,255,255,.72);--bub-line:rgba(255,255,255,.9);--tile-bg:rgba(255,255,255,.62);
   --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.55);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
-  /* Glifo neutro del mando (Start, View, LB/RB, LT/RT): alto contraste en ambos temas */
-  --btn-n:var(--ink);--btn-n-top:color-mix(in srgb,var(--ink) 78%,var(--tint-base));--btn-n-fg:var(--on);--btn-n-edge:color-mix(in srgb,var(--ink) 70%,black);
+  /* Glifos de mando (ficha cerámica blanca + aro de color en claro; grafito + aro vivo en oscuro) */
+  --btn-top:#ffffff;--btn-bot:#f2f5fa;--btn-hl:#ffffff;--btn-sh:rgba(30,40,60,.18);
+  --btn-n:var(--btn-bot);--btn-n-top:var(--btn-top);--btn-n-fg:var(--ink);--btn-n-edge:rgba(95,110,135,.36);--btn-n-ring:rgba(95,110,135,.36);
+  --btn-a-fg:#1f7a32;--btn-a-ring:var(--ok);
+  --btn-b-fg:#c9243b;--btn-b-ring:var(--bad);
+  --btn-x-fg:#007cad;--btn-x-ring:var(--arc-azul);
+  --btn-y-fg:#9a6b00;--btn-y-ring:#e5a800;
+  --btn-psx-fg:#2f50c4;--btn-psx-ring:var(--arc-anil);
+  --btn-pssq-fg:#7c35b8;--btn-pssq-ring:var(--arc-violeta);
 
   /* Significados reservados; --ok-f y --bad-f son los rellenos con texto blanco encima (AA) */
   --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;--on-warn:#3a414e;
@@ -80,7 +87,14 @@
   --ice-tube:linear-gradient(180deg,rgba(125,211,252,.34),rgba(14,165,233,.14));
   --ice-frost:repeating-linear-gradient(-38deg,rgba(224,242,254,.24) 0 4px,rgba(56,189,248,.08) 4px 10px);
   --snow-top:#eef7ff;--snow-bot:#a6cde8;--snow-sh:rgba(0,0,0,.55);
-  --btn-n:var(--face);--btn-n-top:color-mix(in srgb,var(--ink) 16%,var(--face));--btn-n-fg:var(--ink);--btn-n-edge:var(--line-2);
+  --btn-top:#303645;--btn-bot:#232733;--btn-hl:rgba(255,255,255,.14);--btn-sh:rgba(0,0,0,.45);
+  --btn-n:var(--btn-bot);--btn-n-top:var(--btn-top);--btn-n-fg:var(--ink);--btn-n-edge:rgba(200,210,235,.32);--btn-n-ring:rgba(200,210,235,.32);
+  --btn-a-fg:#62e674;--btn-a-ring:rgba(59,181,74,.78);
+  --btn-b-fg:#ff6b7d;--btn-b-ring:rgba(232,56,79,.80);
+  --btn-x-fg:#53d0ff;--btn-x-ring:rgba(0,160,216,.80);
+  --btn-y-fg:#ffd94a;--btn-y-ring:rgba(242,184,7,.82);
+  --btn-psx-fg:#89acff;--btn-psx-ring:rgba(63,99,224,.82);
+  --btn-pssq-fg:#d394ff;--btn-pssq-ring:rgba(154,75,216,.82);
   --ring:0 0 0 3px var(--g1),0 0 26px 4px color-mix(in srgb,var(--g2) 60%,transparent);
   --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
   --sh-2:0 0 0 1px color-mix(in srgb,var(--g1) 55%,white),0 0 30px 4px color-mix(in srgb,var(--g1) 50%,transparent),0 22px 34px -16px rgba(0,0,0,.8);

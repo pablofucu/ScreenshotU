@@ -127,7 +127,7 @@
 <div class="vw" class:idle={app.idle} class:bare={app.vbare}>
   <div class="vbg" class:on={bgActive === 0 && !!bgBufs[0]} style={bgBufs[0] ? `background-image:url(${bgBufs[0]})` : ''}></div>
   <div class="vbg" class:on={bgActive === 1 && !!bgBufs[1]} style={bgBufs[1] ? `background-image:url(${bgBufs[1]})` : ''}></div>
-  <div class="glass vframe">
+  <div class="glass vframe" data-hero={cur ? `shot:${cur.path}` : undefined}>
     <div class="face">
       <div class="vzoom" style={zoomed ? `transform:translate(${app.vz.x}px,${app.vz.y}px) scale(${app.vz.k})` : ''}>
         {#if prev && !zoomed}
@@ -161,5 +161,5 @@
   <!-- Con zoom hay menos pistas para no tapar los datos de la captura. -->
   <Hints list={zoomed
     ? [['Stick I', 'Mover'], ['Stick D', `Zoom ${Math.round(app.vz.k * 100)} %`], ['View', 'Solo imagen', 'view'], ['B', '100 %', 'b']]
-    : [['LB/RB', '±10', 'rb'], ['X', 'Favorita', 'x'], ['Y', app.vinfoMore ? 'Menos datos' : 'Detalles', 'y'], ['View', app.vbare ? 'Marco' : 'Solo imagen', 'view'], ['Start', 'Menú', 'menu'], ['B', 'Volver', 'b']]} />
+    : [['Start', 'Menú', 'menu'], ['View', app.vbare ? 'Marco' : 'Solo imagen', 'view'], ['Y', app.vinfoMore ? 'Menos' : 'Detalles', 'y'], ['X', 'Favorita', 'x'], ['B', 'Volver', 'b']]} />
 </div>

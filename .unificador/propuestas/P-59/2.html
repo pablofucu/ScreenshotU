@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B · Ficha cerámica blanca con aro fino de color</title>
+<style>
+
+:root{--round:'M PLUS Rounded 1c','Nunito','Segoe UI','Yu Gothic UI','Meiryo UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--round);background:#dfe3e9;color:#3a414e}
+body.page-dark{background:#101319;color:#e6e9f0}
+button{font-family:var(--round)}
+
+.deck{max-width:1280px;margin:0 auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:12px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border-radius:18px;
+  background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e}
+body.page-dark .bar{background:rgba(30,34,43,.88);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:240px;flex:1}
+.bar-t b{font-size:16px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.bar-ctrls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:rgba(128,140,165,.16);box-shadow:inset 0 0 0 1px rgba(128,140,165,.22)}
+.seg button{appearance:none;border:0;background:transparent;color:inherit;font:700 12px/1 var(--round);height:28px;padding:0 11px;border-radius:999px;cursor:pointer;opacity:.78;white-space:nowrap;transition:background .15s,opacity .15s}
+.seg button:hover{opacity:1}
+.seg button.on{background:#0089be;color:#fff;opacity:1}
+.seg.cmp button.on{background:#d92c44}
+
+.note-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:13px;opacity:.85;padding:0 4px}
+.note-row strong{font-weight:800}
+
+.stage-wrap{width:100%;position:relative;overflow:hidden;border-radius:22px;box-shadow:0 24px 60px -22px rgba(0,0,0,.38)}
+body.page-dark .stage-wrap{box-shadow:0 24px 60px -22px rgba(0,0,0,.68)}
+#stage{
+  width:1280px;height:720px;position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;user-select:none;
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.78);
+  --glass-top:rgba(255,255,255,.72);--glass-mid:rgba(255,255,255,.30);--glass-bot:rgba(225,234,246,.22);
+  --glass-in:rgba(255,255,255,.60);--glass-chip:rgba(255,255,255,.82);
+  --pill-top:rgba(255,255,255,.86);--pill-bot:rgba(245,248,253,.66);--pill-glow:rgba(255,255,255,.95);
+  --tile-bg:rgba(255,255,255,.62);--hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.55);--hl-bot:rgba(255,255,255,.95);--tint-base:#fff;
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;--arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;
+  --gut:24px;--d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  --g1:#00A0D8;--g2:#3F63E0;--f1:#0089be;--f2:#3253c5;--gf:linear-gradient(115deg,#0089be,#3253c5);--v1:#00A0D8;--on:#fff;
+  color:var(--ink);background:radial-gradient(120% 90% at 50% 0%,#f8f9fb 0%,#eceef2 55%,#e2e5ea 100%);
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;background:radial-gradient(120% 90% at 50% 0%,#232631 0%,#16181e 60%,#0f1115 100%);
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(30,33,41,.94);--panel:rgba(30,34,43,.80);
+  --glass-top:rgba(60,66,80,.62);--glass-mid:rgba(36,40,50,.42);--glass-bot:rgba(20,22,28,.38);
+  --glass-in:rgba(255,255,255,.08);--glass-chip:rgba(40,44,56,.82);
+  --pill-top:rgba(52,57,70,.90);--pill-bot:rgba(36,40,50,.84);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(40,44,56,.62);--hl:rgba(255,255,255,.10);--hl-ring:rgba(255,255,255,.06);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+}
+
+.blob{position:absolute;border-radius:50%;opacity:.32;pointer-events:none;background:radial-gradient(circle,var(--bc),transparent 68%)}
+#stage[data-theme=dark] .blob{opacity:.22}
+.b1{width:560px;height:560px;left:-140px;top:-180px;--bc:#00A0D8}
+.b2{width:480px;height:480px;right:-110px;bottom:-140px;--bc:#3F63E0}
+.b3{width:420px;height:420px;left:420px;bottom:-210px;--bc:#9A4BD8;opacity:.16}
+
+.glass{position:relative;--r:22px;--bw:8px;border-radius:var(--r);padding:var(--bw);cursor:pointer;isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),inset 0 -1.5px 0 rgba(110,125,150,.30),0 0 0 1px rgba(95,110,135,.24),0 2px 3px rgba(40,50,70,.10),0 18px 30px -16px rgba(40,50,70,.42);
+  transition:transform var(--d-2) var(--e-bounce)}
+.glass::before{content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:36%;pointer-events:none;
+  border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 50% 50% / calc(var(--r) - 2px) calc(var(--r) - 2px) 22% 22%;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.20) 65%,rgba(255,255,255,.03) 100%);opacity:.8}
+.glass .face{position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);overflow:hidden;background:var(--face)}
+.glass.f{transform:scale(1.06) translateY(-4px);z-index:4;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--g1) 55%,var(--tint-base)) 0%,var(--f1) 50%,var(--f2) 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 0 0 1px color-mix(in srgb,white 45%,transparent),0 0 0 1px color-mix(in srgb,var(--f2) 55%,white),0 0 26px 2px color-mix(in srgb,var(--f1) 45%,transparent),0 22px 34px -16px color-mix(in srgb,var(--f2) 70%,black)}
+
+.pill{-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--hl),inset 0 -6px 10px -6px var(--pill-glow),inset 0 -1px 0 rgba(110,125,150,.18),0 0 0 1px rgba(95,110,135,.20),0 10px 22px -12px rgba(40,50,70,.35)}
+#stage[data-theme=dark] .pill{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(200,210,235,.16),0 14px 28px -14px rgba(0,0,0,.75)}
+
+/* Top bar */
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:5}
+.avatar{position:absolute;left:22px;top:12px;width:54px;height:54px;--r:16px;--bw:5px;cursor:default}
+.avatar .face{background:linear-gradient(180deg,color-mix(in srgb,var(--g1) 35%,var(--tint-base)),var(--f1));display:grid;place-items:center}
+.crumb{position:absolute;left:92px;top:20px;height:40px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:var(--r-pill);font-size:var(--t-xl);font-weight:800;color:var(--ink-2)}
+.crumb .sep{color:var(--ink-3);font-weight:500}.crumb .cur{color:var(--f1)}
+.clock{position:absolute;right:24px;top:24px;display:flex;gap:10px;align-items:center;font-size:var(--t-xl);font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.batt{display:flex;gap:2px;align-items:center}
+.batt b{width:5px;height:12px;border-radius:2px;background:var(--v1)}
+.batt b.off{background:var(--line-2)}
+
+/* Tabs with integrated shoulder badges */
+.ttabs{position:absolute;left:50%;transform:translateX(-50%);top:20px;height:40px;display:inline-flex;align-items:center;gap:4px;padding:4px 6px;border-radius:var(--r-pill);z-index:6}
+.ttabs .tab{height:32px;padding:0 15px;border-radius:var(--r-pill);display:grid;place-items:center;font:700 var(--t-m)/1 var(--round);color:var(--ink-2)}
+.ttabs .tab.on{background:var(--gf);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+
+/* Toolbar */
+.tbar{position:absolute;left:24px;right:24px;top:86px;height:40px;display:flex;align-items:center;gap:10px;z-index:4}
+.tsearch{height:36px;padding:0 14px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:8px;font:700 var(--t-s)/1 var(--round);color:var(--ink-2);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line)}
+.tflt{height:36px;padding:0 14px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:6px;font:700 var(--t-s)/1 var(--round);color:var(--ink-2);background:var(--glass-chip);box-shadow:inset 0 0 0 1px var(--line)}
+.tflt.on{color:var(--f1);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--f1) 45%,var(--line))}
+.tcount{margin-left:auto;font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+
+/* Grids */
+.cgrid{position:absolute;left:24px;right:24px;top:138px;bottom:76px;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);gap:16px;z-index:2}
+.gcard .face{display:flex;flex-direction:column;justify-content:flex-end;position:relative;background:var(--cbg)}
+.gcard .art,.scard .art,.dcover .art,.dshots .art{position:absolute;inset:0;opacity:.94}
+.gcard .gmeta{position:relative;z-index:2;padding:24px 12px 10px;background:linear-gradient(180deg,transparent 0%,rgba(12,15,22,.82) 72%,rgba(12,15,22,.94) 100%);color:#fff}
+.gcard .gmeta b{display:block;font:800 14px/1.2 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard .gmeta span{font:500 12px/1.2 var(--round);opacity:.78}
+.gcard .gbadge{position:absolute;top:8px;right:8px;z-index:3;font:800 11px/1 var(--round);padding:4px 8px;border-radius:999px;background:rgba(15,18,26,.65);color:#fff;backdrop-filter:blur(8px)}
+
+.sgrid{position:absolute;left:24px;right:68px;top:94px;bottom:76px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:14px;z-index:2}
+.scard .face{position:relative;background:var(--cbg)}
+.scard .sdate{position:absolute;left:8px;bottom:8px;font:700 11px/1 var(--round);padding:3px 7px;border-radius:6px;background:rgba(15,18,26,.62);color:#fff}
+.scard .sstar{position:absolute;right:8px;top:8px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(15,18,26,.55);color:#F2B807}
+.tline{position:absolute;right:24px;top:104px;bottom:84px;width:28px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;z-index:3;font:800 11px/1 var(--round);color:var(--ink-3)}
+.tline::before{content:'';position:absolute;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--line)}
+.tline .kn{width:12px;height:12px;border-radius:50%;background:var(--f1);box-shadow:0 0 0 3px color-mix(in srgb,var(--f1) 30%,transparent);position:relative;z-index:2}
+
+.detail{position:absolute;left:24px;right:24px;top:92px;bottom:76px;display:grid;grid-template-columns:250px 1fr;gap:24px;z-index:2}
+.dcover{height:356px}
+.dinfo{display:flex;flex-direction:column;gap:14px}
+.dtitle{margin:0;font:800 28px/1.15 var(--round);color:var(--ink)}
+.dsub{font:700 15px/1.3 var(--round);color:var(--ink-2)}
+.dcards{display:grid;grid-template-columns:220px 170px 170px 1fr;gap:12px;height:106px}
+.dplay{--r:20px;--bw:6px}
+.dplay .face{background:var(--gf);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;font:800 20px/1 var(--round)}
+.dstat{--r:20px;--bw:6px}
+.dstat .face{background:var(--glass-in);padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between}
+.dstat small{font:700 12px/1 var(--round);color:var(--ink-2)}
+.dstat b{font:800 24px/1 var(--round);color:var(--ink)}
+.dshots{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;flex:1;min-height:0}
+.dshots .glass{--r:18px;--bw:6px}
+
+/* Bottom hints layout: unified bar OR split left (menus) + right (face buttons) */
+.band{position:absolute;left:24px;right:24px;bottom:13px;height:38px;display:flex;align-items:center;justify-content:flex-end;gap:10px;z-index:8;pointer-events:none}
+.band.split{justify-content:space-between}
+.hbar{height:38px;display:inline-flex;align-items:center;padding:0 7px;border-radius:var(--r-pill);pointer-events:auto}
+.hgrp{display:inline-flex;align-items:center}
+.hsep{width:1px;height:18px;margin:0 4px;background:var(--line-2)}
+.hitem{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:var(--r-pill);
+  font:700 14px/1 var(--round);color:var(--ink-2);cursor:pointer;position:relative;
+  transition:background var(--d-1),color var(--d-1),transform var(--d-1) var(--e-bounce)}
+.hitem:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.hitem:active{transform:scale(.95)}
+.hitem.sys{color:var(--ink-2)}
+.hitem + .hitem::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:color-mix(in srgb,var(--line) 75%,transparent)}
+/* Cuando hay separador de grupo, quitar linea duplicada */
+.hgrp + .hsep + .hgrp .hitem:first-child::before{display:none}
+.hidden{display:none !important}
+
+
+.g{min-width:23px;height:23px;padding:0 5px;border-radius:999px;display:inline-grid;place-items:center;
+  font:800 12px/1 var(--round);flex:none;
+  background:linear-gradient(180deg,#ffffff 0%,#f2f5fa 100%);
+  color:var(--ic,#3a414e);
+  box-shadow:inset 0 1px 0 #fff,0 0 0 1.8px var(--ringc,rgba(95,110,135,.38)),0 2px 5px -1px rgba(30,40,60,.18)}
+#stage[data-theme=dark] .g{
+  background:linear-gradient(180deg,#303645 0%,#232733 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 0 1.7px var(--ringc,rgba(200,210,235,.32)),0 2px 6px rgba(0,0,0,.45)}
+.g.a{--ic:#1f7a32;--ringc:#3BB54A}
+.g.b{--ic:#c9243b;--ringc:#E8384F}
+.g.x{--ic:#007cad;--ringc:#00A0D8}
+.g.y{--ic:#9a6b00;--ringc:#E5A800}
+.g.ps-x{--ic:#2f50c4;--ringc:#3F63E0}
+.g.ps-o{--ic:#c9243b;--ringc:#E8384F}
+.g.ps-sq{--ic:#7c35b8;--ringc:#9A4BD8}
+.g.ps-tr{--ic:#1f7a32;--ringc:#3BB54A}
+#stage[data-theme=dark] .g.a,#stage[data-theme=dark] .g.ps-tr{--ic:#62e674;--ringc:rgba(59,181,74,.78)}
+#stage[data-theme=dark] .g.b,#stage[data-theme=dark] .g.ps-o{--ic:#ff6b7d;--ringc:rgba(232,56,79,.80)}
+#stage[data-theme=dark] .g.x{--ic:#53d0ff;--ringc:rgba(0,160,216,.80)}
+#stage[data-theme=dark] .g.y{--ic:#ffd94a;--ringc:rgba(242,184,7,.82)}
+#stage[data-theme=dark] .g.ps-x{--ic:#89acff;--ringc:rgba(63,99,224,.82)}
+#stage[data-theme=dark] .g.ps-sq{--ic:#d394ff;--ringc:rgba(154,75,216,.82)}
+.g.sys-ic{border-radius:8px;min-width:23px;height:22px;--ic:var(--ink);--ringc:rgba(95,110,135,.36)}
+.g.sh{border-radius:9px 9px 5px 5px;min-width:28px;height:21px;font-size:11px;padding:0 7px;--ic:var(--ink);--ringc:rgba(95,110,135,.36)}
+.g.kbd{border-radius:6px;min-width:24px;height:22px;font-size:11px;padding:0 7px;--ic:var(--ink);--ringc:rgba(95,110,135,.36);
+  box-shadow:inset 0 1px 0 #fff,0 1.5px 0 rgba(95,110,135,.35),0 0 0 1px rgba(95,110,135,.32)}
+.g.tab-b{margin:0 4px}
+
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>B · Ficha cerámica blanca con aro fino de color</b>
+      <span>Iconos blancos pulidos con aro de color nítido en modo claro y grafito con aro vivo en modo oscuro. Súper ligero y moderno.</span>
+    </div>
+    <div class="bar-ctrls">
+      <div class="seg" id="laySeg">
+        <button class="on" data-l="split">Menús izq · Botones dcha</button>
+        <button data-l="single">1 barra (orden izq→dcha)</button>
+      </div>
+      <div class="seg" id="scrSeg">
+        <button class="on" data-s="catalog">Catálogo</button>
+        <button data-s="shots">Capturas</button>
+        <button data-s="detail">Ficha</button>
+      </div>
+      <div class="seg" id="modeSeg">
+        <button class="on" data-m="xbox">Xbox</button>
+        <button data-m="ps">PS</button>
+        <button data-m="kbd">Teclado</button>
+      </div>
+      <div class="seg" id="themeSeg">
+        <button class="on" data-t="light">Claro</button>
+        <button data-t="dark">Oscuro</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="wrap">
+    <div id="stage" data-theme="light">
+      <div class="blob b1"></div>
+      <div class="blob b2"></div>
+      <div class="blob b3"></div>
+
+      <div class="top">
+        <div class="glass avatar"><div class="face" id="avatarFace"></div></div>
+        <div class="crumb pill" id="crumb"></div>
+        <div class="ttabs pill" id="ttabs">
+          <span id="tabShL"></span>
+          <span class="tab">Mi lista</span>
+          <span class="tab on">Catálogo</span>
+          <span class="tab">Colecciones</span>
+          <span id="tabShR"></span>
+        </div>
+        <div class="clock">
+          <span>22:45</span>
+          <span class="batt"><b></b><b></b><b></b><b class="off"></b></span>
+        </div>
+      </div>
+
+      <div id="screenBody"></div>
+      <div class="band split" id="band"></div>
+    </div>
+  </div>
+
+  <div class="note-row">
+    <span><strong>Por qué brilla en claro:</strong> máxima luminosidad y estética limpia tipo Wii U / Nintendo moderna, con cero peso visual.</span>
+    <span>Prueba arriba <strong>Menús izq · Botones dcha</strong> vs <strong>1 barra</strong> y el cambio <strong>Claro / Oscuro</strong>.</span>
+  </div>
+</div>
+
+<script>
+
+const GAMES = [
+  {t:'Metaphor: ReFantazio', s:'68 h · 42 capturas', b:'En marcha', c1:'#1e3a8a', c2:'#9333ea', a:'#f59e0b'},
+  {t:'Hollow Knight: Silksong', s:'24 h · 19 capturas', b:'En marcha', c1:'#7f1d1d', c2:'#dc2626', a:'#fef2f2'},
+  {t:'Clair Obscur: Expedition 33', s:'41 h · 56 capturas', b:'Terminado', c1:'#1e293b', c2:'#475569', a:'#eab308'},
+  {t:'Hades II', s:'53 h · 31 capturas', b:'En marcha', c1:'#14532d', c2:'#10b981', a:'#fde047'},
+  {t:'Persona 3 Reload', s:'94 h · 88 capturas', b:'Terminado', c1:'#0c4a6e', c2:'#0284c7', a:'#38bdf8'},
+  {t:'Elden Ring', s:'142 h · 110 capturas', b:'Terminado', c1:'#422006', c2:'#a16207', a:'#fde68a'},
+  {t:'Outer Wilds', s:'22 h · 27 capturas', b:'Terminado', c1:'#172554', c2:'#ea580c', a:'#fdba74'},
+  {t:'Celeste', s:'19 h · 14 capturas', b:'Terminado', c1:'#3b0764', c2:'#db2777', a:'#fbcfe8'},
+  {t:'Sekiro', s:'58 h · 35 capturas', b:'Terminado', c1:'#292524', c2:'#b91c1c', a:'#fca5a5'},
+  {t:'Chrono Trigger', s:'28 h · 21 capturas', b:'Pendiente', c1:'#0f172a', c2:'#2563eb', a:'#93c5fd'},
+];
+const SHOTS = [
+  {d:'24 dic', fav:true, c1:'#1e3a8a', c2:'#7c3aed', a:'#fbbf24'},
+  {d:'24 dic', fav:false, c1:'#0f172a', c2:'#0284c7', a:'#38bdf8'},
+  {d:'23 dic', fav:true, c1:'#450a0a', c2:'#dc2626', a:'#fca5a5'},
+  {d:'23 dic', fav:false, c1:'#064e3b', c2:'#059669', a:'#6ee7b7'},
+  {d:'22 dic', fav:false, c1:'#312e81', c2:'#4f46e5', a:'#c4b5fd'},
+  {d:'21 dic', fav:true, c1:'#431407', c2:'#ea580c', a:'#fdba74'},
+  {d:'21 dic', fav:false, c1:'#1e293b', c2:'#64748b', a:'#e2e8f0'},
+  {d:'20 dic', fav:false, c1:'#500724', c2:'#be185d', a:'#f9a8d4'},
+  {d:'19 dic', fav:false, c1:'#172554', c2:'#1d4ed8', a:'#93c5fd'},
+  {d:'19 dic', fav:false, c1:'#14532d', c2:'#16a34a', a:'#bbf7d0'},
+  {d:'18 dic', fav:true, c1:'#3b0764', c2:'#9333ea', a:'#e9d5ff'},
+  {d:'18 dic', fav:false, c1:'#27272a', c2:'#52525b', a:'#f4f4f5'},
+];
+
+// Iconos SVG dibujados al pixel para botones del mando
+const IC_START = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17.5" x2="20" y2="17.5"/></svg>`;
+const IC_VIEW  = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="11" height="10" rx="2"/><path d="M10 14v4a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-5"/></svg>`;
+const IC_PS_X  = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`;
+const IC_PS_O  = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.9"><circle cx="12" cy="12" r="6.5"/></svg>`;
+const IC_PS_SQ = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.4"/></svg>`;
+const IC_PS_TR = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path d="M12 5.2 19 18H5Z"/></svg>`;
+const IC_SEARCH = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>`;
+const IC_STAR = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>`;
+const IC_PLAY = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5.2v13.6a1 1 0 0 0 1.5.85l11-6.8a1 1 0 0 0 0-1.7l-11-6.8A1 1 0 0 0 7 5.2z"/></svg>`;
+const IC_USER = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg>`;
+
+// Separados en dos grupos logicos:
+// sys (izquierda): menus, vistas, filtros/hombros ("otros botones")
+// face (derecha): botones frontales de accion (Y, X, A, B)
+const SCREEN_HINTS = {
+  catalog: {
+    sys:  [['Start','Menú'], ['View','Vista']],
+    face: [['X','Jugar'], ['A','Abrir'], ['B','Volver']]
+  },
+  shots: {
+    sys:  [['Start','Menú'], ['View','Por días']],
+    face: [['X','Favorita'], ['A','Ver'], ['B','Volver']]
+  },
+  detail: {
+    sys:  [['Start','Ajustes']],
+    face: [['Y','Sincronizar'], ['A','Jugar'], ['B','Volver']]
+  }
+};
+
+let curScreen = 'catalog';
+let curMode = 'xbox';     // xbox | ps | kbd
+let curLayout = 'split';  // split (menus izq, botones dcha) | single (1 barra, menus izq | botones dcha)
+let focusedIdx = 0;
+
+function coverArt(c1, c2, a, idx) {
+  const cx = 30 + (idx * 17) % 55;
+  const cy = 22 + (idx * 23) % 40;
+  return `<svg class="art" viewBox="0 0 240 240" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="g${idx}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+    <rect width="240" height="240" fill="url(#g${idx})"/>
+    <circle cx="${cx*2.2}" cy="${cy*2.2}" r="66" fill="${a}" opacity=".22"/>
+    <path d="M0 175 Q 75 ${120 + (idx%3)*18} 145 162 T 240 148 L 240 240 L 0 240 Z" fill="#000" opacity=".28"/>
+    <circle cx="${190 - (idx*19)%90}" cy="${45 + (idx*13)%60}" r="18" fill="${a}" opacity=".45"/>
+  </svg>`;
+}
+
+function glyphInner(k) {
+  if (curMode === 'kbd') {
+    const m = {A:'Intro',B:'Esc',X:'X',Y:'Y',Start:'M',View:'V',LB:'Q',RB:'E'};
+    return m[k] || k;
+  }
+  if (k === 'Start') return IC_START;
+  if (k === 'View') return IC_VIEW;
+  if (curMode === 'ps') {
+    const m = {A:IC_PS_X, B:IC_PS_O, X:IC_PS_SQ, Y:IC_PS_TR, LB:'L1', RB:'R1'};
+    return m[k] || k;
+  }
+  return k;
+}
+
+function glyphClass(k) {
+  if (curMode === 'kbd') return 'kbd';
+  if (k === 'Start' || k === 'View') return 'sys-ic';
+  if (k === 'LB' || k === 'RB') return 'sh';
+  if (curMode === 'ps') return ({A:'ps-x', B:'ps-o', X:'ps-sq', Y:'ps-tr'}[k] || '');
+  return k.toLowerCase();
+}
+
+function renderItem(k, l, isSys) {
+  return `<span class="hitem ${isSys?'sys':'act'}"><span class="g ${glyphClass(k)}">${glyphInner(k)}</span><span>${l}</span></span>`;
+}
+
+function renderScreen() {
+  const crumb = document.getElementById('crumb');
+  const tabs = document.getElementById('ttabs');
+  const body = document.getElementById('screenBody');
+  const shL = document.getElementById('tabShL');
+  const shR = document.getElementById('tabShR');
+
+  if (curScreen === 'catalog') {
+    crumb.innerHTML = `<span>Inicio</span><span class="sep">›</span><span class="cur">Juegos</span>`;
+    tabs.classList.remove('hidden');
+    shL.className = `g ${glyphClass('LB')} tab-b`;
+    shR.className = `g ${glyphClass('RB')} tab-b`;
+    shL.innerHTML = glyphInner('LB');
+    shR.innerHTML = glyphInner('RB');
+    body.innerHTML = `
+      <div class="tbar">
+        <span class="tsearch">${IC_SEARCH} Buscar juego…</span>
+        <span class="tflt on">Todos · 48</span>
+        <span class="tflt">Orden: Recientes</span>
+        <span class="tcount">Página 1 / 5</span>
+      </div>
+      <div class="cgrid">
+        ${GAMES.map((g, i) => `
+          <div class="glass gcard ${i===focusedIdx?'f':''}" data-idx="${i}">
+            <div class="face" style="--cbg:${g.c1}">
+              ${coverArt(g.c1, g.c2, g.a, i)}
+              <span class="gbadge">${g.b}</span>
+              <div class="gmeta"><b>${g.t}</b><span>${g.s}</span></div>
+            </div>
+          </div>`).join('')}
+      </div>`;
+    body.querySelectorAll('.gcard').forEach(el => el.onclick = () => { focusedIdx = +el.dataset.idx; renderAll(); });
+  } else if (curScreen === 'shots') {
+    crumb.innerHTML = `<span>Juegos</span><span class="sep">›</span><span>Metaphor</span><span class="sep">›</span><span class="cur">Capturas</span>`;
+    tabs.classList.add('hidden');
+    body.innerHTML = `
+      <div class="sgrid">
+        ${SHOTS.map((s, i) => `
+          <div class="glass scard ${i===focusedIdx%SHOTS.length?'f':''}" data-idx="${i}">
+            <div class="face" style="--cbg:${s.c1}">
+              ${coverArt(s.c1, s.c2, s.a, i+10)}
+              ${s.fav ? `<span class="sstar">${IC_STAR}</span>` : ''}
+              <span class="sdate">${s.d}</span>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="tline"><span>DIC</span><span class="kn"></span><span>NOV</span><span>OCT</span></div>`;
+    body.querySelectorAll('.scard').forEach(el => el.onclick = () => { focusedIdx = +el.dataset.idx; renderAll(); });
+  } else {
+    crumb.innerHTML = `<span>Juegos</span><span class="sep">›</span><span class="cur">Metaphor: ReFantazio</span>`;
+    tabs.classList.add('hidden');
+    body.innerHTML = `
+      <div class="detail">
+        <div class="glass dcover"><div class="face">${coverArt('#1e3a8a','#9333ea','#f59e0b',0)}</div></div>
+        <div class="dinfo">
+          <div>
+            <h1 class="dtitle">Metaphor: ReFantazio</h1>
+            <div class="dsub">En marcha · Última sesión ayer · PC Principal</div>
+          </div>
+          <div class="dcards">
+            <div class="glass dplay f"><div class="face">${IC_PLAY} Jugar</div></div>
+            <div class="glass dstat"><div class="face"><small>Tiempo total</small><b>68,4 h</b></div></div>
+            <div class="glass dstat"><div class="face"><small>Logros</small><b>29 / 44</b></div></div>
+            <div class="glass dstat"><div class="face"><small>Partida</small><b>Al día</b></div></div>
+          </div>
+          <div class="dshots">
+            ${SHOTS.slice(0,4).map((s, i) => `<div class="glass"><div class="face">${coverArt(s.c1, s.c2, s.a, i+10)}</div></div>`).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+}
+
+function renderHints() {
+  const band = document.getElementById('band');
+  const { sys, face } = SCREEN_HINTS[curScreen];
+  band.classList.toggle('split', curLayout === 'split');
+
+  if (curLayout === 'split') {
+    band.innerHTML = `
+      <div class="hbar pill">
+        <div class="hgrp">${sys.map(([k,l]) => renderItem(k, l, true)).join('')}</div>
+      </div>
+      <div class="hbar pill">
+        <div class="hgrp">${face.map(([k,l]) => renderItem(k, l, false)).join('')}</div>
+      </div>`;
+  } else {
+    band.innerHTML = `
+      <div class="hbar pill">
+        <div class="hgrp">${sys.map(([k,l]) => renderItem(k, l, true)).join('')}</div>
+        <span class="hsep"></span>
+        <div class="hgrp">${face.map(([k,l]) => renderItem(k, l, false)).join('')}</div>
+      </div>`;
+  }
+}
+
+function renderAll() {
+  renderScreen();
+  renderHints();
+}
+
+function setupControls() {
+  document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#themeSeg button').forEach(x => x.classList.toggle('on', x === b));
+    document.getElementById('stage').dataset.theme = b.dataset.t;
+    document.body.classList.toggle('page-dark', b.dataset.t === 'dark');
+  });
+  document.querySelectorAll('#scrSeg button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#scrSeg button').forEach(x => x.classList.toggle('on', x === b));
+    curScreen = b.dataset.s;
+    renderAll();
+  });
+  document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#modeSeg button').forEach(x => x.classList.toggle('on', x === b));
+    curMode = b.dataset.m;
+    renderAll();
+  });
+  document.querySelectorAll('#laySeg button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#laySeg button').forEach(x => x.classList.toggle('on', x === b));
+    curLayout = b.dataset.l;
+    renderAll();
+  });
+  function fitStage() {
+    const w = document.getElementById('wrap');
+    const s = Math.min(1, w.clientWidth / 1280);
+    w.style.height = (720 * s) + 'px';
+    document.getElementById('stage').style.transform = `scale(${s})`;
+  }
+  new ResizeObserver(fitStage).observe(document.getElementById('wrap'));
+  fitStage();
+}
+
+document.getElementById('avatarFace').innerHTML = IC_USER;
+setupControls();
+renderAll();
+</script>
+</body>
+</html>

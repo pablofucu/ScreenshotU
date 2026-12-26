@@ -18,6 +18,7 @@
   import MiListaDual from './MiListaDual.svelte';
   import { buildBoard, computeMonthPositions, finShelfSub, itemLabel, LIST_VIS, SHELF_STEP, shelfSub } from '../lib/milista.svelte';
   import { inkFor } from '../lib/ops.svelte';
+  import { tabEnter } from '../lib/motion';
 
   const P = $derived(app.platform);
   const titles = $derived(P?.titles ?? []);
@@ -158,8 +159,15 @@
 
   let tabsEl = $state<HTMLElement>();
   let tabSlide = $state({ x: 0, w: 0, ready: false });
+  // En el montaje inicial la pantalla ya entra con motion.enter(); tabEnter solo corre al cambiar de pestaña.
+  let tabMounted = false;
+  function onTabEnter(node: HTMLElement, dir: number) {
+    if (!tabMounted) { tabMounted = true; return; }
+    tabEnter(node, dir);
+  }
   $effect(() => {
     void tab;
+    void app.inputMode;
     let raf = 0;
     queueMicrotask(() => {
       const on = tabsEl?.querySelector<HTMLElement>('.tflt.on');
@@ -209,13 +217,15 @@
 
 <div class="ttabs pill" class:slid={tabSlide.w > 0} bind:this={tabsEl} style="--acc:{catFill.c};--f1:{catFill.c};--f2:{catFill.c2};--gf:linear-gradient(115deg,{catFill.c},{catFill.c2})">
   {#if tabSlide.w > 0}<span class="tslide" class:ready={tabSlide.ready} style="transform:translateX({tabSlide.x}px);width:{tabSlide.w}px" aria-hidden="true"></span>{/if}
+  {#if !IS_TABLET}<span class="btn {app.inputMode === 'kbd' ? 'sh kbd' : 'sh bu'} tab-sh" data-hact="lb" aria-hidden="true">{app.inputMode === 'ps' ? 'L1' : app.inputMode === 'kbd' ? 'Q' : 'LB'}</span>{/if}
   {#each TITLES_TABS as [f, label]}
     <button type="button" class="tflt" class:on={tab === f} onclick={() => setTitlesTab(f)}>{label}</button>
   {/each}
+  {#if !IS_TABLET}<span class="btn {app.inputMode === 'kbd' ? 'sh kbd' : 'sh bu'} tab-sh" data-hact="rb" aria-hidden="true">{app.inputMode === 'ps' ? 'R1' : app.inputMode === 'kbd' ? 'E' : 'RB'}</span>{/if}
 </div>
 
 {#key tab}
-  <div class="tab-stage {app.tabDir >= 0 ? 'tab-r' : 'tab-l'}">
+  <div class="tab-stage {app.tabDir >= 0 ? 'tab-r' : 'tab-l'}" use:onTabEnter={app.tabDir}>
 {#if tab === 'list'}
   <MiListaDual />
 {:else if tab === 'coll'}
@@ -281,7 +291,7 @@
       {#each idx as pos (realAt(pos))}
         {@const i = realAt(pos)}
         {@const j = pos % PS}
-        <div class="glass cover tcov fx" class:addtile={i === titles.length} class:dim={titles[i]?.hidden} class:f={app.focus === 'tit' + i} data-k="tit{i}" data-act="tit:{i}" data-i={i}
+        <div class="glass cover tcov fx" class:addtile={i === titles.length} class:dim={titles[i]?.hidden} class:f={app.focus === 'tit' + i} data-k="tit{i}" data-act="tit:{i}" data-hero={i < titles.length ? `game:${titles[i].gameId ?? titles[i].dir}` : undefined} data-i={i}
           style="{cellStyle(Math.floor(pos / PS), j)}{i < titles.length ? ';' + app.pipStyle(app.p, i) : ''}">
           {@render cell(i)}
         </div>
@@ -309,7 +319,7 @@
     <div class="ctrack" style="transform:translateX({640 - 100 - q * 240}px)">
       {#each idx as pos (realAt(pos))}
         {@const i = realAt(pos)}
-        <div class="glass cover ccover fx" class:addtile={i === titles.length} class:dim={titles[i]?.hidden} class:f={app.focus === 'tit' + i} class:c-l={pos < q} class:c-r={pos > q} class:c-far={Math.abs(pos - q) >= 2} data-k="tit{i}" data-act="tit:{i}" data-i={i}
+        <div class="glass cover ccover fx" class:addtile={i === titles.length} class:dim={titles[i]?.hidden} class:f={app.focus === 'tit' + i} class:c-l={pos < q} class:c-r={pos > q} class:c-far={Math.abs(pos - q) >= 2} data-k="tit{i}" data-act="tit:{i}" data-hero={i < titles.length ? `game:${titles[i].gameId ?? titles[i].dir}` : undefined} data-i={i}
           style="left:{pos * 240}px{i < titles.length ? ';' + app.pipStyle(app.p, i) : ''}">
           {@render cell(i)}
         </div>
@@ -330,50 +340,38 @@
   </div>
 {/key}
 
-<!-- Pistas: solo lo principal de cada pestaña; el resto (filtro, tamaño, audio, Ajustes) está en Start. -->
+<!-- Pistas: solo lo esencial; LB/RB van en las pestañas y el resto (filtro, buscar, páginas, Ajustes) en Menú. -->
 {#if tab === 'list'}
   {#if !hasListTitles}
     <Hints list={[
-      ['A', 'Ir al Catálogo', 'a'],
-      ['LB/RB', 'Pestaña', 'rb'],
       ['Start', 'Menú', 'menu'],
+      ['A', 'Ir al Catálogo', 'a'],
       ['B', 'Volver', 'b'],
     ]} />
   {:else}
     <Hints list={[
-      ['A', 'Abrir', 'a'],
-      ...(app.platform?.titles[app.t]?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
-      ['Y', 'Buscar', 'y'],
-      ['LB/RB', 'Pestaña', 'rb'],
-      ['LT/RT', 'Saltar', 'rt'],
       ['Start', 'Menú', 'menu'],
+      ...(app.platform?.titles[app.t]?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
+      ['A', 'Abrir', 'a'],
       ['B', 'Volver', 'b'],
     ]} />
   {/if}
 {:else if tab === 'coll'}
   <Hints list={[
-    ['A', app.collAt.c >= app.collShelves.length ? 'Nueva colección' : 'Abrir', 'a'],
-    ...(app.collAt.c < app.collShelves.length ? [
-      ...(app.platform?.titles[app.collShelves[app.collAt.c]?.items[app.collAt.i]]?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
-      ...(collHasMoreShots ? [['View', 'Otras capturas', 'view'] as H] : []),
-    ] : []),
-    ['Y', 'Buscar', 'y'],
-    ['LB/RB', 'Pestaña', 'rb'],
-    ...(app.collShelves.length > 0 ? [['LT/RT', 'Colección', 'rt'] as H] : []),
     ['Start', 'Menú', 'menu'],
+    ...(app.collAt.c < app.collShelves.length && collHasMoreShots ? [['View', 'Capturas', 'view'] as H] : []),
+    ...(app.collAt.c < app.collShelves.length && app.platform?.titles[app.collShelves[app.collAt.c]?.items[app.collAt.i]]?.launchable ? [['X', 'Jugar', 'x'] as H] : []),
+    ['A', app.collAt.c >= app.collShelves.length ? 'Nueva colección' : 'Abrir', 'a'],
     ['B', 'Volver', 'b'],
   ]} />
 {:else if titles.length === 0}
-  <Hints list={[...(IS_TABLET ? [] : [['A', 'Añadir juego', 'a'] as H]), ['LB/RB', 'Pestaña', 'rb'], ['B', 'Volver', 'b']]} />
+  <Hints list={[...(IS_TABLET ? [] : [['A', 'Añadir juego', 'a'] as H]), ['B', 'Volver', 'b']]} />
 {:else}
   <Hints list={[
-    ['A', 'Abrir', 'a'],
-    ...(app.focus.startsWith('tit') && cur?.launchable && vis.includes(app.t) ? [['X', 'Jugar', 'x'] as H] : app.catalogSearch ? [['X', 'Borrar búsqueda', 'x'] as H] : []),
-    ['Y', 'Buscar', 'y'],
-    ['View', 'Vista', 'view'],
-    ['LB/RB', 'Pestaña', 'rb'],
-    ...(!grid || pages > 1 ? [['LT/RT', 'Página', 'rt'] as H] : []),
     ['Start', 'Menú', 'menu'],
+    ['View', 'Vista', 'view'],
+    ...(app.focus.startsWith('tit') && cur?.launchable && vis.includes(app.t) ? [['X', 'Jugar', 'x'] as H] : app.catalogSearch ? [['X', 'Limpiar', 'x'] as H] : []),
+    ['A', 'Abrir', 'a'],
     ['B', 'Volver', 'b'],
   ]} />
 {/if}

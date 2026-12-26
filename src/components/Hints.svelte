@@ -24,9 +24,7 @@
   const matchesGlyph = (k: string) => !!hit && normKey(k) === hit;
 
   const PS_LABEL: Record<string, string> = {
-    A: '✕', B: '○', X: '□', Y: '△',
     LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2',
-    Start: 'Options', View: 'Create',
   };
   const PS_CLS: Record<string, string> = {
     A: 'ps-x', B: 'ps-o', X: 'ps-sq', Y: 'ps-tr',
@@ -36,7 +34,26 @@
     LB: 'Q', RB: 'E', LT: 'Z', RT: 'C',
     Start: 'M', View: 'V',
   };
+  const SVG_START = '<svg class="gi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17.5" x2="20" y2="17.5"/></svg>';
+  const SVG_VIEW = '<svg class="gi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="11" height="10" rx="2"/><path d="M10 14v4a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-5"/></svg>';
+  const PS_SVG: Record<string, string> = {
+    A: '<svg class="gi ps" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>',
+    B: '<svg class="gi ps" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.9"><circle cx="12" cy="12" r="6.5"/></svg>',
+    X: '<svg class="gi ps" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.4"/></svg>',
+    Y: '<svg class="gi ps" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path d="M12 5.2 19 18H5Z"/></svg>',
+  };
+
+  const FACE_ORDER: Record<string, number> = { Y: 0, X: 1, A: 2, B: 3 };
+  const SYS_ORDER: Record<string, number> = { Start: 0, View: 1 };
+
   const mode = $derived(app.inputMode);
+  function glyphSvg(k: string): string | null {
+    if (mode === 'kbd') return null;
+    if (k === 'Start') return SVG_START;
+    if (k === 'View') return SVG_VIEW;
+    if (mode === 'ps' && PS_SVG[k]) return PS_SVG[k];
+    return null;
+  }
   function glyphLabel(k: string): string {
     if (mode === 'ps') return PS_LABEL[k] ?? k;
     if (mode === 'kbd') return KBD_LABEL[k] ?? k;
@@ -44,6 +61,7 @@
   }
   function glyphCls(k: string, shoulder = false): string {
     if (mode === 'kbd') return 'sh kbd';
+    if (k === 'Start' || k === 'View') return 'sys-ic';
     if (mode === 'ps') {
       if (PS_CLS[k]) return PS_CLS[k];
       return shoulder ? `sh ${k[1] === 'T' ? 'tr' : 'bu'}` : 'sh';
@@ -51,6 +69,18 @@
     if (shoulder) return `sh ${k[1] === 'T' ? 'tr' : 'bu'}`;
     return k.length > 1 ? 'sh' : k.toLowerCase();
   }
+
+  // Dos bloques en escritorio: menús y otros botones a la izquierda, botones frontales (Y, X, A, B) a la derecha.
+  const sysList = $derived(
+    list
+      .filter(([b]) => !(b in FACE_ORDER))
+      .sort((a, b) => (SYS_ORDER[a[0]] ?? 10) - (SYS_ORDER[b[0]] ?? 10)),
+  );
+  const actList = $derived(
+    list
+      .filter(([b]) => b in FACE_ORDER)
+      .sort((a, b) => (FACE_ORDER[a[0]] ?? 9) - (FACE_ORDER[b[0]] ?? 9)),
+  );
 
   // Hints combinados («LB/RB»): el clic en la mitad izquierda del botón lanza la primera acción,
   // el resto (mitad derecha o texto) la segunda. App.svelte lee data-hact al subir el clic.
@@ -117,12 +147,26 @@
     {/each}
   </div>
 {:else}
+  {#snippet glyph(k: string, shoulder = false)}
+    {@const svg = glyphSvg(k)}
+    <span class="btn {glyphCls(k, shoulder)}" class:hit={matchesGlyph(k)}>{#if svg}{@html svg}{:else}{glyphLabel(k)}{/if}</span>
+  {/snippet}
+  {#snippet item(b: string, l: string, act?: string)}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div class="hitem" class:hit={matchesHint(b, act)} role="button" tabindex="-1" aria-label={l} data-hact={act ?? ''} onclick={(e) => pick(e, b, act)}>
+      {#if b.length > 1 && /^[LR][BT](\/[LR][BT])?$/.test(b)}<span class="shp">{#each b.split('/') as k}{@render glyph(k, true)}{/each}</span>{:else}{@render glyph(b)}{/if}<span>{l}</span>
+    </div>
+  {/snippet}
   <div class="hints">
-    {#each list as [b, l, act]}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="hint pill" class:hit={matchesHint(b, act)} role="button" tabindex="-1" aria-label={l} data-hact={act ?? ''} onclick={(e) => pick(e, b, act)}>
-        {#if b.length > 1 && /^[LR][BT](\/[LR][BT])?$/.test(b)}<span class="shp">{#each b.split('/') as k}<span class="btn {glyphCls(k, true)}" class:hit={matchesGlyph(k)}>{glyphLabel(k)}</span>{/each}</span>{:else}<span class="btn {glyphCls(b)}" class:hit={matchesGlyph(b)}>{glyphLabel(b)}</span>{/if}{l}
+    {#if sysList.length}
+      <div class="hbar pill sys">
+        {#each sysList as [b, l, act]}{@render item(b, l, act)}{/each}
       </div>
-    {/each}
+    {/if}
+    {#if actList.length}
+      <div class="hbar pill act">
+        {#each actList as [b, l, act]}{@render item(b, l, act)}{/each}
+      </div>
+    {/if}
   </div>
 {/if}

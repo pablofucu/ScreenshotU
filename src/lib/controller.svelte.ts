@@ -559,7 +559,8 @@ export function intro(root: HTMLElement) {
  *  sumar dos fundidos; sin ella, con la suya de siempre. */
 function morph(from: HTMLElement | null | undefined, update: (vt: boolean) => void, to: () => HTMLElement | null | undefined) {
   const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => { finished: Promise<void> } };
-  if (!from || !doc.startViewTransition || calm()) { update(false); return; }
+  // En escritorio/TV el motor propio (motion.ts) hace el vuelo compartido FLIP + ondas + abanico sin parpadeo.
+  if (motionOn() || !from || !doc.startViewTransition || calm()) { update(false); return; }
   let dest: HTMLElement | null | undefined;
   from.style.viewTransitionName = 'shot';
   const vt = doc.startViewTransition(async () => {
@@ -596,7 +597,7 @@ function elOrigin(el: Element | null | undefined): string {
 export function go(v: View, anim: 'fwd' | 'back' | '' = '', origin = '50% 50%') {
   goT = performance.now();
   // Las manchas del fondo se paran mientras dura el cambio de pantalla: menos desenfoques que recalcular.
-  if (anim) hold(360);
+  if (anim) hold(680);
   captureOrigin(anim);
   app.audioMenu = false;
   app.transOrigin = origin;
@@ -623,7 +624,7 @@ export function go(v: View, anim: 'fwd' | 'back' | '' = '', origin = '50% 50%') 
       void tick().then(() => requestAnimationFrame(() => {
         if (app.animKey !== targetKey || app.view !== v) return;
         const el = screenEl()?.querySelector<HTMLElement>('.fx.f');
-        if (!el) return;
+        if (!el || el.classList.contains('hero-hidden')) return;
         el.classList.remove('ret-pulse');
         void el.offsetWidth;
         el.classList.add('ret-pulse');
@@ -1056,7 +1057,7 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
     // La fila de la ficha es siempre «más recientes primero»; el visor sigue el orden de la lista.
     const ds = app.platform?.titles[app.t]?.shots[+b];
     app.s = Math.max(0, ds ? app.cur.shots.findIndex((s) => s.path === ds.path) : +b); app.viewerFrom = 'detail';
-    morph(el, () => go('viewer', ''), () => screenEl()?.querySelector('.vframe'));
+    morph(el, (vt) => go('viewer', vt ? '' : 'fwd'), () => screenEl()?.querySelector('.vframe'));
   } else if (a === 'dall') {
     app.s = 0; app.fk.shots = 'shot0';
     go('shots', 'fwd');
@@ -1066,7 +1067,7 @@ function runAct(act: string, el: HTMLElement | null | undefined) {
     app.s = +b;
     if (app.selMode) { toggleSel(sh.path); return; }
     app.viewerFrom = 'shots';
-    morph(el, () => go('viewer', ''), () => screenEl()?.querySelector('.vframe'));
+    morph(el, (vt) => go('viewer', vt ? '' : 'fwd'), () => screenEl()?.querySelector('.vframe'));
   } else if (a === 'welcome') {
     void openLibrary();
   } else if (a === 'audio') {
@@ -2157,7 +2158,7 @@ export type SettingId =
   | 'ntalbum' | 'ntalbumkey' | 'ntalbumauto' | 'ntalbumnow'
   | 'backup' | 'backupmedia' | 'restore' | 'autobackup'
   | 'savesauto' | 'savesprelaunch' | 'ludusavi' | 'savesscan' | 'playtime_suspend' | 'playtime_idle' | 'inputmouse' | 'inputkeys' | 'update'
-  | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme'
+  | 'liststalled' | 'liststalleddays' | 'liststalledact' | 'listautoplay' | 'theme' | 'motion'
   | 'tabpc' | 'tabstate' | 'tabdisc'
   | SubmenuId
   | ReadingId | ConnId | DevicesId | GameModeId | FgSettingId | NexusSettingId;
@@ -2275,7 +2276,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
     get rows(): SettingId[] {
       return IS_TABLET
         ? ['theme', 'sub_vistas', 'sub_sgdb', 'uihaptics', 'sound', 'audioout']
-        : ['theme', 'sub_vistas', 'sub_sgdb', 'fullscreen', 'monitor', 'oncursor', 'uihaptics', 'padspeaker', 'sound', 'sub_audio'];
+        : ['theme', 'motion', 'sub_vistas', 'sub_sgdb', 'fullscreen', 'monitor', 'oncursor', 'uihaptics', 'padspeaker', 'sound', 'sub_audio'];
     },
   },
   {
@@ -2362,7 +2363,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
   }]),
 ];
 /** Filas que cambian de valor con izquierda/derecha (se marcan con ‹ ›). Las demás son acciones: izquierda vuelve al menú. */
-export const CYCLE = new Set<SettingId>(['theme', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'uihaptics', 'padspeaker', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'savesprelaunch', 'playtime_suspend', 'playtime_idle', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
+export const CYCLE = new Set<SettingId>(['theme', 'motion', 'showhidden', 'view', 'shotsview', 'shotsorder', 'collstyle', 'uihaptics', 'padspeaker', 'sound', 'fullscreen', 'monitor', 'oncursor', 'audioout', 'audiocombo', 'audiohotkey', 'hotkey', 'combo', 'mouse', 'qmkey', 'qmpad', 'qmmouse', 'qmhold', 'qmpause', 'magpiebackend', 'magpie', 'magpieexe', 'capsound', 'cappeek', 'caponly', 'caprumble', 'sgdbauto', 'backupmedia', 'autobackup', 'savesauto', 'savesprelaunch', 'playtime_suspend', 'playtime_idle', 'inputmouse', 'inputkeys', 'liststalled', 'liststalleddays', 'liststalledact', 'listautoplay', 'bgtray', 'bgstart', 'ntmin', 'ntalbumauto']);
 export const rowHasArrows = (id: SettingId | undefined) => !!id && (CYCLE.has(id) || READING_CYCLE.has(id as never) || CONN_CYCLE.has(id as never) || DEVICES_CYCLE.has(id as never) || NEXUS_CYCLE.has(id as never) || gameModeHasArrows(id) || fgSettingHasArrows(id));
 /** Secciones visibles de Ajustes. */
 export const settingSections = () => SETTING_SECTIONS;
@@ -2605,6 +2606,7 @@ export function settingsAct(id: SettingId | undefined, dir: number) {
     blip(1320);
   }
   else if (id === 'theme') { void patchConfig({ theme: app.config.theme === 'dark' ? 'light' : 'dark' }); blip(1320); }
+  else if (id === 'motion') { void patchConfig({ motionStyle: app.config.motionStyle === 'burbuja' ? 'cristal' : 'burbuja' }); blip(1320); }
   else if (id === 'view') toggleTitlesView();
   else if (id === 'shotsview') toggleShotsView();
   else if (id === 'shotsorder') { void patchConfig({ shotsOrder: app.config.shotsOrder === 'oldest' ? 'recent' : 'oldest' }); blip(1320); }

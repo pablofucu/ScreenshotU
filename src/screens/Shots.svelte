@@ -9,6 +9,7 @@
   import Thumb from '../components/Thumb.svelte';
 
   const T = $derived(app.cur);
+  const activeTitle = $derived(app.platform?.titles[app.t]);
   const shots = $derived(T.shots);
   const L = $derived(curLayout());
   // Desplazamiento virtual: solo existen en el DOM las miniaturas (y cabeceras) cercanas a la zona visible.
@@ -107,7 +108,7 @@
 
 <TopBar {crumbs} />
 <div class="ghead">
-  <div class="glass mini">
+  <div class="glass mini" data-hero={!app.isAlbum && !T.isFavs && !app.collOpen && activeTitle ? `shots-all:${activeTitle.gameId ?? activeTitle.dir}` : undefined}>
     <div class="face">
       {#if T.isFavs}<span class="mstar">{@html ICON.starY}</span>{:else if app.isAlbum}<span class="malbum">{@html ICON.album}</span>{:else if coverPath}<Thumb path={coverPath} />{/if}
     </div>
@@ -142,7 +143,7 @@
       <div class="dhead" class:mid={h.x > 68} style="top:{h.y}px;left:{h.x}px;width:{h.cols * 224 - 18}px">{wide ? fmtDay(h.date) : fmtDayShort(h.date)}<span>{wide && m > 0 ? `· jugado ${fmtDur(m * 60)} ` : ''}· {wide ? nCapturas(h.n) : h.n}</span></div>
     {/each}
     {#each idx as i (shots[i].path)}
-      <div class="glass shot fx" class:sm={days} class:f={app.focus === 'shot' + i} class:fav={app.favs.has(shots[i].path)} class:checked={app.sel.has(shots[i].path)} data-k="shot{i}" data-act="shot:{i}" data-i={i}
+      <div class="glass shot fx" class:sm={days} class:f={app.focus === 'shot' + i} class:fav={app.favs.has(shots[i].path)} class:checked={app.sel.has(shots[i].path)} data-k="shot{i}" data-act="shot:{i}" data-hero="shot:{shots[i].path}" data-i={i}
         style="left:{L.x[i]}px;top:{L.y[i]}px;width:{L.w}px;height:{L.h}px">
         <div class="face"><Thumb path={shots[i].path} /><span class="star" class:burst={app.favBurst.path === shots[i].path}>{@html ICON.starY}{#if app.favBurst.path === shots[i].path}<svg class="fsparks" viewBox="0 0 40 40" aria-hidden="true"><line x1="20" y1="2" x2="20" y2="8" /><line x1="35.6" y1="11" x2="30.4" y2="14" /><line x1="35.6" y1="29" x2="30.4" y2="26" /><line x1="20" y1="38" x2="20" y2="32" /><line x1="4.4" y1="29" x2="9.6" y2="26" /><line x1="4.4" y1="11" x2="9.6" y2="14" /></svg>{/if}</span>{#if (members || app.isAlbum) && shots[i].game}<span class="gbadge">{shots[i].game}</span>{/if}{#if app.selMode}<span class="chk" class:pop={app.selBurst.path === shots[i].path}>{@html app.sel.has(shots[i].path) ? ICON.check : ''}</span>{/if}</div>
       </div>
@@ -167,12 +168,10 @@
   <div class="sbar"><i style="height:{440 * ratio}px;top:{L.total > GRID_VIEW_H ? (app.goff / (L.total - GRID_VIEW_H)) * (440 - 440 * ratio) : 0}px"></i></div>
 {/if}
 <Hints list={[
-  ['A', app.selMode ? 'Marcar' : 'Ver', 'a'],
-  ['B', app.selMode ? 'Salir de la selección' : 'Volver', 'b'],
-  ...(members ? [['LB/RB', 'Juego', 'rb'] as [string, string, string]] : app.isAlbum ? [['LB/RB', 'Filtro', 'rb'] as [string, string, string]] : []),
-  ...(daysOn() ? [['LT/RT', 'Día', 'rt'] as [string, string, string]] : []),
-  ['X', 'Favorita', 'x'],
-  ['Y', 'Ordenar', 'y'],
-  ['View', wantDays ? 'Continua' : 'Por días', 'view'],
   ['Start', 'Menú', 'menu'],
+  ['View', wantDays ? 'Continua' : 'Por días', 'view'],
+  ...(members ? [['LB/RB', 'Juego', 'rb'] as [string, string, string]] : app.isAlbum ? [['LB/RB', 'Filtro', 'rb'] as [string, string, string]] : []),
+  ['X', 'Favorita', 'x'],
+  ['A', app.selMode ? 'Marcar' : 'Ver', 'a'],
+  ['B', app.selMode ? 'Listo' : 'Volver', 'b'],
 ]} />

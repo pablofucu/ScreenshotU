@@ -2,7 +2,8 @@
   import { untrack } from 'svelte';
   import { z } from '../lib/format';
   import { app } from '../lib/store.svelte';
-  import { ICON, SET_ICON, audioKind, audioSvg, ic } from '../lib/icons';
+  import { ICON, RAINBOW, SET_ICON, audioKind, audioSvg, ic, tileIcon } from '../lib/icons';
+  import { sectionRainbowIdx } from '../lib/sections';
   import { closeAudioMenu, openAudioMenu, toast, toastErr } from '../lib/controller.svelte';
   import { backend, IS_TABLET } from '../lib/backend';
   import { pcView } from '../lib/devices.svelte';
@@ -16,7 +17,8 @@
   import { formatBatteryLabel, nx } from '../lib/nexus.svelte';
 
   // `pad`: el botón de audio entra en la navegación del mando (arriba desde el contenido de la pantalla).
-  let { crumbs, dots = 0, dot = 0, pad = false, avatar = true }: { crumbs: string[]; dots?: number; dot?: number; pad?: boolean; avatar?: boolean } = $props();
+  // `overlay`: la barra vive dentro de un panel superpuesto (sin logo de Inicio, sin vuelo hero ni clic muerto a Inicio).
+  let { crumbs, dots = 0, dot = 0, pad = false, avatar = true, overlay = false }: { crumbs: string[]; dots?: number; dot?: number; pad?: boolean; avatar?: boolean; overlay?: boolean } = $props();
 
   const curOut = $derived(app.audioOutputs.find((o) => o.default));
 
@@ -103,6 +105,53 @@
         ? 'Mando conectado'
         : 'Sin mando',
   );
+  // Insignia pequeña heredada del elemento abierto en Inicio (vuela desde la tesela de Inicio hasta aquí).
+  const secEmblem = $derived.by(() => {
+    if (overlay) {
+      if (app.overlay === 'achievements') {
+        const c = RAINBOW[sectionRainbowIdx('logros')].c;
+        return { hero: null as string | null, icon: tileIcon('logros', 'tb-ov-logros'), c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: false, label: 'Logros' };
+      }
+      const p = app.platform;
+      if (p) {
+        const c = RAINBOW[sectionRainbowIdx(p.id)].c;
+        return { hero: null as string | null, icon: tileIcon(p.icon, `tb-ov-cat-${p.id}`), c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: false, label: p.name };
+      }
+      return null;
+    }
+    if (app.view === 'home') return null;
+    if (app.view === 'stats') {
+      const c = RAINBOW[sectionRainbowIdx('stats')].c;
+      return { hero: 'space:stats', icon: tileIcon('statsTile', 'tb-stats'), c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: false, label: 'Estadísticas' };
+    }
+    if (app.view === 'achievements') {
+      const c = RAINBOW[sectionRainbowIdx('logros')].c;
+      return { hero: 'space:logros', icon: tileIcon('logros', 'tb-logros'), c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: false, label: 'Logros' };
+    }
+    if (app.view === 'shots' && app.isAlbum) {
+      const c = RAINBOW[sectionRainbowIdx('album')].c;
+      return { hero: 'space:album', icon: tileIcon('album', 'tb-album'), c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: false, label: 'Álbum' };
+    }
+    if (app.view === 'releases') {
+      const c = RAINBOW[5].c;
+      return { hero: 'dock:2', icon: ICON.calendar, c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: true, label: 'Lanzamientos' };
+    }
+    if (app.view === 'wishlist') {
+      const c = RAINBOW[6].c;
+      return { hero: 'dock:3', icon: ICON.heart, c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: true, label: 'Deseados' };
+    }
+    if (app.view === 'streak') {
+      const c = RAINBOW[3].c;
+      return { hero: 'home:read', icon: ICON.star, c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: true, label: 'Racha' };
+    }
+    const p = app.platform;
+    if (p) {
+      const c = RAINBOW[sectionRainbowIdx(p.id)].c;
+      // Solo vuela al entrar/salir directamente desde Inicio (vista de categoría); en subpantallas (ficha, capturas, evolución) queda fija.
+      return { hero: app.view === 'titles' ? `cat:${p.id}` : null, icon: tileIcon(p.icon, `tb-cat-${p.id}`), c1: c, c2: `color-mix(in srgb, ${c} 76%, #141824)`, stroke: false, label: p.name };
+    }
+    return null;
+  });
 </script>
 
 <div class="top" class:has-net={pcView.client}>
@@ -114,18 +163,40 @@
       <span>{remoteStatus.online ? `${pcView.hostName || 'Host'} · ${pcView.via === 'tailscale' ? 'Tailscale' : 'LAN'}` : `Sin conexión · ${pcView.hostName || 'Host'}`}{syncSum.unsyncedCount > 0 ? ` · Sin sinc.${syncSum.oldestLabel ? ` ${syncSum.oldestLabel}` : ''}` : ''}</span>
     </button>
   {/if}
-  {#if pad}
+  {#if !overlay && app.view === 'home'}
     <!-- Inicio: el logo, con su entrada animada (la racha está en su ficha de Inicio). -->
     <LogoAnimado />
+  {:else if avatar && secEmblem && overlay}
+    <div
+      class="glass sec-emblem static"
+      class:is-stroke={secEmblem.stroke}
+      aria-hidden="true"
+      style="--ep1:{secEmblem.c1};--ep2:{secEmblem.c2}"
+    >
+      <span class="face">{@html secEmblem.icon}</span>
+    </div>
+  {:else if avatar && secEmblem}
+    <button
+      type="button"
+      class="glass sec-emblem"
+      class:is-stroke={secEmblem.stroke}
+      data-hero={secEmblem.hero ?? undefined}
+      data-hact="home"
+      title="{secEmblem.label} · Volver a Inicio"
+      aria-label="{secEmblem.label} · Volver a Inicio"
+      style="--ep1:{secEmblem.c1};--ep2:{secEmblem.c2}"
+    >
+      <span class="face">{@html secEmblem.icon}</span>
+    </button>
   {:else if avatar}
     <div class="avatar mini" aria-hidden="true"><div class="face">{@html ICON.person}</div></div>
   {/if}
-  <div class="crumb pill" class:withp={dots > 1} class:solo={!avatar && !pad}>
+  <div class="crumb pill" class:withp={dots > 1} class:solo={!avatar && (overlay || app.view !== 'home')}>
     {#if crumbs.length > 1}
       <button type="button" class="cback" data-hact="b" title="Volver (B / clic derecho)" aria-label="Volver">‹</button>
     {/if}
     {#each crumbs as x, i}
-      {#if i === crumbs.length - 1}<span class="cur">{x}</span>{:else}<span class:go={i === 0 && x === 'Inicio'} data-hact={i === 0 && x === 'Inicio' ? 'home' : undefined} title={i === 0 && x === 'Inicio' ? 'Ir a Inicio' : undefined}>{x}</span><span class="sep">›</span>{/if}
+      {#if i === crumbs.length - 1}<span class="cur">{x}</span>{:else}<span class:go={!overlay && i === 0 && x === 'Inicio'} data-hact={!overlay && i === 0 && x === 'Inicio' ? 'home' : undefined} title={!overlay && i === 0 && x === 'Inicio' ? 'Ir a Inicio' : undefined}>{x}</span><span class="sep">›</span>{/if}
     {/each}
   </div>
   {#if dots > 1}
@@ -189,6 +260,22 @@
   .crumb .go:hover { color: var(--acc); text-decoration: underline; text-underline-offset: 4px; }
   .avatar.mini { width: 44px; height: 44px; top: 20px; left: 30px; opacity: 0.6; box-shadow: none; }
   .avatar.mini :global(.face) { box-shadow: none; }
+  .sec-emblem {
+    position: absolute; left: 26px; top: 16px; width: 52px; height: 52px;
+    --r: 15px; --bw: 4px; border: 0; padding: var(--bw); cursor: pointer;
+    transition: transform var(--d-2) var(--e-bounce), box-shadow var(--d-2) var(--e-soft);
+  }
+  .sec-emblem.static { cursor: default; }
+  .sec-emblem:not(.static):hover { transform: scale(1.08); box-shadow: var(--sh-2); }
+  .sec-emblem:not(.static):active { transform: scale(0.95); }
+  .sec-emblem .face {
+    display: grid; place-items: center; width: 100%; height: 100%;
+    border-radius: calc(var(--r) - var(--bw) + 1px); color: var(--on);
+    background: linear-gradient(155deg, color-mix(in srgb, var(--ep1) 28%, var(--on)) 0%, var(--ep1) 54%, var(--ep2) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  }
+  .sec-emblem :global(svg) { width: 32px; height: 32px; filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, 0.25)); }
+  .sec-emblem.is-stroke :global(svg) { width: 22px; height: 22px; stroke: var(--on); }
   .crumb.solo { left: 30px; }
   .aud { position: relative; display: flex; }
   .audbtn {

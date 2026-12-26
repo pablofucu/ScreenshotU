@@ -14,7 +14,7 @@ interface Mod {
 /** Siempre en este equipo, también en modo cliente. */
 const LOCAL = new Set([
   'window_monitor', 'next_monitor', 'exit_app', 'close_main', 'minimize_main', 'hotkey_suspend', 'learn_key', 'learn_pad',
-  'open_folder', 'reveal_in_explorer', 'startup_notices',
+  'open_folder', 'reveal_in_explorer', 'startup_notices', 'releases_open_url',
 ]);
 const isLocal = (cmd: string) =>
   LOCAL.has(cmd) ||
