@@ -23201,75 +23201,7 @@
       ]
     }
   ],
-  "news": [
-    {
-      "text": "✨ Transiciones heredadas: Laboratorio",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-25T21:45:50+01:00",
-      "ref": "TH/Laboratorio"
-    },
-    {
-      "text": "✨ Transiciones heredadas: Motor",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-25T21:51:46+01:00",
-      "ref": "TH/Motor"
-    },
-    {
-      "text": "G Pistas del mando mas limpias: Propuestas",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-26T01:37:34+01:00",
-      "ref": "PDM/Propuestas"
-    },
-    {
-      "text": "G Pistas del mando mas limpias: Implementacion",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-26T01:40:41+01:00",
-      "ref": "PDM/Implementacion"
-    },
-    {
-      "text": "🧭 Dock de Inicio: Propuestas",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-26T01:45:48+01:00",
-      "ref": "DDI/Propuestas"
-    },
-    {
-      "text": "🧭 Dock de Inicio: Implementación",
-      "kind": "fase",
-      "by": "antigravity",
-      "at": "2026-12-26T01:48:37+01:00",
-      "ref": "DDI/Implementación"
-    },
-    {
-      "text": "✨ Transiciones heredadas: Pulido",
-      "kind": "fase",
-      "by": "ia",
-      "at": "2026-12-26T02:20:04+01:00",
-      "ref": "TH/Pulido"
-    },
-    {
-      "text": "Lanzamientos y Deseados en modo remoto y tablet",
-      "kind": "nuevo",
-      "by": "antigravity",
-      "at": "2026-12-26T02:35:16+01:00"
-    },
-    {
-      "text": "Comandos asíncronos y arranque serializado en Nexus sin bloquear la interfaz",
-      "kind": "arreglo",
-      "by": "antigravity",
-      "at": "2026-12-26T02:35:16+01:00"
-    },
-    {
-      "text": "BgBlobs sin dithering CPU y arreglos de convergencia en pistas, dock y transiciones",
-      "kind": "arreglo",
-      "by": "antigravity",
-      "at": "2026-12-26T02:35:17+01:00"
-    }
-  ],
+  "news": [],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {
@@ -25251,6 +25183,82 @@
       ],
       "sha": "6c502745b39c897b40ece3ff18bc7f9c1879d5f8",
       "tag": "v3.10.0"
+    },
+    {
+      "version": "3.11.0",
+      "at": "2026-12-26T02:35:37+01:00",
+      "by": "antigravity",
+      "news": [
+        {
+          "text": "✨ Transiciones heredadas: Laboratorio",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-25T21:45:50+01:00",
+          "ref": "TH/Laboratorio"
+        },
+        {
+          "text": "✨ Transiciones heredadas: Motor",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-25T21:51:46+01:00",
+          "ref": "TH/Motor"
+        },
+        {
+          "text": "G Pistas del mando mas limpias: Propuestas",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-26T01:37:34+01:00",
+          "ref": "PDM/Propuestas"
+        },
+        {
+          "text": "G Pistas del mando mas limpias: Implementacion",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-26T01:40:41+01:00",
+          "ref": "PDM/Implementacion"
+        },
+        {
+          "text": "🧭 Dock de Inicio: Propuestas",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-26T01:45:48+01:00",
+          "ref": "DDI/Propuestas"
+        },
+        {
+          "text": "🧭 Dock de Inicio: Implementación",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2026-12-26T01:48:37+01:00",
+          "ref": "DDI/Implementación"
+        },
+        {
+          "text": "✨ Transiciones heredadas: Pulido",
+          "kind": "fase",
+          "by": "ia",
+          "at": "2026-12-26T02:20:04+01:00",
+          "ref": "TH/Pulido"
+        },
+        {
+          "text": "Lanzamientos y Deseados en modo remoto y tablet",
+          "kind": "nuevo",
+          "by": "antigravity",
+          "at": "2026-12-26T02:35:16+01:00"
+        },
+        {
+          "text": "Comandos asíncronos y arranque serializado en Nexus sin bloquear la interfaz",
+          "kind": "arreglo",
+          "by": "antigravity",
+          "at": "2026-12-26T02:35:16+01:00"
+        },
+        {
+          "text": "BgBlobs sin dithering CPU y arreglos de convergencia en pistas, dock y transiciones",
+          "kind": "arreglo",
+          "by": "antigravity",
+          "at": "2026-12-26T02:35:17+01:00"
+        }
+      ],
+      "sha": "61dd5d9608930f7430a315a1da9e5aaba66b634c",
+      "tag": "v3.11.0"
     }
   ],
   "next_idea": 4,
