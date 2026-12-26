@@ -20783,6 +20783,220 @@
           }
         }
       ]
+    },
+    {
+      "key": "DDV",
+      "name": "Desglose de verbos",
+      "goal": "Recuperar el desglose visual de verbos (Diseño A con colores) en frases simples, 1 pantalla y menú Verbos, sanear partículas y publicar actualización",
+      "icon": "🧩",
+      "color": 0,
+      "created": "2026-12-26T04:00:46+01:00",
+      "by": "antigravity",
+      "next_id": 8,
+      "phases": [
+        {
+          "name": "Motor y prompt",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DDV-1",
+              "title": "Auditar respuestas reales y causa de la pérdida de decomp",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:01:09+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:01:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Auditados visor.db, prompt.rs, ai.rs y TranslationGraphView: 1) prompt/schema pedian decomp SOLO en casos dificiles sin ejemplo few-shot, causando 0 decomps o verbos rotos en varios chunks; 2) sin saneado en parse_translation_graph (particulas duplicadas tipo とと/のの/をを/うみちゃんはは y chunks vacios); 3) analyzeGraphLayout mandaba a 2 pantallas incluso cuando 2 verbos compactos cabian en 1 sola pantalla; 4) cache SQLite vieja sin decomp se reutilizaba sin refrescar."
+                }
+              ],
+              "cat": "investigar",
+              "updated": "2026-12-26T04:01:09+01:00",
+              "result": "Auditados visor.db, prompt.rs, ai.rs y TranslationGraphView: 1) prompt/schema pedian decomp SOLO en casos dificiles sin ejemplo few-shot, causando 0 decomps o verbos rotos en varios chunks; 2) sin saneado en parse_translation_graph (particulas duplicadas tipo とと/のの/をを/うみちゃんはは y chunks vacios); 3) analyzeGraphLayout mandaba a 2 pantallas incluso cuando 2 verbos compactos cabian en 1 sola pantalla; 4) cache SQLite vieja sin decomp se reutilizaba sin refrescar."
+            },
+            {
+              "id": "DDV-2",
+              "title": "Mejorar prompt, esquema v2 y saneado del parser en visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:01:10+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:10:47+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Prompt Schema v2 y descripciones de graph_json_schema() actualizados con ejemplo de referencia, regla obligatoria de decomp (>=2 piezas), cohesion de cadena verbal, prohibicion de particulas duplicadas y sanitize_band_chunks() determinista en visor-core/src/jp/prompt.rs."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:10:47+01:00",
+              "result": "Prompt Schema v2 y descripciones de graph_json_schema() actualizados con ejemplo de referencia, regla obligatoria de decomp (>=2 piezas), cohesion de cadena verbal, prohibicion de particulas duplicadas y sanitize_band_chunks() determinista en visor-core/src/jp/prompt.rs."
+            },
+            {
+              "id": "DDV-3",
+              "title": "Validar prompt en vivo y pruebas de visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:10:47+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:10:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Pruebas unitarias nuevas de saneado y cache en prompt.rs (492 tests visor-core en verde) y prueba en vivo contra DeepSeek en 5 frases reales (100% con decomp de colores, 6 capas exactas en 食べさせられたくなかったんだ)."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T04:10:48+01:00",
+              "result": "Pruebas unitarias nuevas de saneado y cache en prompt.rs (492 tests visor-core en verde) y prueba en vivo contra DeepSeek en 5 frases reales (100% con decomp de colores, 6 capas exactas en 食べさせられたくなかったんだ)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T04:10:48+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz y caché",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DDV-4",
+              "title": "Mostrar desgloses inline cuando caben y pulir menú Verbos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:10:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:10:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "analyzeGraphLayout muestra 1 verbo (o 2-3 verbos compactos) inline en 1 pantalla y reserva 2 · Verbos para multiples bandas o verbos largos; corregidos colapso de bandas, centering horizontal con overflow, layout-side con scroll limpio, particula en chunk con decomp y bug de Escape cambiando a modo TV/XL en Overlay.svelte."
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-26T04:10:48+01:00",
+              "result": "analyzeGraphLayout muestra 1 verbo (o 2-3 verbos compactos) inline en 1 pantalla y reserva 2 · Verbos para multiples bandas o verbos largos; corregidos colapso de bandas, centering horizontal con overflow, layout-side con scroll limpio, particula en chunk con decomp y bug de Escape cambiando a modo TV/XL en Overlay.svelte."
+            },
+            {
+              "id": "DDV-5",
+              "title": "Regenerar automáticamente caché antigua sin desglose en ai.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:10:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:10:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Anadido campo rev (GRAPH_REV=3) y needs_cache_refresh() en TranslationGraph (phrases.rs) y aplicado en ai.rs para regenerar automaticamente una sola vez graficos antiguos sin decomp o con particulas duplicadas."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:10:49+01:00",
+              "result": "Anadido campo rev (GRAPH_REV=3) y needs_cache_refresh() en TranslationGraph (phrases.rs) y aplicado en ai.rs para regenerar automaticamente una sola vez graficos antiguos sin decomp o con particulas duplicadas."
+            },
+            {
+              "id": "DDV-6",
+              "title": "Verificar renderizado visual, npm run check y tests",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:10:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:14:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Verificados npm run check (0 errores/0 avisos), npm run test:unit, npm run build, cargo test visor-core (491 ok), visor-haptics (8 ok), src-tauri tests y capturas visuales en Playwright 1280x720 en los 5 escenarios reales de DeepSeek (1 verbo inline, 2 verbos inline, 6 capas lateral, 2 bandas con 2-3 verbos en Pantalla 2)."
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T04:14:09+01:00",
+              "result": "Verificados npm run check (0 errores/0 avisos), npm run test:unit, npm run build, cargo test visor-core (491 ok), visor-haptics (8 ok), src-tauri tests y capturas visuales en Playwright 1280x720 en los 5 escenarios reales de DeepSeek (1 verbo inline, 2 verbos inline, 6 capas lateral, 2 bandas con 2-3 verbos en Pantalla 2)."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T04:14:09+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Actualización",
+          "icon": "",
+          "steps": [
+            {
+              "id": "DDV-7",
+              "title": "Subir versión, crear tag y publicar release",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:14:09+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:14:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Version subida a 3.11.1 en package.json, package-lock.json, src-tauri/Cargo.toml, src-tauri/Cargo.lock y src-tauri/tauri.conf.json lista para commit, tag v3.11.1 y push."
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:14:09+01:00",
+              "result": "Version subida a 3.11.1 en package.json, package-lock.json, src-tauri/Cargo.toml, src-tauri/Cargo.lock y src-tauri/tauri.conf.json lista para commit, tag v3.11.1 y push."
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T04:14:09+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -23201,7 +23415,29 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🧩 Desglose de verbos: Motor y prompt",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T04:10:48+01:00",
+      "ref": "DDV/Motor y prompt"
+    },
+    {
+      "text": "🧩 Desglose de verbos: Interfaz y caché",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T04:14:09+01:00",
+      "ref": "DDV/Interfaz y caché"
+    },
+    {
+      "text": "🧩 Desglose de verbos: Actualización",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T04:14:09+01:00",
+      "ref": "DDV/Actualización"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

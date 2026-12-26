@@ -69,7 +69,7 @@ test('renderDiffEsHtml, renderWhyHtml y highlightSourceHtml formatean de forma s
   assert.equal(highlightSourceHtml('昨日言えなかったよ', '言えなかった'), '昨日<mark>言えなかった</mark>よ');
 });
 
-test('analyzeGraphLayout decide 1 pantalla apilada, 1 pantalla lateral (5+ capas) o 2 pantallas', () => {
+test('analyzeGraphLayout decide 1 pantalla (apilada, multi-columna compacta o lateral) vs 2 pantallas', () => {
   const mkPieces = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
       jp: `p${i}`,
@@ -81,34 +81,69 @@ test('analyzeGraphLayout decide 1 pantalla apilada, 1 pantalla lateral (5+ capas
       why: 'w',
     }));
 
-  const band1 = (pieces: number): GraphBand => ({
+  const bandWithVerbs = (pieceCounts: number[]): GraphBand => ({
     id: '1',
     kind: 'main',
     role: 'Idea central',
     raw: 'test',
     es: 'prueba',
     groups: [],
-    chunks: [mkChunk({ id: 0, core: true, decomp: { base_jp: 'b', base_es: 'e', pieces: mkPieces(pieces) } })],
+    chunks: pieceCounts.map((n, idx) =>
+      mkChunk({
+        id: idx,
+        core: idx === pieceCounts.length - 1,
+        decomp: { base_jp: `b${idx}`, base_es: `e${idx}`, pieces: mkPieces(n) },
+      }),
+    ),
     notes: [],
   });
 
   // 1 frase + verbo 4 capas -> 1 pantalla apilada
-  const g4: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [band1(4)] };
+  const g4: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [bandWithVerbs([4])] };
   const l4 = analyzeGraphLayout(g4);
   assert.equal(l4.isSplitMode, false);
   assert.equal(l4.useSideLayout, false);
+  assert.equal(l4.inlineVerbs.length, 1);
   assert.ok(l4.singleVerb);
 
   // 1 frase + verbo 6 capas -> 1 pantalla lateral
-  const g6: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [band1(6)] };
+  const g6: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [bandWithVerbs([6])] };
   const l6 = analyzeGraphLayout(g6);
   assert.equal(l6.isSplitMode, false);
   assert.equal(l6.useSideLayout, true);
+  assert.equal(l6.inlineVerbs.length, 1);
 
-  // 2 frases con verbos -> 2 pantallas
-  const gSplit: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [band1(3), band1(3)] };
+  // 1 frase + 2 verbos de hasta 4 capas -> 1 pantalla con 2 tarjetas lado a lado (aprovecha el espacio)
+  const g2Inline: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [bandWithVerbs([2, 4])] };
+  const l2Inline = analyzeGraphLayout(g2Inline);
+  assert.equal(l2Inline.isSplitMode, false);
+  assert.equal(l2Inline.useSideLayout, false);
+  assert.equal(l2Inline.inlineVerbs.length, 2);
+  assert.equal(l2Inline.singleVerb, null);
+
+  // 1 frase + 3 verbos compactos (<=3 capas) -> 1 pantalla con 3 tarjetas
+  const g3Inline: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [bandWithVerbs([3, 2, 3])] };
+  const l3Inline = analyzeGraphLayout(g3Inline);
+  assert.equal(l3Inline.isSplitMode, false);
+  assert.equal(l3Inline.inlineVerbs.length, 3);
+
+  // 1 frase + 2 verbos con alguno de 5+ capas -> 2 pantallas (Mapa + Verbos)
+  const g2Tall: TranslationGraph = { version: 2, translation: 't', scene: 's', bands: [bandWithVerbs([3, 5])] };
+  const l2Tall = analyzeGraphLayout(g2Tall);
+  assert.equal(l2Tall.isSplitMode, true);
+  assert.equal(l2Tall.inlineVerbs.length, 0);
+  assert.equal(l2Tall.verbs.length, 2);
+
+  // 2 frases con verbos -> 2 pantallas (Mapa + Verbos)
+  const gSplit: TranslationGraph = {
+    version: 2,
+    translation: 't',
+    scene: 's',
+    bands: [bandWithVerbs([3]), bandWithVerbs([3])],
+  };
   const lSplit = analyzeGraphLayout(gSplit);
   assert.equal(lSplit.isSplitMode, true);
+  assert.equal(lSplit.inlineVerbs.length, 0);
   assert.equal(lSplit.verbs.length, 2);
 
   // Flujo acumulado

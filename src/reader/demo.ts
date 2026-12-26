@@ -1,5 +1,5 @@
 // Lineas de ejemplo (de la maqueta docs/archivo/maquetas/design/lectura-propuestas.html) para `reader.html?demo`, sin WebSocket.
-import type { ReadLive, ReadStats, AnkiState, DictState, Explanation, GrammarHit, KanjiInfo, NovelPrefs, Phrase, PhraseFilter, Pos, ReaderLine, ReaderMsg, Tok, WordDef, WordInfo } from '../lib/novel-types';
+import type { ReadLive, ReadStats, AnkiState, DictState, Explanation, GrammarHit, KanjiInfo, NovelPrefs, Phrase, PhraseFilter, Pos, ReaderLine, ReaderMsg, Tok, TranslationGraph, WordDef, WordInfo } from '../lib/novel-types';
 import type { Link } from './ws';
 
 /** '降[ふ]り続[つづ]いて|v|降り続く' -> Tok con trozos (base, furigana) y forma de diccionario opcional. */
@@ -176,6 +176,143 @@ const EXPL: Explanation[] = [
     notes: ['**とも** tras un número de personas = «todos ellos».', '**〜の？** convierte la frase en pregunta en tono familiar.'] },
 ];
 
+function demoGraphFor(id: number, line: ReaderLine, tr: string): TranslationGraph {
+  if (id === 4) {
+    // 1 banda · 1 verbo de 4 capas (Diseño A inline en 1 pantalla)
+    return {
+      version: 2,
+      rev: 3,
+      translation: tr,
+      scene: '美雪 le propone al protagonista acompañarla mañana hasta la estación con tono tímido y cercano.',
+      model: 'deepseek-chat (demo)',
+      bands: [
+        {
+          id: '1',
+          kind: 'question',
+          role: 'Idea central',
+          raw: line.text,
+          es: tr,
+          groups: [],
+          chunks: [
+            { id: 0, jp: '明日', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'desire', gloss: 'mañana', explain: null, group: null, target: 3, rel: '¿cuándo?', arc_color: 'desire', core: false, decomp: null },
+            { id: 1, jp: '駅', omitted: false, omitted_es: null, particle: 'まで', particle_color: 'desire', color: 'base', gloss: 'hasta la estación', explain: 'まで = límite', group: null, target: 3, rel: '¿hasta dónde?', arc_color: 'desire', core: false, decomp: null },
+            { id: 2, jp: '一緒に', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base', gloss: 'juntos', explain: null, group: null, target: 3, rel: '¿cómo?', arc_color: 'desire', core: false, decomp: null },
+            {
+              id: 3, jp: '行ってくれないかな', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base', gloss: null, explain: null, group: null, target: null, rel: null, arc_color: null, core: true,
+              decomp: {
+                base_jp: '行く',
+                base_es: 'ir',
+                pieces: [
+                  { jp: '行っ', color: 'base', mini: 'ir', kind: 'Base', hint: 'de 行く', es: '**ir**', why: 'Raíz de **行く** en forma enlazada.' },
+                  { jp: 'てくれ', color: 'voice', mini: 'por mí', kind: 'Favor', hint: 'de てくれる', es: 'ir **por mí**', why: '**てくれる** indica que la otra persona hace algo por ti.' },
+                  { jp: 'ない', color: 'neg', mini: '¿no…?', kind: 'Petición suave', hint: 'negación pregunta', es: '**¿no irías** por mí?', why: 'Negar en pregunta convierte la frase en petición amable.' },
+                  { jp: 'かな', color: 'focus', mini: 'me pregunto', kind: 'Duda tímida', hint: 'suaviza', es: '¿no irías por mí, **me pregunto?**', why: '**かな** suaviza la petición como pensando en voz alta.' },
+                ],
+              },
+            },
+          ],
+          notes: [],
+        },
+      ],
+    };
+  }
+  if (id === 5) {
+    // 2 bandas con 2 verbos → 2 pantallas (1 · Mapa + 2 · Verbos)
+    return {
+      version: 2,
+      rev: 3,
+      translation: tr,
+      scene: '僕 responde que sigue despierto y sugiere salir pronto por el frío.',
+      model: 'deepseek-chat (demo)',
+      bands: [
+        {
+          id: '1',
+          kind: 'main',
+          role: 'Respuesta',
+          raw: 'うん、起きてるよ。',
+          es: 'Sí, estoy despierto.',
+          groups: [],
+          chunks: [
+            { id: 0, jp: 'うん', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'focus', gloss: 'sí', explain: null, group: null, target: 1, rel: 'afirma', arc_color: 'focus', core: false, decomp: null },
+            {
+              id: 1, jp: '起きてるよ', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base', gloss: null, explain: null, group: null, target: null, rel: null, arc_color: null, core: true,
+              decomp: {
+                base_jp: '起きる',
+                base_es: 'despertarse',
+                pieces: [
+                  { jp: '起き', color: 'base', mini: 'despertar', kind: 'Base', hint: 'de 起きる', es: '**despertar**', why: 'Raíz de **起きる**.' },
+                  { jp: 'てる', color: 'desire', mini: 'estoy', kind: 'Estado', hint: '= ている', es: '**estoy** despierto', why: 'Forma coloquial de **ている**: indica estado resultante.' },
+                  { jp: 'よ', color: 'focus', mini: 'te digo', kind: 'Cierre', hint: 'confirma', es: 'estoy despierto, **¿eh?**', why: '**よ** confirma la información al interlocutor.' },
+                ],
+              },
+            },
+          ],
+          notes: [],
+        },
+        {
+          id: '2',
+          kind: 'result',
+          role: '↳ Propuesta',
+          raw: '寒いから、早めに出よう。',
+          es: 'Como hace frío, salgamos con tiempo.',
+          groups: [],
+          chunks: [
+            { id: 0, jp: '寒い', omitted: false, omitted_es: null, particle: 'から', particle_color: 'tone', color: 'desire', gloss: 'como hace frío', explain: 'から = porque', group: null, target: 2, rel: '¿por qué?', arc_color: 'tone', core: false, decomp: null },
+            { id: 1, jp: '早めに', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base', gloss: 'con tiempo', explain: null, group: null, target: 2, rel: '¿cuándo?', arc_color: 'desire', core: false, decomp: null },
+            {
+              id: 2, jp: '出よう', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base', gloss: null, explain: null, group: null, target: null, rel: null, arc_color: null, core: true,
+              decomp: {
+                base_jp: '出る',
+                base_es: 'salir',
+                pieces: [
+                  { jp: '出', color: 'base', mini: 'salir', kind: 'Base', hint: 'de 出る', es: '**salir**', why: 'Raíz del verbo **出る**.' },
+                  { jp: 'よう', color: 'desire', mini: 'salgamos', kind: 'Propuesta', hint: 'volitivo', es: '**salgamos**', why: '**よう** propone hacer la acción juntos.' },
+                ],
+              },
+            },
+          ],
+          notes: [],
+        },
+      ],
+    };
+  }
+  // 1 banda · 2 verbos compactos lado a lado en 1 pantalla
+  return {
+    version: 2,
+    rev: 3,
+    translation: tr,
+    scene: `${line.who || 'Narración'} describe la escena actual en tono natural.`,
+    model: 'deepseek-chat (demo)',
+    bands: [
+      {
+        id: '1',
+        kind: 'main',
+        role: 'Idea central',
+        raw: line.text,
+        es: tr,
+        groups: [],
+        chunks: [
+          { id: 0, jp: '窓の外', omitted: false, omitted_es: null, particle: 'では', particle_color: 'voice', color: 'desire', gloss: 'fuera de la ventana', explain: 'では = en cuanto a dónde', group: null, target: 2, rel: '¿dónde?', arc_color: 'voice', core: false, decomp: null },
+          { id: 1, jp: '雪', omitted: false, omitted_es: null, particle: 'が', particle_color: 'voice', color: 'base', gloss: 'la nieve', explain: 'が = sujeto', group: null, target: 2, rel: '¿qué?', arc_color: 'voice', core: false, decomp: null },
+          {
+            id: 2, jp: '降り続いていた', omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base', gloss: null, explain: null, group: null, target: null, rel: null, arc_color: null, core: true,
+            decomp: {
+              base_jp: '降り続く',
+              base_es: 'seguir cayendo',
+              pieces: [
+                { jp: '降り', color: 'base', mini: 'caer', kind: 'Base', hint: 'de 降る', es: '**caer** (nieve)', why: 'Raíz de **降る** (llover/nevar).' },
+                { jp: '続い', color: 'desire', mini: 'sin parar', kind: 'Continuar', hint: 'de 続く', es: '**seguir** cayendo', why: 'Unido a **続く** indica que no cesa.' },
+                { jp: 'ていた', color: 'past', mini: 'estaba', kind: 'En curso · pasado', hint: 'て + いた', es: '**estaba** siguiendo cayendo', why: 'Acción continua en el pasado.' },
+              ],
+            },
+          },
+        ],
+        notes: [],
+      },
+    ],
+  };
+}
+
 // ---------------------------------------------------------------- backend simulado
 
 function phraseOf(l: ReaderLine, ctx: ReaderLine[]): Phrase {
@@ -307,30 +444,10 @@ export function createDemoLink(onMsg: (m: ReaderMsg) => void, onState: (o: boole
         if (!m.force && p.graph) {
           return onMsg({ type: 'ai', lineId: id, kind: 'graph', graph: p.graph, text: p.graph.translation, model: p.graph.model ?? 'demo', done: true });
         }
-        later(650, () => {
+        later(450, () => {
           const line = lineOf(id);
           const tr = TRANS[id - 1] ?? 'Traducción de ejemplo.';
-          const graph = {
-            version: 2,
-            translation: tr,
-            scene: `${line.who || 'Narración'} comenta la escena actual en tono natural.`,
-            model: 'gemini-3.8-flash (demo)',
-            bands: [
-              {
-                id: '1',
-                kind: 'main' as const,
-                role: 'Idea central',
-                raw: line.text,
-                es: tr,
-                groups: [],
-                chunks: [
-                  { id: 0, jp: '私は', omitted: true, omitted_es: '(Yo)', particle: null, particle_color: null, color: 'voice' as const, gloss: null, explain: null, group: null, target: 1, rel: '¿quién?', arc_color: 'voice' as const, core: false, decomp: null },
-                  { id: 1, jp: line.text, omitted: false, omitted_es: null, particle: null, particle_color: null, color: 'base' as const, gloss: tr, explain: null, group: null, target: null, rel: null, arc_color: null, core: true, decomp: null },
-                ],
-                notes: [],
-              },
-            ],
-          };
+          const graph = demoGraphFor(id, line, tr);
           onMsg({ type: 'ai', lineId: id, kind: 'graph', graph, text: tr, model: graph.model, done: true });
           upd(id, (q) => {
             q.graph = graph;

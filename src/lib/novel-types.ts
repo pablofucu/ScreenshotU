@@ -98,6 +98,7 @@ export interface TranslationGraph {
   scene: string;
   bands: GraphBand[];
   model?: string | null;
+  rev?: number | null;
 }
 export type RecState = 'idle' | 'recording' | 'done';
 /** Estado de AnkiConnect para la cabecera y la ventana de envio. */

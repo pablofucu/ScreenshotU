@@ -2,9 +2,10 @@
 //! Solo lógica pura (sin red ni Tauri) para probarlo todo en `visor-core`. Las llamadas HTTP viven en `src/ai.rs`.
 use super::phrases::{
     ChainPiece, CtxLine, Explanation, GraphBand, GraphChunk, GraphDecomp, GraphGroup, GraphPiece, TranslationGraph,
+    GRAPH_REV,
 };
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub const PROVIDER_GEMINI: &str = "gemini";
 pub const PROVIDER_DEEPSEEK: &str = "deepseek";
@@ -75,12 +76,16 @@ pub fn graph_json_schema() -> Value {
     let decomp_schema = json!({
         "type": "OBJECT",
         "nullable": true,
-        "description": "Desglose Diseño A. Priorizar máximo 3 en toda la caja (solo verbos/construcciones realmente difíciles).",
+        "description": "Desglose Diseño A OBLIGATORIO en todo verbo conjugado o construcción gramatical con >=2 capas/piezas (pasado, ている/ていた, てくれる/あげる/てもらう, causativo, pasivo, potencial, negativo, condicional, んだ/のだ, わけじゃない, 気がする, ことにした, だろう, etc.). Mínimo 2 pieces; máximo 3 decomps en toda la caja (prioriza los 2-3 más ricos si hay más).",
         "required": ["base_jp", "base_es", "pieces"],
         "properties": {
-            "base_jp": { "type": "STRING" },
-            "base_es": { "type": "STRING" },
-            "pieces": { "type": "ARRAY", "items": piece_schema }
+            "base_jp": { "type": "STRING", "description": "Forma de diccionario o patrón base (ej. '言う', '作る', '怖い + なる', 'わけじゃない')." },
+            "base_es": { "type": "STRING", "description": "Significado base en español (ej. 'decir', 'hacer', 'entrar miedo')." },
+            "pieces": {
+                "type": "ARRAY",
+                "description": "Mínimo 2 piezas en orden de izquierda a derecha. La concatenación exacta de pieces[].jp debe igualar chunk.jp.",
+                "items": piece_schema
+            }
         }
     });
 
@@ -94,13 +99,13 @@ pub fn graph_json_schema() -> Value {
         ],
         "properties": {
             "id": { "type": "INTEGER" },
-            "jp": { "type": "STRING", "description": "Texto japonés sin la partícula (si va en 'particle'). Si omitted=true, palabra japonesa implícita (ej. '私は')." },
+            "jp": { "type": "STRING", "description": "Texto japonés SIN repetir la partícula que pongas en 'particle'. Si tiene 'decomp', incluye TODA la cadena verbal/gramatical junta empezando por la raíz del verbo (igual a la suma exacta de pieces[].jp). Si omitted=true, palabra implícita (ej. '私は')." },
             "omitted": { "type": "BOOLEAN" },
             "omitted_es": { "type": "STRING", "nullable": true, "description": "Solo si omitted=true: etiqueta en español entre paréntesis, ej. '(Yo)', '(A mí)', '(Eso)'." },
-            "particle": { "type": "STRING", "nullable": true },
+            "particle": { "type": "STRING", "nullable": true, "description": "Partícula pegada al final de este sustantivo/bloque (ej. 'は','が','を','に','で','と','の','から'), o null. NUNCA la repitas en 'jp' ni crees un chunk cuya 'jp' sea solo la partícula." },
             "particle_color": { "type": "STRING", "nullable": true, "enum": particle_color_enum },
             "color": { "type": "STRING", "enum": color_enum },
-            "gloss": { "type": "STRING", "nullable": true, "description": "Significado breve en español bajo el bloque (null si tiene 'decomp' o si omitted=true)." },
+            "gloss": { "type": "STRING", "nullable": true, "description": "Significado breve en español bajo el bloque (OBLIGATORIAMENTE null si tiene 'decomp' o si omitted=true)." },
             "explain": { "type": "STRING", "nullable": true, "description": "Micro-pista opcional muy corta (ej. 'で = dónde', 'に = a quién', 'たら = al pasar')." },
             "group": { "type": "INTEGER", "nullable": true, "description": "ID de band.groups[] si pertenece a una caja envolvente." },
             "target": { "type": "INTEGER", "nullable": true, "description": "ID del chunk de esta misma banda al que apunta el arco (null en el núcleo final)." },
@@ -131,8 +136,8 @@ pub fn graph_json_schema() -> Value {
             "raw": { "type": "STRING", "description": "Texto japonés exacto correspondiente a esta banda." },
             "es": { "type": "STRING", "description": "Traducción natural en español de esta banda." },
             "groups": { "type": "ARRAY", "description": "Cajas envolventes para cláusulas relativas, bloques de contraste o citas.", "items": group_schema },
-            "chunks": { "type": "ARRAY", "description": "Piezas de la banda en orden japonés de izquierda a derecha (incluyendo omitidos clave).", "items": chunk_schema },
-            "notes": { "type": "ARRAY", "description": "0-2 apuntes rápidos para bandas sencillas sin 'decomp' (términos japoneses en **negrita**).", "items": { "type": "STRING" } }
+            "chunks": { "type": "ARRAY", "description": "Piezas de la banda en orden japonés de izquierda a derecha (incluyendo omitidos clave). Mantén cada verbo conjugado junto con todos sus auxiliares y cierres en UN solo chunk.", "items": chunk_schema },
+            "notes": { "type": "ARRAY", "description": "0-2 apuntes rápidos complementarios (o solo para frases sin verbos conjugados, como interjecciones). NUNCA uses notes para sustituir el 'decomp' de un verbo.", "items": { "type": "STRING" } }
         }
     });
 
@@ -143,37 +148,66 @@ pub fn graph_json_schema() -> Value {
             "version": { "type": "INTEGER", "description": "Siempre 2." },
             "translation": { "type": "STRING", "description": "Traducción natural completa al español de España." },
             "scene": { "type": "STRING", "description": "1-2 frases aclarando quién habla, a quién, referencias del contexto y tono emocional." },
-            "bands": { "type": "ARRAY", "description": "1 banda si es una frase corta/normal; 2-3 bandas si hay varias oraciones o una oración compuesta larga.", "items": band_schema }
+            "bands": { "type": "ARRAY", "description": "1 banda si es una frase corta o media (<=7 bloques); 2-3 bandas si hay varias oraciones o una oración compuesta larga con varias cláusulas.", "items": band_schema }
         }
     })
 }
 
-/// Instrucciones del sistema con la guía definitiva de colores (8 colores, partículas, verbos, arcos y bandas).
+/// Instrucciones del sistema con la guía definitiva de colores (8 colores, partículas, verbos Diseño A, arcos y bandas).
 pub fn graph_system_prompt() -> &'static str {
     concat!(
         "Eres traductor y profesor visual de novelas visuales japonesas para hispanohablantes (español de España). ",
         "Devuelve ÚNICAMENTE un objeto JSON válido que siga el Schema v2 (version: 2) sin texto fuera del JSON.\n\n",
         "REGLAS ESTRICTAS DE COLORES (usa SIEMPRE estas 8 claves exactas):\n",
         "- base: palabra base/raíz neutra sin modificar (sustantivos, adverbios neutros, raíz verbal inicial).\n",
-        "- voice: tema/sujeto (は, が, って, も, なんて), elementos omitidos, poder hacer (言え), obligar (させ), pasiva/te afecta (られ), volverse (なる/なっ), favores (てくれる/てあげる/てもらう).\n",
+        "- voice: tema/sujeto (は, が, って, も, なんて), elementos omitidos, poder hacer (言え), obligar/hacer hacer (させ/せ), pasiva/te afecta (られ), volverse (なる/なっ), favores (てくれる/くれた/てあげる/てもらう).\n",
         "- voice2: SOLO para la 2.ª pieza voice encadenada inmediatamente tras otra voice (ej. させ [voice] + られ [voice2]).\n",
-        "- desire: lugar/modo/tiempo/posesión/comparación (で, に estático/temporal, から/まで, の, より), cláusulas descriptivas, deseo/intención (たい/たく, ようとする), estado en curso (ている/てる), apariencia/sensación (そう/みたい/らしい/気がする/つもり/はず), adjetivos descriptivos.\n",
-        "- neg: EXCLUSIVAMENTE negación y prohibición (ない, なかった [No · pasado], じゃない, ん/ぬ, ず, ちゃダメ, てはいけない). Si hay negación+pasado (なかった), SIEMPRE neg.\n",
+        "- desire: lugar/modo/tiempo/posesión/comparación (で, に estático/temporal, から/まで, の, より), cláusulas descriptivas, deseo/intención (たい/たく, ようとする), estado en curso (ている/てる/ていた/てた), apariencia/sensación (そう/みたい/らしい/気がする/つもり/はず), adjetivos descriptivos.\n",
+        "- neg: EXCLUSIVAMENTE negación y prohibición (ない, なかった [No · pasado], じゃない, ん/ぬ, ず, ちゃダメ, てはいけない). Si hay negación+pasado (なかった), SIEMPRE en una sola pieza 'neg' (nunca lo dividas en なかっ + た). En cambio, たく (desire) va SEPARADO de なかった (neg).\n",
         "- past: objetivo/destinatario (を, に persona/objetivo/resultado, へ, と compañía/cita) y pasado afirmativo / recorrido temporal (た, だった, てきた, ていく, ておく/とく).\n",
-        "- tone: causa, contraste, condición, obligación, explicación y lamento/involuntario (けど, のに, から/ので, せいで, おかげで, たら/ば/なら, ても, ながら, んだ/のだ, てしまった/ちゃった/ちゃって SIEMPRE tone, なきゃ).\n",
+        "- tone: causa, contraste, condición, obligación, explicación y lamento/involuntario (けど, のに, から/ので, せいで, おかげで, たら/ば/れば/なら, ても, ながら, んだ/のだ/んだけど, てしまった/ちゃった/ちゃって SIEMPRE tone, なきゃ, だろう/でしょう).\n",
         "- focus: límite, énfasis y cierres de diálogo (だけ, しか, ばかり, さえ/すら, こそ, よ, ね, よね, ぞ, ぜ, わ, さ, なぁ, かな, かも).\n\n",
-        "REGLAS DE ESTRUCTURA:\n",
-        "1. Bandas: 1 banda si es una frase corta o normal; 2-3 bandas si hay varias oraciones o una oración compuesta larga. ",
+        "REGLAS DE ESTRUCTURA Y DESGLOSE DE VERBOS (CRÍTICO):\n",
+        "1. Bandas: usa 1 banda para frases cortas/medias (hasta ~7 bloques). Divide en 2-3 bandas ('1','2','3' para frases separadas o 'A','B' para cláusulas de una misma oración larga con coma como …た後、…, …んだけど、…, …させて、… o >8 bloques) para leer sin scroll horizontal. ",
         "kind: main (principal/narración), contrast (aclaración/contraste/causa/condición), result (consecuencia), thought (remate/pensamiento/monólogo), question (pregunta/duda), intense (exclamación/enfado/orden).\n",
-        "2. Omitidos (elipsis): añade un chunk con omitted=true, color='voice', arc_color='voice', gloss=null, omitted_es='(Yo)'/'(A mí)'/'(Eso)' cuando falte un sujeto u objeto clave para entender la frase.\n",
-        "3. Grupos (groups): agrupa cláusulas relativas ('desc'), bloques de contraste/causa ('contrast') o citas literales ('quote'). Los chunks de un mismo grupo deben ir contiguos.\n",
-        "4. Arcos kakari-uke: cada chunk (salvo el core final, que lleva target=null, rel=null, arc_color=null) apunta mediante target al id de otro chunk de SU MISMA banda. ",
-        "arc_color hereda el color de la partícula o pieza desde la que nace (o 'neg' si modifica a una negación, 'base' si es enlace neutro). rel debe ser una pregunta/pista humana corta ('¿cuándo?', '¿a quién?', 'pero…').\n",
-        "5. Desglose Diseño A (decomp): ponlo SOLO en verbos o construcciones realmente difíciles (máximo 3 en toda la caja). ",
-        "La concatenación EXACTA de todos los pieces[].jp debe ser idéntica a chunk.jp. ",
-        "En cada piece.es escribe el sentido acumulado en español rodeando con **...** EXACTAMENTE las palabras recién añadidas en ese paso. ",
-        "Sin jerga filológica: explicaciones humanas de 1 línea en piece.why con japonés en **negrita**.\n",
-        "6. En bandas sencillas sin decomp, puedes añadir 0-2 apuntes breves en notes[] con términos japoneses en **negrita**."
+        "2. Partículas NUNCA duplicadas ni sueltas: pega cada partícula en el campo 'particle' del sustantivo o bloque al que acompaña y QUÍTALA de 'jp'. ",
+        "CORRECTO: {\"jp\":\"駅\",\"particle\":\"で\",\"particle_color\":\"desire\"}. PROHIBIDO: {\"jp\":\"駅で\",\"particle\":\"で\"} ni un chunk suelto {\"jp\":\"と\",\"particle\":\"と\"}. Nunca devuelvas chunks vacíos (jp=\"\" con omitted=false).\n",
+        "3. Verbos y construcciones SIEMPRE unidos en UN solo chunk empezando por la raíz del verbo: NUNCA separes un verbo de sus auxiliares, negaciones o cierres en chunks distintos ",
+        "(PROHIBIDO separar 言え + なかった + んだよね o separar 食べ de させられたくなかったんだ; pon TODO junto en UN chunk con decomp). ",
+        "No metas adverbios independientes (como ちょっと, 急に) dentro del decomp.\n",
+        "4. Desglose Diseño A (decomp) OBLIGATORIO: SIEMPRE que haya verbos conjugados o construcciones gramaticales de >=2 capas/piezas en la caja, DEBES incluir 'decomp' con pieces.length >= 2 ",
+        "(hasta un máximo de 3 decomps en toda la caja; si hay más de 3, elige los 2-3 más ricos o principales, priorizando siempre el verbo núcleo de cada banda). ",
+        "Incluso en una frase simple con un único verbo (ej. 出た = 出+た, していた = し+て+いた, 作ってくれた = 作っ+てくれ+た, はだけさせて = はだけ+させ+て, なんだろう = な+ん+だろう, わけじゃない = わけ+じゃない, ことにした = こと+に+した), descompón el verbo principal con sus capas y colores. ",
+        "NUNCA dejes todos los chunks con decomp=null si hay un verbo conjugado, ni sustituyas decomp por notes[]. NUNCA devuelvas un decomp de 1 sola pieza.\n",
+        "5. Calidad de pieces[] en decomp: la concatenación EXACTA de pieces[].jp debe igualar chunk.jp SIN omitir ningún carácter ni partícula interna (ej. 気がする = 気 + がする, nunca 気 + する) y gloss=null. ",
+        "Separa cada capa morfológica que aporte significado o color (raíz base + voz voice/voice2 + deseo/estado desire + negación neg + pasado past + tono tone + cierre focus). ",
+        "En piece.es escribe el sentido acumulado en español rodeando con **...** EXACTAMENTE las palabras recién añadidas en ese paso. ",
+        "Sin jerga filológica: explicaciones prácticas de 1 línea en piece.why con japonés en **negrita**.\n",
+        "6. Omitidos (elipsis): añade un chunk con omitted=true, color='voice', arc_color='voice', gloss=null, omitted_es='(Yo)'/'(A mí)'/'(Eso)' cuando falte un sujeto u objeto clave.\n",
+        "7. Grupos (groups): agrupa cláusulas relativas ('desc'), bloques de contraste/causa ('contrast') o citas ('quote'). Los chunks de un mismo grupo deben ir contiguos.\n",
+        "8. Arcos kakari-uke: cada chunk (salvo el core final, que lleva target=null, rel=null, arc_color=null) apunta mediante target al id de otro chunk de SU MISMA banda. ",
+        "arc_color hereda el color de la partícula o pieza desde la que nace (o 'neg' si modifica a una negación, 'base' si es enlace neutro). rel debe ser una pregunta/pista corta ('¿cuándo?', '¿a quién?', 'pero…').\n",
+        "9. notes[]: 0-2 apuntes breves solo como complemento opcional (o para frases puramente nominales/interjecciones sin verbos conjugados).\n\n",
+        "EJEMPLO DE REFERENCIA (sigue exactamente esta cohesión de chunks, partículas limpias y decomp con colores):\n",
+        "Entrada: [美咲] 昨日駅で会った先輩に、本当のことを言えなかったんだよね。\n",
+        "{\"version\":2,\"translation\":\"Al senpai con el que me encontré ayer en la estación no pude decirle la verdad, ¿sabes?\",",
+        "\"scene\":\"美咲 confiesa apenada que se bloqueó delante del senpai.\",",
+        "\"bands\":[{\"id\":\"1\",\"kind\":\"main\",\"role\":\"Idea central\",",
+        "\"raw\":\"昨日駅で会った先輩に、本当のことを言えなかったんだよね。\",",
+        "\"es\":\"Al senpai con el que me encontré ayer en la estación no pude decirle la verdad, ¿sabes?\",",
+        "\"groups\":[{\"id\":0,\"kind\":\"desc\",\"label\":\"Describe a 先輩\"}],\"chunks\":[",
+        "{\"id\":0,\"jp\":\"私は\",\"omitted\":true,\"omitted_es\":\"(Yo)\",\"particle\":null,\"particle_color\":null,\"color\":\"voice\",\"gloss\":null,\"explain\":null,\"group\":null,\"target\":6,\"rel\":\"¿quién?\",\"arc_color\":\"voice\",\"core\":false,\"decomp\":null},",
+        "{\"id\":1,\"jp\":\"昨日\",\"omitted\":false,\"omitted_es\":null,\"particle\":null,\"particle_color\":null,\"color\":\"base\",\"gloss\":\"ayer\",\"explain\":null,\"group\":0,\"target\":3,\"rel\":\"¿cuándo?\",\"arc_color\":\"desire\",\"core\":false,\"decomp\":null},",
+        "{\"id\":2,\"jp\":\"駅\",\"omitted\":false,\"omitted_es\":null,\"particle\":\"で\",\"particle_color\":\"desire\",\"color\":\"base\",\"gloss\":\"en la estación\",\"explain\":\"で = dónde\",\"group\":0,\"target\":3,\"rel\":\"¿dónde?\",\"arc_color\":\"desire\",\"core\":false,\"decomp\":null},",
+        "{\"id\":3,\"jp\":\"会った\",\"omitted\":false,\"omitted_es\":null,\"particle\":null,\"particle_color\":null,\"color\":\"past\",\"gloss\":\"me encontré\",\"explain\":null,\"group\":0,\"target\":4,\"rel\":\"¿qué senpai?\",\"arc_color\":\"desire\",\"core\":false,\"decomp\":null},",
+        "{\"id\":4,\"jp\":\"先輩\",\"omitted\":false,\"omitted_es\":null,\"particle\":\"に\",\"particle_color\":\"past\",\"color\":\"base\",\"gloss\":\"al senpai\",\"explain\":\"に = a quién\",\"group\":null,\"target\":6,\"rel\":\"¿a quién?\",\"arc_color\":\"past\",\"core\":false,\"decomp\":null},",
+        "{\"id\":5,\"jp\":\"本当のこと\",\"omitted\":false,\"omitted_es\":null,\"particle\":\"を\",\"particle_color\":\"past\",\"color\":\"base\",\"gloss\":\"la verdad\",\"explain\":\"を = el qué\",\"group\":null,\"target\":6,\"rel\":\"¿el qué?\",\"arc_color\":\"past\",\"core\":false,\"decomp\":null},",
+        "{\"id\":6,\"jp\":\"言えなかったんだよね\",\"omitted\":false,\"omitted_es\":null,\"particle\":null,\"particle_color\":null,\"color\":\"base\",\"gloss\":null,\"explain\":null,\"group\":null,\"target\":null,\"rel\":null,\"arc_color\":null,\"core\":true,\"decomp\":{\"base_jp\":\"言う\",\"base_es\":\"decir\",\"pieces\":[",
+        "{\"jp\":\"言え\",\"color\":\"voice\",\"mini\":\"poder\",\"kind\":\"Poder hacer\",\"hint\":\"言う → 言え\",\"es\":\"**poder** decir\",\"why\":\"En verbos en **-u**, pasar a **-e** añade «poder hacer».\"},",
+        "{\"jp\":\"なかった\",\"color\":\"neg\",\"mini\":\"no pude\",\"kind\":\"No · pasado\",\"hint\":\"niega en pasado\",\"es\":\"**no pude** decir\",\"why\":\"Pasado negativo de **ない**: niega la capacidad anterior.\"},",
+        "{\"jp\":\"んだ\",\"color\":\"tone\",\"mini\":\"es que…\",\"kind\":\"Desahogo\",\"hint\":\"tono confesión\",\"es\":\"**es que** no pude decirle…\",\"why\":\"Versión hablada de **のだ**: suena a explicación personal.\"},",
+        "{\"jp\":\"よね\",\"color\":\"focus\",\"mini\":\"¿sabes?\",\"kind\":\"Empatía\",\"hint\":\"complicidad\",\"es\":\"es que no pude decirle, **¿sabes?**\",\"why\":\"Junta **よ + ね** para buscar que el otro te entienda.\"}",
+        "]}}],\"notes\":[]}]}"
     )
 }
 
@@ -211,7 +245,7 @@ pub fn gemini_graph_body(ctx: &[CtxLine], who: Option<&str>, text: &str) -> Valu
             "parts": [{ "text": graph_user_message(ctx, who, text) }]
         }],
         "generationConfig": {
-            "temperature": 0.3,
+            "temperature": 0.25,
             "maxOutputTokens": 8192,
             "responseMimeType": "application/json",
             "responseSchema": graph_json_schema()
@@ -226,8 +260,8 @@ pub fn deepseek_graph_body(model: &str, ctx: &[CtxLine], who: Option<&str>, text
     json!({
         "model": model,
         "stream": false,
-        "temperature": 0.3,
-        "max_tokens": 4096,
+        "temperature": 0.25,
+        "max_tokens": 6144,
         "response_format": { "type": "json_object" },
         "messages": [
             { "role": "system", "content": sys },
@@ -556,6 +590,130 @@ fn parse_graph_piece(p: &Value) -> Option<GraphPiece> {
     None
 }
 
+/// Sanea los chunks de una banda para corregir fallos frecuentes de los LLMs:
+/// - Desgloses de 1 sola pieza (sin flechas de transformación) convertidos a bloque normal conservando color y glosa.
+/// - Partículas repetidas al final de `jp` (`うみちゃんは` + `は` → `うみちゃん` + `は`).
+/// - Chunks sueltos cuya `jp` es igual a `particle` (`と` + `と`, `の` + `の`, `を` + `を`): se fusionan en el bloque anterior si es posible o se limpia la duplicación.
+/// - Chunks vacíos (`jp == ""` con `omitted == false`) eliminados.
+/// - Arcos (`target`) remapeados tras fusiones y limpiados si apuntan a un ID inexistente o a sí mismos.
+fn sanitize_band_chunks(raw_chunks: Vec<GraphChunk>) -> Vec<GraphChunk> {
+    let mut out: Vec<GraphChunk> = Vec::with_capacity(raw_chunks.len());
+    let mut remap: HashMap<i32, i32> = HashMap::new();
+
+    for mut ch in raw_chunks {
+        // 1. Limpiar `decomp`: exige >= 2 piezas no vacías; sincroniza `jp` con la concatenación exacta.
+        if let Some(mut d) = ch.decomp.take() {
+            d.pieces.retain(|p| !p.jp.trim().is_empty());
+            if d.pieces.len() >= 2 {
+                let joined: String = d.pieces.iter().map(|p| p.jp.as_str()).collect();
+                if !joined.is_empty() {
+                    ch.jp = joined;
+                }
+                ch.gloss = None;
+                // Si la partícula ya está incluida en la última pieza de `decomp`, no la duplicamos fuera.
+                if let Some(p) = ch.particle.as_deref() {
+                    if !p.is_empty() && ch.jp.ends_with(p) {
+                        ch.particle = None;
+                        ch.particle_color = None;
+                    }
+                }
+                ch.decomp = Some(d);
+            } else if let Some(only) = d.pieces.into_iter().next() {
+                // Un decomp de 1 sola pieza no aporta flujo paso a paso: convertir a bloque normal limpio.
+                if ch.jp.is_empty() {
+                    ch.jp = only.jp;
+                }
+                if ch.color == "base" && only.color != "base" {
+                    ch.color = only.color;
+                }
+                if ch.gloss.is_none() {
+                    let clean_es = only.es.replace("**", "").trim().to_string();
+                    let g = if !clean_es.is_empty() { clean_es } else { only.mini };
+                    if !g.is_empty() {
+                        ch.gloss = Some(g);
+                    }
+                }
+            }
+        }
+
+        // 2. Descartar bloques no omitidos completamente vacíos.
+        if !ch.omitted && ch.jp.is_empty() && ch.decomp.is_none() && ch.particle.is_none() {
+            continue;
+        }
+
+        // 3. Partículas duplicadas en `jp` o en chunks sueltos (`と`+`と`, `うみちゃんは`+`は`).
+        if !ch.omitted && ch.decomp.is_none() {
+            if let Some(p) = ch.particle.clone().filter(|p| !p.is_empty()) {
+                if ch.jp == p {
+                    let can_merge = out.last().is_some_and(|prev| {
+                        !prev.omitted
+                            && prev.particle.is_none()
+                            && prev.decomp.is_none()
+                            && prev.group == ch.group
+                            && !prev.jp.is_empty()
+                    });
+                    if can_merge {
+                        let prev = out.last_mut().unwrap();
+                        let prev_id = prev.id;
+                        prev.particle = Some(p.clone());
+                        prev.particle_color = ch
+                            .particle_color
+                            .clone()
+                            .or_else(|| Some(infer_particle_color(&p).into()));
+                        if prev.target == Some(ch.id) || (prev.target.is_none() && ch.target.is_some()) {
+                            prev.target = ch.target;
+                            if ch.rel.is_some() {
+                                prev.rel = ch.rel.clone();
+                            }
+                            prev.arc_color = ch.arc_color.clone().or_else(|| prev.particle_color.clone());
+                        }
+                        if prev.explain.is_none() && ch.explain.is_some() {
+                            prev.explain = ch.explain.clone();
+                        }
+                        if ch.core {
+                            prev.core = true;
+                        }
+                        remap.insert(ch.id, prev_id);
+                        continue;
+                    } else {
+                        // No se puede fusionar: dejar la partícula una sola vez sin repetirla en la pastilla.
+                        if ch.color == "base" {
+                            if let Some(pc) = ch.particle_color.as_deref() {
+                                ch.color = pc.to_string();
+                            }
+                        }
+                        ch.particle = None;
+                        ch.particle_color = None;
+                    }
+                } else if let Some(stripped) = ch.jp.strip_suffix(&p) {
+                    if !stripped.is_empty() {
+                        ch.jp = stripped.to_string();
+                    }
+                }
+            }
+        }
+
+        out.push(ch);
+    }
+
+    // 4. Remapear y validar arcos (`target`).
+    let valid_ids: HashSet<i32> = out.iter().map(|c| c.id).collect();
+    for ch in &mut out {
+        if let Some(t) = ch.target {
+            let resolved = remap.get(&t).copied().unwrap_or(t);
+            if resolved == ch.id || !valid_ids.contains(&resolved) {
+                ch.target = None;
+                ch.rel = None;
+                ch.arc_color = None;
+            } else {
+                ch.target = Some(resolved);
+            }
+        }
+    }
+
+    out
+}
+
 /// Parsea y normaliza el JSON del gráfico de traducción v2 (tanto en formato compacto nuevo como en v2 completo),
 /// hidratando en Rust todos los campos deterministas (`version`, `id`, `raw`, `core`, `particle_color`, `arc_color`, `translation`).
 pub fn parse_translation_graph(content: &str) -> Result<TranslationGraph, String> {
@@ -641,7 +799,7 @@ pub fn parse_translation_graph(content: &str) -> Result<TranslationGraph, String
             })
             .unwrap_or_default();
 
-        let mut chunks: Vec<GraphChunk> = b
+        let chunks: Vec<GraphChunk> = b
             .get("chunks")
             .or_else(|| b.get("c"))
             .and_then(Value::as_array)
@@ -738,6 +896,8 @@ pub fn parse_translation_graph(content: &str) -> Result<TranslationGraph, String
             })
             .unwrap_or_default();
 
+        let mut chunks = sanitize_band_chunks(chunks);
+
         // Hidratar `core` si la IA omitió el booleano (formato compacto): el último bloque no omitido sin `target`.
         if !chunks.is_empty() && !chunks.iter().any(|ch| ch.core) {
             if let Some(last_core) = chunks.iter_mut().rev().find(|ch| !ch.omitted && ch.target.is_none()) {
@@ -792,6 +952,7 @@ pub fn parse_translation_graph(content: &str) -> Result<TranslationGraph, String
         scene,
         bands,
         model: None,
+        rev: Some(GRAPH_REV),
     })
 }
 
@@ -1027,11 +1188,106 @@ mod tests {
         assert!(user.contains("[美雪] ねえ、起きてる？"));
         assert!(user.contains("[美咲] 言えなかったんだよね。"));
 
-        // DeepSeek pide el Schema v2 completo en modo síncrono
+        // DeepSeek pide el Schema v2 completo en modo síncrono con ejemplo de referencia y margen amplio de salida
         let ds = deepseek_graph_body("deepseek-chat", &ctx(), Some("美咲"), "雪");
         assert_eq!(ds["stream"], false);
-        assert_eq!(ds["max_tokens"], 4096);
-        assert!(ds["messages"][0]["content"].as_str().unwrap().contains("ESQUEMA JSON OBLIGATORIO"));
+        assert_eq!(ds["max_tokens"], 6144);
+        let ds_sys = ds["messages"][0]["content"].as_str().unwrap();
+        assert!(ds_sys.contains("ESQUEMA JSON OBLIGATORIO"));
+        assert!(ds_sys.contains("EJEMPLO DE REFERENCIA"));
+        assert!(ds_sys.contains("言えなかったんだよね"));
+    }
+
+    #[test]
+    fn parse_translation_graph_sanea_particulas_duplicadas_y_decomp_de_una_pieza() {
+        let dirty = r#"{
+          "version": 2,
+          "translation": "Salí fuera con Umi-chan.",
+          "scene": "Narración.",
+          "bands": [{
+            "id": "1",
+            "kind": "main",
+            "role": "Idea central",
+            "raw": "うみちゃんと二人で外に出た。",
+            "es": "Salí fuera con Umi-chan.",
+            "groups": [],
+            "chunks": [
+              { "id": 1, "jp": "うみちゃん", "omitted": false, "omitted_es": null, "particle": null, "particle_color": null, "color": "base", "gloss": "Umi-chan", "explain": null, "group": null, "target": 2, "rel": null, "arc_color": null, "core": false, "decomp": null },
+              { "id": 2, "jp": "と", "omitted": false, "omitted_es": null, "particle": "と", "particle_color": "past", "color": "past", "gloss": "con", "explain": "と = con", "group": null, "target": 6, "rel": "¿con quién?", "arc_color": "past", "core": false, "decomp": null },
+              { "id": 3, "jp": "二人で", "omitted": false, "omitted_es": null, "particle": "で", "particle_color": "desire", "color": "base", "gloss": "los dos", "explain": null, "group": null, "target": 6, "rel": "¿cómo?", "arc_color": "desire", "core": false, "decomp": null },
+              { "id": 4, "jp": "", "omitted": false, "omitted_es": null, "particle": null, "particle_color": null, "color": "voice", "gloss": null, "explain": null, "group": null, "target": null, "rel": null, "arc_color": null, "core": false, "decomp": null },
+              { "id": 5, "jp": "外", "omitted": false, "omitted_es": null, "particle": "に", "particle_color": "past", "color": "base", "gloss": "fuera", "explain": null, "group": null, "target": 6, "rel": "¿a dónde?", "arc_color": "past", "core": false, "decomp": null },
+              { "id": 6, "jp": "出た", "omitted": false, "omitted_es": null, "particle": null, "particle_color": null, "color": "base", "gloss": null, "explain": null, "group": null, "target": null, "rel": null, "arc_color": null, "core": true, "decomp": { "base_jp": "出る", "base_es": "salir", "pieces": [{ "jp": "出た", "color": "past", "mini": "salí", "kind": "Pasado", "hint": "", "es": "**salí**", "why": "" }] } }
+            ],
+            "notes": []
+          }]
+        }"#;
+        let g = parse_translation_graph(dirty).unwrap();
+        assert_eq!(g.rev, Some(GRAPH_REV));
+        assert!(!g.needs_cache_refresh());
+        let ch = &g.bands[0].chunks;
+        // Se fusionó `と` en `うみちゃん` y se descartó el chunk vacío `id=4`
+        assert_eq!(ch.len(), 4);
+        assert_eq!(ch[0].jp, "うみちゃん");
+        assert_eq!(ch[0].particle.as_deref(), Some("と"));
+        assert_eq!(ch[0].target, Some(6));
+        assert_eq!(ch[0].rel.as_deref(), Some("¿con quién?"));
+        // Se quitó la `で` repetida de `二人で`
+        assert_eq!(ch[1].jp, "二人");
+        assert_eq!(ch[1].particle.as_deref(), Some("で"));
+        // Un decomp de 1 sola pieza se convierte a chunk normal limpio con color y glosa
+        assert!(ch[3].decomp.is_none());
+        assert_eq!(ch[3].color, "past");
+        assert_eq!(ch[3].gloss.as_deref(), Some("salí"));
+    }
+
+    #[test]
+    fn needs_cache_refresh_detecta_graficos_viejos_sin_decomp_o_corruptos() {
+        // Gráfico viejo sin decomp -> debe refrescarse
+        let mut old_no_decomp = TranslationGraph {
+            version: 2,
+            translation: "Salí.".into(),
+            scene: "Escena.".into(),
+            bands: vec![GraphBand {
+                id: "1".into(),
+                chunks: vec![GraphChunk { id: 0, jp: "出た".into(), core: true, ..Default::default() }],
+                ..Default::default()
+            }],
+            model: Some("deepseek-chat".into()),
+            rev: None,
+        };
+        assert!(old_no_decomp.needs_cache_refresh());
+        // Si ya está en la revisión actual (ej. interjección pura), no vuelve a pedirlo
+        old_no_decomp.rev = Some(GRAPH_REV);
+        assert!(!old_no_decomp.needs_cache_refresh());
+
+        // Gráfico viejo con decomp válido (>=2 piezas) y sin defectos -> conserva caché
+        let old_good = TranslationGraph {
+            version: 2,
+            translation: "No pude.".into(),
+            scene: "Escena.".into(),
+            bands: vec![GraphBand {
+                id: "1".into(),
+                chunks: vec![GraphChunk {
+                    id: 0,
+                    jp: "言えなかった".into(),
+                    core: true,
+                    decomp: Some(GraphDecomp {
+                        base_jp: "言う".into(),
+                        base_es: "decir".into(),
+                        pieces: vec![
+                            GraphPiece { jp: "言え".into(), color: "voice".into(), ..Default::default() },
+                            GraphPiece { jp: "なかった".into(), color: "neg".into(), ..Default::default() },
+                        ],
+                    }),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            model: Some("deepseek-chat".into()),
+            rev: None,
+        };
+        assert!(!old_good.needs_cache_refresh());
     }
 
     #[test]

@@ -1219,6 +1219,7 @@ mod tests {
                     ..Default::default()
                 }],
                 model: Some("gemini-3.8-flash".into()),
+                rev: Some(crate::jp::phrases::GRAPH_REV),
             };
             let mut updated = Phrase { graph: Some(graph.clone()), ..old };
             updated.translation = Some("Nieva.".into());

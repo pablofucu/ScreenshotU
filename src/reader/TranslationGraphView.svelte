@@ -385,6 +385,9 @@
             </div>
           {/each}
         </div>
+        {#if chunk.particle}
+          <div class="chunk-particle" style="--pc:{pColor}" lang="ja">{chunk.particle}</div>
+        {/if}
       </div>
       {#if clickable}
         <span class="verb-jump-hint">ver flujo ↓ →</span>
@@ -404,12 +407,12 @@
   </div>
 {/snippet}
 
-{#snippet designACard(band: GraphBand, chunk: GraphChunk, verbKey: string, showSource: boolean)}
+{#snippet designACard(band: GraphBand, chunk: GraphChunk, verbKey: string, showSource: boolean, compact = false)}
   {#if chunk.decomp}
     {@const d = chunk.decomp}
     {@const bc = bandColorHex(band.kind)}
     {@const steps = buildFlowSteps(d)}
-    {@const isDense = d.pieces.length >= 5}
+    {@const isDense = compact || d.pieces.length >= 5}
     <article
       class="v-card"
       class:is-dense={isDense}
@@ -679,13 +682,19 @@
               {/each}
             </div>
 
-            {#if !isSplitMode && (layout.singleVerb || layout.quickNotes.length > 0)}
-              <div class="inline-short-panel">
-                {#if layout.singleVerb}
-                  {@render designACard(layout.singleVerb.band, layout.singleVerb.chunk, layout.singleVerb.key, false)}
+            {#if !isSplitMode && (layout.inlineVerbs.length > 0 || layout.quickNotes.length > 0)}
+              <div class="inline-short-panel" class:is-multi={layout.inlineVerbs.length > 1}>
+                {#if layout.inlineVerbs.length === 1}
+                  {@render designACard(layout.inlineVerbs[0].band, layout.inlineVerbs[0].chunk, layout.inlineVerbs[0].key, false)}
+                {:else if layout.inlineVerbs.length > 1}
+                  <div class="inline-verbs-grid" style="--vcols:{layout.inlineVerbs.length}">
+                    {#each layout.inlineVerbs as v (v.key)}
+                      {@render designACard(v.band, v.chunk, v.key, false, v.decomp.pieces.length >= 4)}
+                    {/each}
+                  </div>
                 {/if}
                 {#if layout.quickNotes.length > 0}
-                  <div class="quick-notes-strip" style="width:100%;max-width:980px;margin-top:8px">
+                  <div class="quick-notes-strip inline-notes-strip">
                     {#each layout.quickNotes as item, i (i)}
                       <div class="qnote-card" style="--bc:{bandColorHex(item.band.kind)}">
                         <span>{@html renderWhyHtml(item.note)}</span>
@@ -703,6 +712,7 @@
               <div class="verbs-screen-body">
                 <div
                   class="verbs-grid"
+                  class:is-single={layout.verbs.length === 1}
                   style="--vcols:{Math.min(3, Math.max(1, layout.verbs.length))}"
                 >
                   {#each layout.verbs as v (v.key)}
@@ -1227,29 +1237,64 @@
   .view-screen.layout-side {
     flex-direction: row;
     align-items: stretch;
+    overflow: hidden;
   }
 
   @media (max-width: 1150px) {
     .view-screen.layout-side {
       flex-direction: column;
+      overflow-y: auto;
     }
   }
 
   .view-screen.layout-side .bands-wrap {
-    flex: 1.12 1 0;
+    flex: 1.18 1 0;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
     border-right: 1.5px solid var(--border);
   }
 
+  .view-screen.layout-side .sentence-band {
+    padding: 8px 10px 14px 10px;
+  }
+
+  @media (max-width: 1440px) {
+    .view-screen.layout-side .bands-wrap {
+      --fs-chunk: 16.5px;
+      --fs-particle: 14px;
+      --fs-gloss: 11.8px;
+      --fs-mini: 9.8px;
+      --gap-chunk: 7px;
+    }
+    .view-screen.layout-side .seg-jp {
+      padding: 4px 4px 3px;
+    }
+    .view-screen.layout-side .seg-mini {
+      padding: 2px 3.5px;
+    }
+    .view-screen.layout-side .ghost-card {
+      min-width: 68px;
+    }
+  }
+
   .view-screen.layout-side .inline-short-panel {
-    flex: 0.95 1 0;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
     border-top: none;
-    padding: 12px 18px;
-    justify-content: center;
+    padding: 10px 14px;
+    justify-content: flex-start;
     background: var(--stage-bg);
   }
 
+  .view-screen.layout-side .inline-short-panel > .v-card {
+    margin: auto 0;
+  }
+
   .bands-wrap {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -1257,12 +1302,14 @@
   }
 
   .sentence-band {
-    flex: 1 1 0;
+    flex: 1 0 auto;
+    min-width: 0;
+    width: 100%;
     min-height: 0;
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 8px 20px 10px 14px;
+    padding: 8px 18px 18px 14px;
     border-bottom: 1.5px solid var(--border);
     border-left: 5px solid var(--bc);
     background: #ffffff;
@@ -1314,13 +1361,14 @@
     overflow-x: auto;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   .row-stage {
     position: relative;
     width: max-content;
     min-width: 100%;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1615,9 +1663,32 @@
     align-items: center;
   }
 
-  .inline-short-panel .v-card {
+  .inline-short-panel.is-multi {
+    padding: 8px 16px 10px;
+  }
+
+  .inline-short-panel > .v-card {
     width: 100%;
     max-width: 980px;
+  }
+
+  .inline-verbs-grid {
+    width: 100%;
+    max-width: 1520px;
+    display: grid;
+    grid-template-columns: repeat(var(--vcols, 2), minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .inline-notes-strip {
+    width: 100%;
+    max-width: 980px;
+    margin-top: 8px;
+  }
+
+  .inline-short-panel.is-multi .inline-notes-strip {
+    max-width: 1520px;
   }
 
   .verbs-screen-body {
@@ -1638,8 +1709,15 @@
     align-items: stretch;
   }
 
+  .verbs-grid.is-single {
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+
   @media (max-width: 1120px) {
-    .verbs-grid {
+    .verbs-grid,
+    .inline-verbs-grid {
       grid-template-columns: 1fr;
     }
   }
@@ -1742,6 +1820,8 @@
   .flow-add-pill {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
+    white-space: nowrap;
     padding: 1.5px 9px;
     border-radius: 999px;
     background: var(--sc);
@@ -1839,15 +1919,18 @@
   }
 
   .v-card.is-dense {
-    padding: 10px 14px;
-    gap: 6px;
+    padding: 8px 13px;
+    gap: 5px;
+  }
+  .v-card.is-dense .v-hero {
+    padding-bottom: 5px;
   }
   .v-card.is-dense .flow-connector {
-    padding: 1.5px 0 1.5px 16px;
+    padding: 1.5px 0 1.5px 14px;
   }
   .v-card.is-dense .flow-node {
-    padding: 5.5px 10px;
-    gap: 2px;
+    padding: 4.5px 10px;
+    gap: 1.5px;
   }
 
   /* Notas rápidas */

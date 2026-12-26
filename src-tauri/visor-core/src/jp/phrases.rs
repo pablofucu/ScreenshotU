@@ -106,6 +106,9 @@ pub struct GraphBand {
     pub notes: Vec<String>,
 }
 
+/// Revisión actual del generador de gráficos v2 (subir cuando mejora el prompt/saneado para refrescar cachés defectuosas una sola vez).
+pub const GRAPH_REV: u32 = 3;
+
 /// Gráfico completo de traducción (Schema v2 · Diseño v7 + Diseño A).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -117,9 +120,41 @@ pub struct TranslationGraph {
     /// Modelo que generó el gráfico (metadato opcional para mostrar en la interfaz).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Revisión del prompt/saneado que generó este gráfico (`None` en gráficos anteriores a v3.11.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rev: Option<u32>,
 }
 
 impl TranslationGraph {
+    /// Detecta si un gráfico guardado en caché proviene de una revisión anterior con defectos conocidos
+    /// (sin ningún desglose de verbos, desglose de 1 sola pieza, partículas duplicadas o bloques vacíos)
+    /// para regenerarlo automáticamente una sola vez con el prompt y saneado nuevos.
+    pub fn needs_cache_refresh(&self) -> bool {
+        if self.rev.unwrap_or(0) >= GRAPH_REV {
+            return false;
+        }
+        let mut has_decomp = false;
+        for band in &self.bands {
+            for ch in &band.chunks {
+                if !ch.omitted && ch.jp.trim().is_empty() && ch.decomp.is_none() && ch.particle.is_none() {
+                    return true;
+                }
+                if let Some(p) = ch.particle.as_deref().filter(|p| !p.is_empty()) {
+                    if !ch.omitted && (ch.jp == p || ch.jp.ends_with(p)) {
+                        return true;
+                    }
+                }
+                if let Some(d) = &ch.decomp {
+                    if d.pieces.len() < 2 {
+                        return true;
+                    }
+                    has_decomp = true;
+                }
+            }
+        }
+        !has_decomp
+    }
+
     /// Deriva una `Explanation` clásica para mantener compatibilidad con Anki y vistas antiguas.
     pub fn to_explanation(&self) -> Explanation {
         let mut chain = Vec::new();
@@ -134,7 +169,11 @@ impl TranslationGraph {
                 }
                 if let Some(d) = &ch.decomp {
                     let meaning = d.pieces.last().map(|p| p.es.replace("**", "")).unwrap_or_else(|| d.base_es.clone());
-                    chain.push(ChainPiece { kind: "g".into(), piece: ch.jp.clone(), meaning });
+                    let piece = match &ch.particle {
+                        Some(p) if !p.is_empty() && !ch.jp.ends_with(p) => format!("{}{p}", ch.jp),
+                        _ => ch.jp.clone(),
+                    };
+                    chain.push(ChainPiece { kind: "g".into(), piece, meaning });
                     for p in &d.pieces {
                         if !p.why.trim().is_empty() {
                             notes.push(format!("**{}** ({}): {}", p.jp, p.kind, p.why));

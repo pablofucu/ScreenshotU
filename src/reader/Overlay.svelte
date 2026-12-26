@@ -918,8 +918,8 @@
   /* Acciones de mando (puente Fase 3 listo para conectar)              */
   /* ------------------------------------------------------------------ */
 
-  function handlePadAction(action: string) {
-    couchMode = true;
+  function handlePadAction(action: string, fromPad = true) {
+    if (fromPad) couchMode = true;
     if (action === 'advanceClose') {
       if (activeWord && !modalOpen) closePopoverImmediate();
       return;
@@ -1010,7 +1010,7 @@
     if (modalOpen || hookInputFocused) return;
     couchMode = false;
     if (e.key === 'Escape') {
-      handlePadAction('close');
+      handlePadAction('close', false);
     } else if (e.altKey && (e.key === 'm' || e.key === 'M')) {
       e.preventDefault();
       drawerOpen = !drawerOpen;

@@ -131,9 +131,10 @@ export interface GraphLayoutInfo {
   isSplitMode: boolean;
   useSideLayout: boolean;
   singleVerb: VerbEntry | null;
+  inlineVerbs: VerbEntry[];
 }
 
-/** Decide automáticamente 1 pantalla (apilada o lateral) vs 2 pantallas (Mapa + Verbos). */
+/** Decide automáticamente 1 pantalla (apilada, multi-columna compacta o lateral) vs 2 pantallas (Mapa + Verbos). */
 export function analyzeGraphLayout(graph: TranslationGraph): GraphLayoutInfo {
   const verbs: VerbEntry[] = [];
   const quickNotes: Array<{ band: GraphBand; note: string }> = [];
@@ -156,12 +157,25 @@ export function analyzeGraphLayout(graph: TranslationGraph): GraphLayoutInfo {
   });
 
   const hasMultipleBands = graph.bands.length > 1;
-  // 2 pantallas cuando hay varias frases/bandas con al menos 1 verbo (o varios verbos en una misma banda).
-  const isSplitMode = (hasMultipleBands && verbs.length > 0) || verbs.length > 1;
-  const singleVerb = !isSplitMode && verbs.length === 1 ? verbs[0] : null;
+  const maxPieces = verbs.reduce((m, v) => Math.max(m, v.decomp.pieces.length), 0);
+
+  // En 1 sola banda, si los verbos caben bien en la misma pantalla los mostramos inline sin obligar a abrir Pantalla 2:
+  // - 1 verbo (cualquier nº de capas; con >= 5 capas pasa a diseño lateral izquierda/derecha)
+  // - 2 verbos de hasta 4 capas cada uno (en 2 columnas bajo la banda única)
+  // - 3 verbos compactos de hasta 3 capas cada uno (en 3 columnas bajo la banda única)
+  // En el resto (varias bandas con verbos, o varios verbos largos) → 2 pantallas (Mapa + Verbos).
+  const fitsInlineSingleBand =
+    !hasMultipleBands &&
+    (verbs.length === 1 ||
+      (verbs.length === 2 && maxPieces <= 4) ||
+      (verbs.length === 3 && maxPieces <= 3));
+
+  const isSplitMode = verbs.length > 0 && !fitsInlineSingleBand;
+  const inlineVerbs = !isSplitMode ? verbs : [];
+  const singleVerb = inlineVerbs.length === 1 ? inlineVerbs[0] : null;
   const useSideLayout = !!singleVerb && singleVerb.decomp.pieces.length >= 5;
 
-  return { verbs, quickNotes, isSplitMode, useSideLayout, singleVerb };
+  return { verbs, quickNotes, isSplitMode, useSideLayout, singleVerb, inlineVerbs };
 }
 
 export type BandRowNode =

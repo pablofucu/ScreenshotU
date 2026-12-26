@@ -132,20 +132,22 @@ fn run_graph(app: &AppHandle, line_id: u64, force_refresh: bool) {
         return send_error(line_id, "Esa frase ya no está en el historial de la página.");
     };
 
-    // 1. Caché en SQLite (instantáneo y sin gastar cuota).
+    // 1. Caché en SQLite (instantáneo y sin gastar cuota), salvo si es un gráfico antiguo sin desglose o con defectos.
     if !force_refresh {
         if let Some(p) = glossary::find_by_line(app, line_id) {
             if let Some(graph) = &p.graph {
-                crate::reader::server::send(json!({
-                    "type": "ai",
-                    "lineId": line_id,
-                    "kind": "graph",
-                    "graph": graph,
-                    "text": graph.translation,
-                    "model": graph.model,
-                    "done": true,
-                }));
-                return glossary::push_state(&p, line_id);
+                if !graph.needs_cache_refresh() {
+                    crate::reader::server::send(json!({
+                        "type": "ai",
+                        "lineId": line_id,
+                        "kind": "graph",
+                        "graph": graph,
+                        "text": graph.translation,
+                        "model": graph.model,
+                        "done": true,
+                    }));
+                    return glossary::push_state(&p, line_id);
+                }
             }
         }
     }
@@ -164,6 +166,9 @@ fn run_graph(app: &AppHandle, line_id: u64, force_refresh: bool) {
             let translation = graph.translation.clone();
             if graph.version == 0 {
                 graph.version = 2;
+            }
+            if graph.rev.is_none() {
+                graph.rev = Some(visor_core::jp::phrases::GRAPH_REV);
             }
             let saved = glossary::update_line(app, line_id, |p| {
                 p.translation = Some(translation.clone());
