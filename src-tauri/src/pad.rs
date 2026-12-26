@@ -588,6 +588,7 @@ pub fn haptic_shutter() {
 }
 
 /// Pulso háptico al iniciar o detener la grabación de audio de una frase.
+#[allow(dead_code)]
 pub fn haptic_rec(started: bool) {
     if started {
         haptic_pattern(vec![HapticStep { heavy: 30, light: 120, dur_ms: 32, delay_ms: 0 }]);

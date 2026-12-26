@@ -37,6 +37,7 @@ pub fn init(app: &AppHandle) {
 }
 
 /// Muestra el indicador con un estado: "recording" (REC y segundos), "done" (✓ y segundos) o "error".
+#[allow(dead_code)]
 pub fn show(state: &'static str, secs: u64) {
     show_with(state, secs, "");
 }
@@ -54,15 +55,12 @@ pub fn goal(key: &str, days: u32, title: &str, sub: &str) {
 }
 
 fn flash_as(state: &'static str, text: &str, ms: u64) {
-    if crate::audio::is_recording() {
-        return;
-    }
     let Some(app) = APP.lock().unwrap().clone() else { return };
     let gen = FLASH_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     show_with(state, 0, text);
     let _ = std::thread::Builder::new().name("flash-hide".into()).spawn(move || {
         std::thread::sleep(Duration::from_millis(ms));
-        if FLASH_GEN.load(Ordering::SeqCst) == gen && !crate::audio::is_recording() {
+        if FLASH_GEN.load(Ordering::SeqCst) == gen {
             hide(&app);
         }
     });

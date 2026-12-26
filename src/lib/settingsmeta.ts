@@ -68,7 +68,7 @@ put('OptiScaler', ['fg_optipkg', 'fg_optipatcher', 'fg_opticompat', 'fg_optiremo
 put('Escalado con Magpie', ['magpiebackend', 'magpieexe', 'magpie']);
 
 // 1.6 Lectura e idioma
-put('Estudio y repaso', ['readermode', 'phrasesreview', 'rechotkey']);
+put('Estudio y repaso', ['readermode', 'phrasesreview', 'audioengine']);
 put('Traducción y tarjetas', ['sub_deepseek', 'sub_anki']);
 // Submenús de Lectura
 put('Traducción con IA', ['aiprovider', 'geminikey', 'geminimodel', 'geminiauto', 'geminirefresh', 'dskey', 'dsmodel']);
@@ -119,7 +119,7 @@ const ICONS: Record<string, string> = {
   goalvn: 'target', goaljvn: 'target', goalpc: 'target', goalswitch: 'target',
   dskey: 'lock', dsmodel: 'chip', ankiurl: 'link', ankitest: 'checks', ankiauto: 'play', ankiexe: 'folder', ankideck: 'cards',
   ankicreate: 'plus', ankimodel: 'note', ankistyle: 'palette',
-  rechotkey: 'mic', phrasesreview: 'book', readermode: 'layers',
+  audioengine: 'mic', phrasesreview: 'book', readermode: 'layers',
   liststalled: 'bell', liststalleddays: 'calendar', liststalledact: 'move', listautoplay: 'play',
   ntaccount: 'user', ntmin: 'clock', ntimport: 'download', ntalbum: 'album', ntalbumkey: 'lock', ntalbumauto: 'reload', ntalbumnow: 'download',
   update: 'download', bgtray: 'tray', bgstart: 'power', minimize: 'minimize', quit: 'close',

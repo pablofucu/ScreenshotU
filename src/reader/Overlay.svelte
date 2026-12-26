@@ -5,6 +5,8 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import type {
     AnkiState,
+    AudioEngineStatus,
+    AudioInfo,
     DictState,
     Explanation,
     NovelPrefs,
@@ -15,7 +17,6 @@
     ReadStats,
     ReaderLine,
     ReaderMsg,
-    RecState,
     ShotRef,
     ThStatus,
     ThreadInfo,
@@ -111,7 +112,8 @@
   let st = $state<Record<number, LineSt>>({});
   let anki = $state<AnkiState | null>(null);
   let shots = $state<ShotRef[]>([]);
-  let rec = $state<{ state: RecState; secs: number }>({ state: 'idle', secs: 0 });
+  let audioMap = $state<Record<number, AudioInfo>>({});
+  let audioEngine = $state<AudioEngineStatus | null>(null);
   let live = $state<ReadLive | null>(null);
   let glossary = $state<{ phrases: Phrase[]; dueCount: number }>({ phrases: [], dueCount: 0 });
   let readStats = $state<ReadStats | null>(null);
@@ -424,6 +426,8 @@
       if (m.known) known = new Set(m.known);
       if (m.anki) anki = m.anki;
       if (m.shots) shots = m.shots;
+      if (m.audioEngine) audioEngine = m.audioEngine;
+      audioMap = {};
       if (m.readLive !== undefined) live = m.readLive;
       // Arranque silencioso: nunca abrir el modal bloqueante HookPanel al segundo 0 sobre el menu de titulo.
       hookSelected = m.prefs?.threadKey ?? null;
@@ -450,8 +454,18 @@
       readStats = m.stats;
     } else if (m.type === 'glossary') {
       glossary = { phrases: m.phrases, dueCount: m.dueCount };
-    } else if (m.type === 'rec') {
-      rec = { state: m.state, secs: m.secs };
+    } else if (m.type === 'audioInfo') {
+      const { type: _t, ...info } = m;
+      audioMap[info.lineId] = info;
+      audioEngine = info.engine;
+      if (info.hasClip) {
+        patchLineSt(info.lineId, { hasAudio: true, audioVer: info.audioVer });
+      }
+    } else if (m.type === 'audioEngine') {
+      audioEngine = m.engine;
+      if (ankiFor && audioMap[ankiFor.lineId]) {
+        audioMap[ankiFor.lineId] = { ...audioMap[ankiFor.lineId], engine: m.engine };
+      }
     } else if (m.type === 'toast') {
       showToast(m.msg, !!m.bad);
     } else if (m.type === 'ai') {
@@ -611,6 +625,7 @@
     if (!current) return;
     ankiErr = '';
     ankiFor = { lineId: current.id, word };
+    if (!anki?.ok) send({ type: 'ankiTest' });
   }
 
   function sendAnki(opts: SendOpts) {
@@ -618,7 +633,7 @@
     sending = true;
     ankiErr = '';
     send({
-      type: 'ankiSend',
+      type: 'anki',
       lineId: ankiFor.lineId,
       word: ankiFor.word?.base ?? null,
       tok: ankiFor.word?.tok ?? null,
@@ -629,9 +644,20 @@
     });
   }
 
-  function toggleRecord() {
-    if (!current) return;
-    send({ type: rec.state === 'recording' ? 'recStop' : 'recStart', lineId: current.id });
+  function extractAudio(lineId: number, force: boolean) {
+    send({ type: 'audioExtract', lineId, force });
+  }
+
+  function trimAudio(lineId: number, startMs: number, endMs: number) {
+    send({ type: 'audioTrim', lineId, startMs, endMs });
+  }
+
+  function expandAudio(lineId: number) {
+    send({ type: 'audioRescueExpand', lineId });
+  }
+
+  function installAudioEngine(lineId: number) {
+    send({ type: 'audioEngineInstall', lineId });
   }
 
   function requestSynth(lineId: number) {
@@ -1523,9 +1549,6 @@
             <button type="button" class="ov-btn ov-mini-star" class:on={cur.starred} onclick={toggleStar}>
               {cur.starred ? '★ Guardada' : '☆ Guardar'}
             </button>
-            <button type="button" class="ov-btn" class:on={rec.state === 'recording'} onclick={toggleRecord}>
-              {rec.state === 'recording' ? `● REC ${rec.secs}s` : 'Grabar audio'}
-            </button>
           </div>
           <button type="button" class="ov-trans-btn" class:shown={!!cur.translation} onclick={() => openTranslation(false)}>
             <span class="blurred">
@@ -1664,23 +1687,26 @@
     <HookPanel api={hookApi} {theme} onclose={() => (hOpen = false)} />
   {/if}
   {#if ankiFor && current}
+    {@const fl = lines.find((l) => l.id === ankiFor!.lineId) ?? current}
+    {@const fs = st[fl.id] ?? BLANK}
     <AnkiModal
-      line={current}
+      line={fl}
       word={ankiFor.word}
-      translation={cur.translation}
+      translation={fs.translation}
       {anki}
       {shots}
-      hasAudio={cur.hasAudio}
-      hasSynth={cur.hasSynth}
-      audioVer={cur.audioVer}
-      rec={rec.state}
-      recSecs={rec.secs}
+      audioInfo={audioMap[fl.id] ?? null}
+      hasSynth={fs.hasSynth}
+      audioVer={fs.audioVer}
       {sending}
       error={ankiErr}
       onsend={sendAnki}
       onclose={() => (ankiFor = null)}
-      onrecord={toggleRecord}
-      onsynth={() => requestSynth(current.id)}
+      onextract={(force) => extractAudio(fl.id, force)}
+      ontrim={(a, b) => trimAudio(fl.id, a, b)}
+      onexpand={() => expandAudio(fl.id)}
+      oninstall={() => installAudioEngine(fl.id)}
+      onsynth={() => requestSynth(fl.id)}
     />
   {/if}
   {#if gOpen}

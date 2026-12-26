@@ -1,12 +1,12 @@
-// Ajustes de la seccion «Lectura»: DeepSeek (traduccion y explicacion bajo demanda), Anki (AnkiConnect) y grabacion de audio.
+// Ajustes de la seccion «Lectura»: IA (traduccion), Anki (AnkiConnect) y motor neural de audio automatico.
 import { app } from './store.svelte';
 import { openOsk } from './osk.svelte';
 import { blip } from './sound';
 import { IS_TAURI } from './backend';
 import { patchConfig, toast } from './controller.svelte';
-import { startLearn } from './learn.svelte';
 import { openPhrases } from './phrases.svelte';
 import type { AnkiMap } from './types';
+import type { AudioEngineStatus } from './novel-types';
 import { goalAt, goalCfgKey, goalHistOf, groupOf, localDay, type GoalHist, type GoalKey } from './readgoals';
 
 export type MapSlot = keyof AnkiMap;
@@ -15,7 +15,7 @@ export type ReadingId =
   | 'aiprovider' | 'geminikey' | 'geminimodel' | 'geminiauto' | 'geminirefresh'
   | 'dskey' | 'dsmodel'
   | 'ankiurl' | 'ankitest' | 'ankiauto' | 'ankiexe' | 'ankideck' | 'ankicreate' | 'ankimodel' | 'ankistyle'
-  | 'rechotkey' | 'phrasesreview' | 'goalvn' | 'goaljvn' | 'goalpc' | 'goalswitch'
+  | 'audioengine' | 'phrasesreview' | 'goalvn' | 'goaljvn' | 'goalpc' | 'goalswitch'
   | 'map_word' | 'map_reading' | 'map_meaning' | 'map_sentence' | 'map_translation' | 'map_shot' | 'map_audio';
 
 export const READING_ROWS: ReadingId[] = [
@@ -25,10 +25,10 @@ export const READING_ROWS: ReadingId[] = [
   'dskey', 'dsmodel',
   'ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle',
   'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio',
-  'rechotkey', 'phrasesreview',
+  'audioengine', 'phrasesreview',
 ];
 export const isReadingId = (id: string): id is ReadingId => (READING_ROWS as string[]).includes(id);
-export const READING_CYCLE = new Set<ReadingId>(['readermode', 'aiprovider', 'geminimodel', 'geminiauto', 'dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'rechotkey', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+export const READING_CYCLE = new Set<ReadingId>(['readermode', 'aiprovider', 'geminimodel', 'geminiauto', 'dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
 
 const READER_MODES: Array<{ id: 'auto' | 'overlay' | 'browser'; label: string }> = [
   { id: 'auto', label: 'Automático (1 pantalla: overlay · 2: doble pantalla)' },
@@ -54,8 +54,6 @@ const goalValue = (gk: GoalKey) => {
   const base = goalLabel(cfg);
   return cfg > 0 && todayGoal !== cfg ? `${base} · desde mañana` : base;
 };
-
-const REC_PRESETS = ['F9', 'F8', 'F7', 'Ctrl+F9', 'Alt+F9', ''];
 
 const DS_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 const GEMINI_DEFAULT_MODELS = [
@@ -96,11 +94,38 @@ const SLOT: Record<string, { slot: MapSlot; l: string; d: string }> = {
   map_sentence: { slot: 'sentence', l: 'Campo · frase', d: 'La frase donde salió, con la palabra en negrita.' },
   map_translation: { slot: 'translation', l: 'Campo · traducción', d: 'Traducción de la frase, si ya la pediste a DeepSeek.' },
   map_shot: { slot: 'shot', l: 'Campo · captura', d: 'Imagen de la captura del juego.' },
-  map_audio: { slot: 'audio', l: 'Campo · audio', d: 'Audio de la frase (grabado del juego o voz sintética).' },
+  map_audio: { slot: 'audio', l: 'Campo · audio', d: 'Audio de la frase (voz extraída automáticamente del juego o voz sintética opcional).' },
 };
 
-/** Lo ultimo que Anki ha contestado: mazos, tipos de nota y campos del tipo elegido. */
-const rd = $state({ decks: [] as string[], models: [] as string[], fields: [] as string[], status: '', geminiStatus: '' });
+/** Lo ultimo que Anki y el motor de audio han contestado. */
+const rd = $state({
+  decks: [] as string[],
+  models: [] as string[],
+  fields: [] as string[],
+  status: '',
+  geminiStatus: '',
+  engine: null as AudioEngineStatus | null,
+  engineProbed: false,
+});
+
+let engineListenerReady = false;
+function probeAudioEngine() {
+  if (rd.engineProbed) return;
+  rd.engineProbed = true;
+  if (!IS_TAURI) {
+    rd.engine = { ready: true, installing: false, progress: 100, stage: 'Motor listo', version: 'demo', dir: '', sizeMb: 168, error: null };
+    return;
+  }
+  void call<AudioEngineStatus>('audio_engine_status').then((st) => { rd.engine = st; }).catch(() => {});
+  if (!engineListenerReady) {
+    engineListenerReady = true;
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<{ engine?: AudioEngineStatus }>('audio-engine-progress', (ev) => {
+        if (ev.payload?.engine) rd.engine = ev.payload.engine;
+      }),
+    ).catch(() => {});
+  }
+}
 
 const secret = (k: string | undefined) => {
   const v = k?.trim() ?? '';
@@ -185,8 +210,23 @@ export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
       return { l: 'Anki · programa', v: app.config.ankiExe || 'Buscar solo', d: 'Ruta de anki.exe. Vacío = se busca en las carpetas de instalación habituales (Archivos de programa\\Anki, AppData\\Local\\Programs\\Anki). Pulsa A para escribirla.' };
     case 'phrasesreview':
       return { l: 'Frases guardadas · repasar', v: '', d: 'Abre el glosario de frases de todos los juegos con su repaso (SRS): ves la frase, descubres la traducción y la calificas con Otra vez / Difícil / Bien / Fácil. Cada juego también tiene «Frases y repaso…» en su ficha (Y) si es una novela japonesa.' };
-    case 'rechotkey':
-      return { l: 'Grabar audio del juego', v: app.config.recordHotkey || 'Desactivado', d: 'Atajo global (funciona con el juego delante) que EMPIEZA la grabación del audio del juego y, al pulsarlo otra vez, la PARA. Se graba solo el proceso del juego, sin música de fondo de otros programas, y se recortan los silencios. Sale un indicador «REC» en la pantalla del juego. Pulsa A y luego la tecla; ‹ › recorre algunas de serie.' };
+    case 'audioengine': {
+      probeAudioEngine();
+      const e = rd.engine;
+      const v = !e
+        ? 'Comprobando…'
+        : e.installing
+          ? `Instalando ${e.progress} % · ${e.stage}`
+          : e.ready
+            ? `Listo · ${e.sizeMb} MB (Silero VAD + SenseVoice)`
+            : 'Sin instalar (~167 MB)';
+      const err = e?.error ? ` Último error: ${e.error}` : '';
+      return {
+        l: 'Audio de frases · motor neural',
+        v,
+        d: `Captura continua en RAM del audio de la novela (últimos 3 min) con detección neuronal de voz y verificación fonética en japonés (Silero VAD v5 + SenseVoice-Small) para extraer automáticamente solo las frases dobladas y descartar pensamientos sin voz, música o colas anteriores. Sin grabación manual.${err} Pulsa A para instalar o reinstalar.`,
+      };
+    }
     default: {
       const s = SLOT[id];
       if (!app.config.ankiModel || app.config.ankiModel === OWN_MODEL) return { l: s.l, v: 'Automático', d: `Con el tipo de nota propio «${OWN_MODEL}» los campos se rellenan solos. Esta fila solo sirve con un tipo de nota ajeno.` };
@@ -203,6 +243,9 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     if (cmd === 'anki_create_deck') return app.config.ankiDeck as T;
     if (cmd === 'anki_apply_style') return styleOf(app.config.ankiStyle).name as T;
     if (cmd === 'anki_fields') return ['Expression', 'ExpressionReading', 'MainDefinition', 'Sentence', 'SentenceAudio', 'Picture'] as T;
+    if (cmd === 'audio_engine_status' || cmd === 'audio_engine_install') {
+      return { ready: true, installing: false, progress: 100, stage: 'Motor listo', version: 'demo', dir: '', sizeMb: 168, error: null } as T;
+    }
     return { word: 'Expression', reading: 'ExpressionReading', meaning: 'MainDefinition', sentence: 'Sentence', translation: '', shot: 'Picture', audio: 'SentenceAudio' } as T;
   }
   const { invoke } = await import('./ipc');
@@ -381,9 +424,15 @@ export function readingAct(id: ReadingId, dir: number) {
     openOsk({ label: 'Ruta de anki.exe', value: app.config.ankiExe, maxLen: 260, hint: 'Vacío = buscarlo solo. Ejemplo: C:\\Program Files\\Anki\\anki.exe', onDone: (v) => void patchConfig({ ankiExe: v.trim().replace(/^"|"$/g, '') }) });
   } else if (id === 'phrasesreview' && dir === 0) {
     void openPhrases(null, 'todos los juegos', false);
-  } else if (id === 'rechotkey') {
-    if (dir === 0) startLearn('key', 'record');
-    else { void patchConfig({ recordHotkey: cycle(REC_PRESETS, app.config.recordHotkey, dir) }); blip(880); }
+  } else if (id === 'audioengine' && dir === 0) {
+    if (rd.engine?.installing) {
+      toast('La descarga del motor neural ya está en marcha', 2400);
+      return;
+    }
+    toast('Descargando motor neural de audio (~167 MB)…', 3000);
+    void call<AudioEngineStatus>('audio_engine_install').then((st) => {
+      rd.engine = st;
+    }, (e) => toast(errText(e), 4200));
   } else if (id.startsWith('map_')) {
     const slot = SLOT[id].slot;
     const set = (f: string) => void patchConfig({ ankiMap: { ...app.config.ankiMap, [slot]: f.trim() } });

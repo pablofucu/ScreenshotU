@@ -100,7 +100,38 @@ export interface TranslationGraph {
   model?: string | null;
   rev?: number | null;
 }
-export type RecState = 'idle' | 'recording' | 'done';
+export interface AudioEngineStatus {
+  ready: boolean;
+  installing: boolean;
+  progress: number;
+  stage: string;
+  version: string;
+  dir: string;
+  sizeMb: number;
+  error: string | null;
+}
+export type AudioExtractStatus = 'analyzing' | 'listening' | 'ready' | 'noEngine' | 'expired' | 'error';
+export interface AudioInfo {
+  lineId: number;
+  status: AudioExtractStatus;
+  verdict: 'voiced' | 'unvoiced' | 'manual' | null;
+  confidence: 'high' | 'medium' | 'manual' | null;
+  reason: 'noSpeech' | 'bleedPrev' | 'bleedNext' | 'mismatch' | 'noEngine' | 'expired' | 'noSession' | 'rescue' | 'encodeFailed' | null;
+  score: number;
+  transcript: string;
+  durationMs: number;
+  windowDurMs: number;
+  lineStartMs: number;
+  lineEndMs: number;
+  trimStartMs: number;
+  trimEndMs: number;
+  peaks: number[];
+  hasClip: boolean;
+  hasWindow: boolean;
+  audioVer: number;
+  engine: AudioEngineStatus;
+  error: string | null;
+}
 /** Estado de AnkiConnect para la cabecera y la ventana de envio. */
 export interface AnkiState { ok: boolean; deck: string; model: string; decks: string[]; models: string[]; error?: string }
 /** Captura guardada en memoria para una linea (`/shot/<lineId>` la sirve la app). */
@@ -129,7 +160,7 @@ export interface ReadStats {
 /** Sesion de lectura en curso. `lastMs`/`pauseMs` permiten seguir el reloj en la pagina. */
 export interface ReadLive { startMs: number; lines: number; chars: number; activeMs: number; cph: number; lastMs: number; pauseMs: number }
 export type ReaderMsg =
-  | { type: 'hello'; game: string | null; prefs: NovelPrefs | null; history: ReaderLine[]; dicts?: DictState; known?: string[]; anki?: AnkiState; shots?: ShotRef[]; readLive?: ReadLive | null; needHook?: boolean }
+  | { type: 'hello'; game: string | null; prefs: NovelPrefs | null; history: ReaderLine[]; dicts?: DictState; known?: string[]; anki?: AnkiState; shots?: ShotRef[]; readLive?: ReadLive | null; needHook?: boolean; audioEngine?: AudioEngineStatus }
   | { type: 'readLive'; live: ReadLive | null }
   | { type: 'stats'; stats: ReadStats }
   | { type: 'line'; line: ReaderLine }
@@ -138,7 +169,8 @@ export type ReaderMsg =
   | { type: 'known'; list: string[] }
   | { type: 'ai'; lineId: number; kind: 'translate' | 'explain' | 'graph'; text?: string; explanation?: Explanation; graph?: TranslationGraph; model?: string | null; switchedFrom?: string | null; done: boolean; error?: string }
   | { type: 'phrase'; lineId: number; starred: boolean; inAnki: boolean; hasAudio: boolean; hasSynth: boolean; translation?: string | null; explanation?: Explanation | null; graph?: TranslationGraph | null }
-  | { type: 'rec'; state: RecState; secs: number; lineId?: number }
+  | ({ type: 'audioInfo' } & AudioInfo)
+  | { type: 'audioEngine'; engine: AudioEngineStatus }
   | { type: 'anki'; state: AnkiState }
   | { type: 'shots'; shots: ShotRef[] }
   | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; error?: string }

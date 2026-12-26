@@ -381,6 +381,39 @@ rt { user-select: none; -webkit-user-select: none; }
 .audsel .seg button:disabled { opacity: 0.4; cursor: default; }
 .audrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--t-s); font-weight: 700; color: var(--ink-2); }
 .audrow audio { height: 32px; flex: 1; min-width: 0; }
+.audbox { margin-top: 8px; padding: 9px 10px; border-radius: var(--r-s); background: var(--tint-base); box-shadow: 0 0 0 1px rgba(95, 110, 135, 0.18); display: flex; flex-direction: column; gap: 6px; }
+.audstate { display: flex; align-items: center; gap: 8px; font-size: var(--t-s); font-weight: 700; color: var(--ink-2); padding: 4px 2px; }
+.audhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.audpill { font-size: var(--t-xs); font-weight: 800; padding: 2px 8px; border-radius: var(--r-pill); background: rgba(95, 110, 135, 0.13); color: var(--ink-2); white-space: nowrap; }
+.audpill.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok-f); }
+.audpill.man { background: color-mix(in srgb, var(--rd-anki) 16%, transparent); color: var(--rd-anki-ink); }
+.audpill.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--rd-star-ink); }
+.audpill.bad { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad-f); }
+.audsub { font-size: var(--t-xs); line-height: 1.4; color: var(--ink-2); font-weight: 600; }
+.audacts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.audlnk { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-xs); font-weight: 800; color: var(--rd-anki-ink); padding: 2px 6px; border-radius: var(--r-xs); }
+.audlnk:hover:not(:disabled) { background: color-mix(in srgb, var(--rd-anki) 12%, transparent); }
+.audlnk svg { width: 13px; height: 13px; flex: none; }
+.audico { width: 24px; height: 24px; border-radius: var(--r-xs); display: grid; place-items: center; color: var(--ink-2); flex: none; }
+.audico:hover { background: rgba(95, 110, 135, 0.12); color: var(--ink); }
+.audico svg { width: 14px; height: 14px; }
+.auddl { height: 30px; font-size: var(--t-xs); align-self: flex-start; padding: 0 12px; }
+.audprog { height: 6px; border-radius: var(--r-pill); background: rgba(95, 110, 135, 0.18); overflow: hidden; }
+.audprog i { display: block; height: 100%; background: var(--gf); transition: width 0.2s ease; }
+.audtrim { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.audwf { position: relative; height: 48px; border-radius: var(--r-xs); background: rgba(95, 110, 135, 0.09); overflow: hidden; cursor: crosshair; touch-action: none; user-select: none; }
+.audlineband { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--rd-anki) 10%, transparent); pointer-events: none; }
+.audbars { position: absolute; inset: 4px 2px; display: flex; align-items: center; gap: 1px; pointer-events: none; }
+.audbars i { flex: 1; border-radius: 1px; background: rgba(95, 110, 135, 0.34); }
+.audbars i.in { background: var(--rd-anki); }
+.audselbox { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--rd-anki) 18%, transparent); border-top: 2px solid var(--rd-anki); border-bottom: 2px solid var(--rd-anki); pointer-events: none; }
+.audheadbar { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ok); pointer-events: none; }
+.audhandle { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; padding: 0; cursor: ew-resize; z-index: 2; }
+.audhandle::after { content: ''; position: absolute; left: 5px; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--rd-anki-ink); }
+.audtrimbar { display: flex; align-items: center; gap: 6px; font-size: var(--t-xs); font-weight: 700; color: var(--ink-2); }
+.audtime { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.audapply { height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--t-xs); font-weight: 800; color: var(--on); background: linear-gradient(180deg, var(--rd-anki-hi), var(--rd-anki)); }
+.audapply:disabled { opacity: 0.4; }
 .mf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .mf .merr { flex: 1; color: var(--bad); font-size: var(--t-s); font-weight: 700; }
 
@@ -498,6 +531,11 @@ rt { user-select: none; -webkit-user-select: none; }
 #app[data-theme=dark] .field select,
 #app[data-theme=dark] .gsearch,
 #app[data-theme=dark] .gnote { box-shadow: 0 0 0 1px var(--line-2); }
+#app[data-theme=dark] .audbox { box-shadow: 0 0 0 1px var(--line-2); }
+#app[data-theme=dark] .audpill.ok { color: color-mix(in srgb, var(--ok) 78%, white); }
+#app[data-theme=dark] .audpill.bad { color: color-mix(in srgb, var(--bad) 78%, white); }
+#app[data-theme=dark] .audwf { background: var(--glass-in); }
+#app[data-theme=dark] .audhandle::after { background: #fff; }
 .sbars { display: flex; align-items: flex-end; gap: 3px; height: 96px; padding: 8px 10px 0; border-radius: var(--r-m); background: var(--tint-base); box-shadow: 0 0 0 1px rgba(95, 110, 135, 0.18); }
 .sbars.wk { gap: 10px; height: 84px; }
 .sbar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }

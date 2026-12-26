@@ -3,11 +3,11 @@
   // las palabras en acordeon (nuevas, gramatica, conocidas) y un pie con las estadisticas de la sesion.
   // Todo lo que usa IA, Anki o audio lo hace la app: aqui solo se piden cosas por WebSocket y se pintan las respuestas.
   import { onMount, tick } from 'svelte';
-  import type { AnkiState, DictState, Explanation, NovelPrefs, Phrase, ReadLive, ReadStats, ReaderLine, ReaderMsg, RecState, ShotRef, TranslationGraph, WordInfo } from '../lib/novel-types';
+  import type { AnkiState, AudioEngineStatus, AudioInfo, DictState, Explanation, NovelPrefs, Phrase, ReadLive, ReadStats, ReaderLine, ReaderMsg, ShotRef, TranslationGraph, WordInfo } from '../lib/novel-types';
   import { connect, type Link } from './ws';
   import { createDemoLink, demoPrefs } from './demo';
   import { lineHtml } from './render';
-  import { ICON, demo, fmtDur, fmtNum, mmss } from './util';
+  import { ICON, demo, fmtDur, fmtNum } from './util';
   import WordList from './WordList.svelte';
   import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
   import TranslationGraphView from './TranslationGraphView.svelte';
@@ -65,13 +65,14 @@
   let localTHoldFired = false;
   let localTHoldTimer: number | undefined;
 
-  // Anki / grabacion
+  // Anki y audio automatico retroactivo
   let anki = $state<AnkiState | null>(null);
   let shots = $state<ShotRef[]>([]);
   let ankiFor = $state<{ lineId: number; word: WordInfo | null } | null>(null);
   let sending = $state(false);
   let ankiErr = $state('');
-  let rec = $state<{ state: RecState; secs: number }>({ state: 'idle', secs: 0 });
+  let audioMap = $state<Record<number, AudioInfo>>({});
+  let audioEngine = $state<AudioEngineStatus | null>(null);
   let toastMsg = $state<{ msg: string; bad: boolean } | null>(null);
   let toastTimer: number | undefined;
 
@@ -202,7 +203,7 @@
       ankiErr = '';
       if (m.game !== game) {
         // cambio de juego: lo que dependía del anterior se descarta
-        rec = { state: 'idle', secs: 0 };
+        audioMap = {};
         hOpen = false;
         seenIds.clear();
         chars = 0;
@@ -213,12 +214,14 @@
       closed = false;
       setPrefs(m.prefs);
       if (m.dicts) dicts = m.dicts;
+      if (m.audioEngine) audioEngine = m.audioEngine;
       known = new Set(m.known ?? []);
       anki = m.anki ?? anki;
       shots = m.shots ?? [];
       live = m.readLive ?? null;
       lines = [];
       st = {};
+      audioMap = {};
       selId = null;
       trOpen = false;
       trScreen = 'map';
@@ -276,12 +279,19 @@
       anki = m.state;
     } else if (m.type === 'shots') {
       shots = m.shots;
-    } else if (m.type === 'rec') {
-      rec = { state: m.state, secs: m.secs };
-      if (m.state === 'done') {
-        toast(`Audio grabado · ${m.secs} s`);
-        // Al regrabar, la frase ya tenia audio: sin version nueva el reproductor seguiria con la grabacion anterior.
-        if (m.lineId) lineSt(m.lineId).audioVer = Date.now();
+    } else if (m.type === 'audioInfo') {
+      const { type: _t, ...info } = m;
+      audioMap[info.lineId] = info;
+      audioEngine = info.engine;
+      if (info.hasClip) {
+        const s = lineSt(info.lineId);
+        s.hasAudio = true;
+        s.audioVer = info.audioVer;
+      }
+    } else if (m.type === 'audioEngine') {
+      audioEngine = m.engine;
+      if (ankiFor && audioMap[ankiFor.lineId]) {
+        audioMap[ankiFor.lineId] = { ...audioMap[ankiFor.lineId], engine: m.engine };
       }
     } else if (m.type === 'ankiResult') {
       const mine = !!ankiFor && ankiFor.lineId === m.lineId;
@@ -377,7 +387,6 @@
       hoverTok = -1;
       hoverRow = null;
       wordList?.scrollTop();
-      send({ type: 'current', lineId: selId ?? 0 }); // la grabacion con atajo va a la frase elegida
     }
   });
 
@@ -477,11 +486,6 @@
     s.starred = !s.starred;
     toast(s.starred ? 'Frase guardada en el glosario' : 'Frase quitada de las destacadas');
   }
-  function toggleRec(lineId?: number) {
-    const id = lineId ?? current?.id;
-    if (id === undefined) return;
-    if (!send({ type: 'record', lineId: rec.state === 'recording' ? undefined : id })) toast(NOLINK, true);
-  }
   function openAnki(word: WordInfo | null) {
     if (!current) return;
     ankiFor = { lineId: current.id, word };
@@ -489,6 +493,18 @@
     sending = false;
     ankiErr = '';
   }
+  const extractAudio = (lineId: number, force: boolean) => {
+    if (!send({ type: 'audioExtract', lineId, force })) toast(NOLINK, true);
+  };
+  const trimAudio = (lineId: number, startMs: number, endMs: number) => {
+    if (!send({ type: 'audioTrim', lineId, startMs, endMs })) toast(NOLINK, true);
+  };
+  const expandAudio = (lineId: number) => {
+    if (!send({ type: 'audioRescueExpand', lineId })) toast(NOLINK, true);
+  };
+  const installAudioEngine = (lineId: number) => {
+    if (!send({ type: 'audioEngineInstall', lineId })) toast(NOLINK, true);
+  };
   function sendAnki(o: SendOpts) {
     if (!ankiFor) return;
     ankiErr = '';
@@ -580,9 +596,6 @@
     {#if !online}<span class="off">Sin conexión…</span>{:else if closed}<span class="off">Juego cerrado</span>{/if}
   </div>
   <span class="sp"></span>
-  {#if rec.state !== 'idle'}
-    <div class="recpill pill" class:done={rec.state === 'done'}><i></i>{rec.state === 'recording' ? `REC ${mmss(rec.secs)}` : `Grabado · ${rec.secs} s`}</div>
-  {/if}
   <button class="ankist pill" class:ok={anki?.ok} class:bad={anki && !anki.ok} onclick={testAnki} title={anki?.ok ? 'AnkiConnect conectado (clic para comprobar)' : (anki?.error ?? 'Sin comprobar') + ' · clic para reintentar'}>
     <i></i>Anki{#if anki?.ok}<b>· {anki.deck}</b>{:else if anki}<b>· sin conexión</b>{/if}
   </button>
@@ -656,9 +669,6 @@
         {/if}
       </button>
       <button class="btn star" class:on={cur.starred} onclick={toggleStar} title="Guardar la frase en el glosario">{@html cur.starred ? ICON.star : ICON.starO}{cur.starred ? 'Guardada' : 'Guardar'}</button>
-      <button class="btn rec" class:on={rec.state === 'recording'} onclick={() => toggleRec()} title="Grabar el audio del juego (también con el atajo global)">
-        {@html ICON.mic}{rec.state === 'recording' ? `Parar ${mmss(rec.secs)}` : cur.hasAudio ? 'Regrabar' : 'Grabar'}
-      </button>
       <button class="btn anki" onclick={() => openAnki(null)}>{@html ICON.camera}{cur.inAnki ? 'Frase en Anki' : 'Frase a Anki'} <span class="kbd">A</span></button>
     </div>
   {/if}
@@ -724,8 +734,13 @@
 {#if ankiFor && current}
   {@const fl = lines.find((l) => l.id === ankiFor!.lineId) ?? current}
   {@const fs = st[fl.id] ?? BLANK}
-  <AnkiModal line={fl} word={ankiFor.word} translation={fs.translation} {anki} {shots} hasAudio={fs.hasAudio} hasSynth={fs.hasSynth} audioVer={fs.audioVer}
-    rec={rec.state} recSecs={rec.secs} {sending} error={ankiErr} onsend={sendAnki} onclose={() => (ankiFor = null)} onrecord={() => toggleRec(ankiFor?.lineId)}
+  <AnkiModal line={fl} word={ankiFor.word} translation={fs.translation} {anki} {shots}
+    audioInfo={audioMap[fl.id] ?? null} hasSynth={fs.hasSynth} audioVer={fs.audioVer}
+    {sending} error={ankiErr} onsend={sendAnki} onclose={() => (ankiFor = null)}
+    onextract={(force) => extractAudio(fl.id, force)}
+    ontrim={(a, b) => trimAudio(fl.id, a, b)}
+    onexpand={() => expandAudio(fl.id)}
+    oninstall={() => installAudioEngine(fl.id)}
     onsynth={() => send({ type: 'synth', lineId: fl.id })} />
 {/if}
 

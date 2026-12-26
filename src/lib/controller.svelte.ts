@@ -2337,7 +2337,7 @@ export const SETTING_SECTIONS: Array<{ name: string; rail: string; icon: string;
     get rows(): SettingId[] {
       return IS_TABLET
         ? ['phrasesreview', 'sub_deepseek']
-        : ['readermode', 'phrasesreview', 'rechotkey', 'sub_deepseek', 'sub_anki'];
+        : ['readermode', 'phrasesreview', 'audioengine', 'sub_deepseek', 'sub_anki'];
     },
   },
   {

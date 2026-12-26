@@ -932,11 +932,10 @@ pub fn client_local_settings(state: State<'_, AppState>) -> LocalSettings {
 /// Guarda solo los ajustes propios de este PC cliente sin enviárselos al PC principal.
 #[tauri::command]
 pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, patch: LocalSettings) -> Result<LocalSettings, String> {
-    let (old_hotkey, old_record, old_audio, old_overlay, mut next) = {
+    let (old_hotkey, old_audio, old_overlay, mut next) = {
         let c = state.config.lock().unwrap_or_else(|e| e.into_inner());
         (
             c.capture_hotkey.clone(),
-            c.record_hotkey.clone(),
             c.audio_hotkey.clone(),
             c.overlay_hotkey.clone(),
             c.clone(),
@@ -946,32 +945,26 @@ pub fn client_save_local_settings(app: AppHandle, state: State<'_, AppState>, pa
 
     let mut hotkey_err = None;
     if old_hotkey != next.capture_hotkey
-        || old_record != next.record_hotkey
         || old_audio != next.audio_hotkey
         || old_overlay != next.overlay_hotkey
     {
-        let clash = if crate::hotkey_clash(&next.capture_hotkey, &next.record_hotkey) {
-            Some("El atajo de grabación no puede ser el mismo que el de captura.")
-        } else if crate::hotkey_clash(&next.capture_hotkey, &next.audio_hotkey)
-            || crate::hotkey_clash(&next.record_hotkey, &next.audio_hotkey)
-        {
-            Some("El atajo de audio no puede repetir el de captura ni el de grabación.")
-        } else if [&next.capture_hotkey, &next.record_hotkey, &next.audio_hotkey]
+        let clash = if crate::hotkey_clash(&next.capture_hotkey, &next.audio_hotkey) {
+            Some("El atajo de audio no puede repetir el de captura.")
+        } else if [&next.capture_hotkey, &next.audio_hotkey]
             .iter()
             .any(|k| crate::hotkey_clash(k, &next.overlay_hotkey))
         {
-            Some("El atajo del menú no puede repetir el de captura, grabación ni audio.")
+            Some("El atajo del menú no puede repetir el de captura ni el de audio.")
         } else {
             None
         };
         let r = match clash {
             Some(msg) => Err(msg.to_string()),
-            None => crate::apply_hotkeys(&app, &next.capture_hotkey, &next.record_hotkey, &next.audio_hotkey, &next.overlay_hotkey),
+            None => crate::apply_hotkeys(&app, &next.capture_hotkey, &next.audio_hotkey, &next.overlay_hotkey),
         };
         if let Err(e) = r {
-            let _ = crate::apply_hotkeys(&app, &old_hotkey, &old_record, &old_audio, &old_overlay);
+            let _ = crate::apply_hotkeys(&app, &old_hotkey, &old_audio, &old_overlay);
             next.capture_hotkey = old_hotkey;
-            next.record_hotkey = old_record;
             next.audio_hotkey = old_audio;
             next.overlay_hotkey = old_overlay;
             hotkey_err = Some(e);

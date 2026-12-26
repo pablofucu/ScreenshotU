@@ -20997,6 +20997,303 @@
           }
         }
       ]
+    },
+    {
+      "key": "AAP",
+      "name": "Audio automático para Anki",
+      "goal": "Descartar la grabación manual y el filtro Biquad y sustituirlos por búfer WASAPI retroactivo con Silero VAD v5, SenseVoice-Small y verificación fonética contra LunaHook",
+      "icon": "🎙️",
+      "color": 1,
+      "created": "2026-12-26T04:26:42+01:00",
+      "by": "antigravity",
+      "next_id": 11,
+      "phases": [
+        {
+          "name": "Cimientos",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AAP-1",
+              "title": "Núcleo fonético, alineación y decisión en visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:26:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:31:02+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Reescrito visor-core/src/audio.rs con AudioRing, remuestreo antialiasing a 16 kHz, normalización fonética a moras, alineamiento Smith-Waterman, decide_clip y picos de onda"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:31:02+01:00",
+              "result": "Reescrito visor-core/src/audio.rs con AudioRing, remuestreo antialiasing a 16 kHz, normalización fonética a moras, alineamiento Smith-Waterman, decide_clip y picos de onda"
+            },
+            {
+              "id": "AAP-2",
+              "title": "Tests unitarios de detección, colas y frases sin doblar",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:26:53+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:31:02+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "13 pruebas unitarias nuevas de audio (494/494 en verde en visor-core) cubriendo frases dobladas, pensamientos sin voz, colas de N-1, pausas, repeticiones y exclamaciones cortas"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T04:31:02+01:00",
+              "result": "13 pruebas unitarias nuevas de audio (494/494 en verde en visor-core) cubriendo frases dobladas, pensamientos sin voz, colas de N-1, pausas, repeticiones y exclamaciones cortas"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T04:31:02+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Motor neural",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AAP-3",
+              "title": "Búfer WASAPI continuo y descarga de sherpa-onnx + modelos",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:31:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:47+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Implementados bufer circular continuo WASAPI (180s en ring.rs) y descargador atomico bajo demanda de sherpa-onnx v1.13.8 + Silero VAD v5 + SenseVoice-Small 2024-07-17 (pkg.rs)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:45:47+01:00",
+              "result": "Implementados bufer circular continuo WASAPI (180s en ring.rs) y descargador atomico bajo demanda de sherpa-onnx v1.13.8 + Silero VAD v5 + SenseVoice-Small 2024-07-17 (pkg.rs)"
+            },
+            {
+              "id": "AAP-4",
+              "title": "FFI sherpa-onnx, extractor bajo demanda y codificador MP3",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:31:02+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:47+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Implementada FFI dinamica a sherpa-onnx-c-api.dll (sherpa.rs), extractor automatico con espera en vivo (audio/mod.rs) y codificador MP3 LAME 128 kbps (mp3.rs)"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:45:47+01:00",
+              "result": "Implementada FFI dinamica a sherpa-onnx-c-api.dll (sherpa.rs), extractor automatico con espera en vivo (audio/mod.rs) y codificador MP3 LAME 128 kbps (mp3.rs)"
+            },
+            {
+              "id": "AAP-5",
+              "title": "Probar motor real con audio japonés, BGM y colas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:36:47+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:47+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Motor instalado y validado en vivo: 6/6 aciertos (58-225 ms) sobre grabaciones reales de Okayunyumu y Otome Domain, rechazando narracion sin voz con BGM y cola de otra frase"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T04:45:47+01:00",
+              "result": "Motor instalado y validado en vivo: 6/6 aciertos (58-225 ms) sobre grabaciones reales de Okayunyumu y Otome Domain, rechazando narracion sin voz con BGM y cola de otra frase"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T04:45:47+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Integración",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AAP-6",
+              "title": "Línea temporal en novel.rs, protocolo WS/HTTP y MP3 en anki.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:45:47+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Conectada linea temporal exacta first_frame en novel.rs, protocolo WS/HTTP de audio (/audio/id/clip y win) en shots.rs y envio MP3 dinamico en anki.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:45:48+01:00",
+              "result": "Conectada linea temporal exacta first_frame en novel.rs, protocolo WS/HTTP de audio (/audio/id/clip y win) en shots.rs y envio MP3 dinamico en anki.rs"
+            },
+            {
+              "id": "AAP-7",
+              "title": "Retirar atajo manual y añadir gestión del motor en Ajustes",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:45:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Retirado el registro global de record_hotkey en lib.rs/client.rs y sustituido en Ajustes › Lectura por la fila de gestion del motor neural (audioengine) con progreso en vivo"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T04:45:48+01:00",
+              "result": "Retirado el registro global de record_hotkey en lib.rs/client.rs y sustituido en Ajustes › Lectura por la fila de gestion del motor neural (audioengine) con progreso en vivo"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T04:45:48+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AAP-8",
+              "title": "AnkiModal con onda interactiva, recorte fino y rescate",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:45:48+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Redisenado AnkiModal.svelte y reader.css con deteccion automatica, insignia de confianza, Sin audio por defecto en frases no dobladas, forma de onda interactiva con tiradores y rescate del bufer"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-26T04:45:49+01:00",
+              "result": "Redisenado AnkiModal.svelte y reader.css con deteccion automatica, insignia de confianza, Sin audio por defecto en frases no dobladas, forma de onda interactiva con tiradores y rescate del bufer"
+            },
+            {
+              "id": "AAP-9",
+              "title": "Limpiar Reader y arreglar e integrar Overlay de 1 pantalla",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:45:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Limpiado Reader.svelte (sin boton Grabar ni pastilla REC) y arreglado e integrado Overlay.svelte (corregido ankiSend->anki y flujo completo de audio)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-26T04:45:49+01:00",
+              "result": "Limpiado Reader.svelte (sin boton Grabar ni pastilla REC) y arreglado e integrado Overlay.svelte (corregido ankiSend->anki y flujo completo de audio)"
+            },
+            {
+              "id": "AAP-10",
+              "title": "Comprobación completa (cargo test, svelte-check y tests Node)",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T04:45:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T04:45:50+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Verificacion completa en verde: visor-core (494/494), src-tauri (25/25 + 6/6 reales), svelte-check (0 errores, 0 avisos) y 19/19 tests Node"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T04:45:50+01:00",
+              "result": "Verificacion completa en verde: visor-core (494/494), src-tauri (25/25 + 6/6 reales), svelte-check (0 errores, 0 avisos) y 19/19 tests Node"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T04:45:50+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -23415,7 +23712,36 @@
       ]
     }
   ],
-  "news": [],
+  "news": [
+    {
+      "text": "🎙️ Audio automático para Anki: Cimientos",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T04:31:02+01:00",
+      "ref": "AAP/Cimientos"
+    },
+    {
+      "text": "🎙️ Audio automático para Anki: Motor neural",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T04:45:47+01:00",
+      "ref": "AAP/Motor neural"
+    },
+    {
+      "text": "🎙️ Audio automático para Anki: Integración",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T04:45:48+01:00",
+      "ref": "AAP/Integración"
+    },
+    {
+      "text": "🎙️ Audio automático para Anki: Interfaz",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T04:45:50+01:00",
+      "ref": "AAP/Interfaz"
+    }
+  ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",
   "versions": [
     {

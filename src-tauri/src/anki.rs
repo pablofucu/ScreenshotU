@@ -178,8 +178,17 @@ fn send_inner(app: &AppHandle, req: &Value, line_id: u64) -> Result<i64, String>
         }
     }
     let shot_file = shot.clone().or(phrase.shot.clone().filter(|_| shot_line.is_some()));
+    let mut saved_clip: Option<String> = None;
     let audio_file = match req.get("audio").and_then(Value::as_str).unwrap_or("none") {
-        "rec" => Some(phrase.audio.clone().ok_or("Esta frase no tiene audio grabado.")?),
+        "clip" | "rec" => {
+            let from_mem = crate::audio::save_clip_for_phrase(app, line_id, &phrase.id)?;
+            if let Some(f) = from_mem {
+                saved_clip = Some(f.clone());
+                Some(f)
+            } else {
+                Some(phrase.audio.clone().ok_or("Esta frase no tiene audio extraído del juego.")?)
+            }
+        }
         "synth" => Some(match phrase.synth.clone().filter(|f| media.join(f).is_file()) {
             Some(f) => f,
             None => {
@@ -195,6 +204,9 @@ fn send_inner(app: &AppHandle, req: &Value, line_id: u64) -> Result<i64, String>
         _ => None,
     };
     let abs = |f: &str| media.join(f).to_string_lossy().into_owned();
+    fn ext_of(f: &str) -> &str {
+        std::path::Path::new(f).extension().and_then(|e| e.to_str()).unwrap_or("mp3")
+    }
     let input = NoteInput {
         line: &line,
         word,
@@ -202,13 +214,19 @@ fn send_inner(app: &AppHandle, req: &Value, line_id: u64) -> Result<i64, String>
         game_name: &phrase.game_name,
         explanation: phrase.explanation.as_ref(),
         shot: shot_file.as_deref().filter(|f| media.join(f).is_file()).map(|f| (abs(f), format!("visor_{}.jpg", phrase.id))),
-        audio: audio_file.as_deref().filter(|f| media.join(f).is_file()).map(|f| (abs(f), format!("visor_{}.wav", phrase.id))),
+        audio: audio_file
+            .as_deref()
+            .filter(|f| media.join(f).is_file())
+            .map(|f| (abs(f), format!("visor_{}.{}", phrase.id, ext_of(f)))),
     };
     let id = add_note(&c, &deck, &model, &input)?;
     if let Some((p, _)) = glossary::update_line(app, line_id, |p| {
         p.anki_note_id = Some(id);
         if let Some(s) = &shot {
             p.shot = Some(s.clone());
+        }
+        if let Some(a) = &saved_clip {
+            p.audio = Some(a.clone());
         }
         if let Some(e) = &new_ex {
             store_explanation(p, e);
@@ -255,6 +273,9 @@ fn send_stored_inner(app: &AppHandle, phrase_id: &str) -> Result<i64, String> {
     let line = visor_core::jp::ReaderLine { id: 0, at: p.created_at, who: p.who.clone(), color: None, text: p.text.clone(), toks: p.toks.clone(), words: p.words.clone(), grammar: p.grammar.clone() };
     let media = glossary::media_dir(app);
     let abs = |f: &str| media.join(f).to_string_lossy().into_owned();
+    fn ext_of(f: &str) -> &str {
+        std::path::Path::new(f).extension().and_then(|e| e.to_str()).unwrap_or("mp3")
+    }
     let existing = |f: &Option<String>| f.clone().filter(|f| media.join(f).is_file());
     let input = NoteInput {
         line: &line,
@@ -263,7 +284,9 @@ fn send_stored_inner(app: &AppHandle, phrase_id: &str) -> Result<i64, String> {
         game_name: &p.game_name,
         explanation: p.explanation.as_ref(),
         shot: existing(&p.shot).map(|f| (abs(&f), format!("visor_{}.jpg", p.id))),
-        audio: existing(&p.audio).or(existing(&p.synth)).map(|f| (abs(&f), format!("visor_{}.wav", p.id))),
+        audio: existing(&p.audio)
+            .or(existing(&p.synth))
+            .map(|f| (abs(&f), format!("visor_{}.{}", p.id, ext_of(&f)))),
     };
     let id = add_note(&c, &deck, &model, &input)?;
     glossary::modify(app, &game_id, phrase_id, |p| {
@@ -410,7 +433,8 @@ fn repair_audio(app: &AppHandle, c: &visor_core::Config) -> Result<(), String> {
         }
         let Some(p) = phrases.iter().find(|p| p.anki_note_id == Some(nid)) else { continue };
         let Some(file) = [&p.audio, &p.synth].into_iter().flatten().find(|f| media.join(f).is_file()) else { continue };
-        let name = format!("visor_{}.wav", p.id);
+        let ext = std::path::Path::new(file).extension().and_then(|e| e.to_str()).unwrap_or("mp3");
+        let name = format!("visor_{}.{ext}", p.id);
         let path = media.join(file).to_string_lossy().into_owned();
         call(url, "storeMediaFile", json!({ "filename": name, "path": path }))?;
         call(url, "updateNoteFields", json!({ "note": { "id": nid, "fields": { "Audio": format!("[sound:{name}]") } } }))?;

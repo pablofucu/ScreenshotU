@@ -336,7 +336,6 @@ export function createDemoLink(onMsg: (m: ReaderMsg) => void, onState: (o: boole
   };
   const store = new Map<number, Phrase>();
   const known = new Set(demoKnown);
-  let rec: { t: number; secs: number; lineId: number } | null = null;
   let shown = 4;
   const lineOf = (id: number) => demoLines.find((l) => l.id === id)!;
   const ensure = (id: number) => {
@@ -462,25 +461,56 @@ export function createDemoLink(onMsg: (m: ReaderMsg) => void, onState: (o: boole
           onMsg({ type: 'ankiResult', lineId: id, word: m.word, ok: true, noteId: 1700000000000 + id });
         });
         break;
-      case 'record':
-        if (rec) {
-          clearInterval(rec.t);
-          const secs = rec.secs;
-          const rid = rec.lineId;
-          rec = null;
-          onMsg({ type: 'rec', state: 'done', secs, lineId: rid });
-          upd(rid, (p) => (p.audio = 'demo.wav'));
-          later(2500, () => onMsg({ type: 'rec', state: 'idle', secs: 0 }));
-        } else {
-          const r = { t: 0, secs: 0, lineId: id };
-          r.t = window.setInterval(() => {
-            r.secs++;
-            onMsg({ type: 'rec', state: 'recording', secs: r.secs, lineId: id });
-          }, 1000);
-          rec = r;
-          onMsg({ type: 'rec', state: 'recording', secs: 0, lineId: id });
-        }
+      case 'audioExtract': {
+        const l = lineOf(id);
+        const voiced = !!l?.who;
+        const engine = { ready: true, installing: false, progress: 100, stage: 'Motor listo', version: 'demo', dir: '', sizeMb: 168, error: null };
+        onMsg({
+          type: 'audioInfo', lineId: id, status: 'analyzing', verdict: null, confidence: null, reason: null, score: 0, transcript: '',
+          durationMs: 0, windowDurMs: 0, lineStartMs: 0, lineEndMs: 0, trimStartMs: 0, trimEndMs: 0, peaks: [], hasClip: false, hasWindow: false, audioVer: 0, engine, error: null,
+        });
+        later(320, () => {
+          const peaks = Array.from({ length: 96 }, (_, i) => {
+            if (!voiced) return 10 + ((i * 13) % 14);
+            return i >= 24 && i <= 72 ? 42 + ((i * 29) % 56) : 12 + ((i * 11) % 15);
+          });
+          onMsg({
+            type: 'audioInfo',
+            lineId: id,
+            status: 'ready',
+            verdict: voiced ? 'voiced' : 'unvoiced',
+            confidence: voiced ? 'high' : null,
+            reason: voiced ? null : 'noSpeech',
+            score: voiced ? 0.91 : 0.04,
+            transcript: voiced ? l.text : '',
+            durationMs: voiced ? 2450 : 0,
+            windowDurMs: 5200,
+            lineStartMs: 1400,
+            lineEndMs: 4200,
+            trimStartMs: voiced ? 1520 : 1400,
+            trimEndMs: voiced ? 3970 : 4200,
+            peaks,
+            hasClip: voiced,
+            hasWindow: true,
+            audioVer: Date.now(),
+            engine,
+            error: null,
+          });
+        });
         break;
+      }
+      case 'audioTrim': {
+        const a = Number(m.startMs ?? 1200);
+        const b = Number(m.endMs ?? 3600);
+        const engine = { ready: true, installing: false, progress: 100, stage: 'Motor listo', version: 'demo', dir: '', sizeMb: 168, error: null };
+        const peaks = Array.from({ length: 96 }, (_, i) => 20 + ((i * 31) % 70));
+        onMsg({
+          type: 'audioInfo', lineId: id, status: 'ready', verdict: 'manual', confidence: 'manual', reason: null, score: 1,
+          transcript: '', durationMs: Math.max(100, b - a), windowDurMs: 5200, lineStartMs: 1400, lineEndMs: 4200,
+          trimStartMs: a, trimEndMs: b, peaks, hasClip: true, hasWindow: true, audioVer: Date.now(), engine, error: null,
+        });
+        break;
+      }
       case 'synth':
         later(400, () => upd(id, (p) => (p.synth = 'demo-synth.wav')));
         break;

@@ -122,6 +122,17 @@ fn ensure_base_tokenizer(app: &AppHandle, force: bool) -> Option<Arc<Tokenizer>>
     }
 }
 
+/// Tokenizador activo de la novela en curso (para convertir a moras la salida de SenseVoice).
+pub fn active_tokenizer(app: &AppHandle) -> Option<Arc<Tokenizer>> {
+    let chars = SESSION
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|s| s.prefs.characters.clone())
+        .unwrap_or_default();
+    tokenizer_for(app, &chars)
+}
+
 /// Tokenizador activo para la partida: con diccionario de usuario de los personajes actuales.
 fn tokenizer_for(app: &AppHandle, chars: &[visor_core::jp::Character]) -> Option<Arc<Tokenizer>> {
     let base = ensure_base_tokenizer(app, false)?;
@@ -304,6 +315,10 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
     }
     crate::shots::clear();
     crate::anki::ensure_running(&app);
+    crate::reader::server::set_extra(
+        "audioEngine",
+        serde_json::to_value(crate::audio::pkg::status(&app.state::<AppState>().config_dir)).unwrap_or_default(),
+    );
     // Sin hilo guardado (primera vez con este juego) la pagina de lectura abre sola la configuracion del texthook.
     crate::reader::server::set_extra("needHook", serde_json::json!(prefs.thread_key.is_none()));
     crate::reader::server::set_session(Some(game.name.clone()), Some(prefs.clone()));
@@ -322,6 +337,8 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
         std::thread::sleep(Duration::from_millis(300));
     };
     let Some(pid) = pid else { return };
+    // Arrancar el bufer circular retroactivo de audio del proceso del juego (180 s en RAM).
+    crate::audio::start_session(pid);
     // El hilo guardado se elige antes de conectar para no perder las primeras lineas.
     if let Some(k) = prefs.thread_key.clone() {
         crate::texthook::select_thread(k);
@@ -380,8 +397,8 @@ pub fn on_exit(app: &AppHandle, game_id: &str) {
         }
     }
     readstats::finish(app);
-    // Una grabacion a medias no pasa a la partida siguiente.
-    crate::audio::cancel(app);
+    // Detener el bufer circular de audio y descargar el motor neural de RAM.
+    crate::audio::stop_session();
     crate::reader::hotkey::stop();
     crate::reader::overlay::hide(app);
     crate::texthook::detach_all(app);
@@ -536,6 +553,7 @@ fn line_worker(app: AppHandle, rx: mpsc::Receiver<Msg>) {
     let mut joiner = NameJoiner::new(8);
     let mut pending_name: Option<String> = None;
     let mut pending_started: Option<Instant> = None;
+    let mut pending_first_frame: u64 = 0;
     let mut next_id: u64 = 1;
     // La linea pendiente se da por completa cuando lleva este tiempo sin cambiar.
     const SETTLE: Duration = Duration::from_millis(250);
@@ -543,7 +561,7 @@ fn line_worker(app: AppHandle, rx: mpsc::Receiver<Msg>) {
     const LATE_NAME: Duration = Duration::from_millis(160);
     loop {
         let wait = dedupe.pending_age().map(|a| SETTLE.saturating_sub(a)).unwrap_or(SETTLE);
-        let mut ready: Vec<(Option<String>, String)> = Vec::new();
+        let mut ready: Vec<(Option<String>, String, u64)> = Vec::new();
         match rx.recv_timeout(wait) {
             Ok(Msg::Name(n)) => {
                 let late = dedupe.has_pending()
@@ -559,23 +577,27 @@ fn line_worker(app: AppHandle, rx: mpsc::Receiver<Msg>) {
                 }
             }
             Ok(Msg::Main(t)) => {
+                let frame_now = crate::audio::current_frame();
                 let dedupe_on = SESSION.lock().unwrap().as_ref().map(|s| s.prefs.filters.dedupe_lines).unwrap_or(true);
                 if dedupe_on {
                     let had_pending = dedupe.has_pending();
                     if let Some(done) = dedupe.push(&t) {
-                        ready.push((pending_name.take(), done));
+                        ready.push((pending_name.take(), done, pending_first_frame));
                         pending_name = joiner.take();
                         pending_started = Some(Instant::now());
+                        pending_first_frame = frame_now;
                     } else if !had_pending && dedupe.has_pending() {
                         pending_name = joiner.take();
                         pending_started = Some(Instant::now());
+                        pending_first_frame = frame_now;
                     }
                 } else {
                     if let Some(done) = dedupe.flush() {
-                        ready.push((pending_name.take(), done));
+                        ready.push((pending_name.take(), done, pending_first_frame));
                     }
                     pending_started = None;
-                    ready.push((joiner.take(), t));
+                    pending_first_frame = 0;
+                    ready.push((joiner.take(), t, frame_now));
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -584,18 +606,19 @@ fn line_worker(app: AppHandle, rx: mpsc::Receiver<Msg>) {
         // Aunque el juego siga repitiendo la misma linea, se emite en cuanto deja de cambiar.
         if dedupe.pending_age().map(|a| a >= SETTLE).unwrap_or(false) {
             if let Some(done) = dedupe.flush() {
-                ready.push((pending_name.take(), done));
+                ready.push((pending_name.take(), done, pending_first_frame));
                 pending_started = None;
+                pending_first_frame = 0;
             }
         }
-        for (thread_who, text) in ready {
-            emit_line(&app, thread_who, next_id, &text);
+        for (thread_who, text, first_frame) in ready {
+            emit_line(&app, thread_who, next_id, &text, first_frame);
             next_id += 1;
         }
     }
 }
 
-fn emit_line(app: &AppHandle, thread_who: Option<String>, id: u64, text: &str) {
+fn emit_line(app: &AppHandle, thread_who: Option<String>, id: u64, text: &str, first_frame: u64) {
     let (game_id, mut prefs) = {
         let s = SESSION.lock().unwrap();
         let Some(s) = s.as_ref() else { return };
@@ -644,6 +667,8 @@ fn emit_line(app: &AppHandle, thread_who: Option<String>, id: u64, text: &str) {
     };
     let _ = app.emit("th-line", &line);
     readstats::on_line(app, &line.text);
+    // Registrar la linea en la linea temporal del bufer circular de audio (con su fotograma inicial exacto).
+    crate::audio::on_line(&line, first_frame);
     if prefs.out.reader {
         crate::reader::server::broadcast(&line);
         // Captura del juego de esta frase (solo en memoria; se guarda al pedir Anki o ★).
@@ -808,16 +833,35 @@ pub fn init(app: &AppHandle) {
                 crate::glossary::toggle_star(&app3, id);
             }
         }
-        Some("record") => {
-            // `lineId` solo viene al empezar; al parar basta con alternar.
-            crate::audio::toggle(&app3, v.get("lineId").and_then(|x| x.as_u64()));
+        Some("audioExtract") => {
+            if let Some(id) = v.get("lineId").and_then(|x| x.as_u64()) {
+                let force = v.get("force").and_then(|x| x.as_bool()).unwrap_or(false);
+                crate::audio::extract_for_line(&app3, id, force);
+            }
+        }
+        Some("audioTrim") => {
+            if let (Some(id), Some(a), Some(b)) = (
+                v.get("lineId").and_then(|x| x.as_u64()),
+                v.get("startMs").and_then(|x| x.as_u64()),
+                v.get("endMs").and_then(|x| x.as_u64()),
+            ) {
+                crate::audio::trim_for_line(&app3, id, a as u32, b as u32);
+            }
+        }
+        Some("audioRescueExpand") => {
+            if let Some(id) = v.get("lineId").and_then(|x| x.as_u64()) {
+                crate::audio::expand_rescue_window(&app3, id);
+            }
+        }
+        Some("audioEngineInstall") => {
+            let line_id = v.get("lineId").and_then(|x| x.as_u64());
+            crate::audio::install_engine_async(&app3, line_id);
         }
         Some("synth") => {
             if let Some(id) = v.get("lineId").and_then(|x| x.as_u64()) {
                 crate::audio::synth(&app3, id);
             }
         }
-        Some("current") => crate::audio::set_selected(v.get("lineId").and_then(|x| x.as_u64()).unwrap_or(0)),
         Some(t @ ("glossaryList" | "phraseUpdate" | "phraseDelete" | "phraseGrade" | "phraseAnki")) => {
             if t == "glossaryList" {
                 let f = v.get("filter").cloned().and_then(|f| serde_json::from_value(f).ok()).unwrap_or_default();
@@ -829,7 +873,7 @@ pub fn init(app: &AppHandle) {
         Some("hook") => hook_cmd(&app3, v.clone()),
         Some("statsGet") => readstats::push_stats(&app3),
         Some("ankiTest") => crate::anki::ensure_running(&app3),
-        Some("anki") => crate::anki::send_note(&app3, v.clone()),
+        Some("anki" | "ankiSend") => crate::anki::send_note(&app3, v.clone()),
         Some("known") => {
             if let Some(b) = v.get("base").and_then(|b| b.as_str()) {
                 toggle_known(&app3, b);

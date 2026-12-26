@@ -106,15 +106,15 @@ fn allow_root(app: &AppHandle, root: &str) {
     let _ = app.asset_protocol_scope().allow_directory(Path::new(root), true);
 }
 
-/// Registra (o quita) los atajos globales: captura de pantalla, grabacion del audio del juego, cambio de salida de
+/// Registra (o quita) los atajos globales: captura de pantalla, cambio de salida de
 /// audio y menu sobre el juego. Si uno falla se sigue con los demas y se devuelven todos los errores. Un atajo repetido solo se registra una vez.
-pub(crate) fn apply_hotkeys(app: &AppHandle, capture: &str, record: &str, audio: &str, overlay: &str) -> Result<(), String> {
+pub(crate) fn apply_hotkeys(app: &AppHandle, capture: &str, audio: &str, overlay: &str) -> Result<(), String> {
     use tauri_plugin_global_shortcut::Shortcut;
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
     let mut errs = Vec::new();
     let mut done: Vec<Shortcut> = Vec::new();
-    for (key, what) in [(capture, "captura"), (record, "grabación"), (audio, "cambio de audio"), (overlay, "menú del juego")] {
+    for (key, what) in [(capture, "captura"), (audio, "cambio de audio"), (overlay, "menú del juego")] {
         if key.trim().is_empty() {
             continue;
         }
@@ -152,30 +152,27 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, config: Config) -> Re
         allow_root(&app, r);
     }
     let mut config = config;
-    let (old_hotkey, old_record, old_audio, old_overlay) = {
+    let (old_hotkey, old_audio, old_overlay) = {
         let c = state.config.lock().unwrap();
-        (c.capture_hotkey.clone(), c.record_hotkey.clone(), c.audio_hotkey.clone(), c.overlay_hotkey.clone())
+        (c.capture_hotkey.clone(), c.audio_hotkey.clone(), c.overlay_hotkey.clone())
     };
     // Si el atajo nuevo no se puede registrar (otro programa lo usa), se mantiene el anterior y se avisa.
     let mut hotkey_err = None;
-    if old_hotkey != config.capture_hotkey || old_record != config.record_hotkey || old_audio != config.audio_hotkey || old_overlay != config.overlay_hotkey {
-        let clash = if hotkey_clash(&config.capture_hotkey, &config.record_hotkey) {
-            Some("El atajo de grabación no puede ser el mismo que el de captura.")
-        } else if hotkey_clash(&config.capture_hotkey, &config.audio_hotkey) || hotkey_clash(&config.record_hotkey, &config.audio_hotkey) {
-            Some("El atajo de audio no puede repetir el de captura ni el de grabación.")
-        } else if [&config.capture_hotkey, &config.record_hotkey, &config.audio_hotkey].iter().any(|k| hotkey_clash(k, &config.overlay_hotkey)) {
-            Some("El atajo del menú no puede repetir el de captura, grabación ni audio.")
+    if old_hotkey != config.capture_hotkey || old_audio != config.audio_hotkey || old_overlay != config.overlay_hotkey {
+        let clash = if hotkey_clash(&config.capture_hotkey, &config.audio_hotkey) {
+            Some("El atajo de audio no puede repetir el de captura.")
+        } else if [&config.capture_hotkey, &config.audio_hotkey].iter().any(|k| hotkey_clash(k, &config.overlay_hotkey)) {
+            Some("El atajo del menú no puede repetir el de captura ni el de audio.")
         } else {
             None
         };
         let r = match clash {
             Some(m) => Err(m.to_string()),
-            None => apply_hotkeys(&app, &config.capture_hotkey, &config.record_hotkey, &config.audio_hotkey, &config.overlay_hotkey),
+            None => apply_hotkeys(&app, &config.capture_hotkey, &config.audio_hotkey, &config.overlay_hotkey),
         };
         if let Err(e) = r {
-            let _ = apply_hotkeys(&app, &old_hotkey, &old_record, &old_audio, &old_overlay);
+            let _ = apply_hotkeys(&app, &old_hotkey, &old_audio, &old_overlay);
             config.capture_hotkey = old_hotkey;
-            config.record_hotkey = old_record;
             config.audio_hotkey = old_audio;
             config.overlay_hotkey = old_overlay;
             hotkey_err = Some(e);
@@ -1312,11 +1309,11 @@ fn hotkey_suspend(app: AppHandle, state: State<'_, AppState>, suspend: bool) -> 
         let _ = app.global_shortcut().unregister_all();
         Ok(())
     } else {
-        let (key, rec, audio, overlay) = {
+        let (key, audio, overlay) = {
             let c = state.config.lock().unwrap();
-            (c.capture_hotkey.clone(), c.record_hotkey.clone(), c.audio_hotkey.clone(), c.overlay_hotkey.clone())
+            (c.capture_hotkey.clone(), c.audio_hotkey.clone(), c.overlay_hotkey.clone())
         };
-        apply_hotkeys(&app, &key, &rec, &audio, &overlay)
+        apply_hotkeys(&app, &key, &audio, &overlay)
     }
 }
 
@@ -1467,10 +1464,10 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    let (rec, out, menu) = {
+                    let (out, menu) = {
                         let st = app.state::<AppState>();
                         let c = st.config.lock().unwrap();
-                        (c.record_hotkey.clone(), c.audio_hotkey.clone(), c.overlay_hotkey.clone())
+                        (c.audio_hotkey.clone(), c.overlay_hotkey.clone())
                     };
                     let is = |k: &str| k.parse::<tauri_plugin_global_shortcut::Shortcut>().map(|r| &r == shortcut).unwrap_or(false);
                     // El del menu necesita tambien saber cuando se suelta: mantenerlo fuerza el cierre del juego.
@@ -1487,13 +1484,9 @@ pub fn run() {
                         }
                         return;
                     }
-                    // El atajo de grabacion empieza/para el audio del juego, el de audio cambia de salida;
-                    // cualquier otro captura la pantalla (ignorando repeticiones del teclado mientras se mantiene pulsado).
-                    if is(&rec) {
-                        if event.state() == ShortcutState::Pressed {
-                            audio::toggle(app, None);
-                        }
-                    } else if is(&out) {
+                    // El atajo de audio cambia de salida; cualquier otro captura la pantalla
+                    // (ignorando repeticiones del teclado mientras se mantiene pulsado).
+                    if is(&out) {
                         if event.state() == ShortcutState::Pressed {
                             outputs::cycle_with_feedback(app, 0);
                         }
@@ -1628,7 +1621,6 @@ pub fn run() {
             let _ = app.asset_protocol_scope().allow_directory(&paths.art, true);
             let _ = app.asset_protocol_scope().allow_directory(&paths.glossary, true);
             let hotkey = config.capture_hotkey.clone();
-            let rec_hotkey = config.record_hotkey.clone();
             let audio_hotkey = config.audio_hotkey.clone();
             let overlay_hotkey = config.overlay_hotkey.clone();
             let overlay_mask = combo_mask(&config.overlay_combo);
@@ -1687,7 +1679,7 @@ pub fn run() {
             // Si el visor se cerro con el juego en pausa, el juego sigue congelado.
             quickmenu::recover(app.handle());
             stream::recover_cursor(&app.state::<AppState>().config_dir);
-            if let Err(e) = apply_hotkeys(app.handle(), &hotkey, &rec_hotkey, &audio_hotkey, &overlay_hotkey) {
+            if let Err(e) = apply_hotkeys(app.handle(), &hotkey, &audio_hotkey, &overlay_hotkey) {
                 eprintln!("{e}");
             }
             // Copia automatica de la base (cada 7 dias, se conservan 5), en segundo plano para no retrasar el arranque.
@@ -2028,6 +2020,9 @@ pub fn run() {
             anki::anki_apply_style,
             anki::anki_fields,
             anki::anki_guess_map,
+            audio::audio_engine_status,
+            audio::audio_engine_install,
+            audio::audio_engine_remove,
             ai::ai_list_gemini_models,
             novel::novel_get_prefs,
             novel::novel_save_prefs,
@@ -2148,6 +2143,7 @@ pub fn run() {
                     saves::wait_for_active_save_jobs(std::time::Duration::from_secs(8));
                 }
                 tauri::RunEvent::Exit => {
+                    audio::stop_session();
                     reader::overlay::destroy(app);
                     magpie::shutdown();
                     nexus::shutdown();

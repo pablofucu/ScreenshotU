@@ -139,9 +139,22 @@ pub fn http(app: &AppHandle, path: &str) -> Option<(String, Vec<u8>)> {
     }
     if let Some(rest) = path.strip_prefix("/audio/") {
         let (id, kind) = rest.split_once('/')?;
-        let p = glossary::find_by_line(app, id.parse().ok()?)?;
-        let f = if kind == "synth" { p.synth } else { p.audio }?;
-        return media_file(app, &f);
+        let line_id: u64 = id.parse().ok()?;
+        match kind {
+            "clip" | "rec" => {
+                if let Some(res) = crate::audio::http_clip(line_id) {
+                    return Some(res);
+                }
+                let p = glossary::find_by_line(app, line_id)?;
+                return media_file(app, p.audio.as_deref()?);
+            }
+            "win" => return crate::audio::http_window(line_id),
+            "synth" => {
+                let p = glossary::find_by_line(app, line_id)?;
+                return media_file(app, p.synth.as_deref()?);
+            }
+            _ => return None,
+        }
     }
     if let Some(name) = path.strip_prefix("/media/") {
         return media_file(app, name);

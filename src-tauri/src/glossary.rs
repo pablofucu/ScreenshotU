@@ -98,7 +98,7 @@ pub fn push_state(p: &Phrase, line_id: u64) {
         "lineId": line_id,
         "starred": p.starred,
         "inAnki": p.anki_note_id.is_some(),
-        "hasAudio": p.audio.is_some() && crate::audio::recorded_this_session(&p.id),
+        "hasAudio": crate::audio::has_clip(line_id),
         "hasSynth": p.synth.is_some(),
         "translation": p.translation,
         "explanation": p.explanation,

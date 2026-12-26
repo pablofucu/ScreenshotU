@@ -30,10 +30,13 @@ ureq = { version = "2", features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 visor-core = { path = "visor-core" }
 visor-haptics = { path = "visor-haptics" }
-# Novelas japonesas: LunaHook (FFI), servidor de la pagina de lectura y portapapeles.
+# Novelas japonesas: LunaHook (FFI), servidor de la pagina de lectura, portapapeles y motor de audio Anki.
 libloading = "0.8"
 tungstenite = "0.24"
 arboard = { version = "3", default-features = false }
+tar = "0.4"
+bzip2-rs = "0.1"
+mp3lame-encoder = "0.2"
 tauri-plugin-updater = "2"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 notify = { version = "6", default-features = false, features = ["macos_kqueue"] }
