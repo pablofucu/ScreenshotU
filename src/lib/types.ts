@@ -74,6 +74,16 @@ export interface Config {
   ankiDeck: string;
   ankiModel: string;
   ankiMap: AnkiMap;
+  /** Mazo por defecto para tarjetas de palabra en contexto (`Japonés::Vocabulario`). */
+  ankiDeckWords?: string;
+  /** Mazo por defecto para tarjetas de frase completa (`Japonés::Frases`). */
+  ankiDeckSentences?: string;
+  /** Estilo Click Card en palabras: muestra la frase como pista táctil en el anverso. */
+  ankiWordHint?: boolean;
+  /** Generar el gráfico de traducción v2 en segundo plano al guardar una tarjeta sin traducir. */
+  ankiAutoGraph?: boolean;
+  /** Volcar la cola local a Anki y sincronizar con AnkiWeb automáticamente al cerrar la novela. */
+  ankiSyncOnExit?: boolean;
   /** Diseño de la tarjeta del tipo de nota propio: limpio, escena, cuaderno, contexto. */
   ankiStyle: string;
   /** Abrir Anki minimizado al lanzar una novela japonesa. */

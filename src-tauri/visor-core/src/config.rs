@@ -122,6 +122,16 @@ pub struct Config {
     /// (solo para tipos de nota ajenos).
     pub anki_url: String,
     pub anki_deck: String,
+    /// Mazo por defecto para tarjetas de palabra en contexto (`Japonés::Vocabulario`).
+    pub anki_deck_words: String,
+    /// Mazo por defecto para tarjetas de frase completa / gramática (`Japonés::Frases`).
+    pub anki_deck_sentences: String,
+    /// Estilo Click Card en tarjetas de palabra: anverso con la palabra grande y botón táctil «Ver frase» como pista.
+    pub anki_word_hint: bool,
+    /// Generar en segundo plano el gráfico de traducción v2 al encolar una tarjeta que todavía no lo tiene.
+    pub anki_auto_graph: bool,
+    /// Al cerrar la novela, si hay tarjetas pendientes, abrir Anki minimizado, subirlas, lanzar `sync` a AnkiWeb y cerrar.
+    pub anki_sync_on_exit: bool,
     pub anki_model: String,
     pub anki_map: AnkiMap,
     /// Diseño de la tarjeta del tipo de nota propio (ver `jp::anki_tpl::STYLES`).
@@ -310,11 +320,16 @@ impl Default for Config {
             deepseek_key: String::new(),
             deepseek_model: "deepseek-chat".into(),
             anki_url: "http://127.0.0.1:8765".into(),
-            anki_deck: "Japonés::Novelas".into(),
+            anki_deck: "Japonés::Frases".into(),
+            anki_deck_words: crate::jp::cards::DEFAULT_DECK_WORDS.into(),
+            anki_deck_sentences: crate::jp::cards::DEFAULT_DECK_SENTENCES.into(),
+            anki_word_hint: true,
+            anki_auto_graph: true,
+            anki_sync_on_exit: true,
             anki_model: String::new(),
             anki_map: AnkiMap::default(),
-            anki_style: "limpio".into(),
-            anki_autostart: true,
+            anki_style: "escena".into(),
+            anki_autostart: false,
             anki_exe: String::new(),
             record_hotkey: "F9".into(),
             audio_combo: "start+rb".into(),
@@ -643,7 +658,10 @@ mod tests {
         let p = d.path().join("c.json");
         let c = Config::load(&p);
         assert_eq!((c.anki_url.as_str(), c.anki_map.shot.as_str()), ("http://127.0.0.1:8765", "Picture"));
-        assert_eq!(c.anki_deck, "Japonés::Novelas");
+        assert_eq!(c.anki_deck, "Japonés::Frases");
+        assert_eq!(c.anki_deck_words, "Japonés::Vocabulario");
+        assert_eq!(c.anki_deck_sentences, "Japonés::Frases");
+        assert!(c.anki_word_hint && c.anki_auto_graph && c.anki_sync_on_exit);
         fs::write(&p, r#"{"ankiUrl":" http://localhost:8765/ ","ankiMap":{"word":"Expression"}}"#).unwrap();
         let c = Config::load(&p);
         assert_eq!((c.anki_url.as_str(), c.anki_map.word.as_str(), c.anki_map.audio.as_str()), ("http://localhost:8765", "Expression", "SentenceAudio"));

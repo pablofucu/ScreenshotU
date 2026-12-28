@@ -132,8 +132,55 @@ export interface AudioInfo {
   engine: AudioEngineStatus;
   error: string | null;
 }
-/** Estado de AnkiConnect para la cabecera y la ventana de envio. */
-export interface AnkiState { ok: boolean; deck: string; model: string; decks: string[]; models: string[]; error?: string }
+/** Estado de AnkiConnect y cola local para la cabecera y la ventana de envio. */
+export interface QueueSummary { pending: number; synced: number; error: number; total: number; words: number; sentences: number }
+export interface QueuedCard {
+  id: string;
+  gameId: string;
+  gameName: string;
+  phraseId: string;
+  kind: 'word' | 'sentence';
+  deck: string;
+  model: string;
+  wordBase: string | null;
+  wordTok: number | null;
+  word: WordInfo | null;
+  who: string | null;
+  text: string;
+  toks: Tok[];
+  words: WordInfo[];
+  grammar: GrammarHit[];
+  translation: string | null;
+  explanation: Explanation | null;
+  graph: TranslationGraph | null;
+  shot: string | null;
+  audio: string | null;
+  audioKind: 'clip' | 'synth' | 'none';
+  wordHint: boolean;
+  note: string;
+  tags: string[];
+  status: 'pending' | 'synced' | 'error';
+  ankiNoteId: number | null;
+  lastError: string | null;
+  createdAt: number;
+  updatedAt: number;
+  syncedAt: number | null;
+}
+export interface AnkiState {
+  ok: boolean;
+  deck: string;
+  deckWords?: string;
+  deckSentences?: string;
+  wordHint?: boolean;
+  autoGraph?: boolean;
+  syncOnExit?: boolean;
+  model: string;
+  decks: string[];
+  models: string[];
+  queue?: QueueSummary;
+  syncing?: boolean;
+  error?: string;
+}
 /** Captura guardada en memoria para una linea (`/shot/<lineId>` la sirve la app). */
 export interface ShotRef { lineId: number; at: number }
 /** Frase del glosario (espejo de visor_core::jp::phrases::Phrase). */
@@ -173,10 +220,10 @@ export type ReaderMsg =
   | { type: 'audioEngine'; engine: AudioEngineStatus }
   | { type: 'anki'; state: AnkiState }
   | { type: 'shots'; shots: ShotRef[] }
-  | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; error?: string }
+  | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; queued?: boolean; quick?: boolean; cardId?: string; deck?: string; kind?: 'word' | 'sentence'; hasAudio?: boolean; audioVerdict?: string | null; audioScore?: number; audioDurationMs?: number; hasGraph?: boolean; queue?: QueueSummary; error?: string }
   | { type: 'toast'; msg: string; bad?: boolean }
   | { type: 'glossary'; phrases: Phrase[]; dueCount: number }
   | { type: 'hookRes'; id: number; ok: boolean; value?: unknown; error?: string }
   | { type: 'hookEvt'; event: string; payload: unknown }
-  | { type: 'tAction'; action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' }
+  | { type: 'tAction'; action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord' }
   | { type: 'bye' };

@@ -2244,9 +2244,9 @@ export function submenuRows(id: SubmenuId): SettingId[] {
         ...(hasDs ? ['dsmodel' as const] : []),
       ];
     case 'sub_anki': {
-      const r: SettingId[] = ['ankitest', 'ankiurl', 'ankiauto'];
-      if (app.config.ankiAutostart) r.push('ankiexe');
-      r.push('ankideck', 'ankicreate', 'ankimodel');
+      const r: SettingId[] = ['ankisyncnow', 'ankisyncexit', 'ankitest', 'ankiurl', 'ankiauto'];
+      if (app.config.ankiSyncOnExit !== false || app.config.ankiAutostart) r.push('ankiexe');
+      r.push('ankideckwords', 'ankideck', 'ankiwordhint', 'ankiautograph', 'ankicreate', 'ankimodel');
       if (ownAnki) r.push('ankistyle');
       else r.push('sub_anki_map');
       return r;

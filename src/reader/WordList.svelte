@@ -7,7 +7,7 @@
 
   let {
     line, known, ankiDone, dicts, filter = $bindable('all'), openKey = $bindable(null), hoverTok, hoverRow = $bindable(null),
-    onknown, onanki,
+    onknown, onanki, onquickanki,
   }: {
     line: ReaderLine | null;
     known: Set<string>;
@@ -19,6 +19,7 @@
     hoverRow: string | null;
     onknown: (base: string) => void;
     onanki: (w: WordInfo) => void;
+    onquickanki?: (w: WordInfo) => void;
   } = $props();
 
   const words = $derived<WordInfo[]>(line?.words ?? []);
@@ -66,8 +67,8 @@
         <span class="acts">
           <button class="ib k" class:on={k} title={k ? 'Quitar de conocidas' : 'Ya la conozco'}
             onclick={(e) => { e.stopPropagation(); onknown(w.base); }}>{@html ICON.check}</button>
-          <button class="ib ak" class:done title={done ? 'Ya está en Anki' : 'Enviar a Anki con captura'}
-            onclick={(e) => { e.stopPropagation(); onanki(w); }}>{@html ICON.anki}</button>
+          <button class="ib ak" class:done title={done ? 'Ya en Vocabulario (Shift+clic para ajustar)' : 'Guardar en Vocabulario en 1 clic (Shift+clic para ajustar)'}
+            onclick={(e) => { e.stopPropagation(); if (!e.shiftKey && onquickanki) onquickanki(w); else onanki(w); }}>{@html ICON.anki}</button>
         </span>
         <span class="chev">›</span>
       </div>
@@ -94,7 +95,8 @@
           {/if}
           {#if line}<div class="ex" lang="ja"><span class="mut">En esta frase · </span>{@html sentenceWithWord(line, w.tok)}</div>{/if}
           <div class="bacts">
-            <button class="btn anki" onclick={() => onanki(w)}>{@html ICON.anki} {done ? 'Ya en Anki · enviar otra vez' : 'Enviar a Anki con captura'}</button>
+            <button class="btn anki" onclick={() => (onquickanki ? onquickanki(w) : onanki(w))}>{@html ICON.anki} {done ? 'En Vocabulario · guardar otra vez' : '+ Guardar en Vocabulario'}</button>
+            {#if onquickanki}<button class="btn" onclick={() => onanki(w)}>Ajustar…</button>{/if}
             <button class="btn" onclick={() => onknown(w.base)}>{k ? 'Quitar de conocidas' : '✓ Ya la conozco'}</button>
           </div>
         </div>

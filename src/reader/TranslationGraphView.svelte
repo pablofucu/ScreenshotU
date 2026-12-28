@@ -2,7 +2,8 @@
   // Pantalla de traducción visual v7 + Diseño A (Schema v2 · 8 colores oficiales en Modo Claro).
   // Reutilizada a pantalla completa en modo 1 pantalla (Overlay), en grande en modo 2 pantallas (Reader) y en Glosario.
   import { onDestroy, tick } from 'svelte';
-  import type { GraphBand, GraphChunk, ReaderLine, TranslationGraph } from '../lib/novel-types';
+  import type { GraphBand, GraphChunk, ReaderLine, TranslationGraph, WordInfo } from '../lib/novel-types';
+  import { POS_NAME, showReading } from './util';
   import {
     analyzeGraphLayout,
     bandColorHex,
@@ -30,9 +31,15 @@
     couchMode?: boolean;
     activeScreen?: 'map' | 'verbs';
     frameEl?: HTMLElement | undefined;
+    ankiDone?: Set<string>;
+    inAnki?: boolean;
+    wordPickerOpen?: boolean;
+    pickedWordIdx?: number;
     onclose: () => void;
     onretry?: () => void;
     onscreenchange?: (screen: 'map' | 'verbs') => void;
+    onsavephrase?: (quick: boolean) => void;
+    onsaveword?: (w: WordInfo, quick: boolean) => void;
   }
 
   let {
@@ -49,9 +56,15 @@
     couchMode = false,
     activeScreen = $bindable<'map' | 'verbs'>('map'),
     frameEl = $bindable<HTMLElement | undefined>(undefined),
+    ankiDone = new Set<string>(),
+    inAnki = false,
+    wordPickerOpen = $bindable<boolean>(false),
+    pickedWordIdx = $bindable<number>(0),
     onclose,
     onretry,
     onscreenchange,
+    onsavephrase,
+    onsaveword,
   }: Props = $props();
 
   let manualScale = $state<'auto' | 'desktop' | 'tv'>('auto');
@@ -67,6 +80,37 @@
   const isSplitMode = $derived(!!layout?.isSplitMode);
   const effectiveScreen = $derived<'map' | 'verbs'>(isSplitMode ? activeScreen : 'map');
   const displayModel = $derived(modelUsed || graph?.model || null);
+  const lineWords = $derived<WordInfo[]>(line?.words ?? []);
+  const safeWordIdx = $derived(lineWords.length ? ((pickedWordIdx % lineWords.length) + lineWords.length) % lineWords.length : 0);
+  const pickedWord = $derived<WordInfo | null>(lineWords.length ? lineWords[safeWordIdx] : null);
+
+  function findWordForChunk(chunk: GraphChunk): WordInfo | null {
+    if (!lineWords.length || chunk.omitted) return null;
+    const baseJp = chunk.decomp?.base_jp?.trim();
+    if (baseJp) {
+      const byBase = lineWords.find((w) => w.base === baseJp || baseJp.includes(w.base));
+      if (byBase) return byBase;
+    }
+    const jp = chunk.jp.trim();
+    if (!jp) return null;
+    return (
+      lineWords.find((w) => w.surface === jp || w.base === jp) ??
+      lineWords.find((w) => w.surface.length >= 2 && jp.includes(w.surface)) ??
+      lineWords.find((w) => w.base.length >= 2 && jp.includes(w.base)) ??
+      null
+    );
+  }
+
+  $effect(() => {
+    void open;
+    void line?.id;
+    if (!open) {
+      wordPickerOpen = false;
+      pickedWordIdx = 0;
+    } else if (pickedWordIdx >= lineWords.length) {
+      pickedWordIdx = 0;
+    }
+  });
 
   function setScreen(next: 'map' | 'verbs', spotlightKey: string | null = null) {
     if (!isSplitMode && next === 'verbs') return;
@@ -288,7 +332,7 @@
           rect.setAttribute('width', (bbox.width + padX * 2).toFixed(1));
           rect.setAttribute('height', (bbox.height + padY * 2).toFixed(1));
           rect.setAttribute('stroke', arc.color);
-          rect.setAttribute('stroke-opacity', '0.52');
+          rect.setAttribute('stroke-opacity', '0.82');
           g.insertBefore(rect, text);
         } else {
           svg.appendChild(g);
@@ -325,6 +369,8 @@
 
   function onLocalKeydown(e: KeyboardEvent) {
     if (!open) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     if (e.key === 'Tab' && isSplitMode) {
       e.preventDefault();
       e.stopPropagation();
@@ -333,6 +379,32 @@
       setScreen('map');
     } else if (e.key === '2' && isSplitMode) {
       setScreen('verbs');
+    } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.altKey && !e.metaKey && onsavephrase) {
+      e.preventDefault();
+      e.stopPropagation();
+      onsavephrase(!e.shiftKey);
+    } else if ((e.key === 'w' || e.key === 'W') && !e.ctrlKey && !e.altKey && !e.metaKey && onsaveword && lineWords.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      wordPickerOpen = !wordPickerOpen;
+    } else if (wordPickerOpen && lineWords.length > 0) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
+        pickedWordIdx = (safeWordIdx - 1 + lineWords.length) % lineWords.length;
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        pickedWordIdx = (safeWordIdx + 1) % lineWords.length;
+      } else if (e.key === 'Enter' && pickedWord && onsaveword) {
+        e.preventDefault();
+        e.stopPropagation();
+        onsaveword(pickedWord, !e.shiftKey);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        wordPickerOpen = false;
+      }
     }
   }
 
@@ -350,11 +422,16 @@
 {#snippet chunkView(chunk: GraphChunk, bandIdx: number)}
   {@const clickable = isSplitMode && !!chunk.decomp && chunk.decomp.pieces.length > 0}
   {@const pColor = colorHex(chunk.particle_color, '#059669')}
+  {@const cHex = colorHex(chunk.color)}
+  {@const hasColor = !!chunk.color && chunk.color !== 'base'}
+  {@const matchedWord = onsaveword ? findWordForChunk(chunk) : null}
+  {@const isPickedChunk = !!wordPickerOpen && !!pickedWord && !!matchedWord && matchedWord.tok === pickedWord.tok}
   <div
     class="chunk"
     class:is-ghost={chunk.omitted}
     class:is-core={chunk.core}
     class:is-clickable={clickable}
+    class:is-picked={isPickedChunk}
     class:hl={isChunkHl(bandIdx, chunk.id)}
     data-chunk-id={chunk.id}
     role="presentation"
@@ -372,7 +449,7 @@
     {:else if chunk.decomp && chunk.decomp.pieces.length > 0}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
-        class="chunk-pill"
+        class="chunk-pill is-decomp"
         data-anchor="true"
         title={clickable ? 'Clic para ver el flujo completo de esta construcción' : undefined}
         onclick={() => clickable && setScreen('verbs', verbKeyFor(bandIdx, chunk))}
@@ -393,8 +470,14 @@
         <span class="verb-jump-hint">ver flujo ↓ →</span>
       {/if}
     {:else}
-      <div class="chunk-pill" data-anchor="true" style="--pill-border:{chunk.particle ? pColor : '#cbd5e1'}">
-        <div class="chunk-word" style="--c:{colorHex(chunk.color)}" lang="ja">
+      <div
+        class="chunk-pill"
+        class:has-color={hasColor}
+        class:has-particle={!!chunk.particle}
+        data-anchor="true"
+        style="--chunk-c:{cHex};--pill-border:{chunk.particle ? pColor : (hasColor ? cHex : '#94a3b8')}"
+      >
+        <div class="chunk-word" style="--c:{cHex}" lang="ja">
           {@html injectFuriganaHtml(chunk.jp, furiMap, furigana)}
         </div>
         {#if chunk.particle}
@@ -402,7 +485,21 @@
         {/if}
       </div>
       {#if chunk.gloss}<span class="chunk-gloss">{chunk.gloss}</span>{/if}
-      {#if chunk.explain}<span class="chunk-explain" style="--pc:{pColor}">{chunk.explain}</span>{/if}
+      {#if chunk.explain}<span class="chunk-explain" style="--pc:{chunk.particle ? pColor : (hasColor ? cHex : 'var(--ink-soft)')}">{chunk.explain}</span>{/if}
+    {/if}
+    {#if matchedWord && onsaveword}
+      <button
+        type="button"
+        class="chunk-save-btn"
+        class:saved={ankiDone.has(matchedWord.base)}
+        title={ankiDone.has(matchedWord.base) ? `«${matchedWord.base}» ya en Vocabulario (Shift+clic para ajustar)` : `Guardar «${matchedWord.base}» en Vocabulario (Shift+clic para ajustar)`}
+        onclick={(e) => {
+          e.stopPropagation();
+          onsaveword(matchedWord, !e.shiftKey);
+        }}
+      >
+        {ankiDone.has(matchedWord.base) ? '✓' : '+'}
+      </button>
     {/if}
   </div>
 {/snippet}
@@ -436,6 +533,23 @@
           <span class="v-base-pill">
             Base: <strong lang="ja">{d.base_jp}</strong>{#if d.base_es} ({d.base_es}){/if}
           </span>
+        {/if}
+        {#if onsaveword}
+          {@const vw = findWordForChunk(chunk)}
+          {#if vw}
+            <button
+              type="button"
+              class="v-save-pill"
+              class:saved={ankiDone.has(vw.base)}
+              title="Guardar esta palabra en Vocabulario (Shift+clic para ajustar)"
+              onclick={(e) => {
+                e.stopPropagation();
+                onsaveword(vw, !e.shiftKey);
+              }}
+            >
+              {ankiDone.has(vw.base) ? '✓ En vocabulario' : '+ Vocabulario'}
+            </button>
+          {/if}
         {/if}
       </div>
 
@@ -560,6 +674,36 @@
             {/if}
 
             <div class="frame-actions">
+              {#if onsavephrase}
+                <button
+                  type="button"
+                  class="hdr-save-btn"
+                  class:saved={inAnki}
+                  title="Guardar esta frase en Japonés::Frases (F · Shift+clic para ajustar audio/captura)"
+                  onclick={(e) => onsavephrase(!e.shiftKey)}
+                >
+                  {inAnki ? '✓ Frase' : '+ Frase'}
+                </button>
+                <button
+                  type="button"
+                  class="hdr-btn"
+                  title="Ajustar captura, audio o mazo antes de guardar la frase"
+                  onclick={() => onsavephrase(false)}
+                >
+                  ⚙
+                </button>
+              {/if}
+              {#if onsaveword && lineWords.length > 0}
+                <button
+                  type="button"
+                  class="hdr-save-btn word"
+                  class:active={wordPickerOpen}
+                  title="Elegir una palabra de esta frase para guardar en Japonés::Vocabulario (W / Y)"
+                  onclick={() => (wordPickerOpen = !wordPickerOpen)}
+                >
+                  + Palabra
+                </button>
+              {/if}
               <button
                 type="button"
                 class="hdr-btn"
@@ -585,25 +729,82 @@
             </div>
           </div>
 
-          {#if isSplitMode}
+          {#if wordPickerOpen && lineWords.length > 0}
             <div class="tab-hint">
               {#if couchMode}
-                <span class="kbd">↓</span> o mantén <span class="kbd">↑</span> verbos · <span class="kbd">B</span> cerrar
+                <span class="kbd">←→</span> palabra · <span class="kbd">A</span>/<span class="kbd">X</span> guardar · mantén <span class="kbd">X</span> ajustar · <span class="kbd">B</span> volver
               {:else}
-                Mantén <span class="kbd">T</span> verbos · <span class="kbd">T</span> rápido cerrar
+                <span class="kbd">←→</span> elegir · <span class="kbd">Enter</span> guardar en Vocabulario · <span class="kbd">Esc</span> salir
+              {/if}
+            </div>
+          {:else if isSplitMode}
+            <div class="tab-hint">
+              {#if couchMode}
+                <span class="kbd">X</span> frase · <span class="kbd">Y</span> palabra · <span class="kbd">↓</span>/mantén <span class="kbd">↑</span> verbos · <span class="kbd">B</span> cerrar
+              {:else}
+                <span class="kbd">F</span> frase · <span class="kbd">W</span> palabra · Mantén <span class="kbd">T</span> verbos · <span class="kbd">T</span> cerrar
               {/if}
             </div>
           {:else}
             <div class="tab-hint">
               {#if couchMode}
-                <span class="kbd">↑</span> o <span class="kbd">B</span> volver al juego
+                <span class="kbd">X</span> frase · <span class="kbd">Y</span> palabra · <span class="kbd">↑</span>/<span class="kbd">B</span> volver
               {:else}
-                <span class="kbd">T</span> rápido o <span class="kbd">Esc</span> para volver
+                <span class="kbd">F</span> frase · <span class="kbd">W</span> palabra · <span class="kbd">T</span> o <span class="kbd">Esc</span> volver
               {/if}
             </div>
           {/if}
         </div>
       </header>
+
+      <!-- SELECTOR DE PALABRAS (Y / W / + Palabra) -->
+      {#if wordPickerOpen && lineWords.length > 0 && onsaveword}
+        <div class="wp-bar">
+          <div class="wp-chips">
+            {#each lineWords as w, wi (w.tok)}
+              {@const saved = ankiDone.has(w.base)}
+              <button
+                type="button"
+                class="wp-chip"
+                class:active={wi === safeWordIdx}
+                class:saved
+                onclick={() => (pickedWordIdx = wi)}
+                ondblclick={() => onsaveword(w, true)}
+              >
+                <span class="wp-jp" lang="ja">{w.base}</span>
+                {#if w.defs[0]?.reading && showReading(w.base, w.defs[0].reading)}
+                  <span class="wp-rd" lang="ja">{w.defs[0].reading}</span>
+                {/if}
+                {#if saved}<span class="wp-ok">✓</span>{/if}
+              </button>
+            {/each}
+          </div>
+          {#if pickedWord}
+            {@const pw = pickedWord}
+            {@const d0 = pw.defs[0]}
+            <div class="wp-detail">
+              <div class="wp-info">
+                <strong class="wp-term" lang="ja">{d0?.term || pw.base}</strong>
+                {#if d0?.reading && showReading(d0.term || pw.base, d0.reading)}
+                  <span class="wp-read" lang="ja">【{d0.reading}】</span>
+                {/if}
+                {#if POS_NAME[pw.pos]}<span class="wp-pos">{POS_NAME[pw.pos]}</span>{/if}
+                <span class="wp-gloss">
+                  {d0?.senses.slice(0, 2).map((s) => s.glosses.slice(0, 2).join(', ')).join(' · ') || 'Sin definición'}
+                </span>
+              </div>
+              <div class="wp-acts">
+                <button type="button" class="hdr-save-btn word" onclick={() => onsaveword(pw, true)}>
+                  {ankiDone.has(pw.base) ? '✓ Guardar otra vez' : '+ Guardar en Vocabulario'}
+                </button>
+                <button type="button" class="hdr-btn" title="Ajustar audio, captura o pista" onclick={() => onsaveword(pw, false)}>
+                  Ajustar
+                </button>
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       <!-- 2. CUERPO PRINCIPAL -->
       <div class="views-host">
@@ -694,14 +895,33 @@
                   </div>
                 {/if}
                 {#if layout.quickNotes.length > 0}
-                  <div class="quick-notes-strip inline-notes-strip">
-                    {#each layout.quickNotes as item, i (i)}
-                      <div class="qnote-card" style="--bc:{bandColorHex(item.band.kind)}">
-                        <span>{@html renderWhyHtml(item.note)}</span>
-                      </div>
-                    {/each}
+                  <div class="qnotes-block inline-notes-strip">
+                    <div class="qnotes-head">Gramática y matices</div>
+                    <div class="quick-notes-strip">
+                      {#each layout.quickNotes as item, i (i)}
+                        <div class="qnote-card" style="--bc:{bandColorHex(item.band.kind)}">
+                          <span>{@html renderWhyHtml(item.note)}</span>
+                        </div>
+                      {/each}
+                    </div>
                   </div>
                 {/if}
+              </div>
+            {:else if isSplitMode && layout.quickNotes.length > 0}
+              <div class="map-notes-panel">
+                <div class="qnotes-head">Gramática y matices</div>
+                <div class="quick-notes-strip">
+                  {#each layout.quickNotes as item, i (i)}
+                    <div class="qnote-card" style="--bc:{bandColorHex(item.band.kind)}">
+                      {#if graph.bands.length > 1}
+                        <span class="sent-badge" style="--bc:{bandColorHex(item.band.kind)};flex-shrink:0">
+                          {item.band.id}
+                        </span>
+                      {/if}
+                      <span>{@html renderWhyHtml(item.note)}</span>
+                    </div>
+                  {/each}
+                </div>
               </div>
             {/if}
           </section>
@@ -787,29 +1007,29 @@
     --c-tone: #ea580c;
     --c-focus: #059669;
 
-    --fs-es: 16px;
+    --fs-es: 16.5px;
     --fs-ctx: 13px;
-    --fs-chunk: 20px;
-    --fs-particle: 16.5px;
+    --fs-chunk: 21.5px;
+    --fs-particle: 17.5px;
     --fs-rt: 10px;
-    --fs-mini: 11px;
-    --fs-gloss: 13px;
-    --fs-arc: 11.8px;
-    --fs-hero: 21px;
-    --fs-flow-jp: 16.5px;
-    --fs-flow-es: 15px;
-    --fs-flow-why: 12.4px;
-    --fs-src: 12px;
-    --gap-chunk: 12px;
+    --fs-mini: 11.2px;
+    --fs-gloss: 13.5px;
+    --fs-arc: 12px;
+    --fs-hero: 22px;
+    --fs-flow-jp: 17px;
+    --fs-flow-es: 15.2px;
+    --fs-flow-why: 12.8px;
+    --fs-src: 12.2px;
+    --gap-chunk: 13px;
 
     position: fixed;
     inset: 0;
     z-index: 950;
     display: flex;
-    align-items: stretch;
+    align-items: center;
     justify-content: center;
-    padding: 10px 14px;
-    background: rgba(15, 23, 42, 0.54);
+    padding: 12px 16px;
+    background: rgba(15, 23, 42, 0.56);
     backdrop-filter: blur(6px);
     color: var(--ink);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -817,6 +1037,7 @@
   }
 
   .tg-backdrop.mode-overlay {
+    align-items: stretch;
     padding: 8px 10px;
     background: rgba(233, 238, 245, 0.94);
     backdrop-filter: none;
@@ -827,33 +1048,38 @@
   }
 
   .tg-backdrop.tv-mode {
-    --fs-es: 19px;
+    --fs-es: 19.5px;
     --fs-ctx: 15.2px;
-    --fs-chunk: 24px;
-    --fs-particle: 19.5px;
+    --fs-chunk: 25px;
+    --fs-particle: 20px;
     --fs-rt: 11.5px;
     --fs-mini: 12.5px;
     --fs-gloss: 15px;
     --fs-arc: 13.5px;
-    --fs-hero: 24px;
-    --fs-flow-jp: 19px;
+    --fs-hero: 25px;
+    --fs-flow-jp: 19.5px;
     --fs-flow-es: 17.5px;
-    --fs-flow-why: 14px;
+    --fs-flow-why: 14.2px;
     --fs-src: 13.5px;
     --gap-chunk: 14px;
   }
 
   .big-frame {
-    width: min(1760px, 100%);
-    height: 100%;
+    width: min(1720px, 100%);
+    height: auto;
+    max-height: 100%;
     min-height: 0;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
+    background: var(--stage-bg);
+    border: 1.5px solid var(--border);
     border-radius: 16px;
-    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.2);
+    box-shadow: 0 20px 52px rgba(15, 23, 42, 0.24);
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  .tg-backdrop.mode-overlay .big-frame {
+    height: 100%;
   }
 
   /* 1. CABECERA SUPERIOR */
@@ -1228,6 +1454,7 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    background: var(--stage-bg);
   }
 
   .view-screen.is-hidden {
@@ -1252,26 +1479,27 @@
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
+    justify-content: center;
     border-right: 1.5px solid var(--border);
   }
 
   .view-screen.layout-side .sentence-band {
-    padding: 8px 10px 14px 10px;
+    padding: 10px 12px 16px 12px;
   }
 
   @media (max-width: 1440px) {
     .view-screen.layout-side .bands-wrap {
-      --fs-chunk: 16.5px;
-      --fs-particle: 14px;
-      --fs-gloss: 11.8px;
-      --fs-mini: 9.8px;
-      --gap-chunk: 7px;
+      --fs-chunk: 17.5px;
+      --fs-particle: 14.5px;
+      --fs-gloss: 12px;
+      --fs-mini: 10px;
+      --gap-chunk: 8px;
     }
     .view-screen.layout-side .seg-jp {
-      padding: 4px 4px 3px;
+      padding: 4px 5px 3px;
     }
     .view-screen.layout-side .seg-mini {
-      padding: 2px 3.5px;
+      padding: 2px 4px;
     }
     .view-screen.layout-side .ghost-card {
       min-width: 68px;
@@ -1284,7 +1512,7 @@
     min-height: 0;
     overflow-y: auto;
     border-top: none;
-    padding: 10px 14px;
+    padding: 12px 16px;
     justify-content: flex-start;
     background: var(--stage-bg);
   }
@@ -1294,33 +1522,33 @@
   }
 
   .bands-wrap {
-    flex: 1 0 auto;
+    flex: 0 0 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px;
     background: var(--stage-bg);
   }
 
   .sentence-band {
-    flex: 1 0 auto;
+    flex: 0 0 auto;
     min-width: 0;
     width: 100%;
     min-height: 0;
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 8px 18px 18px 14px;
-    border-bottom: 1.5px solid var(--border);
+    padding: 10px 18px 16px 14px;
+    border: 1.5px solid var(--border);
     border-left: 5px solid var(--bc);
+    border-radius: 13px;
     background: #ffffff;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
   }
 
   .sentence-band:nth-child(even) {
     background: var(--band-alt);
-  }
-
-  .sentence-band:last-child {
-    border-bottom: none;
   }
 
   .band-id-col {
@@ -1455,28 +1683,48 @@
   .chunk-pill {
     display: inline-flex;
     align-items: stretch;
-    border-radius: 10px;
+    border-radius: 11px;
     background: #ffffff;
-    border: 1.5px solid color-mix(in srgb, var(--pill-border, #cbd5e1) 60%, #cbd5e1);
-    box-shadow: 0 3px 9px rgba(15, 23, 42, 0.06);
+    border: 2px solid color-mix(in srgb, var(--pill-border, #94a3b8) 78%, #94a3b8);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
     overflow: hidden;
     transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
   }
 
+  .chunk-pill.has-color {
+    background: color-mix(in srgb, var(--chunk-c) 11%, #ffffff);
+    border-color: var(--chunk-c);
+    border-bottom-width: 3.5px;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--chunk-c) 18%, transparent);
+  }
+
+  .chunk-pill.has-particle:not(.has-color) {
+    background: color-mix(in srgb, var(--pill-border) 5%, #ffffff);
+  }
+
+  .chunk-pill.is-decomp {
+    border: 2px solid #94a3b8;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  }
+
+  .chunk.is-core .chunk-pill {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bc, #2563eb) 28%, transparent), 0 5px 14px rgba(15, 23, 42, 0.12);
+  }
+
   .chunk.is-clickable .chunk-pill {
     cursor: pointer;
-    border-color: #94a3b8;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
+    border-color: #64748b;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
   }
 
   .chunk.is-clickable .chunk-pill:hover {
     transform: translateY(-2px);
-    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.16);
-    border-color: #3b82f6;
+    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.2);
+    border-color: #2563eb;
   }
 
   .chunk-word {
-    padding: 6px 10px 5px;
+    padding: 6px 11px 5px;
     font-family: var(--jp, 'Noto Sans JP', 'Yu Gothic UI', sans-serif);
     font-size: var(--fs-chunk);
     font-weight: 700;
@@ -1497,18 +1745,18 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    background: color-mix(in srgb, var(--seg-c) 6%, #ffffff);
+    background: color-mix(in srgb, var(--seg-c) 13%, #ffffff);
   }
 
   .word-seg-col + .word-seg-col {
-    border-left: 1px dashed rgba(15, 23, 42, 0.15);
+    border-left: 1.5px dashed color-mix(in srgb, var(--seg-c) 40%, #94a3b8);
   }
 
   .seg-jp {
-    padding: 5px 7px 4px;
+    padding: 5px 8px 4px;
     font-family: var(--jp, 'Noto Sans JP', 'Yu Gothic UI', sans-serif);
     font-size: var(--fs-chunk);
-    font-weight: 700;
+    font-weight: 800;
     line-height: 1.25;
     color: var(--seg-c);
     white-space: nowrap;
@@ -1517,12 +1765,12 @@
   .seg-mini {
     width: 100%;
     text-align: center;
-    padding: 2px 6px;
+    padding: 2.5px 7px;
     font-size: var(--fs-mini);
-    font-weight: 700;
-    color: var(--seg-c);
-    background: color-mix(in srgb, var(--seg-c) 12%, #ffffff);
-    border-top: 2px solid var(--seg-c);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: #ffffff;
+    background: var(--seg-c);
     white-space: nowrap;
   }
 
@@ -1612,9 +1860,9 @@
 
   .chunk-explain {
     font-size: calc(var(--fs-gloss) - 1.5px);
-    color: var(--ink-soft);
+    color: var(--pc, var(--ink-soft));
     line-height: 1.15;
-    font-weight: 600;
+    font-weight: 700;
   }
 
   /* Arcos SVG dinámicos */
@@ -1623,7 +1871,7 @@
   }
   .row-stage :global(.arc-path) {
     fill: none;
-    stroke-width: 1.9;
+    stroke-width: 2.35;
     stroke-linecap: round;
   }
   .row-stage :global(.arc-path.is-ghost) {
@@ -1631,14 +1879,14 @@
   }
   .row-stage :global(.arc-pill-bg) {
     fill: #ffffff;
-    stroke-width: 1.2;
+    stroke-width: 1.5;
     rx: 8;
     ry: 8;
   }
   .row-stage :global(.arc-pill-text) {
     font-family: 'Inter', system-ui, sans-serif;
     font-size: var(--fs-arc);
-    font-weight: 700;
+    font-weight: 800;
     text-anchor: middle;
     dominant-baseline: central;
   }
@@ -1649,52 +1897,76 @@
   }
 
   .row-stage:global(.is-hovering) :global(.arc-group.hl .arc-path) {
-    stroke-width: 2.7;
+    stroke-width: 3.2;
   }
 
   /* DISEÑO A */
   .inline-short-panel {
-    flex: 0 0 auto;
-    padding: 12px 24px 14px;
-    border-top: 1.5px solid var(--border);
+    flex: 1 0 auto;
+    padding: 4px 16px 16px;
     background: var(--stage-bg);
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 10px;
   }
 
   .inline-short-panel.is-multi {
-    padding: 8px 16px 10px;
+    padding: 4px 16px 14px;
   }
 
   .inline-short-panel > .v-card {
     width: 100%;
-    max-width: 980px;
+    max-width: 1180px;
   }
 
   .inline-verbs-grid {
     width: 100%;
-    max-width: 1520px;
+    max-width: 1560px;
     display: grid;
     grid-template-columns: repeat(var(--vcols, 2), minmax(0, 1fr));
     gap: 14px;
-    align-items: stretch;
+    align-items: start;
+  }
+
+  .map-notes-panel {
+    flex: 0 0 auto;
+    padding: 0 16px 14px;
+    background: var(--stage-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .qnotes-block {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .qnotes-head {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    padding-left: 2px;
   }
 
   .inline-notes-strip {
     width: 100%;
-    max-width: 980px;
-    margin-top: 8px;
+    max-width: 1180px;
   }
 
   .inline-short-panel.is-multi .inline-notes-strip {
-    max-width: 1520px;
+    max-width: 1560px;
   }
 
   .verbs-screen-body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 14px 18px;
+    padding: 14px 18px 18px;
     background: var(--stage-bg);
     display: flex;
     flex-direction: column;
@@ -1702,16 +1974,16 @@
   }
 
   .verbs-grid {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     display: grid;
     grid-template-columns: repeat(var(--vcols, 3), minmax(0, 1fr));
-    gap: 16px;
-    align-items: stretch;
+    gap: 14px;
+    align-items: start;
   }
 
   .verbs-grid.is-single {
     width: 100%;
-    max-width: 980px;
+    max-width: 1160px;
     margin: 0 auto;
   }
 
@@ -1795,17 +2067,17 @@
   }
 
   .flow-list {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   .flow-connector {
     display: flex;
     align-items: center;
     gap: 9px;
-    padding: 2.5px 0 2.5px 18px;
+    padding: 3px 0 3px 18px;
   }
 
   .flow-arrow-stem {
@@ -1829,29 +2101,31 @@
     font-family: var(--jp, 'Noto Sans JP', 'Yu Gothic UI', sans-serif);
     font-size: calc(var(--fs-flow-why) + 0.3px);
     font-weight: 800;
-    box-shadow: 0 2px 5px color-mix(in srgb, var(--sc) 32%, transparent);
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--sc) 35%, transparent);
   }
 
   .flow-add-tag {
-    font-size: calc(var(--fs-flow-why) - 0.8px);
+    font-size: calc(var(--fs-flow-why) - 0.5px);
     font-weight: 700;
     color: var(--sc);
   }
 
   .flow-node {
-    padding: 7px 11px;
+    padding: 7px 12px;
     border-radius: 11px;
-    background: #f8fafd;
-    border: 1.5px solid color-mix(in srgb, var(--sc) 35%, var(--border));
+    background: color-mix(in srgb, var(--sc) 7.5%, #ffffff);
+    border: 1.5px solid color-mix(in srgb, var(--sc) 48%, var(--border));
+    border-left: 4.5px solid var(--sc);
     display: flex;
     flex-direction: column;
     gap: 3px;
   }
 
   .flow-node.is-final-step {
-    background: color-mix(in srgb, var(--sc) 6%, #ffffff);
+    background: color-mix(in srgb, var(--sc) 11%, #ffffff);
     border: 2px solid var(--sc);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--sc) 13%, transparent);
+    border-left-width: 5px;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--sc) 18%, transparent);
   }
 
   .flow-node-main {
@@ -1889,17 +2163,17 @@
   .es-diff {
     font-size: var(--fs-flow-es);
     font-weight: 600;
-    color: #64748b;
+    color: #475569;
     line-height: 1.28;
   }
 
   .es-diff :global(.hl) {
     color: var(--sc);
-    background: color-mix(in srgb, var(--sc) 13%, #ffffff);
-    padding: 0.5px 5.5px;
+    background: color-mix(in srgb, var(--sc) 18%, #ffffff);
+    padding: 0.5px 6px;
     border-radius: 6px;
     font-weight: 800;
-    border-bottom: 2px solid color-mix(in srgb, var(--sc) 55%, transparent);
+    border-bottom: 2px solid var(--sc);
   }
 
   .is-final-step .es-diff {
@@ -1943,13 +2217,13 @@
 
   .qnote-card {
     flex: 1 1 340px;
-    padding: 8px 13px;
+    padding: 9px 14px;
     border-radius: 10px;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--bc);
+    background: color-mix(in srgb, var(--bc) 6%, #ffffff);
+    border: 1.5px solid color-mix(in srgb, var(--bc) 28%, var(--border));
+    border-left: 4.5px solid var(--bc);
     font-size: var(--fs-flow-why);
-    line-height: 1.38;
+    line-height: 1.4;
     color: var(--ink-soft);
     display: flex;
     align-items: baseline;
@@ -1964,9 +2238,9 @@
   /* Leyenda */
   .legend-bar {
     flex: 0 0 auto;
-    padding: 7px 18px;
-    border-top: 1px solid var(--border);
-    background: #f3f6fb;
+    padding: 8px 18px;
+    border-top: 1.5px solid var(--border);
+    background: #eef3fa;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1986,15 +2260,15 @@
   .legend-item {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    color: var(--ink-soft);
-    font-weight: 600;
+    gap: 6px;
+    color: var(--ink);
+    font-weight: 700;
   }
 
   .legend-swatch {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 3.5px;
   }
 
   .legend-swatch.dashed {
@@ -2006,4 +2280,121 @@
     font-weight: 600;
     color: var(--ink-soft);
   }
+
+  /* Botones de guardado 1-toque y selector de palabras (MAV-7) */
+  .hdr-save-btn {
+    border: 1px solid #0284c7;
+    background: #0284c7;
+    color: #ffffff;
+    border-radius: 9px;
+    padding: 5px 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s, transform 0.12s;
+  }
+  .hdr-save-btn:hover { background: #0369a1; }
+  .hdr-save-btn.saved { background: #059669; border-color: #059669; }
+  .hdr-save-btn.word { background: #7c3aed; border-color: #7c3aed; }
+  .hdr-save-btn.word:hover { background: #6d28d9; }
+  .hdr-save-btn.word.active { box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.28); }
+
+  .wp-bar {
+    flex: 0 0 auto;
+    padding: 8px 18px 10px;
+    border-bottom: 1px solid var(--border);
+    background: #eef4fc;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .wp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .wp-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border);
+    background: #ffffff;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s, transform 0.12s;
+  }
+  .wp-chip.active {
+    border-color: #7c3aed;
+    background: #f5f3ff;
+    color: #5b21b6;
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2);
+  }
+  .wp-chip.saved { border-color: #059669; }
+  .wp-rd { font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+  .wp-ok { font-size: 11px; font-weight: 800; color: #059669; }
+  .wp-detail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+  }
+  .wp-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13.5px; }
+  .wp-term { font-size: 17px; color: var(--ink); }
+  .wp-read { font-size: 13px; color: #7c3aed; font-weight: 600; }
+  .wp-pos { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #e2e8f0; color: var(--ink-soft); }
+  .wp-gloss { color: var(--ink-soft); }
+  .wp-acts { display: flex; align-items: center; gap: 6px; }
+
+  .chunk { position: relative; }
+  .chunk.is-picked .chunk-pill { box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.45); }
+  .chunk-save-btn {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid #ffffff;
+    background: #7c3aed;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.88);
+    transition: opacity 0.14s, transform 0.14s;
+    z-index: 4;
+  }
+  .chunk:hover .chunk-save-btn,
+  .chunk.is-picked .chunk-save-btn,
+  .chunk-save-btn.saved {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .chunk-save-btn.saved { background: #059669; }
+  .v-save-pill {
+    border: 1px solid #7c3aed;
+    background: rgba(124, 58, 237, 0.1);
+    color: #6d28d9;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .v-save-pill.saved { border-color: #059669; background: rgba(5, 150, 105, 0.12); color: #047857; }
 </style>

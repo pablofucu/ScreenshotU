@@ -10,7 +10,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use visor_core::jp::phrases::{CtxLine, Explanation, TranslationGraph};
-use visor_core::jp::prompt;
+use visor_core::jp::{prompt, GrammarHit, Tok};
 
 /// Peticiones en curso por `line_id` (evita llamadas duplicadas si se pulsa T repetidamente mientras carga).
 static INFLIGHT: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
@@ -159,7 +159,7 @@ fn run_graph(app: &AppHandle, line_id: u64, force_refresh: bool) {
         .collect();
 
     let cfg = read_settings(app);
-    match fetch_graph_blocking(app, &cfg, &ctx, line.who.as_deref(), &line.text) {
+    match fetch_graph_blocking(app, &cfg, &ctx, line.who.as_deref(), &line.text, &line.toks, &line.grammar) {
         Ok((mut graph, switched_from)) => {
             let model_used = graph.model.clone();
             let explanation = graph.to_explanation();
@@ -175,6 +175,20 @@ fn run_graph(app: &AppHandle, line_id: u64, force_refresh: bool) {
                 p.explanation = Some(explanation.clone());
                 p.graph = Some(graph.clone());
             });
+            if let Some((p, _)) = &saved {
+                let db = app.state::<AppState>().db.clone();
+                let now = glossary::now_ms();
+                let _ = db.with(|c| {
+                    visor_core::jp::cards::cards_update_graph_for_phrase(
+                        c,
+                        &p.id,
+                        Some(&translation),
+                        Some(&explanation),
+                        Some(&graph),
+                        now,
+                    )
+                });
+            }
             crate::reader::server::send(json!({
                 "type": "ai",
                 "lineId": line_id,
@@ -334,6 +348,8 @@ fn call_gemini_cascade(
     ctx: &[CtxLine],
     who: Option<&str>,
     text: &str,
+    toks: &[Tok],
+    grammar: &[GrammarHit],
 ) -> Result<(TranslationGraph, Option<String>), String> {
     if cfg.gemini_key.is_empty() {
         return Err("Falta la clave de Gemini: ponla en Ajustes › Lectura.".into());
@@ -346,7 +362,7 @@ fn call_gemini_cascade(
         }
     }
     let cascade = prompt::build_gemini_cascade(&cfg.gemini_model, &live_models, cfg.gemini_auto_fallback);
-    let body = prompt::gemini_graph_body(ctx, who, text);
+    let body = prompt::gemini_graph_body_with_hints(ctx, who, text, toks, grammar);
 
     let mut tried_any = false;
     let mut last_err = String::new();
@@ -404,11 +420,13 @@ fn call_deepseek_graph(
     ctx: &[CtxLine],
     who: Option<&str>,
     text: &str,
+    toks: &[Tok],
+    grammar: &[GrammarHit],
 ) -> Result<TranslationGraph, String> {
     if cfg.deepseek_key.is_empty() {
         return Err("Falta la clave de DeepSeek: ponla en Ajustes › Lectura.".into());
     }
-    let body = prompt::deepseek_graph_body(&cfg.deepseek_model, ctx, who, text);
+    let body = prompt::deepseek_graph_body_with_hints(&cfg.deepseek_model, ctx, who, text, toks, grammar);
     let resp = agent()
         .post(prompt::API_URL)
         .set("Authorization", &format!("Bearer {}", cfg.deepseek_key))
@@ -441,11 +459,13 @@ fn fetch_graph_blocking(
     ctx: &[CtxLine],
     who: Option<&str>,
     text: &str,
+    toks: &[Tok],
+    grammar: &[GrammarHit],
 ) -> Result<(TranslationGraph, Option<String>), String> {
     if cfg.provider == prompt::PROVIDER_DEEPSEEK {
-        call_deepseek_graph(cfg, ctx, who, text).map(|g| (g, None))
+        call_deepseek_graph(cfg, ctx, who, text, toks, grammar).map(|g| (g, None))
     } else {
-        call_gemini_cascade(app, cfg, ctx, who, text)
+        call_gemini_cascade(app, cfg, ctx, who, text, toks, grammar)
     }
 }
 
@@ -459,7 +479,34 @@ pub fn explain_blocking_available(app: &AppHandle) -> bool {
     }
 }
 
-/// Explicación bloqueante para tarjetas de Anki (deriva `Explanation` del gráfico v2 usando el proveedor activo).
+/// Genera el `TranslationGraph` v2 completo de forma bloqueante (usando Gemini con cascada o DeepSeek).
+/// Devuelve `(TranslationGraph, Explanation)` sin descartar ningún dato del gráfico.
+pub fn fetch_graph_for_card_blocking(
+    app: &AppHandle,
+    ctx: &[CtxLine],
+    who: Option<&str>,
+    text: &str,
+    toks: &[Tok],
+    grammar: &[GrammarHit],
+) -> Option<Result<(TranslationGraph, Explanation), String>> {
+    if !explain_blocking_available(app) {
+        return None;
+    }
+    let cfg = read_settings(app);
+    Some(fetch_graph_blocking(app, &cfg, ctx, who, text, toks, grammar).map(|(mut g, _)| {
+        if g.version == 0 {
+            g.version = 2;
+        }
+        if g.rev.is_none() {
+            g.rev = Some(visor_core::jp::phrases::GRAPH_REV);
+        }
+        let ex = g.to_explanation();
+        (g, ex)
+    }))
+}
+
+/// Explicación bloqueante heredada (deriva `Explanation` del gráfico v2 usando el proveedor activo).
+#[allow(dead_code)]
 pub fn explain_blocking(
     app: &AppHandle,
     ctx: &[CtxLine],
@@ -467,9 +514,5 @@ pub fn explain_blocking(
     text: &str,
     _known: Option<&str>,
 ) -> Option<Result<Explanation, String>> {
-    if !explain_blocking_available(app) {
-        return None;
-    }
-    let cfg = read_settings(app);
-    Some(fetch_graph_blocking(app, &cfg, ctx, who, text).map(|(g, _)| g.to_explanation()))
+    fetch_graph_for_card_blocking(app, ctx, who, text, &[], &[]).map(|r| r.map(|(_, ex)| ex))
 }

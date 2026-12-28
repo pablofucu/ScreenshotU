@@ -41,7 +41,8 @@ mod imp {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VK_1, VK_2, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_T, VK_TAB,
+        GetAsyncKeyState, VK_1, VK_2, VK_CONTROL, VK_ESCAPE, VK_F, VK_LEFT, VK_LWIN, VK_MENU, VK_RETURN, VK_RIGHT,
+        VK_RWIN, VK_SHIFT, VK_T, VK_TAB, VK_W,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, PeekMessageW,
@@ -199,12 +200,17 @@ mod imp {
                 && !modifier_down()
             {
                 // Con el gráfico abierto a pantalla completa en modo 1 pantalla, el foco sigue en el juego:
-                // capturamos Esc, Tab, 1 y 2 para manejar el gráfico limpiamente.
+                // capturamos Esc, Tab, 1, 2, F (guardar frase), W (elegir palabra), ←/→ y Enter.
                 let act = match vk {
                     x if x == VK_ESCAPE.0 => Some("close"),
                     x if x == VK_TAB.0 => Some("toggleScreen"),
                     x if x == VK_1.0 => Some("screenMap"),
                     x if x == VK_2.0 => Some("screenVerbs"),
+                    x if x == VK_F.0 => Some("saveSentence"),
+                    x if x == VK_W.0 => Some("pickWord"),
+                    x if x == VK_LEFT.0 => Some("wordPrev"),
+                    x if x == VK_RIGHT.0 => Some("wordNext"),
+                    x if x == VK_RETURN.0 => Some("confirmWord"),
                     _ => None,
                 };
                 if let Some(a) = act {

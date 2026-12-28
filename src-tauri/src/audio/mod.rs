@@ -267,6 +267,28 @@ pub fn extract_for_line(app: &AppHandle, line_id: u64, force: bool) {
     });
 }
 
+/// Versión síncrona para guardado en 1 toque: si no está en caché, analiza el búfer en el hilo actual
+/// y devuelve `(has_clip, verdict, score, duration_ms)`.
+pub fn extract_for_line_blocking(app: &AppHandle, line_id: u64) -> (bool, String, f32, u32) {
+    let cfg_dir = config_dir(app);
+    let cached = {
+        let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
+        g.as_ref().and_then(|s| s.cache.get(&line_id)).map(|c| {
+            emit_cached(&cfg_dir, line_id, c);
+            (c.clip_mp3.is_some(), c.verdict.clone(), c.score, c.duration_ms)
+        })
+    };
+    if let Some(res) = cached {
+        return res;
+    }
+    extract_worker(app, &cfg_dir, line_id);
+    let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
+    g.as_ref()
+        .and_then(|s| s.cache.get(&line_id))
+        .map(|c| (c.clip_mp3.is_some(), c.verdict.clone(), c.score, c.duration_ms))
+        .unwrap_or((false, "unvoiced".into(), 0.0, 0))
+}
+
 fn ensure_engine_loaded(cfg_dir: &PathBuf) -> Result<(), String> {
     let mut eg = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
     if eg.is_some() {

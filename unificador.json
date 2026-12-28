@@ -21294,6 +21294,514 @@
           }
         }
       ]
+    },
+    {
+      "key": "MAV",
+      "name": "Mazos Anki v2 y guardado rápido",
+      "goal": "Mazos Vocabulario/Frases con cola offline, sync silencioso a AnkiWeb, plantilla con TranslationGraph v2 y guardado 1-toque en Traducción/Overlay/Reader",
+      "icon": "🃏",
+      "color": 2,
+      "created": "2026-12-26T16:30:53+01:00",
+      "by": "antigravity",
+      "next_id": 11,
+      "phases": [
+        {
+          "name": "Cimientos y cola",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MAV-1",
+              "title": "Plan en docs/planes y modelo SQLite de cola de tarjetas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:31:01+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:33:17+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Plan en docs/planes/mazos-anki-v2.md, migracion #31 (anki_cards), modulo visor_core::jp::cards, ajustes de mazos/sync en Config y arreglo de merge_phrase para graph en readsync.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T16:33:17+01:00",
+              "result": "Plan en docs/planes/mazos-anki-v2.md, migracion #31 (anki_cards), modulo visor_core::jp::cards, ajustes de mazos/sync en Config y arreglo de merge_phrase para graph en readsync.rs"
+            },
+            {
+              "id": "MAV-2",
+              "title": "Plantilla Anki v2 con GraficoJSON, Click Card y diseño móvil",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:33:17+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:35:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Plantilla Anki v2 con campos Escena/PistaFrase/GraficoJSON/Nota, Click Card en anverso y renderizador offline de TranslationGraph v2 con arcos SVG y Verbos Diseno A en los 4 estilos"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T16:35:53+01:00",
+              "result": "Plantilla Anki v2 con campos Escena/PistaFrase/GraficoJSON/Nota, Click Card en anverso y renderizador offline de TranslationGraph v2 con arcos SVG y Verbos Diseno A en los 4 estilos"
+            },
+            {
+              "id": "MAV-3",
+              "title": "Pruebas de migración, cola de tarjetas y plantilla v2",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:35:54+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:37:16+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "cargo test -p visor-core en verde: 498 pruebas pasadas (migracion #31 anki_cards, ciclo de cola, mazos/etiquetas, plantilla v2 con GraficoJSON/Click Card y Config)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T16:37:16+01:00",
+              "result": "cargo test -p visor-core en verde: 498 pruebas pasadas (migracion #31 anki_cards, ciclo de cola, mazos/etiquetas, plantilla v2 con GraficoJSON/Click Card y Config)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T16:37:16+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Cola y sincronización",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MAV-4",
+              "title": "Guardado en cola local con audio retroactivo y gráfico en segundo plano",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:37:55+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:39:48+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Guardado en cola local anki_cards sin bloquear por Anki, extraccion bloqueante de audio retroactivo en audio/mod.rs y enriquecimiento en segundo plano con TranslationGraph v2 completo en ai.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T16:39:48+01:00",
+              "result": "Guardado en cola local anki_cards sin bloquear por Anki, extraccion bloqueante de audio retroactivo en audio/mod.rs y enriquecimiento en segundo plano con TranslationGraph v2 completo en ai.rs"
+            },
+            {
+              "id": "MAV-5",
+              "title": "Sincronización silenciosa con AnkiConnect y AnkiWeb al cerrar",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:39:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:39:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Volcado silencioso a AnkiConnect + sync a AnkiWeb al cerrar la novela (novel::on_exit), sync con debounce si Anki esta abierto y comandos Tauri anki_sync_now/anki_queue_*"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T16:39:49+01:00",
+              "result": "Volcado silencioso a AnkiConnect + sync a AnkiWeb al cerrar la novela (novel::on_exit), sync con debounce si Anki esta abierto y comandos Tauri anki_sync_now/anki_queue_*"
+            },
+            {
+              "id": "MAV-6",
+              "title": "Verificar núcleo y compilación de backend",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:39:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:40:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "cargo check de src-tauri en verde (0 errores) con cola anki_cards, audio bloqueante, grafico v2 completo y sync silencioso a AnkiWeb"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-26T16:40:49+01:00",
+              "result": "cargo check de src-tauri en verde (0 errores) con cola anki_cards, audio bloqueante, grafico v2 completo y sync silencioso a AnkiWeb"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T16:40:49+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Controles y Traducción",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MAV-7",
+              "title": "Guardar frase (X) y elegir palabra (Y) en Traducción Gráfica",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:40:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:42:31+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Guardado de frase (X / F / + Frase) y selector de palabras (Y / W / + Palabra + clic en bloques y verbos) en TranslationGraphView.svelte, pad.rs (toque corto vs mantener X) y hotkey.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T16:42:31+01:00",
+              "result": "Guardado de frase (X / F / + Frase) y selector de palabras (Y / W / + Palabra + clic en bloques y verbos) en TranslationGraphView.svelte, pad.rs (toque corto vs mantener X) y hotkey.rs"
+            },
+            {
+              "id": "MAV-8",
+              "title": "Modal navegable con mando y guardado rápido en Overlay y Reader",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:42:32+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:44:55+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "AnkiModal offline-first navegable con mando (Click Card, Grafico v2, nota personal) y guardado 1-toque + controles X/Y en Overlay, Reader y WordList"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-26T16:44:55+01:00",
+              "result": "AnkiModal offline-first navegable con mando (Click Card, Grafico v2, nota personal) y guardado 1-toque + controles X/Y en Overlay, Reader y WordList"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T16:44:55+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Mazos y cierre",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MAV-9",
+              "title": "Cola de Anki, mazos y ajustes en Visor y Glosario",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:44:55+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:46:49+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Pantalla de Cola y Mazos Anki en Phrases.svelte/phrases.svelte.ts, ajustes de mazos Vocabulario/Frases, Click Card y sync al cerrar en reading.svelte.ts/settingsmeta.ts/controller.svelte.ts/Settings.svelte y boton de sync en Glossary.svelte"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-26T16:46:49+01:00",
+              "result": "Pantalla de Cola y Mazos Anki en Phrases.svelte/phrases.svelte.ts, ajustes de mazos Vocabulario/Frases, Click Card y sync al cerrar en reading.svelte.ts/settingsmeta.ts/controller.svelte.ts/Settings.svelte y boton de sync en Glossary.svelte"
+            },
+            {
+              "id": "MAV-10",
+              "title": "Verificación completa de frontend, tests y compilación",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-26T16:46:49+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-26T16:47:37+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Verificacion completa en verde: npm run check (0 errores, 0 avisos), cargo test -p visor-core (498 pasadas, 0 fallos) y cargo check en src-tauri (0 errores, 0 avisos)"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2026-12-26T16:47:37+01:00",
+              "result": "Verificacion completa en verde: npm run check (0 errores, 0 avisos), cargo test -p visor-core (498 pasadas, 0 fallos) y cargo check en src-tauri (0 errores, 0 avisos)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-26T16:47:37+01:00",
+            "seen": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "MDE",
+      "name": "Mejora de Estadísticas principal",
+      "goal": "Rediseñar la pantalla principal de Estadísticas (Semana) con mejor jerarquía, legibilidad a 3 metros y menos ruido visual",
+      "icon": "📊",
+      "color": 3,
+      "created": "2026-12-26T19:01:37+01:00",
+      "by": "ia",
+      "next_id": 4,
+      "phases": [
+        {
+          "name": "Propuestas visuales",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDE-1",
+              "title": "Elegir maqueta de la pantalla principal de Estadísticas",
+              "desc": "",
+              "state": "doing",
+              "notes": [
+                {
+                  "at": "2026-12-26T19:01:44+01:00",
+                  "by": "ia",
+                  "kind": "start",
+                  "text": "Empezado."
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-26T19:01:44+01:00"
+            }
+          ]
+        },
+        {
+          "name": "Implementación",
+          "icon": "",
+          "steps": [
+            {
+              "id": "MDE-2",
+              "title": "Aplicar el diseño elegido en Stats y StatsWeek",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "interfaz"
+            },
+            {
+              "id": "MDE-3",
+              "title": "Comprobar claro, oscuro y navegación con mando",
+              "desc": "",
+              "state": "pending",
+              "notes": [],
+              "cat": "pruebas",
+              "together": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AJD",
+      "name": "Arreglo JSON de frases y verbos",
+      "goal": "Corregir generación, troceado morfológico y saneado de verbos y frases en TranslationGraph v2",
+      "icon": "🔧",
+      "color": 4,
+      "created": "2026-12-28T03:40:04+01:00",
+      "by": "antigravity",
+      "next_id": 6,
+      "phases": [
+        {
+          "name": "Prompt y contexto morfológico",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AJD-1",
+              "title": "Reglas y ejemplos de verbos en prompt y esquema",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-28T03:40:23+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-28T03:44:57+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Actualizado prompt, esquema v2 y reglas para verbos y estructuras gramaticales raras en prompt.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-28T03:44:57+01:00",
+              "result": "Actualizado prompt, esquema v2 y reglas para verbos y estructuras gramaticales raras en prompt.rs"
+            },
+            {
+              "id": "AJD-2",
+              "title": "Pasar pistas de verbos desde Lindera en ai.rs y anki.rs",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-28T03:44:58+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-28T03:45:06+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Conectadas pistas de verbos (toks) y gramática (grammar) en ai.rs y anki.rs"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-28T03:45:06+01:00",
+              "result": "Conectadas pistas de verbos (toks) y gramática (grammar) en ai.rs y anki.rs"
+            },
+            {
+              "id": "AJD-5",
+              "title": "Reducir huecos blancos, reforzar contraste de colores y mostrar notas gramaticales en TranslationGraphView y Anki",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-28T03:45:06+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-28T03:46:45+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Reducidos huecos blancos, reforzado contraste de los 8 colores en bloques/verbos/arcos/Anki y mostradas notas gramaticales en Pantalla 1"
+                }
+              ],
+              "cat": "interfaz",
+              "by": "antigravity",
+              "updated": "2026-12-28T03:46:45+01:00",
+              "result": "Reducidos huecos blancos, reforzado contraste de los 8 colores en bloques/verbos/arcos/Anki y mostradas notas gramaticales en Pantalla 1"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-28T03:46:45+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Saneado, caché y pruebas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "AJD-3",
+              "title": "Endurecer sanitize_band_chunks y detección en needs_cache_refresh",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-28T03:46:46+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-28T03:48:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Endurecido sanitize_band_chunks, sanitize_decomp_pieces, needs_cache_refresh (GRAPH_REV=4) y merge en readsync.rs; comprobado con cargo test -p visor-core (502 passed) y cargo check"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-28T03:48:53+01:00",
+              "result": "Endurecido sanitize_band_chunks, sanitize_decomp_pieces, needs_cache_refresh (GRAPH_REV=4) y merge en readsync.rs; comprobado con cargo test -p visor-core (502 passed) y cargo check"
+            },
+            {
+              "id": "AJD-4",
+              "title": "Tests unitarios con las frases reales de fuyocomputadora",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-28T03:46:46+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-28T03:48:53+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadidos 4 tests unitarios basados en los JSON reales de fuyocomputadora; comprobado con cargo test -p visor-core (502 passed), npm run check (0 errores) y node --test tests/translation-graph.test.ts (5/5)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-28T03:48:53+01:00",
+              "result": "Añadidos 4 tests unitarios basados en los JSON reales de fuyocomputadora; comprobado con cargo test -p visor-core (502 passed), npm run check (0 errores) y node --test tests/translation-graph.test.ts (5/5)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2026-12-28T03:48:53+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -23508,9 +24016,38 @@
       },
       "by": "antigravity",
       "created": "2026-12-26T01:42:23+01:00"
+    },
+    {
+      "id": "P-63",
+      "kind": "proposal",
+      "title": "Rediseño de la pantalla principal de Estadísticas (Semana)",
+      "text": "Tres propuestas interactivas (claro/Noche ahumada, cambio de semana, filtro de categorías e inspección de días) respetando el cristal Wii U, las categorías sin mezclar y la legibilidad a 3 metros.",
+      "step": "MDE-1",
+      "branch": "MDE",
+      "options": [
+        {
+          "label": "Escenario limpio",
+          "desc": "Cinta horizontal alineada con LT/RT, gráfico protagonista con rejilla y lectura del día, portadas en lista legible y metas despejadas",
+          "file": ".unificador/propuestas/P-63/1.html"
+        },
+        {
+          "label": "Riel y foco",
+          "desc": "Conserva el riel lateral conocido con barras de peso por categoría, resumen al pie del riel, portadas amplias y metas limpias",
+          "file": ".unificador/propuestas/P-63/2.html"
+        },
+        {
+          "label": "Pulso semanal",
+          "desc": "Un solo panel de cristal unificado con banda panorámica superior, divisores de 1 px sin marcos repetidos y reparto interactivo",
+          "file": ".unificador/propuestas/P-63/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": null,
+      "by": "ia",
+      "created": "2026-12-26T19:09:44+01:00"
     }
   ],
-  "next_ask": 63,
+  "next_ask": 64,
   "next_tweak": 23,
   "tweaks": [
     {
@@ -23740,6 +24277,48 @@
       "by": "antigravity",
       "at": "2026-12-26T04:45:50+01:00",
       "ref": "AAP/Interfaz"
+    },
+    {
+      "text": "🃏 Mazos Anki v2 y guardado rápido: Cimientos y cola",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T16:37:16+01:00",
+      "ref": "MAV/Cimientos y cola"
+    },
+    {
+      "text": "🃏 Mazos Anki v2 y guardado rápido: Cola y sincronización",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T16:40:49+01:00",
+      "ref": "MAV/Cola y sincronización"
+    },
+    {
+      "text": "🃏 Mazos Anki v2 y guardado rápido: Controles y Traducción",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T16:44:55+01:00",
+      "ref": "MAV/Controles y Traducción"
+    },
+    {
+      "text": "🃏 Mazos Anki v2 y guardado rápido: Mazos y cierre",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-26T16:47:37+01:00",
+      "ref": "MAV/Mazos y cierre"
+    },
+    {
+      "text": "🔧 Arreglo JSON de frases y verbos: Prompt y contexto morfológico",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-28T03:46:45+01:00",
+      "ref": "AJD/Prompt y contexto morfológico"
+    },
+    {
+      "text": "🔧 Arreglo JSON de frases y verbos: Saneado, caché y pruebas",
+      "kind": "fase",
+      "by": "antigravity",
+      "at": "2026-12-28T03:48:53+01:00",
+      "ref": "AJD/Saneado, caché y pruebas"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

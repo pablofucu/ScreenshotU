@@ -123,7 +123,10 @@
   let boxHidden = $state(false);
   let trOpen = $state(false);
   let trScreen = $state<'map' | 'verbs'>('map');
+  let trWordPicker = $state(false);
+  let trPickedIdx = $state(0);
   let trFrameEl = $state<HTMLElement | undefined>();
+  let ankiModalRef = $state<AnkiModal | undefined>();
   let localTHoldTimer: number | undefined;
   let localTDown = false;
   let localTOpenedThisPress = false;
@@ -508,14 +511,20 @@
       });
     } else if (m.type === 'ankiResult') {
       sending = false;
+      if (m.queue && anki) anki = { ...anki, queue: m.queue };
       if (m.ok) {
         if (m.word) ankiDone = new Set([...ankiDone, m.word]);
         else patchLineSt(m.lineId, { inAnki: true });
         ankiFor = null;
         ankiErr = '';
-        showToast(m.word ? `«${m.word}» enviada a Anki` : 'Frase enviada a Anki');
+        const target = m.word ? `«${m.word}» → Vocabulario` : 'Frase → Frases';
+        const aud = m.hasAudio
+          ? (m.audioScore && m.audioScore > 0 ? ` · voz ${Math.round(m.audioScore * 100)} %` : ' · con audio')
+          : ' · sin voz';
+        showToast(`${target}${aud}`);
       } else {
-        ankiErr = m.error ?? 'Error enviando a Anki';
+        ankiErr = m.error ?? 'No se pudo guardar la tarjeta';
+        if (m.quick) showToast(ankiErr, true);
       }
     } else if (m.type === 'hookRes') {
       const c = hookCalls.get(m.id);
@@ -590,6 +599,8 @@
   function closeTranslation() {
     trOpen = false;
     trScreen = 'map';
+    trWordPicker = false;
+    trPickedIdx = 0;
   }
 
   function requestTranslate() {
@@ -597,12 +608,24 @@
     else openTranslation(false);
   }
 
-  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs') {
+  function currentTrWords(): WordInfo[] {
+    return current?.words ?? [];
+  }
+
+  function currentPickedTrWord(): WordInfo | null {
+    const ws = currentTrWords();
+    if (!ws.length) return null;
+    const idx = ((trPickedIdx % ws.length) + ws.length) % ws.length;
+    return ws[idx];
+  }
+
+  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord') {
     if (modalOpen || hookInputFocused) return;
     if (action === 'open') {
       openTranslation(false);
     } else if (action === 'close') {
-      closeTranslation();
+      if (trWordPicker) trWordPicker = false;
+      else closeTranslation();
     } else if (action === 'holdStart') {
       if (trOpen) trScreen = 'verbs';
     } else if (action === 'holdEnd') {
@@ -613,12 +636,46 @@
       if (trOpen) trScreen = 'map';
     } else if (action === 'screenVerbs') {
       if (trOpen) trScreen = 'verbs';
+    } else if (action === 'saveSentence') {
+      if (trOpen && current) quickSaveCard(current.id, null);
+    } else if (action === 'pickWord') {
+      if (trOpen && currentTrWords().length > 0) {
+        trWordPicker = !trWordPicker;
+        if (trWordPicker) {
+          const firstNew = currentTrWords().findIndex((w) => !known.has(w.base));
+          trPickedIdx = firstNew >= 0 ? firstNew : 0;
+        }
+      }
+    } else if (action === 'wordPrev' || action === 'wordNext') {
+      const ws = currentTrWords();
+      if (trOpen && trWordPicker && ws.length > 0) {
+        trPickedIdx = (trPickedIdx + (action === 'wordNext' ? 1 : -1) + ws.length) % ws.length;
+      }
+    } else if (action === 'confirmWord') {
+      const pw = currentPickedTrWord();
+      if (trOpen && trWordPicker && current && pw) quickSaveCard(current.id, pw);
     }
   }
 
   function toggleStar() {
     if (!current) return;
     send({ type: 'star', lineId: current.id, starred: !cur.starred });
+  }
+
+  function quickSaveCard(lineId: number, word: WordInfo | null) {
+    send({
+      type: 'anki',
+      quick: true,
+      lineId,
+      word: word?.base ?? null,
+      tok: word?.tok ?? null,
+      shotLineId: lineId,
+      audio: 'auto',
+      deck: word ? (anki?.deckWords || 'Japonés::Vocabulario') : (anki?.deckSentences || 'Japonés::Frases'),
+      model: anki?.model || '',
+      wordHint: anki?.wordHint ?? true,
+      autoGraph: anki?.autoGraph ?? true,
+    });
   }
 
   function openAnki(word: WordInfo | null) {
@@ -641,6 +698,9 @@
       audio: opts.audio,
       deck: opts.deck,
       model: opts.model,
+      wordHint: opts.wordHint,
+      autoGraph: opts.autoGraph,
+      note: opts.note,
     });
   }
 
@@ -946,6 +1006,65 @@
 
   function handlePadAction(action: string, fromPad = true) {
     if (fromPad) couchMode = true;
+    // Si el modal de ajuste de tarjeta está abierto, el mando lo controla entero.
+    if (ankiFor && ankiModalRef) {
+      ankiModalRef.padAction(action);
+      return;
+    }
+    if (trOpen) {
+      if (action === 'trWordPickToggle') {
+        const ws = currentTrWords();
+        if (ws.length > 0) {
+          trWordPicker = !trWordPicker;
+          if (trWordPicker) {
+            const firstNew = ws.findIndex((w) => !known.has(w.base));
+            trPickedIdx = firstNew >= 0 ? firstNew : 0;
+          }
+        }
+        return;
+      }
+      if (action === 'wordPrev' || action === 'wordNext') {
+        const ws = currentTrWords();
+        if (trWordPicker && ws.length > 0) {
+          trPickedIdx = (trPickedIdx + (action === 'wordNext' ? 1 : -1) + ws.length) % ws.length;
+        }
+        return;
+      }
+      if (action === 'trConfirm') {
+        const pw = currentPickedTrWord();
+        if (trWordPicker && current && pw) quickSaveCard(current.id, pw);
+        return;
+      }
+      if (action === 'saveQuick') {
+        if (!current) return;
+        const pw = trWordPicker ? currentPickedTrWord() : null;
+        quickSaveCard(current.id, pw);
+        return;
+      }
+      if (action === 'saveAdjust') {
+        if (!current) return;
+        const pw = trWordPicker ? currentPickedTrWord() : null;
+        openAnki(pw);
+        return;
+      }
+      if (action === 'verbsHoldStart' || action === 'screenVerbs') {
+        trScreen = 'verbs';
+        return;
+      }
+      if (action === 'verbsHoldEnd' || action === 'screenMap') {
+        trScreen = 'map';
+        return;
+      }
+      if (action === 'verbsToggle') {
+        trScreen = trScreen === 'map' ? 'verbs' : 'map';
+        return;
+      }
+      if (action === 'close') {
+        if (trWordPicker) trWordPicker = false;
+        else closeTranslation();
+        return;
+      }
+    }
     if (action === 'advanceClose') {
       if (activeWord && !modalOpen) closePopoverImmediate();
       return;
@@ -984,13 +1103,10 @@
       } else {
         openTranslation(false);
       }
-    } else if (action === 'verbsHoldStart' || action === 'screenVerbs') {
-      if (trOpen) trScreen = 'verbs';
-    } else if (action === 'verbsHoldEnd' || action === 'screenMap') {
-      if (trOpen) trScreen = 'map';
-    } else if (action === 'verbsToggle') {
-      if (trOpen) trScreen = trScreen === 'map' ? 'verbs' : 'map';
-    } else if (action === 'anki') {
+    } else if (action === 'saveQuick') {
+      if (activeWord && current) quickSaveCard(current.id, activeWord);
+      else if (drawerOpen && current) quickSaveCard(current.id, null);
+    } else if (action === 'saveAdjust' || action === 'anki') {
       if (activeWord) openAnki(activeWord);
       else if (drawerOpen && current) openAnki(null);
     } else if (action === 'known') {
@@ -1440,15 +1556,18 @@
       </div>
 
       <div class="ov-pop-acts">
-        <button type="button" class="ov-btn ov-mini-anki" onclick={() => openAnki(w)}>
-          {isAnki ? 'En Anki ✓' : '+ Anki'}
+        <button type="button" class="ov-btn ov-mini-anki" onclick={() => current && quickSaveCard(current.id, w)}>
+          {isAnki ? 'En Vocabulario ✓' : '+ Vocabulario'}
+        </button>
+        <button type="button" class="ov-btn" title="Ajustar audio, captura o pista" onclick={() => openAnki(w)}>
+          Ajustar
         </button>
         <button type="button" class="ov-btn" class:on={isKnown} onclick={() => toggleKnown(w.base)}>
           {isKnown ? 'Conocida ✓' : 'Ya la sé'}
         </button>
         <button type="button" class="ov-btn" onclick={closePopoverImmediate}>Cerrar</button>
         <span class="ov-pop-hint">
-          {couchMode ? 'X Anki · Y Ya la sé · ←→ Palabra · B Cerrar' : 'Esc cerrar'}
+          {couchMode ? 'X Guardar · mantén X Ajustar · Y Ya la sé · ←→ Palabra · B Cerrar' : 'Esc cerrar'}
         </span>
       </div>
     </aside>
@@ -1545,7 +1664,10 @@
         <div class="ov-card">
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button type="button" class="ov-btn" class:on={trOpen} onclick={() => openTranslation(false)}>Traducción gráfica (T)</button>
-            <button type="button" class="ov-btn ov-mini-anki" onclick={() => openAnki(null)}>Frase a Anki</button>
+            <button type="button" class="ov-btn ov-mini-anki" onclick={() => current && quickSaveCard(current.id, null)}>
+              {cur.inAnki ? 'En Frases ✓' : '+ Frase'}
+            </button>
+            <button type="button" class="ov-btn" onclick={() => openAnki(null)}>Ajustar</button>
             <button type="button" class="ov-btn ov-mini-star" class:on={cur.starred} onclick={toggleStar}>
               {cur.starred ? '★ Guardada' : '☆ Guardar'}
             </button>
@@ -1637,6 +1759,7 @@
           bind:hoverRow
           onknown={toggleKnown}
           onanki={(w) => openAnki(w)}
+          onquickanki={(w) => current && quickSaveCard(current.id, w)}
         />
       {:else}
         {#each [...lines].reverse().slice(0, 60) as ln (ln.id)}
@@ -1659,6 +1782,11 @@
     <footer class="ov-dr-foot">
       <span><b>{fmtNum(live?.chars ?? 0)}</b> car.</span>
       <span><b>{fmtNum(known.size)}</b> conocidas</span>
+      {#if (anki?.queue?.pending ?? 0) + (anki?.queue?.error ?? 0) > 0}
+        <button type="button" class="ov-btn" style="padding:2px 8px;font-size:11px" onclick={() => send({ type: 'ankiSync' })}>
+          Cola Anki: {(anki?.queue?.pending ?? 0) + (anki?.queue?.error ?? 0)} · Sincronizar
+        </button>
+      {/if}
       <span style="margin-left:auto">{dicts?.names.length ? `${dicts.names.length} dicc.` : 'Sin diccionarios'}</span>
     </footer>
   </aside>
@@ -1676,10 +1804,24 @@
     switchedFrom={cur.gSwitchedFrom}
     furigana={reader.furigana === 'all'}
     {couchMode}
+    {ankiDone}
+    inAnki={cur.inAnki}
     bind:activeScreen={trScreen}
+    bind:wordPickerOpen={trWordPicker}
+    bind:pickedWordIdx={trPickedIdx}
     bind:frameEl={trFrameEl}
     onclose={closeTranslation}
     onretry={() => openTranslation(true)}
+    onsavephrase={(quick) => {
+      if (!current) return;
+      if (quick) quickSaveCard(current.id, null);
+      else openAnki(null);
+    }}
+    onsaveword={(w, quick) => {
+      if (!current) return;
+      if (quick) quickSaveCard(current.id, w);
+      else openAnki(w);
+    }}
   />
 
   <!-- Modales reutilizados (piden foco temporalmente y lo devuelven al juego al cerrar) -->
@@ -1690,9 +1832,11 @@
     {@const fl = lines.find((l) => l.id === ankiFor!.lineId) ?? current}
     {@const fs = st[fl.id] ?? BLANK}
     <AnkiModal
+      bind:this={ankiModalRef}
       line={fl}
       word={ankiFor.word}
       translation={fs.translation}
+      graph={fs.graph}
       {anki}
       {shots}
       audioInfo={audioMap[fl.id] ?? null}
@@ -1700,6 +1844,7 @@
       audioVer={fs.audioVer}
       {sending}
       error={ankiErr}
+      {couchMode}
       onsend={sendAnki}
       onclose={() => (ankiFor = null)}
       onextract={(force) => extractAudio(fl.id, force)}

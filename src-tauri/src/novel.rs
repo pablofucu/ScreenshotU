@@ -404,6 +404,8 @@ pub fn on_exit(app: &AppHandle, game_id: &str) {
     crate::texthook::detach_all(app);
     crate::reader::server::bye();
     crate::shots::clear();
+    // Si hay tarjetas pendientes en la cola local, sincronizar silenciosamente con Anki y AnkiWeb.
+    crate::anki::on_novel_exit(app);
     if let Some(w) = app.get_webview_window("texthook") {
         let _ = w.close();
     }
@@ -873,6 +875,7 @@ pub fn init(app: &AppHandle) {
         Some("hook") => hook_cmd(&app3, v.clone()),
         Some("statsGet") => readstats::push_stats(&app3),
         Some("ankiTest") => crate::anki::ensure_running(&app3),
+        Some("ankiSync") => crate::anki::trigger_sync_ws(&app3),
         Some("anki" | "ankiSend") => crate::anki::send_note(&app3, v.clone()),
         Some("known") => {
             if let Some(b) = v.get("base").and_then(|b| b.as_str()) {

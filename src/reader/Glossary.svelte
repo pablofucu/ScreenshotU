@@ -212,7 +212,8 @@
               <textarea class="gnote" rows="2" placeholder="Tu nota sobre la frase…" value={sel.note} oninput={(e) => (draft = { p: sel, note: (e.target as HTMLTextAreaElement).value })} onblur={(e) => saveNote(sel, e)}></textarea>
             </label>
             <div class="bacts">
-              <button class="btn anki" onclick={() => toAnki(sel)}>{@html ICON.anki}{sel.ankiNoteId !== null ? 'Enviar otra vez a Anki' : 'Enviar a Anki'}</button>
+              <button class="btn anki" onclick={() => toAnki(sel)}>{@html ICON.anki}{sel.ankiNoteId !== null ? 'Añadir otra vez a cola Anki' : '+ Frase a cola Anki'}</button>
+              <button class="btn" onclick={() => send({ type: 'ankiSync' })}>Sincronizar con AnkiWeb</button>
               <button class="btn" style="color:var(--bad)" onclick={() => del(sel)}>{confirmDel ? 'Pulsa otra vez para borrar' : 'Borrar'}</button>
             </div>
           {:else}

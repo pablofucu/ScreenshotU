@@ -3,16 +3,31 @@ import { IS_TAURI, backend } from './backend';
 import { blip } from './sound';
 import { pushOverlay, popOverlay, toast, toastErr } from './controller.svelte';
 import { fmtDur } from './format';
-import type { Phrase, ReadStats } from './novel-types';
+import type { Phrase, QueuedCard, QueueSummary, ReadStats } from './novel-types';
 
 export type PhFilter = 'all' | 'starred' | 'due';
 export const FILTERS: PhFilter[] = ['all', 'starred', 'due'];
 export const FILTER_LABEL: Record<PhFilter, string> = { all: 'Todas', starred: 'Destacadas', due: 'Pendientes' };
 
+export type CardFilter = 'all' | 'pending' | 'word' | 'sentence';
+export const CARD_FILTERS: CardFilter[] = ['all', 'pending', 'word', 'sentence'];
+export const CARD_FILTER_LABEL: Record<CardFilter, string> = {
+  all: 'Todas',
+  pending: 'Pendientes',
+  word: 'Vocabulario',
+  sentence: 'Frases',
+};
+
 export const ph = $state({
   gameId: null as string | null,
   gameName: '',
+  tab: 'cards' as 'cards' | 'phrases',
   items: [] as Phrase[],
+  cards: [] as QueuedCard[],
+  cardRow: 0,
+  cardFilter: 'all' as CardFilter,
+  cardSummary: { pending: 0, synced: 0, error: 0, total: 0, words: 0, sentences: 0 } as QueueSummary,
+  syncing: false,
   row: 0,
   filter: 'all' as PhFilter,
   mode: 'list' as 'list' | 'review',
@@ -59,6 +74,10 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
       Object.assign(p, args?.patch as object);
       return p as T;
     }
+    if (cmd === 'anki_queue_list') return [] as T;
+    if (cmd === 'anki_queue_summary') return { pending: 0, synced: 0, error: 0, total: 0, words: 0, sentences: 0 } as T;
+    if (cmd === 'anki_sync_now') return { synced: 0, failed: 0, remaining: 0, ankiwebSynced: true, message: 'Cola sincronizada (demo).' } as T;
+    if (cmd === 'anki_queue_delete' || cmd === 'anki_queue_requeue') return true as T;
     return null as T;
   }
   const { invoke } = await import('./ipc');
@@ -88,15 +107,90 @@ export async function reloadPhrases() {
   if (seq === phSeq) ph.row = Math.max(0, Math.min(ph.row, ph.items.length - 1));
 }
 
-/** Abre las frases de un juego (`gameId` = null: de todos). Con `review`, empieza directamente el repaso. */
+export async function reloadCards() {
+  const gameId = ph.gameId;
+  const status = ph.cardFilter === 'pending' ? 'pending' : null;
+  const kind = ph.cardFilter === 'word' || ph.cardFilter === 'sentence' ? ph.cardFilter : null;
+  try {
+    const [cards, summary] = await Promise.all([
+      call<QueuedCard[]>('anki_queue_list', { gameId, status, kind }),
+      call<QueueSummary>('anki_queue_summary', { gameId }),
+    ]);
+    ph.cards = cards ?? [];
+    ph.cardSummary = summary ?? { pending: 0, synced: 0, error: 0, total: 0, words: 0, sentences: 0 };
+    ph.cardRow = Math.max(0, Math.min(ph.cardRow, ph.cards.length - 1));
+  } catch (e) {
+    toastErr('No se pudo cargar la cola de Anki', e, 3000);
+  }
+}
+
+export async function syncCardsNow() {
+  if (ph.syncing) return;
+  ph.syncing = true;
+  toast('Sincronizando cola con Anki y AnkiWeb…', 2600);
+  try {
+    const rep = await call<{ synced: number; failed: number; remaining: number; message: string }>('anki_sync_now');
+    toast(rep?.message || 'Sincronización terminada', 3200);
+    await Promise.all([reloadCards(), reloadPhrases()]);
+  } catch (e) {
+    toastErr('No se pudo sincronizar con Anki', e, 4200);
+  } finally {
+    ph.syncing = false;
+  }
+}
+
+export async function deleteQueuedCard(id: string) {
+  try {
+    await call<boolean>('anki_queue_delete', { id });
+    await reloadCards();
+    blip(620);
+  } catch (e) {
+    toastErr('No se pudo borrar la tarjeta', e, 3000);
+  }
+}
+
+export async function requeueCard(id: string) {
+  try {
+    await call<boolean>('anki_queue_requeue', { id });
+    await reloadCards();
+    toast('Tarjeta marcada para volver a sincronizar', 2200);
+    blip(1100);
+  } catch (e) {
+    toastErr('No se pudo re-encolar la tarjeta', e, 3000);
+  }
+}
+
+export function playCardAudio(c: QueuedCard | undefined) {
+  const u = mediaUrl(c?.audio ?? null);
+  if (!u) { toast('Esta tarjeta no tiene audio', 1800); return; }
+  player?.pause();
+  player = new Audio(u);
+  void player.play().catch(() => toast('No se pudo reproducir el audio', 2200));
+}
+
+export function setPhrasesTab(tab: 'cards' | 'phrases') {
+  ph.tab = tab;
+  blip(980);
+  if (tab === 'cards') void reloadCards();
+  else void reloadPhrases();
+}
+
+export function pickCardRow(i: number) {
+  ph.cardRow = i;
+}
+
+/** Abre las frases y cola de Anki de un juego (`gameId` = null: de todos). Con `review`, empieza directamente el repaso. */
 export async function openPhrases(gameId: string | null, gameName: string, review = false) {
   ph.gameId = gameId;
   ph.gameName = gameName;
   ph.row = 0;
+  ph.cardRow = 0;
   ph.filter = 'all';
+  ph.cardFilter = 'all';
   ph.mode = 'list';
   try { ph.media = await call<string>('phrases_media_dir'); } catch { ph.media = ''; }
-  await reloadPhrases();
+  await Promise.all([reloadPhrases(), reloadCards()]);
+  ph.tab = review ? 'phrases' : (ph.cardSummary.total > 0 ? 'cards' : 'phrases');
   try { ph.stats = await call<ReadStats>('readstats_get', { gameId }); } catch { ph.stats = null; }
   pushOverlay('phrases');
   blip(1320);
@@ -167,10 +261,29 @@ export function phrasesCmd(c: string) {
     else if (c === 'rb') playAudio(ph.queue[ph.qi]);
     return;
   }
+  if (ph.tab === 'cards') {
+    if (c === 'up') { ph.cardRow = Math.max(0, ph.cardRow - 1); blip(880); }
+    else if (c === 'down') { ph.cardRow = Math.min(ph.cards.length - 1, ph.cardRow + 1); blip(880); }
+    else if (c === 'lb' || c === 'rb') setPhrasesTab('phrases');
+    else if (c === 'a') void syncCardsNow();
+    else if (c === 'x') {
+      const sel = ph.cards[ph.cardRow];
+      if (sel) {
+        if (sel.status === 'pending') void deleteQueuedCard(sel.id);
+        else void requeueCard(sel.id);
+      }
+    } else if (c === 'y') {
+      ph.cardFilter = CARD_FILTERS[(CARD_FILTERS.indexOf(ph.cardFilter) + 1) % CARD_FILTERS.length];
+      ph.cardRow = 0;
+      void reloadCards();
+      blip(1000);
+    } else if (c === 'lt' || c === 'rt') playCardAudio(ph.cards[ph.cardRow]);
+    else if (c === 'b' || c === 'menu') { stopAudio(); popOverlay(); blip(520); }
+    return;
+  }
   if (c === 'up') { ph.row = Math.max(0, ph.row - 1); blip(880); }
   else if (c === 'down') { ph.row = Math.min(ph.items.length - 1, ph.row + 1); blip(880); }
-  else if (c === 'lb') { ph.row = Math.max(0, ph.row - 6); blip(700); }
-  else if (c === 'rb') { ph.row = Math.min(ph.items.length - 1, ph.row + 6); blip(700); }
+  else if (c === 'lb' || c === 'rb') setPhrasesTab('cards');
   else if (c === 'a') void startReview();
   else if (c === 'x') void toggleStar();
   else if (c === 'y') { ph.filter = FILTERS[(FILTERS.indexOf(ph.filter) + 1) % FILTERS.length]; ph.row = 0; void reloadPhrases(); blip(1000); }

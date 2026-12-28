@@ -1,28 +1,56 @@
-//! Anki por AnkiConnect (complemento de Anki, por defecto `http://127.0.0.1:8765`): estado para la cabecera de la
-//! pagina de lectura, envio de notas con la captura y el audio, y comandos de Ajustes (probar conexion, campos).
+//! Anki v2 con cola local offline (`anki_cards` en `visor.db`), sincronización silenciosa hacia AnkiConnect + AnkiWeb
+//! y compatibilidad total con los mazos `Japonés::Vocabulario` (Click Card) y `Japonés::Frases` (Gráfico v2).
+//!
+//! Flujo principal:
+//! - Mientras lees una novela visual, **Anki no necesita estar abierto**: cada tarjeta se guarda al instante en
+//!   `anki_cards` congelando captura, audio MP3/WAV y `TranslationGraph` v2.
+//! - Si la frase aún no tenía `TranslationGraph` v2 y `anki_auto_graph` está activo, se genera en segundo plano con
+//!   Gemini/DeepSeek y se guarda tanto en `phrases` como en la tarjeta encolada.
+//! - Si AnkiConnect ya está respondiendo, se vuelca al instante y se programa un `sync` con debounce hacia AnkiWeb.
+//! - Al cerrar la novela (`on_exit`) o al pulsar «Sincronizar ahora», si quedan tarjetas pendientes, Visor abre
+//!   `anki.exe` minimizado, sube las tarjetas con su media, llama a `sync` (AnkiWeb → AnkiDroid) y cierra Anki si lo
+//!   abrió Visor.
 use crate::glossary;
 use crate::state::AppState;
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use visor_core::config::AnkiMap;
 use visor_core::jp::anki::{build_add_note, guess_map, NoteInput};
 use visor_core::jp::anki_tpl::{self, OWN_MODEL};
-use visor_core::jp::phrases::{Explanation, Phrase};
+use visor_core::jp::cards::{
+    self, card_id, card_tags, deck_for_kind, CardKind, CardStatus, QueueSummary, QueuedCard,
+};
+use visor_core::jp::phrases::Phrase;
+
+static SYNC_LOCK: Mutex<()> = Mutex::new(());
+static SYNCING: AtomicBool = AtomicBool::new(false);
+static DEBOUNCE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn cfg(app: &AppHandle) -> visor_core::Config {
     app.state::<AppState>().config.lock().unwrap().clone()
 }
 
-/// Llamada a AnkiConnect (version 6). Devuelve `result` o el texto del error.
+fn db(app: &AppHandle) -> std::sync::Arc<visor_core::db::Db> {
+    app.state::<AppState>().db.clone()
+}
+
+/// Llamada a AnkiConnect (versión 6). Devuelve `result` o el texto del error.
 fn call(url: &str, action: &str, params: Value) -> Result<Value, String> {
-    let agent = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(3)).timeout(Duration::from_secs(30)).build();
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(2))
+        .timeout(Duration::from_secs(30))
+        .build();
     let resp = agent
         .post(url)
         .send_json(json!({ "action": action, "version": 6, "params": params }))
         .map_err(|e| match e {
             ureq::Error::Status(c, _) => format!("AnkiConnect respondió {c}"),
-            ureq::Error::Transport(t) => format!("No se encuentra AnkiConnect en {url}: abre Anki (con el complemento AnkiConnect instalado). ({t})"),
+            ureq::Error::Transport(t) => format!(
+                "AnkiConnect no responde en {url} (las tarjetas se guardan en la cola local hasta sincronizar). ({t})"
+            ),
         })?;
     let v: Value = resp.into_json().map_err(|e| format!("Respuesta ilegible de AnkiConnect: {e}"))?;
     match v.get("error") {
@@ -31,7 +59,18 @@ fn call(url: &str, action: &str, params: Value) -> Result<Value, String> {
     }
 }
 
-/// Crea el mazo si no existe (AnkiConnect `createDeck`; si ya existe no hace nada).
+fn is_connect_up(url: &str) -> bool {
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_millis(600))
+        .timeout(Duration::from_secs(2))
+        .build();
+    agent
+        .post(url)
+        .send_json(json!({ "action": "version", "version": 6, "params": {} }))
+        .is_ok()
+}
+
+/// Crea el mazo si no existe (AnkiConnect `createDeck`; soporta submazos `Padre::Hijo`).
 fn ensure_deck(url: &str, deck: &str) -> Result<(), String> {
     if strings(&call(url, "deckNames", json!({}))?).iter().any(|d| d == deck) {
         return Ok(());
@@ -39,19 +78,31 @@ fn ensure_deck(url: &str, deck: &str) -> Result<(), String> {
     call(url, "createDeck", json!({ "deck": deck })).map(|_| ())
 }
 
-/// Crea el tipo de nota propio («Visor · Japonés») si no existe, y le anade los campos que le falten.
+/// Crea el tipo de nota propio («Visor · Japonés») si no existe, le añade los campos nuevos (`Escena`, `PistaFrase`,
+/// `GraficoJSON`, `Nota`) y actualiza su plantilla v2 automáticamente si aún tenía la plantilla antigua.
 fn ensure_model(url: &str, style: &str) -> Result<(), String> {
     if !strings(&call(url, "modelNames", json!({}))?).iter().any(|m| m == OWN_MODEL) {
         return call(url, "createModel", anki_tpl::create_model_params(style)).map(|_| ());
     }
     let have = strings(&call(url, "modelFieldNames", json!({ "modelName": OWN_MODEL }))?);
+    let mut added_any = false;
     for (i, f) in anki_tpl::FIELDS.iter().filter(|f| !have.iter().any(|h| h == *f)).enumerate() {
-        call(url, "modelFieldAdd", json!({ "modelName": OWN_MODEL, "fieldName": f, "index": have.len() + i }))?;
+        call(
+            url,
+            "modelFieldAdd",
+            json!({ "modelName": OWN_MODEL, "fieldName": f, "index": have.len() + i }),
+        )?;
+        added_any = true;
+    }
+    if added_any {
+        let (tpl, css) = anki_tpl::update_model_params(style);
+        call(url, "updateModelTemplates", tpl)?;
+        call(url, "updateModelStyling", css)?;
     }
     Ok(())
 }
 
-/// Aplica el diseño elegido al tipo de nota propio (lo crea si hace falta). Sobrescribe sus plantillas y su CSS.
+/// Aplica el diseño elegido al tipo de nota propio (lo crea o añade campos si hace falta).
 fn apply_style(url: &str, style: &str) -> Result<(), String> {
     ensure_model(url, style)?;
     let (tpl, css) = anki_tpl::update_model_params(style);
@@ -59,8 +110,8 @@ fn apply_style(url: &str, style: &str) -> Result<(), String> {
     call(url, "updateModelStyling", css).map(|_| ())
 }
 
-/// `addNote` con el tipo de nota propio (si `model` esta vacio o es el propio) o con uno ajeno y el mapeo de Ajustes.
-fn add_note(c: &visor_core::Config, deck: &str, model: &str, input: &NoteInput) -> Result<i64, String> {
+/// Envía una `NoteInput` a AnkiConnect (`addNote`) usando el tipo propio o uno externo.
+fn add_note_rpc(c: &visor_core::Config, deck: &str, model: &str, input: &NoteInput) -> Result<i64, String> {
     ensure_deck(&c.anki_url, deck)?;
     let params = if model.is_empty() || model == OWN_MODEL {
         ensure_model(&c.anki_url, &c.anki_style)?;
@@ -68,7 +119,9 @@ fn add_note(c: &visor_core::Config, deck: &str, model: &str, input: &NoteInput) 
     } else {
         build_add_note(deck, model, &c.anki_map, input)
     };
-    call(&c.anki_url, "addNote", params)?.as_i64().ok_or_else(|| "Anki no devolvió el id de la nota.".to_string())
+    call(&c.anki_url, "addNote", params)?
+        .as_i64()
+        .ok_or_else(|| "Anki no devolvió el id de la nota.".to_string())
 }
 
 fn friendly(e: &str) -> String {
@@ -76,9 +129,9 @@ fn friendly(e: &str) -> String {
     if l.contains("duplicate") {
         "Esa nota ya existe en Anki (duplicada).".into()
     } else if l.contains("model was not found") || l.contains("model not found") {
-        "El tipo de nota no existe en Anki: elígelo en la ventana de envío o en Ajustes › Lectura.".into()
+        "El tipo de nota no existe en Anki: elígelo en Ajustes › Lectura.".into()
     } else if l.contains("deck was not found") || l.contains("deck not found") {
-        "El mazo no existe en Anki: elígelo en la ventana de envío o en Ajustes › Lectura.".into()
+        "El mazo no existe en Anki: elígelo en Ajustes › Lectura.".into()
     } else if l.contains("field") {
         format!("Algún campo del mapeo no existe en el tipo de nota ({e}). Revisa Ajustes › Lectura.")
     } else {
@@ -87,263 +140,683 @@ fn friendly(e: &str) -> String {
 }
 
 fn strings(v: &Value) -> Vec<String> {
-    v.as_array().map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default()
+    v.as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+        .unwrap_or_default()
 }
 
-/// Estado de Anki para la pagina: `{ok, deck, model, decks, models, error?}`.
+pub fn queue_summary(app: &AppHandle, game_id: Option<&str>) -> QueueSummary {
+    db(app)
+        .with(|c| cards::cards_summary(c, game_id))
+        .unwrap_or_default()
+}
+
+/// Estado de Anki + cola local para la cabecera, el overlay y el modal de ajuste.
 pub fn state(app: &AppHandle) -> Value {
     let c = cfg(app);
-    let pick = |want: &str, list: &[String]| if list.iter().any(|x| x == want) { want.to_string() } else { list.first().cloned().unwrap_or_else(|| want.to_string()) };
-    // El mazo configurado se respeta aunque aun no exista: se crea al enviar la primera nota (o con «Crear mazo»).
-    let deck_of = |list: &[String]| if c.anki_deck.is_empty() { pick("", list) } else { c.anki_deck.clone() };
-    // Sin tipo de nota en Ajustes (o si el elegido ya no existe), el propio de la app: se crea al enviar.
-    let model_of = |list: &[String]| if list.contains(&c.anki_model) { c.anki_model.clone() } else { OWN_MODEL.to_string() };
-    let r = call(&c.anki_url, "version", json!({}))
-        .and_then(|_| Ok((strings(&call(&c.anki_url, "deckNames", json!({}))?), strings(&call(&c.anki_url, "modelNames", json!({}))?))));
-    match r {
-        Ok((decks, models)) => json!({ "ok": true, "deck": deck_of(&decks), "model": model_of(&models), "decks": decks, "models": models }),
-        Err(e) => json!({ "ok": false, "deck": c.anki_deck, "model": c.anki_model, "decks": [], "models": [], "error": e }),
-    }
-}
-
-/// Envia una nota (palabra o frase) con captura y audio. `req` = mensaje `anki` de la pagina. Responde con `ankiResult`.
-pub fn send_note(app: &AppHandle, req: Value) {
-    let app = app.clone();
-    let _ = std::thread::Builder::new().name("anki-send".into()).spawn(move || {
-        let line_id = req.get("lineId").and_then(Value::as_u64).unwrap_or(0);
-        let word = req.get("word").and_then(Value::as_str).map(String::from);
-        let reply = match send_inner(&app, &req, line_id) {
-            Ok(id) => json!({ "type": "ankiResult", "lineId": line_id, "word": word, "ok": true, "noteId": id }),
-            Err(e) => json!({ "type": "ankiResult", "lineId": line_id, "word": word, "ok": false, "error": e }),
-        };
-        crate::reader::server::send(reply);
+    let q = queue_summary(app, None);
+    let syncing = SYNCING.load(Ordering::Relaxed);
+    let dw = deck_for_kind(&c, CardKind::Word, None);
+    let ds = deck_for_kind(&c, CardKind::Sentence, None);
+    let model_of = |list: &[String]| {
+        if !c.anki_model.is_empty() && list.contains(&c.anki_model) {
+            c.anki_model.clone()
+        } else {
+            OWN_MODEL.to_string()
+        }
+    };
+    let r = call(&c.anki_url, "version", json!({})).and_then(|_| {
+        Ok((
+            strings(&call(&c.anki_url, "deckNames", json!({}))?),
+            strings(&call(&c.anki_url, "modelNames", json!({}))?),
+        ))
     });
-}
-
-/// Explicacion para la tarjeta del tipo de nota propio: la guardada o, si falta y hay clave de DeepSeek, una nueva
-/// (con un aviso en la pagina, porque tarda unos segundos). Si DeepSeek falla, la tarjeta se envia igual sin ella.
-fn explanation_for(app: &AppHandle, model: &str, p: &Phrase) -> Option<Explanation> {
-    if !(model.is_empty() || model == OWN_MODEL) {
-        return None;
-    }
-    if p.explanation.is_some() {
-        return p.explanation.clone();
-    }
-    if crate::ai::explain_blocking_available(app) {
-        crate::reader::server::send(json!({ "type": "toast", "msg": "Pidiendo la explicación de la frase a DeepSeek…" }));
-    }
-    match crate::ai::explain_blocking(app, &p.context, p.who.as_deref(), &p.text, p.translation.as_deref())? {
-        Ok(e) => Some(e),
+    match r {
+        Ok((mut decks, mut models)) => {
+            for d in [&dw, &ds] {
+                if !decks.iter().any(|x| x == d) {
+                    decks.push(d.clone());
+                }
+            }
+            if !models.iter().any(|x| x == OWN_MODEL) {
+                models.insert(0, OWN_MODEL.to_string());
+            }
+            json!({
+                "ok": true,
+                "deck": ds,
+                "deckWords": dw,
+                "deckSentences": ds,
+                "wordHint": c.anki_word_hint,
+                "autoGraph": c.anki_auto_graph,
+                "syncOnExit": c.anki_sync_on_exit,
+                "model": model_of(&models),
+                "decks": decks,
+                "models": models,
+                "queue": q,
+                "syncing": syncing,
+            })
+        }
         Err(e) => {
-            crate::reader::server::send(json!({ "type": "toast", "msg": format!("Tarjeta sin explicación: {e}"), "bad": true }));
-            None
+            let decks = vec![dw.clone(), ds.clone()];
+            let models = if c.anki_model.is_empty() || c.anki_model == OWN_MODEL {
+                vec![OWN_MODEL.to_string()]
+            } else {
+                vec![OWN_MODEL.to_string(), c.anki_model.clone()]
+            };
+            json!({
+                "ok": false,
+                "deck": ds,
+                "deckWords": dw,
+                "deckSentences": ds,
+                "wordHint": c.anki_word_hint,
+                "autoGraph": c.anki_auto_graph,
+                "syncOnExit": c.anki_sync_on_exit,
+                "model": if c.anki_model.is_empty() { OWN_MODEL.to_string() } else { c.anki_model.clone() },
+                "decks": decks,
+                "models": models,
+                "queue": q,
+                "syncing": syncing,
+                "error": e,
+            })
         }
     }
 }
 
-/// Guarda en la frase del glosario la explicacion recien pedida (y su traduccion si no tenia).
-fn store_explanation(p: &mut Phrase, e: &Explanation) {
-    if p.translation.is_none() && !e.translation.is_empty() {
-        p.translation = Some(e.translation.clone());
-    }
-    p.explanation = Some(e.clone());
+/// Publica el estado de Anki y la cola a las páginas de lectura y a la app principal.
+pub fn broadcast_state(app: &AppHandle) {
+    let s = state(app);
+    crate::reader::server::set_extra("anki", s.clone());
+    crate::reader::server::send(json!({ "type": "anki", "state": s }));
+    let _ = app.emit("anki-queue-changed", &s);
 }
 
-fn send_inner(app: &AppHandle, req: &Value, line_id: u64) -> Result<i64, String> {
+/* ------------------------------------------------------------------ */
+/* Guardado instantáneo en cola local (1 toque o modal de ajuste)     */
+/* ------------------------------------------------------------------ */
+
+/// Guarda una tarjeta (palabra o frase) en la cola local `anki_cards` sin requerir Anki abierto.
+/// - `audio = "auto"` (guardado en 1 toque): extrae el clip del búfer retroactivo si aún no estaba cacheado.
+/// - `audio = "clip" | "rec"`: usa el clip extraído/recortado del búfer.
+/// - `audio = "synth"`: genera/usa voz sintética Windows.
+/// - `audio = "none"`: sin audio.
+/// Tras responder instantáneamente con `ankiResult`, si falta `TranslationGraph` y `autoGraph` está activo,
+/// lo genera en segundo plano y luego intenta volcar a AnkiConnect si ya está abierto.
+pub fn send_note(app: &AppHandle, req: Value) {
+    let app = app.clone();
+    let _ = std::thread::Builder::new().name("anki-save".into()).spawn(move || {
+        let line_id = req.get("lineId").and_then(Value::as_u64).unwrap_or(0);
+        let word_str = req.get("word").and_then(Value::as_str).map(String::from);
+        let quick = req.get("quick").and_then(Value::as_bool).unwrap_or(false);
+        match enqueue_line_card(&app, &req, line_id) {
+            Ok(outcome) => {
+                let q = queue_summary(&app, None);
+                crate::reader::server::send(json!({
+                    "type": "ankiResult",
+                    "lineId": line_id,
+                    "word": outcome.word_base.clone().or(word_str),
+                    "ok": true,
+                    "queued": true,
+                    "quick": quick,
+                    "cardId": outcome.card_id,
+                    "deck": outcome.deck,
+                    "kind": outcome.kind.as_str(),
+                    "hasAudio": outcome.has_audio,
+                    "audioVerdict": outcome.audio_verdict,
+                    "audioScore": outcome.audio_score,
+                    "audioDurationMs": outcome.audio_duration_ms,
+                    "hasGraph": outcome.has_graph,
+                    "queue": q,
+                }));
+                let _ = app.emit("anki-queue-changed", json!({ "queue": q }));
+                // Enriquecimiento en segundo plano (gráfico v2 si faltaba) + volcado oportunista si Anki está abierto.
+                spawn_post_save_pipeline(app.clone(), outcome);
+            }
+            Err(e) => {
+                crate::reader::server::send(json!({
+                    "type": "ankiResult",
+                    "lineId": line_id,
+                    "word": word_str,
+                    "ok": false,
+                    "quick": quick,
+                    "error": e,
+                }));
+            }
+        }
+    });
+}
+
+struct EnqueueOutcome {
+    card_id: String,
+    game_id: String,
+    phrase_id: String,
+    line_id: u64,
+    kind: CardKind,
+    deck: String,
+    word_base: Option<String>,
+    has_audio: bool,
+    audio_verdict: Option<String>,
+    audio_score: f32,
+    audio_duration_ms: u32,
+    has_graph: bool,
+    need_bg_graph: bool,
+}
+
+fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<EnqueueOutcome, String> {
     let line = crate::reader::server::line(line_id).ok_or("Esa frase ya no está en el historial de la página.")?;
     let c = cfg(app);
     let tok = req.get("tok").and_then(Value::as_u64).map(|t| t as u32);
-    let word = tok.and_then(|t| line.words.iter().find(|w| w.tok == t)).or_else(|| {
-        let b = req.get("word").and_then(Value::as_str)?;
-        line.words.iter().find(|w| w.base == b)
-    });
-    let deck = req.get("deck").and_then(Value::as_str).filter(|d| !d.is_empty()).map(String::from).unwrap_or(c.anki_deck.clone());
-    // Tipo de nota vacio = el propio de la app.
-    let model = req.get("model").and_then(Value::as_str).filter(|d| !d.is_empty()).map(String::from).unwrap_or(c.anki_model.clone());
-    if deck.is_empty() {
-        return Err("Elige el mazo.".into());
-    }
-    // La frase entra al glosario; su captura se guarda en disco ahora.
-    let shot_line = req.get("shotLineId").and_then(Value::as_u64);
-    let (mut phrase, _) = glossary::update_line(app, line_id, |_| ()).ok_or("No se pudo guardar la frase en el glosario.")?;
-    let new_ex = explanation_for(app, &model, &phrase).filter(|_| phrase.explanation.is_none());
-    if let Some(e) = &new_ex {
-        store_explanation(&mut phrase, e);
-    }
-    let media = glossary::media_dir(app);
-    let mut shot = None;
+    let word = tok
+        .and_then(|t| line.words.iter().find(|w| w.tok == t))
+        .or_else(|| {
+            let b = req.get("word").and_then(Value::as_str)?;
+            line.words.iter().find(|w| w.base == b)
+        })
+        .cloned();
+    let kind = if word.is_some() { CardKind::Word } else { CardKind::Sentence };
+    let deck = deck_for_kind(&c, kind, req.get("deck").and_then(Value::as_str));
+    let model = req
+        .get("model")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|m| !m.is_empty())
+        .map(String::from)
+        .unwrap_or_else(|| c.anki_model.clone());
+    let word_hint = req
+        .get("wordHint")
+        .and_then(Value::as_bool)
+        .unwrap_or(c.anki_word_hint);
+    let want_graph = req
+        .get("autoGraph")
+        .and_then(Value::as_bool)
+        .unwrap_or(c.anki_auto_graph);
+    let user_note = req.get("note").and_then(Value::as_str).unwrap_or("").trim().to_string();
+
+    // Guardar o recuperar la frase base en el glosario.
+    let (mut phrase, _) = glossary::update_line(app, line_id, |_| ())
+        .ok_or("No se pudo guardar la frase en el glosario.")?;
+
+    // Congelar captura en disco (por defecto la de esta línea o la más reciente disponible).
+    let shot_line = if req.get("shotLineId").is_some() {
+        req.get("shotLineId").and_then(Value::as_u64)
+    } else {
+        Some(line_id)
+    };
+    let mut shot_saved: Option<String> = None;
     if let Some(sl) = shot_line {
         if let Some(f) = crate::shots::save(app, sl, &phrase.id) {
-            shot = Some(f);
+            shot_saved = Some(f);
         }
     }
-    let shot_file = shot.clone().or(phrase.shot.clone().filter(|_| shot_line.is_some()));
+    let shot_file = shot_saved
+        .clone()
+        .or_else(|| phrase.shot.clone().filter(|_| shot_line.is_some()));
+
+    // Audio: "auto" (1 toque) extrae del búfer retroactivo; "clip"/"rec" usa clip ya extraído; "synth" TTS; "none".
+    let audio_mode = req.get("audio").and_then(Value::as_str).unwrap_or("auto");
+    let media = glossary::media_dir(app);
     let mut saved_clip: Option<String> = None;
-    let audio_file = match req.get("audio").and_then(Value::as_str).unwrap_or("none") {
+    let mut audio_verdict: Option<String> = None;
+    let mut audio_score: f32 = 0.0;
+    let mut audio_duration_ms: u32 = 0;
+
+    let (audio_file, audio_kind) = match audio_mode {
+        "auto" => {
+            let (has_clip, verdict, score, dur_ms) = crate::audio::extract_for_line_blocking(app, line_id);
+            audio_verdict = Some(verdict);
+            audio_score = score;
+            audio_duration_ms = dur_ms;
+            if has_clip {
+                match crate::audio::save_clip_for_phrase(app, line_id, &phrase.id)? {
+                    Some(f) => {
+                        saved_clip = Some(f.clone());
+                        (Some(f), "clip".to_string())
+                    }
+                    None => (None, "none".to_string()),
+                }
+            } else if let Some(existing) = phrase.audio.clone().filter(|f| media.join(f).is_file()) {
+                (Some(existing), "clip".to_string())
+            } else {
+                (None, "none".to_string())
+            }
+        }
         "clip" | "rec" => {
             let from_mem = crate::audio::save_clip_for_phrase(app, line_id, &phrase.id)?;
             if let Some(f) = from_mem {
                 saved_clip = Some(f.clone());
-                Some(f)
+                audio_verdict = Some("voiced".into());
+                (Some(f), "clip".to_string())
+            } else if let Some(existing) = phrase.audio.clone().filter(|f| media.join(f).is_file()) {
+                audio_verdict = Some("voiced".into());
+                (Some(existing), "clip".to_string())
             } else {
-                Some(phrase.audio.clone().ok_or("Esta frase no tiene audio extraído del juego.")?)
+                (None, "none".to_string())
             }
         }
-        "synth" => Some(match phrase.synth.clone().filter(|f| media.join(f).is_file()) {
-            Some(f) => f,
-            None => {
-                let wav = crate::voice::synthesize(&phrase.text)?;
-                let _ = std::fs::create_dir_all(&media);
-                let name = format!("synth-{}.wav", phrase.id);
-                std::fs::write(media.join(&name), wav).map_err(|e| format!("No se pudo guardar la voz sintética: {e}"))?;
-                phrase.synth = Some(name.clone());
-                let _ = glossary::update_line(app, line_id, |p| p.synth = Some(name.clone()));
-                name
-            }
-        }),
-        _ => None,
+        "synth" => {
+            let f = match phrase.synth.clone().filter(|f| media.join(f).is_file()) {
+                Some(f) => f,
+                None => {
+                    let wav = crate::voice::synthesize(&phrase.text)?;
+                    let _ = std::fs::create_dir_all(&media);
+                    let name = format!("synth-{}.wav", phrase.id);
+                    std::fs::write(media.join(&name), wav)
+                        .map_err(|e| format!("No se pudo guardar la voz sintética: {e}"))?;
+                    phrase.synth = Some(name.clone());
+                    let _ = glossary::update_line(app, line_id, |p| p.synth = Some(name.clone()));
+                    name
+                }
+            };
+            (Some(f), "synth".to_string())
+        }
+        _ => (None, "none".to_string()),
     };
-    let abs = |f: &str| media.join(f).to_string_lossy().into_owned();
-    fn ext_of(f: &str) -> &str {
-        std::path::Path::new(f).extension().and_then(|e| e.to_str()).unwrap_or("mp3")
+
+    // Actualizar media en el glosario de la frase.
+    if shot_saved.is_some() || saved_clip.is_some() {
+        if let Some((p, _)) = glossary::update_line(app, line_id, |p| {
+            if let Some(s) = &shot_saved {
+                p.shot = Some(s.clone());
+            }
+            if let Some(a) = &saved_clip {
+                p.audio = Some(a.clone());
+            }
+        }) {
+            phrase = p;
+            glossary::push_state(&phrase, line_id);
+        }
     }
-    let input = NoteInput {
-        line: &line,
+
+    let now = glossary::now_ms();
+    let word_base = word.as_ref().map(|w| w.base.clone());
+    let cid = card_id(&phrase.game_id, &phrase.id, kind, word_base.as_deref());
+    let has_valid_graph = phrase.graph.as_ref().is_some_and(|g| !g.needs_cache_refresh());
+    let need_bg_graph = want_graph && !has_valid_graph && crate::ai::explain_blocking_available(app);
+    let tags = card_tags(&phrase.game_name, kind, &phrase.tags);
+
+    let card = QueuedCard {
+        id: cid.clone(),
+        game_id: phrase.game_id.clone(),
+        game_name: phrase.game_name.clone(),
+        phrase_id: phrase.id.clone(),
+        kind,
+        deck: deck.clone(),
+        model,
+        word_base: word_base.clone(),
+        word_tok: word.as_ref().map(|w| w.tok),
         word,
-        translation: phrase.translation.as_deref(),
-        game_name: &phrase.game_name,
-        explanation: phrase.explanation.as_ref(),
-        shot: shot_file.as_deref().filter(|f| media.join(f).is_file()).map(|f| (abs(f), format!("visor_{}.jpg", phrase.id))),
-        audio: audio_file
-            .as_deref()
-            .filter(|f| media.join(f).is_file())
-            .map(|f| (abs(f), format!("visor_{}.{}", phrase.id, ext_of(f)))),
+        who: phrase.who.clone(),
+        text: phrase.text.clone(),
+        toks: phrase.toks.clone(),
+        words: phrase.words.clone(),
+        grammar: phrase.grammar.clone(),
+        translation: phrase.translation.clone(),
+        explanation: phrase.explanation.clone(),
+        graph: phrase.graph.clone(),
+        shot: shot_file,
+        audio: audio_file.clone(),
+        audio_kind,
+        word_hint,
+        note: if user_note.is_empty() { phrase.note.clone() } else { user_note },
+        tags,
+        status: CardStatus::Pending,
+        anki_note_id: None,
+        last_error: None,
+        created_at: now,
+        updated_at: now,
+        synced_at: None,
     };
-    let id = add_note(&c, &deck, &model, &input)?;
-    if let Some((p, _)) = glossary::update_line(app, line_id, |p| {
-        p.anki_note_id = Some(id);
-        if let Some(s) = &shot {
-            p.shot = Some(s.clone());
-        }
-        if let Some(a) = &saved_clip {
-            p.audio = Some(a.clone());
-        }
-        if let Some(e) = &new_ex {
-            store_explanation(p, e);
-        }
-    }) {
-        glossary::push_state(&p, line_id);
-    }
-    Ok(id)
+
+    db(app)
+        .with(|conn| cards::card_upsert(conn, &card))
+        .map_err(|e| format!("No se pudo guardar la tarjeta en la cola: {e}"))?;
+
+    Ok(EnqueueOutcome {
+        card_id: cid,
+        game_id: phrase.game_id,
+        phrase_id: phrase.id,
+        line_id,
+        kind,
+        deck,
+        word_base,
+        has_audio: audio_file.is_some(),
+        audio_verdict,
+        audio_score,
+        audio_duration_ms,
+        has_graph: has_valid_graph,
+        need_bg_graph,
+    })
 }
 
+/// En segundo plano: genera el `TranslationGraph` v2 si faltaba y, si AnkiConnect ya está abierto,
+/// vuelca la cola y programa un `sync` a AnkiWeb (sin abrir Anki si está cerrado).
+fn spawn_post_save_pipeline(app: AppHandle, out: EnqueueOutcome) {
+    let _ = std::thread::Builder::new().name("anki-post".into()).spawn(move || {
+        if out.need_bg_graph {
+            if let Some(phrase) = glossary::get(&app, &out.game_id, &out.phrase_id) {
+                if let Some(Ok((graph, ex))) = crate::ai::fetch_graph_for_card_blocking(
+                    &app,
+                    &phrase.context,
+                    phrase.who.as_deref(),
+                    &phrase.text,
+                    &phrase.toks,
+                    &phrase.grammar,
+                ) {
+                    let tr = graph.translation.clone();
+                    if let Some(updated) = glossary::modify(&app, &out.game_id, &out.phrase_id, |p| {
+                        p.translation = Some(tr.clone());
+                        p.explanation = Some(ex.clone());
+                        p.graph = Some(graph.clone());
+                    }) {
+                        glossary::push_state(&updated, out.line_id);
+                    }
+                    let now = glossary::now_ms();
+                    let _ = db(&app).with(|c| {
+                        cards::cards_update_graph_for_phrase(
+                            c,
+                            &out.phrase_id,
+                            Some(&tr),
+                            Some(&ex),
+                            Some(&graph),
+                            now,
+                        )
+                    });
+                }
+            }
+        }
+        // Si AnkiConnect ya está abierto en este momento, volcamos al instante y agendamos `sync` con debounce.
+        let c = cfg(&app);
+        if is_connect_up(&c.anki_url) {
+            let _ = flush_pending_inner(&app, false, false);
+            schedule_debounced_ankiweb_sync(app.clone());
+        }
+        broadcast_state(&app);
+    });
+}
 
-/// Envia a Anki una frase ya guardada en el glosario (desde el panel del glosario de la pagina), como nota de frase,
-/// con la captura y el audio guardados (grabado si lo hay, si no sintetico). Avisa con un `toast` y refresca la lista.
+/// Programa una llamada a `sync` (AnkiWeb) tras 18 s sin nuevas tarjetas, para agrupar minado rápido.
+fn schedule_debounced_ankiweb_sync(app: AppHandle) {
+    let seq = DEBOUNCE_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = std::thread::Builder::new().name("anki-sync-deb".into()).spawn(move || {
+        std::thread::sleep(Duration::from_secs(18));
+        if DEBOUNCE_SEQ.load(Ordering::SeqCst) != seq {
+            return;
+        }
+        let c = cfg(&app);
+        if is_connect_up(&c.anki_url) {
+            let _g = SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = call(&c.anki_url, "sync", json!({}));
+        }
+    });
+}
+
+/// Encola una frase ya guardada en el glosario (desde el panel de Glosario de la página).
 pub fn send_stored(app: &AppHandle, phrase_id: String) {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("anki-stored".into()).spawn(move || {
-        let r = send_stored_inner(&app, &phrase_id);
+        let r = enqueue_stored_phrase(&app, &phrase_id);
         let (msg, bad) = match r {
-            Ok(_) => ("Frase enviada a Anki".to_string(), false),
+            Ok((deck, synced_now)) => (
+                if synced_now {
+                    format!("Frase enviada a Anki ({deck})")
+                } else {
+                    format!("Frase guardada en cola ({deck}) · se sincronizará sola")
+                },
+                false,
+            ),
             Err(e) => (e, true),
         };
         crate::reader::server::send(json!({ "type": "toast", "msg": msg, "bad": bad }));
         glossary::push_list(&app, &Default::default());
+        broadcast_state(&app);
     });
 }
 
-fn send_stored_inner(app: &AppHandle, phrase_id: &str) -> Result<i64, String> {
+fn enqueue_stored_phrase(app: &AppHandle, phrase_id: &str) -> Result<(String, bool), String> {
     let (game_id, _) = crate::novel::current_game().ok_or("No hay una partida en curso.")?;
     let mut p = glossary::get(app, &game_id, phrase_id).ok_or("No se encontró la frase.")?;
     let c = cfg(app);
-    let st = state(app);
-    if st["ok"] != true {
-        return Err(st["error"].as_str().unwrap_or("Anki no responde.").to_string());
+    let deck = deck_for_kind(&c, CardKind::Sentence, None);
+    let has_valid_graph = p.graph.as_ref().is_some_and(|g| !g.needs_cache_refresh());
+    if !has_valid_graph && c.anki_auto_graph {
+        if let Some(Ok((graph, ex))) = crate::ai::fetch_graph_for_card_blocking(
+            app,
+            &p.context,
+            p.who.as_deref(),
+            &p.text,
+            &p.toks,
+            &p.grammar,
+        ) {
+            p.translation = Some(graph.translation.clone());
+            p.explanation = Some(ex);
+            p.graph = Some(graph);
+            let _ = glossary::modify(app, &game_id, phrase_id, |old| {
+                old.translation = p.translation.clone();
+                old.explanation = p.explanation.clone();
+                old.graph = p.graph.clone();
+            });
+        }
     }
-    let pick = |want: &str, key: &str| if want.is_empty() { st[key].as_str().unwrap_or("").to_string() } else { want.to_string() };
-    let (deck, model) = (pick(&c.anki_deck, "deck"), pick(&c.anki_model, "model"));
-    if deck.is_empty() {
-        return Err("Elige el mazo en Ajustes › Lectura.".into());
+    let media = glossary::media_dir(app);
+    let existing = |f: &Option<String>| f.clone().filter(|f| media.join(f).is_file());
+    let (audio, audio_kind) = if let Some(a) = existing(&p.audio) {
+        (Some(a), "clip".to_string())
+    } else if let Some(s) = existing(&p.synth) {
+        (Some(s), "synth".to_string())
+    } else {
+        (None, "none".to_string())
+    };
+    let now = glossary::now_ms();
+    let card = QueuedCard {
+        id: card_id(&p.game_id, &p.id, CardKind::Sentence, None),
+        game_id: p.game_id.clone(),
+        game_name: p.game_name.clone(),
+        phrase_id: p.id.clone(),
+        kind: CardKind::Sentence,
+        deck: deck.clone(),
+        model: c.anki_model.clone(),
+        word_base: None,
+        word_tok: None,
+        word: None,
+        who: p.who.clone(),
+        text: p.text.clone(),
+        toks: p.toks.clone(),
+        words: p.words.clone(),
+        grammar: p.grammar.clone(),
+        translation: p.translation.clone(),
+        explanation: p.explanation.clone(),
+        graph: p.graph.clone(),
+        shot: existing(&p.shot),
+        audio,
+        audio_kind,
+        word_hint: false,
+        note: p.note.clone(),
+        tags: card_tags(&p.game_name, CardKind::Sentence, &p.tags),
+        status: CardStatus::Pending,
+        anki_note_id: None,
+        last_error: None,
+        created_at: now,
+        updated_at: now,
+        synced_at: None,
+    };
+    db(app)
+        .with(|conn| cards::card_upsert(conn, &card))
+        .map_err(|e| format!("No se pudo guardar en cola: {e}"))?;
+    let synced_now = if is_connect_up(&c.anki_url) {
+        let _ = flush_pending_inner(app, false, false);
+        schedule_debounced_ankiweb_sync(app.clone());
+        true
+    } else {
+        false
+    };
+    Ok((deck, synced_now))
+}
+
+/* ------------------------------------------------------------------ */
+/* Motor de sincronización silenciosa (AnkiConnect + AnkiWeb)         */
+/* ------------------------------------------------------------------ */
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncReport {
+    pub synced: usize,
+    pub failed: usize,
+    pub remaining: usize,
+    pub ankiweb_synced: bool,
+    pub message: String,
+}
+
+/// Vuelca todas las tarjetas `pending`/`error` hacia AnkiConnect.
+/// - `allow_launch`: si Anki no está abierto, lo lanza minimizado en segundo plano, vuelca, lanza `sync` a AnkiWeb
+///   y lo cierra ordenadamente (`guiExitAnki`) al terminar.
+/// - `run_ankiweb_sync`: dispara la acción `sync` de AnkiConnect para subir los cambios a AnkiWeb (AnkiDroid).
+fn flush_pending_inner(app: &AppHandle, allow_launch: bool, run_ankiweb_sync: bool) -> Result<SyncReport, String> {
+    let _guard = SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let pending = db(app)
+        .with(cards::cards_pending)
+        .map_err(|e| format!("Error leyendo la cola de Anki: {e}"))?;
+    if pending.is_empty() {
+        return Ok(SyncReport {
+            synced: 0,
+            failed: 0,
+            remaining: 0,
+            ankiweb_synced: false,
+            message: "No hay tarjetas pendientes de sincronizar.".into(),
+        });
     }
-    let new_ex = explanation_for(app, &model, &p).filter(|_| p.explanation.is_none());
-    if let Some(e) = &new_ex {
-        store_explanation(&mut p, e);
+
+    SYNCING.store(true, Ordering::SeqCst);
+    struct ResetSync;
+    impl Drop for ResetSync {
+        fn drop(&mut self) {
+            SYNCING.store(false, Ordering::SeqCst);
+        }
     }
-    let line = visor_core::jp::ReaderLine { id: 0, at: p.created_at, who: p.who.clone(), color: None, text: p.text.clone(), toks: p.toks.clone(), words: p.words.clone(), grammar: p.grammar.clone() };
+    let _reset = ResetSync;
+
+    let c = cfg(app);
+    let mut we_launched = false;
+    if !is_connect_up(&c.anki_url) {
+        if !allow_launch {
+            return Err("Anki no está abierto; las tarjetas siguen guardadas en la cola local.".into());
+        }
+        if !anki_process_running() {
+            let exe = anki_exe(&c)
+                .ok_or("No se encontró anki.exe para sincronizar: indica su ruta en Ajustes › Lectura.")?;
+            use std::os::windows::process::CommandExt;
+            std::process::Command::new("cmd")
+                .args(["/C", "start", "", "/MIN"])
+                .arg(&exe)
+                .creation_flags(0x0800_0000)
+                .spawn()
+                .map_err(|e| format!("No se pudo abrir Anki en segundo plano: {e}"))?;
+            we_launched = true;
+        }
+        let t = std::time::Instant::now();
+        while t.elapsed() < Duration::from_secs(45) && !is_connect_up(&c.anki_url) {
+            std::thread::sleep(Duration::from_millis(900));
+        }
+        if !is_connect_up(&c.anki_url) {
+            return Err("Anki tardó demasiado en arrancar AnkiConnect. Las tarjetas siguen seguras en cola.".into());
+        }
+    }
+
     let media = glossary::media_dir(app);
     let abs = |f: &str| media.join(f).to_string_lossy().into_owned();
     fn ext_of(f: &str) -> &str {
         std::path::Path::new(f).extension().and_then(|e| e.to_str()).unwrap_or("mp3")
     }
-    let existing = |f: &Option<String>| f.clone().filter(|f| media.join(f).is_file());
-    let input = NoteInput {
-        line: &line,
-        word: None,
-        translation: p.translation.as_deref(),
-        game_name: &p.game_name,
-        explanation: p.explanation.as_ref(),
-        shot: existing(&p.shot).map(|f| (abs(&f), format!("visor_{}.jpg", p.id))),
-        audio: existing(&p.audio)
-            .or(existing(&p.synth))
-            .map(|f| (abs(&f), format!("visor_{}.{}", p.id, ext_of(&f)))),
-    };
-    let id = add_note(&c, &deck, &model, &input)?;
-    glossary::modify(app, &game_id, phrase_id, |p| {
-        p.anki_note_id = Some(id);
-        if let Some(e) = &new_ex {
-            store_explanation(p, e);
+
+    let mut synced = 0usize;
+    let mut failed = 0usize;
+
+    for card in &pending {
+        let line = card.to_reader_line();
+        let shot = card
+            .shot
+            .as_deref()
+            .filter(|f| media.join(f).is_file())
+            .map(|f| (abs(f), format!("visor_{}.jpg", card.phrase_id)));
+        let audio = card
+            .audio
+            .as_deref()
+            .filter(|f| media.join(f).is_file())
+            .map(|f| (abs(f), format!("visor_{}.{}", card.phrase_id, ext_of(f))));
+        let input = NoteInput {
+            line: &line,
+            word: card.word.as_ref(),
+            translation: card.translation.as_deref(),
+            game_name: &card.game_name,
+            explanation: card.explanation.as_ref(),
+            graph: card.graph.as_ref(),
+            word_hint: card.word_hint,
+            note: (!card.note.trim().is_empty()).then_some(card.note.as_str()),
+            tags: Some(&card.tags),
+            shot,
+            audio,
+        };
+        let model = if card.model.is_empty() {
+            c.anki_model.as_str()
+        } else {
+            card.model.as_str()
+        };
+        let now = glossary::now_ms();
+        match add_note_rpc(&c, &card.deck, model, &input) {
+            Ok(note_id) => {
+                synced += 1;
+                let _ = db(app).with(|conn| cards::card_mark_synced(conn, &card.id, note_id, now));
+                let _ = glossary::modify(app, &card.game_id, &card.phrase_id, |p| {
+                    if p.anki_note_id.is_none() {
+                        p.anki_note_id = Some(note_id);
+                    }
+                });
+            }
+            Err(e) => {
+                // Si ya existía como duplicada en Anki, la consideramos sincronizada en vez de atascar la cola.
+                if e.contains("duplicada") {
+                    synced += 1;
+                    let _ = db(app).with(|conn| cards::card_mark_synced(conn, &card.id, 0, now));
+                } else {
+                    failed += 1;
+                    let _ = db(app).with(|conn| cards::card_mark_error(conn, &card.id, &e, now));
+                }
+            }
         }
-    });
-    Ok(id)
-}
-
-/* ------------------------------------------------------------------ */
-/* Comandos de Ajustes                                                  */
-/* ------------------------------------------------------------------ */
-
-/// «Probar conexion»: estado de Anki con los mazos y tipos de nota.
-#[tauri::command]
-pub async fn anki_test(app: AppHandle) -> Value {
-    let a = app.clone();
-    let s = tauri::async_runtime::spawn_blocking(move || state(&a)).await.unwrap_or_else(|_| json!({ "ok": false, "error": "Error interno" }));
-    crate::reader::server::set_extra("anki", s.clone());
-    crate::reader::server::send(json!({ "type": "anki", "state": s }));
-    s
-}
-
-/// «Crear mazo»: crea el mazo configurado en Anki si no existe.
-#[tauri::command]
-pub async fn anki_create_deck(app: AppHandle) -> Result<String, String> {
-    let c = cfg(&app);
-    let deck = c.anki_deck.clone();
-    if deck.is_empty() {
-        return Err("Escribe antes el nombre del mazo.".into());
     }
-    let d = deck.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        ensure_deck(&c.anki_url, &d)?;
-        ensure_model(&c.anki_url, &c.anki_style)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    Ok(deck)
-}
 
-/// «Diseño de tarjeta»: aplica el diseño configurado al tipo de nota propio (cambia tambien las notas ya creadas).
-#[tauri::command]
-pub async fn anki_apply_style(app: AppHandle) -> Result<String, String> {
-    let c = cfg(&app);
-    let name = anki_tpl::style_name(&c.anki_style).to_string();
-    tauri::async_runtime::spawn_blocking(move || apply_style(&c.anki_url, &c.anki_style)).await.map_err(|e| e.to_string())??;
-    Ok(name)
+    let mut ankiweb_synced = false;
+    if run_ankiweb_sync && synced > 0 {
+        if call(&c.anki_url, "sync", json!({})).is_ok() {
+            ankiweb_synced = true;
+        }
+    }
+
+    // Si Visor abrió Anki solo para este volcado, lo cerramos ordenadamente para no dejar ventanas abiertas.
+    if we_launched {
+        std::thread::sleep(Duration::from_millis(1500));
+        let _ = call(&c.anki_url, "guiExitAnki", json!({}));
+    }
+
+    let remaining = queue_summary(app, None).pending + queue_summary(app, None).error;
+    let message = if failed == 0 && synced > 0 {
+        if ankiweb_synced {
+            format!("{synced} tarjeta(s) sincronizadas con Anki y AnkiWeb.")
+        } else {
+            format!("{synced} tarjeta(s) enviadas a Anki.")
+        }
+    } else if synced > 0 {
+        format!("{synced} sincronizadas, {failed} con error (reintentables).")
+    } else {
+        format!("No se pudieron enviar {failed} tarjeta(s); siguen en la cola local.")
+    };
+
+    Ok(SyncReport { synced, failed, remaining, ankiweb_synced, message })
 }
 
 /* ------------------------------------------------------------------ */
-/* Abrir Anki al lanzar una novela                                      */
+/* Ciclo de vida de la novela (sin forzar Anki abierto al jugar)      */
 /* ------------------------------------------------------------------ */
 
-/// `anki.exe`: el de Ajustes o el de las rutas de instalacion habituales.
+/// `anki.exe`: el de Ajustes o el de las rutas de instalación habituales.
 fn anki_exe(c: &visor_core::Config) -> Option<std::path::PathBuf> {
     use std::path::PathBuf;
     if !c.anki_exe.is_empty() {
@@ -364,51 +837,79 @@ fn anki_process_running() -> bool {
     !crate::procs::pids_by_name("anki.exe").is_empty()
 }
 
-/// Al lanzar una novela: si AnkiConnect no responde y esta activado en Ajustes, abre Anki minimizado (para no quitar
-/// el foco al juego) y espera a que AnkiConnect conteste. Siempre termina repartiendo el estado de Anki a la pagina.
+/// Al lanzar una novela: publica el estado actual de Anki y de la cola local.
+/// Solo arranca Anki al abrir si el usuario activó explícitamente `anki_autostart`; en caso contrario,
+/// deja Anki cerrado durante la partida y las tarjetas se encolan en `visor.db` para sincronizar al cerrar.
 pub fn ensure_running(app: &AppHandle) {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("anki-start".into()).spawn(move || {
         let c = cfg(&app);
-        let up = || call(&c.anki_url, "version", json!({})).is_ok();
-        if c.anki_autostart && !up() {
+        if c.anki_autostart && !is_connect_up(&c.anki_url) {
             if !anki_process_running() {
                 match anki_exe(&c) {
                     Some(exe) => {
                         use std::os::windows::process::CommandExt;
-                        // `start /min`: la primera ventana de Anki sale minimizada.
                         let r = std::process::Command::new("cmd")
                             .args(["/C", "start", "", "/MIN"])
                             .arg(&exe)
-                            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+                            .creation_flags(0x0800_0000)
                             .spawn();
                         if let Err(e) = r {
                             let _ = app.emit("th-log", format!("No se pudo abrir Anki: {e}"));
                         }
                     }
                     None => {
-                        let _ = app.emit("th-log", "No se encontró anki.exe: indica su ruta en Ajustes › Lectura.".to_string());
+                        let _ = app.emit(
+                            "th-log",
+                            "No se encontró anki.exe: indica su ruta en Ajustes › Lectura.".to_string(),
+                        );
                     }
                 }
             }
             let t = std::time::Instant::now();
-            while t.elapsed() < Duration::from_secs(60) && !up() {
-                std::thread::sleep(Duration::from_millis(1500));
+            while t.elapsed() < Duration::from_secs(45) && !is_connect_up(&c.anki_url) {
+                std::thread::sleep(Duration::from_millis(1200));
             }
         }
-        let s = state(&app);
-        crate::reader::server::set_extra("anki", s.clone());
-        crate::reader::server::send(json!({ "type": "anki", "state": s }));
-        if s["ok"] == true {
+        broadcast_state(&app);
+        if is_connect_up(&c.anki_url) {
+            let _ = flush_pending_inner(&app, false, false);
             if let Err(e) = repair_audio(&app, &c) {
                 let _ = app.emit("th-log", format!("Anki: no se pudo reparar el audio: {e}"));
             }
+            broadcast_state(&app);
         }
     });
 }
 
-/// Repara lo que dejo sin sonido a tarjetas ya enviadas: pone `{{Audio}}` en el anverso del tipo de nota propio si falta
-/// y adjunta el audio guardado a las notas del glosario que se enviaron con el campo Audio vacio.
+/// Al cerrar la novela visual: si hay tarjetas pendientes en cola y `anki_sync_on_exit` está activo,
+/// vuelca todo silenciosamente a Anki, dispara `sync` hacia AnkiWeb (AnkiDroid) y cierra Anki si lo abrió Visor.
+pub fn on_novel_exit(app: &AppHandle) {
+    let c = cfg(app);
+    if !c.anki_sync_on_exit {
+        return;
+    }
+    let q = queue_summary(app, None);
+    if q.pending + q.error == 0 {
+        return;
+    }
+    let app = app.clone();
+    let _ = std::thread::Builder::new().name("anki-exit-sync".into()).spawn(move || {
+        // Pequeña pausa por si alguna tarjeta recién guardada está terminando su gráfico v2 en segundo plano.
+        std::thread::sleep(Duration::from_secs(2));
+        match flush_pending_inner(&app, true, true) {
+            Ok(rep) => {
+                let _ = app.emit("th-log", format!("Anki: {}", rep.message));
+            }
+            Err(e) => {
+                let _ = app.emit("th-log", format!("Anki (cola conservada): {e}"));
+            }
+        }
+        broadcast_state(&app);
+    });
+}
+
+/// Repara notas previas sin `{{Audio}}` y adjunta audio faltante si existía en el glosario.
 fn repair_audio(app: &AppHandle, c: &visor_core::Config) -> Result<(), String> {
     let url = &c.anki_url;
     if !strings(&call(url, "modelNames", json!({}))?).iter().any(|m| m == OWN_MODEL) {
@@ -420,35 +921,163 @@ fn repair_audio(app: &AppHandle, c: &visor_core::Config) -> Result<(), String> {
         apply_style(url, &c.anki_style)?;
     }
     let media = glossary::media_dir(app);
-    let phrases: Vec<_> = glossary::list(app, None, &Default::default()).into_iter().filter(|p| p.anki_note_id.is_some()).collect();
+    let phrases: Vec<Phrase> = glossary::list(app, None, &Default::default())
+        .into_iter()
+        .filter(|p| p.anki_note_id.is_some())
+        .collect();
     if phrases.is_empty() {
         return Ok(());
     }
     let ids: Vec<i64> = phrases.iter().filter_map(|p| p.anki_note_id).collect();
     let infos = call(url, "notesInfo", json!({ "notes": ids }))?;
     for info in infos.as_array().cloned().unwrap_or_default() {
-        let (Some(nid), Some(audio)) = (info["noteId"].as_i64(), info["fields"]["Audio"]["value"].as_str()) else { continue };
+        let (Some(nid), Some(audio)) = (info["noteId"].as_i64(), info["fields"]["Audio"]["value"].as_str()) else {
+            continue;
+        };
         if !audio.trim().is_empty() || info["modelName"] != OWN_MODEL {
             continue;
         }
         let Some(p) = phrases.iter().find(|p| p.anki_note_id == Some(nid)) else { continue };
-        let Some(file) = [&p.audio, &p.synth].into_iter().flatten().find(|f| media.join(f).is_file()) else { continue };
+        let Some(file) = [&p.audio, &p.synth].into_iter().flatten().find(|f| media.join(f).is_file()) else {
+            continue;
+        };
         let ext = std::path::Path::new(file).extension().and_then(|e| e.to_str()).unwrap_or("mp3");
         let name = format!("visor_{}.{ext}", p.id);
         let path = media.join(file).to_string_lossy().into_owned();
         call(url, "storeMediaFile", json!({ "filename": name, "path": path }))?;
-        call(url, "updateNoteFields", json!({ "note": { "id": nid, "fields": { "Audio": format!("[sound:{name}]") } } }))?;
+        call(
+            url,
+            "updateNoteFields",
+            json!({ "note": { "id": nid, "fields": { "Audio": format!("[sound:{name}]") } } }),
+        )?;
     }
     Ok(())
+}
+
+/* ------------------------------------------------------------------ */
+/* Mensajes WS desde la página de lectura / overlay                   */
+/* ------------------------------------------------------------------ */
+
+pub fn trigger_sync_ws(app: &AppHandle) {
+    let app = app.clone();
+    let _ = std::thread::Builder::new().name("anki-ws-sync".into()).spawn(move || {
+        crate::reader::server::send(json!({ "type": "toast", "msg": "Sincronizando cola con Anki y AnkiWeb…" }));
+        match flush_pending_inner(&app, true, true) {
+            Ok(rep) => {
+                crate::reader::server::send(json!({ "type": "toast", "msg": rep.message, "bad": rep.failed > 0 && rep.synced == 0 }));
+            }
+            Err(e) => {
+                crate::reader::server::send(json!({ "type": "toast", "msg": e, "bad": true }));
+            }
+        }
+        broadcast_state(&app);
+    });
+}
+
+/* ------------------------------------------------------------------ */
+/* Comandos Tauri (Ajustes y pantalla de Mazos/Cola)                  */
+/* ------------------------------------------------------------------ */
+
+/// «Probar conexión»: estado de Anki y resumen de la cola local.
+#[tauri::command]
+pub async fn anki_test(app: AppHandle) -> Value {
+    let a = app.clone();
+    let s = tauri::async_runtime::spawn_blocking(move || state(&a))
+        .await
+        .unwrap_or_else(|_| json!({ "ok": false, "error": "Error interno" }));
+    crate::reader::server::set_extra("anki", s.clone());
+    crate::reader::server::send(json!({ "type": "anki", "state": s }));
+    s
+}
+
+/// «Crear mazos»: crea los mazos de Vocabulario y Frases configurados y asegura el tipo de nota propio v2.
+#[tauri::command]
+pub async fn anki_create_deck(app: AppHandle) -> Result<String, String> {
+    let c = cfg(&app);
+    let dw = deck_for_kind(&c, CardKind::Word, None);
+    let ds = deck_for_kind(&c, CardKind::Sentence, None);
+    let dw2 = dw.clone();
+    let ds2 = ds.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        ensure_deck(&c.anki_url, &dw2)?;
+        ensure_deck(&c.anki_url, &ds2)?;
+        ensure_model(&c.anki_url, &c.anki_style)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(format!("{dw} y {ds}"))
+}
+
+/// «Diseño de tarjeta»: aplica el diseño v2 (con Click Card y GraficoJSON) al tipo de nota propio.
+#[tauri::command]
+pub async fn anki_apply_style(app: AppHandle) -> Result<String, String> {
+    let c = cfg(&app);
+    let name = anki_tpl::style_name(&c.anki_style).to_string();
+    tauri::async_runtime::spawn_blocking(move || apply_style(&c.anki_url, &c.anki_style))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(name)
+}
+
+/// Sincroniza inmediatamente la cola local con Anki y AnkiWeb (abre Anki minimizado si está cerrado).
+#[tauri::command]
+pub async fn anki_sync_now(app: AppHandle) -> Result<SyncReport, String> {
+    let a = app.clone();
+    let rep = tauri::async_runtime::spawn_blocking(move || flush_pending_inner(&a, true, true))
+        .await
+        .map_err(|e| e.to_string())??;
+    broadcast_state(&app);
+    Ok(rep)
+}
+
+#[tauri::command]
+pub fn anki_queue_list(
+    app: AppHandle,
+    game_id: Option<String>,
+    status: Option<String>,
+    kind: Option<String>,
+) -> Vec<QueuedCard> {
+    let st = status.as_deref().map(CardStatus::from_str);
+    let kd = kind.as_deref().map(CardKind::from_str);
+    db(&app)
+        .with(|c| cards::cards_list(c, game_id.as_deref(), st, kd))
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn anki_queue_summary(app: AppHandle, game_id: Option<String>) -> QueueSummary {
+    queue_summary(&app, game_id.as_deref())
+}
+
+#[tauri::command]
+pub fn anki_queue_delete(app: AppHandle, id: String) -> bool {
+    let ok = db(&app).with(|c| cards::card_delete(c, &id)).unwrap_or(false);
+    if ok {
+        broadcast_state(&app);
+    }
+    ok
+}
+
+#[tauri::command]
+pub fn anki_queue_requeue(app: AppHandle, id: String) -> bool {
+    let ok = db(&app)
+        .with(|c| cards::card_requeue(c, &id, glossary::now_ms()))
+        .unwrap_or(false);
+    if ok {
+        broadcast_state(&app);
+    }
+    ok
 }
 
 /// Campos de un tipo de nota.
 #[tauri::command]
 pub async fn anki_fields(app: AppHandle, model: String) -> Result<Vec<String>, String> {
     let url = cfg(&app).anki_url;
-    tauri::async_runtime::spawn_blocking(move || call(&url, "modelFieldNames", json!({ "modelName": model })).map(|v| strings(&v)))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        call(&url, "modelFieldNames", json!({ "modelName": model })).map(|v| strings(&v))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Mapeo de campos adivinado a partir de los campos de un tipo de nota.

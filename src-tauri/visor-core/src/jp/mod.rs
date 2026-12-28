@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod anki;
 pub mod anki_tpl;
+pub mod cards;
 pub mod dict;
 pub mod filters;
 pub mod known;

@@ -902,8 +902,8 @@ pub fn spawn(app: AppHandle) {
     use tauri::{Emitter, Manager};
     use crate::quickmenu::{self, Src};
     use visor_core::capture::{
-        combo_id, pad_mask, ComboDetector, ComboLearner, EdgeDetector, XI_B, XI_DOWN, XI_LB, XI_LT, XI_MUTE, XI_RB,
-        XI_RT, XI_UP,
+        combo_id, pad_mask, ComboDetector, ComboLearner, EdgeDetector, XI_A, XI_B, XI_DOWN, XI_LB, XI_LEFT, XI_LT,
+        XI_MUTE, XI_RB, XI_RIGHT, XI_RT, XI_UP, XI_X, XI_Y,
     };
 
     const MAIN_TRIG_ON: u8 = 128;
@@ -931,6 +931,9 @@ pub fn spawn(app: AppHandle) {
         let mut tr_up_down_at: Option<Instant> = None;
         let mut tr_up_opened = false;
         let mut tr_up_hold_fired = false;
+        let mut x_down_at: Option<Instant> = None;
+        let mut x_hold_fired = false;
+        const X_HOLD_MS: u64 = 380;
         loop {
             std::thread::sleep(Duration::from_millis(12));
             let st = app.state::<crate::state::AppState>();
@@ -1149,9 +1152,42 @@ pub fn spawn(app: AppHandle) {
                 prev_ov_buttons = ov_btns;
 
                 let tr_open = crate::reader::hotkey::is_translation_open();
+                let panel_open = crate::reader::overlay::is_panel_open();
+
+                // Botón X (toque corto = guardar rápido en 1 toque; mantener >= 380 ms = abrir modal de ajuste).
+                if tr_open || panel_open {
+                    if newly & XI_X != 0 {
+                        x_down_at = Some(Instant::now());
+                        x_hold_fired = false;
+                    } else if ov_btns & XI_X != 0 {
+                        if !x_hold_fired {
+                            if let Some(t0) = x_down_at {
+                                if t0.elapsed() >= Duration::from_millis(X_HOLD_MS) {
+                                    x_hold_fired = true;
+                                    crate::reader::overlay::emit_pad_action(&app, "saveAdjust");
+                                    rumble_tick(connected_mask());
+                                }
+                            }
+                        }
+                    } else if released & XI_X != 0 {
+                        let was_hold = x_hold_fired;
+                        let had_down = x_down_at.is_some();
+                        x_down_at = None;
+                        x_hold_fired = false;
+                        if had_down && !was_hold {
+                            crate::reader::overlay::emit_pad_action(&app, "saveQuick");
+                            rumble_tick(connected_mask());
+                        }
+                    }
+                } else {
+                    x_down_at = None;
+                    x_hold_fired = false;
+                }
+
                 if tr_open {
                     // Con el gráfico abierto: ↑ rápido cierra, mantener ↑ abre Verbos y al soltar vuelve al Mapa;
-                    // ↓ alterna Mapa/Verbos; LB = Mapa; RB = Verbos; B cierra.
+                    // ↓ alterna Mapa/Verbos; LB = Mapa; RB = Verbos; X = guardar frase (mantener = ajustar);
+                    // Y = modo elegir palabra (←/→ navegar, A/X guardar en Vocabulario); B cierra.
                     if newly & XI_UP != 0 {
                         tr_up_down_at = Some(Instant::now());
                         tr_up_opened = false;
@@ -1182,6 +1218,14 @@ pub fn spawn(app: AppHandle) {
 
                     if newly & XI_B != 0 {
                         crate::reader::overlay::emit_pad_action(&app, "close");
+                    } else if newly & XI_Y != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "trWordPickToggle");
+                    } else if newly & XI_A != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "trConfirm");
+                    } else if newly & XI_LEFT != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "wordPrev");
+                    } else if newly & XI_RIGHT != 0 {
+                        crate::reader::overlay::emit_pad_action(&app, "wordNext");
                     } else if newly & XI_DOWN != 0 {
                         crate::reader::overlay::emit_pad_action(&app, "verbsToggle");
                     } else if newly & XI_LB != 0 {
@@ -1195,10 +1239,9 @@ pub fn spawn(app: AppHandle) {
                         tr_up_opened = false;
                         tr_up_hold_fired = false;
                     }
-                    if let Some(act) = visor_core::jp::overlay::map_overlay_pad_action(
-                        newly,
-                        crate::reader::overlay::is_panel_open(),
-                    ) {
+                    // Quitamos XI_X porque ya lo gestiona arriba el detector de toque corto / largo.
+                    let newly_no_x = newly & !XI_X;
+                    if let Some(act) = visor_core::jp::overlay::map_overlay_pad_action(newly_no_x, panel_open) {
                         if act == "translate" || act == "explain" {
                             tr_up_down_at = Some(Instant::now());
                             tr_up_opened = true;
@@ -1217,6 +1260,8 @@ pub fn spawn(app: AppHandle) {
                 tr_up_down_at = None;
                 tr_up_opened = false;
                 tr_up_hold_fired = false;
+                x_down_at = None;
+                x_hold_fired = false;
             }
         }
     });

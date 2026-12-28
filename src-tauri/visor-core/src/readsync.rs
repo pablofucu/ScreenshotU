@@ -160,6 +160,16 @@ pub fn merge_phrase(host: Option<Phrase>, client: Phrase) -> Phrase {
     }
     h.translation = h.translation.or(client.translation);
     h.explanation = h.explanation.or(client.explanation);
+    h.graph = match (h.graph, client.graph) {
+        (Some(hg), Some(cg)) => {
+            if cg.rev.unwrap_or(0) > hg.rev.unwrap_or(0) || (hg.needs_cache_refresh() && !cg.needs_cache_refresh()) {
+                Some(cg)
+            } else {
+                Some(hg)
+            }
+        }
+        (hg, cg) => hg.or(cg),
+    };
     h.shot = h.shot.or(client.shot);
     h.audio = h.audio.or(client.audio);
     h.synth = h.synth.or(client.synth);

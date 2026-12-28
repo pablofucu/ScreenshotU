@@ -107,7 +107,7 @@ pub struct GraphBand {
 }
 
 /// Revisión actual del generador de gráficos v2 (subir cuando mejora el prompt/saneado para refrescar cachés defectuosas una sola vez).
-pub const GRAPH_REV: u32 = 3;
+pub const GRAPH_REV: u32 = 4;
 
 /// Gráfico completo de traducción (Schema v2 · Diseño v7 + Diseño A).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -127,7 +127,8 @@ pub struct TranslationGraph {
 
 impl TranslationGraph {
     /// Detecta si un gráfico guardado en caché proviene de una revisión anterior con defectos conocidos
-    /// (sin ningún desglose de verbos, desglose de 1 sola pieza, partículas duplicadas o bloques vacíos)
+    /// (sin desglose de verbos, desglose con piezas mal cortadas `て+いた`/`た+かった`/`鳴+い`/`分か+ら`,
+    /// texto omitido en `decomp`, `base_jp` conjugada, partículas duplicadas, cierres sueltos o arcos rotos)
     /// para regenerarlo automáticamente una sola vez con el prompt y saneado nuevos.
     pub fn needs_cache_refresh(&self) -> bool {
         if self.rev.unwrap_or(0) >= GRAPH_REV {
@@ -135,18 +136,70 @@ impl TranslationGraph {
         }
         let mut has_decomp = false;
         for band in &self.bands {
+            let valid_ids: std::collections::HashSet<i32> = band.chunks.iter().map(|c| c.id).collect();
             for ch in &band.chunks {
                 if !ch.omitted && ch.jp.trim().is_empty() && ch.decomp.is_none() && ch.particle.is_none() {
                     return true;
+                }
+                if ch.omitted && ch.core {
+                    return true;
+                }
+                if ch.core && ch.target.is_some() {
+                    return true;
+                }
+                if let Some(t) = ch.target {
+                    if t == ch.id || !valid_ids.contains(&t) {
+                        return true;
+                    }
                 }
                 if let Some(p) = ch.particle.as_deref().filter(|p| !p.is_empty()) {
                     if !ch.omitted && (ch.jp == p || ch.jp.ends_with(p)) {
                         return true;
                     }
                 }
+                if !ch.omitted
+                    && ch.core
+                    && ch.decomp.is_none()
+                    && ch.particle.is_none()
+                    && matches!(
+                        ch.jp.as_str(),
+                        "よ" | "ね" | "よね" | "かな" | "かも" | "ぞ" | "ぜ" | "わ" | "さ" | "なぁ" | "なあ"
+                    )
+                {
+                    return true;
+                }
                 if let Some(d) = &ch.decomp {
                     if d.pieces.len() < 2 {
                         return true;
+                    }
+                    let joined: String = d.pieces.iter().map(|p| p.jp.as_str()).collect();
+                    if joined != ch.jp {
+                        return true;
+                    }
+                    if !d.base_jp.is_empty() && d.base_jp == ch.jp {
+                        return true;
+                    }
+                    if d.pieces.windows(2).any(|w| {
+                        let (a, b) = (w[0].jp.as_str(), w[1].jp.as_str());
+                        (matches!(a, "て" | "で") && matches!(b, "いた" | "いる" | "いて"))
+                            || (a == "た" && b == "かった")
+                            || (a == "なかっ" && b == "た")
+                    }) {
+                        return true;
+                    }
+                    if d.pieces.len() >= 3 && d.pieces[0].color == "base" {
+                        let s0 = d.pieces[0].jp.as_str();
+                        let s1 = d.pieces[1].jp.as_str();
+                        let s2 = d.pieces[2].jp.as_str();
+                        let bad_onbin = s0 != "な"
+                            && matches!(s1, "い" | "っ" | "ん")
+                            && (s2.starts_with('て') || s2.starts_with('で') || s2.starts_with('た') || s2.starts_with('だ'));
+                        let bad_mizen = matches!(s1, "ら" | "わ" | "か" | "が" | "さ" | "た" | "な" | "ば" | "ま")
+                            && d.pieces[1].color == "base"
+                            && (s2.starts_with("ない") || s2.starts_with("なかっ") || s2 == "ず" || s2 == "ぬ");
+                        if bad_onbin || bad_mizen {
+                            return true;
+                        }
                     }
                     has_decomp = true;
                 }

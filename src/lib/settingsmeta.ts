@@ -72,8 +72,8 @@ put('Estudio y repaso', ['readermode', 'phrasesreview', 'audioengine']);
 put('Traducción y tarjetas', ['sub_deepseek', 'sub_anki']);
 // Submenús de Lectura
 put('Traducción con IA', ['aiprovider', 'geminikey', 'geminimodel', 'geminiauto', 'geminirefresh', 'dskey', 'dsmodel']);
-put('Conexión y programa', ['ankitest', 'ankiurl', 'ankiauto', 'ankiexe']);
-put('Mazo y plantilla', ['ankideck', 'ankicreate', 'ankimodel', 'ankistyle', 'sub_anki_map']);
+put('Conexión y sincronización', ['ankisyncnow', 'ankisyncexit', 'ankitest', 'ankiurl', 'ankiauto', 'ankiexe']);
+put('Mazos y plantilla v2', ['ankideckwords', 'ankideck', 'ankiwordhint', 'ankiautograph', 'ankicreate', 'ankimodel', 'ankistyle', 'sub_anki_map']);
 put('Asignación de campos', ['map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio']);
 
 // 1.7 Conexiones y cuentas
@@ -117,7 +117,7 @@ const ICONS: Record<string, string> = {
   savesauto: 'save', savesprelaunch: 'reload', ludusavi: 'download', savesscan: 'search', playtime_suspend: 'clock', playtime_idle: 'clock', inputmouse: 'mouse', inputkeys: 'key',
   backup: 'shield', backupmedia: 'image', restore: 'history', autobackup: 'clock',
   goalvn: 'target', goaljvn: 'target', goalpc: 'target', goalswitch: 'target',
-  dskey: 'lock', dsmodel: 'chip', ankiurl: 'link', ankitest: 'checks', ankiauto: 'play', ankiexe: 'folder', ankideck: 'cards',
+  dskey: 'lock', dsmodel: 'chip', ankiurl: 'link', ankitest: 'checks', ankisyncnow: 'reload', ankisyncexit: 'reload', ankiauto: 'play', ankiexe: 'folder', ankideckwords: 'cards', ankideck: 'cards', ankiwordhint: 'spark', ankiautograph: 'layers',
   ankicreate: 'plus', ankimodel: 'note', ankistyle: 'palette',
   audioengine: 'mic', phrasesreview: 'book', readermode: 'layers',
   liststalled: 'bell', liststalleddays: 'calendar', liststalledact: 'move', listautoplay: 'play',
@@ -149,7 +149,7 @@ const ACTION: Record<string, string> = {
   rescan: 'Escanear', addgame: 'Añadir', backup: 'Crear copia', restore: 'Elegir copia', sgdbnow: 'Buscar', sgdbgame: 'Elegir juego',
   connadd: 'Añadir', connrename: 'Renombrar', connrevoke: 'Quitar', conncredsclear: 'Olvidar', connapp: 'Crear',
   pcuse: 'Elegir PC', pcmode: 'Reconectar', pcaddr: 'Añadir', pcstream: 'Emparejar', pcsync: 'Sincronizar', pcwake: 'Encender', pcunpair: 'Desconectar',
-  ankitest: 'Probar', ankicreate: 'Crear', phrasesreview: 'Repasar', geminirefresh: 'Actualizar',
+  ankitest: 'Probar', ankisyncnow: 'Sincronizar', ankicreate: 'Crear', phrasesreview: 'Abrir', geminirefresh: 'Actualizar',
   ntimport: 'Importar', ntalbumnow: 'Traer', minimize: 'Minimizar', quit: 'Salir', tabdisc: 'Desconectar',
   gmrefresh: 'Actualizar', gmwinmode: 'Abrir', gmwinquiet: 'Abrir',
   fg_lstask: 'Crear tarea', fg_lsrestore: 'Restaurar', fg_optipkg: 'Descargar', fg_optipatcher: 'Descargar',
@@ -255,8 +255,8 @@ const PREVIEW: Record<string, PreviewKind> = {
   backup: 'lib_backup', backupmedia: 'lib_backup', restore: 'lib_backup', autobackup: 'lib_backup',
   goalvn: 'goal', goaljvn: 'goal', goalpc: 'goal', goalswitch: 'goal',
   dskey: 'anki', dsmodel: 'anki',
-  ankiurl: 'anki', ankitest: 'anki', ankiauto: 'anki', ankiexe: 'anki',
-  ankideck: 'anki', ankicreate: 'anki', ankimodel: 'anki', ankistyle: 'anki',
+  ankiurl: 'anki', ankitest: 'anki', ankisyncnow: 'anki', ankisyncexit: 'anki', ankiauto: 'anki', ankiexe: 'anki',
+  ankideckwords: 'anki', ankideck: 'anki', ankiwordhint: 'anki', ankiautograph: 'anki', ankicreate: 'anki', ankimodel: 'anki', ankistyle: 'anki',
   phrasesreview: 'anki', readermode: 'anki',
   // Mi lista
   liststalled: 'stalled', liststalleddays: 'stalled', liststalledact: 'stalled',

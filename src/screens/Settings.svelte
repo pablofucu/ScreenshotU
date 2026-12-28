@@ -297,9 +297,9 @@
       };
     },
     sub_anki: () => ({
-      l: 'Anki',
-      v: app.config.ankiDeck || 'Sin configurar',
-      d: 'Conecta Visor con AnkiConnect para enviar vocabulario, frases, capturas y audio en un clic.',
+      l: 'Anki y Mazos',
+      v: `${app.config.ankiDeckWords || 'Japonés::Vocabulario'} · ${app.config.ankiDeckSentences || app.config.ankiDeck || 'Japonés::Frases'}`,
+      d: 'Cola offline de tarjetas (Vocabulario con Click Card y Frases con Gráfico v2) y sincronización silenciosa con AnkiWeb al cerrar la novela.',
     }),
     sub_anki_map: () => ({
       l: 'Asignación de campos',

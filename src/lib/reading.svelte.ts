@@ -14,7 +14,8 @@ export type ReadingId =
   | 'readermode'
   | 'aiprovider' | 'geminikey' | 'geminimodel' | 'geminiauto' | 'geminirefresh'
   | 'dskey' | 'dsmodel'
-  | 'ankiurl' | 'ankitest' | 'ankiauto' | 'ankiexe' | 'ankideck' | 'ankicreate' | 'ankimodel' | 'ankistyle'
+  | 'ankiurl' | 'ankitest' | 'ankisyncnow' | 'ankisyncexit' | 'ankiauto' | 'ankiexe'
+  | 'ankideckwords' | 'ankideck' | 'ankiwordhint' | 'ankiautograph' | 'ankicreate' | 'ankimodel' | 'ankistyle'
   | 'audioengine' | 'phrasesreview' | 'goalvn' | 'goaljvn' | 'goalpc' | 'goalswitch'
   | 'map_word' | 'map_reading' | 'map_meaning' | 'map_sentence' | 'map_translation' | 'map_shot' | 'map_audio';
 
@@ -23,12 +24,18 @@ export const READING_ROWS: ReadingId[] = [
   'goalvn', 'goaljvn', 'goalpc', 'goalswitch',
   'aiprovider', 'geminikey', 'geminimodel', 'geminiauto', 'geminirefresh',
   'dskey', 'dsmodel',
-  'ankiurl', 'ankitest', 'ankiauto', 'ankiexe', 'ankideck', 'ankicreate', 'ankimodel', 'ankistyle',
+  'ankiurl', 'ankitest', 'ankisyncnow', 'ankisyncexit', 'ankiauto', 'ankiexe',
+  'ankideckwords', 'ankideck', 'ankiwordhint', 'ankiautograph', 'ankicreate', 'ankimodel', 'ankistyle',
   'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio',
   'audioengine', 'phrasesreview',
 ];
 export const isReadingId = (id: string): id is ReadingId => (READING_ROWS as string[]).includes(id);
-export const READING_CYCLE = new Set<ReadingId>(['readermode', 'aiprovider', 'geminimodel', 'geminiauto', 'dsmodel', 'ankiauto', 'ankideck', 'ankimodel', 'ankistyle', 'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio', 'goalvn', 'goaljvn', 'goalpc', 'goalswitch']);
+export const READING_CYCLE = new Set<ReadingId>([
+  'readermode', 'aiprovider', 'geminimodel', 'geminiauto', 'dsmodel',
+  'ankisyncexit', 'ankiauto', 'ankideckwords', 'ankideck', 'ankiwordhint', 'ankiautograph', 'ankimodel', 'ankistyle',
+  'map_word', 'map_reading', 'map_meaning', 'map_sentence', 'map_translation', 'map_shot', 'map_audio',
+  'goalvn', 'goaljvn', 'goalpc', 'goalswitch',
+]);
 
 const READER_MODES: Array<{ id: 'auto' | 'overlay' | 'browser'; label: string }> = [
   { id: 'auto', label: 'Automático (1 pantalla: overlay · 2: doble pantalla)' },
@@ -103,10 +110,22 @@ const rd = $state({
   models: [] as string[],
   fields: [] as string[],
   status: '',
+  syncStatus: '',
+  queuePending: 0,
+  queueProbed: false,
   geminiStatus: '',
   engine: null as AudioEngineStatus | null,
   engineProbed: false,
 });
+
+function probeAnkiQueue() {
+  if (rd.queueProbed) return;
+  rd.queueProbed = true;
+  if (!IS_TAURI) return;
+  void call<{ pending: number; error: number }>('anki_queue_summary')
+    .then((s) => { rd.queuePending = (s?.pending ?? 0) + (s?.error ?? 0); })
+    .catch(() => {});
+}
 
 let engineListenerReady = false;
 function probeAudioEngine() {
@@ -191,21 +210,34 @@ export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
     case 'dsmodel':
       return { l: 'Modelo de DeepSeek', v: app.config.deepseekModel || 'deepseek-chat', d: 'Pulsa A para escribir otro nombre de modelo, o ‹ › para alternar entre deepseek-chat (rápido y barato, recomendado) y deepseek-reasoner.' };
     case 'ankiurl':
-      return { l: 'Anki · dirección de AnkiConnect', v: app.config.ankiUrl, d: 'Anki debe estar abierto con el complemento AnkiConnect (código 2055492159). Por defecto http://127.0.0.1:8765. Pulsa A para cambiarla.' };
+      return { l: 'Anki · dirección de AnkiConnect', v: app.config.ankiUrl, d: 'Dirección local de AnkiConnect (complemento 2055492159). Por defecto http://127.0.0.1:8765. No hace falta tener Anki abierto mientras lees: las tarjetas se encolan en local y se sincronizan al cerrar la novela.' };
     case 'ankitest':
-      return { l: 'Anki · probar conexión', v: rd.status, d: 'Comprueba AnkiConnect y trae la lista de mazos y tipos de nota para elegir con ‹ ›. El resultado también sale en la cabecera de la página de lectura.' };
+      return { l: 'Anki · probar conexión', v: rd.status, d: 'Comprueba AnkiConnect y trae la lista de mazos y tipos de nota para elegir con ‹ ›.' };
+    case 'ankisyncnow': {
+      probeAnkiQueue();
+      const v = rd.syncStatus || (rd.queuePending > 0 ? `${rd.queuePending} pendiente${rd.queuePending === 1 ? '' : 's'}` : 'Al día');
+      return { l: 'Anki · sincronizar cola ahora', v, d: 'Vuelca todas las tarjetas pendientes de la cola local a Anki (abriéndolo minimizado si está cerrado), dispara la sincronización con AnkiWeb para AnkiDroid y cierra Anki al terminar.' };
+    }
+    case 'ankisyncexit':
+      return { l: 'Sincronizar con AnkiWeb al cerrar la novela', v: app.config.ankiSyncOnExit !== false ? 'Sí' : 'No', d: 'Recomendado: mientras lees, Anki permanece cerrado; al salir de la novela, si guardaste tarjetas nuevas, Visor abre Anki minimizado, sube todo, sincroniza con AnkiWeb (móvil/AnkiDroid) y lo cierra solo.' };
+    case 'ankideckwords':
+      return { l: 'Mazo · Vocabulario', v: app.config.ankiDeckWords || 'Japonés::Vocabulario', d: 'Mazo donde van las tarjetas de palabra en contexto (con etiqueta automática de la novela). ‹ › recorre los mazos de Anki; A para escribirlo.' };
     case 'ankideck':
-      return { l: 'Anki · mazo', v: app.config.ankiDeck || '(el primero)', d: 'Mazo donde van las notas. ‹ › recorre los de Anki (pulsa antes «probar conexión»); A para escribirlo. También se puede elegir en cada envío.' };
+      return { l: 'Mazo · Frases', v: app.config.ankiDeckSentences || app.config.ankiDeck || 'Japonés::Frases', d: 'Mazo donde van las tarjetas de frase completa y gramática (con el gráfico v2 en el reverso y etiqueta de la novela). ‹ › recorre los mazos; A para escribirlo.' };
+    case 'ankiwordhint':
+      return { l: 'Palabras · pista de frase (Click Card)', v: app.config.ankiWordHint !== false ? 'Sí' : 'No', d: 'Estilo Lapis: en el anverso de las tarjetas de palabra sale la palabra limpia y un botón táctil «Ver frase de pista» por si necesitas contexto antes de girar la tarjeta.' };
+    case 'ankiautograph':
+      return { l: 'Generar gráfico v2 al guardar tarjeta', v: app.config.ankiAutoGraph !== false ? 'Sí' : 'No', d: 'Si guardas una frase o palabra antes de pulsar T, Visor pide el gráfico de traducción v2 en segundo plano y lo adjunta automáticamente en la tarjeta de Anki.' };
     case 'ankicreate':
-      return { l: 'Anki · crear mazo', v: app.config.ankiDeck || '', d: `Crea en Anki el mazo elegido arriba y el tipo de nota «${OWN_MODEL}» si todavía no existen (por defecto Japonés::Novelas). También se crean solos al enviar la primera nota.` };
+      return { l: 'Anki · crear mazos y plantilla v2', v: 'Vocabulario + Frases', d: `Crea en Anki los mazos de Vocabulario y Frases y actualiza el tipo de nota propio «${OWN_MODEL}» con los campos de Gráfico v2 y Click Card.` };
     case 'ankimodel':
-      return { l: 'Anki · tipo de nota', v: app.config.ankiModel || `${OWN_MODEL} (propio)`, d: `Tipo de nota. Por defecto «${OWN_MODEL}», el de la app: se crea solo en Anki con el diseño elegido abajo y no hay que asignar campos. ‹ › recorre también los tuyos (Lapis, etc.); con uno ajeno se adivina qué campo recibe cada dato (revisa las filas siguientes). A para escribirlo.` };
+      return { l: 'Anki · tipo de nota', v: app.config.ankiModel || `${OWN_MODEL} (propio)`, d: `Tipo de nota. Por defecto «${OWN_MODEL}», el de la app: incluye Click Card y renderizado offline del Gráfico v2 en AnkiDroid y PC. ‹ › recorre también los tuyos (Lapis, etc.).` };
     case 'ankistyle': {
       const s = styleOf(app.config.ankiStyle);
-      return { l: 'Anki · diseño de tarjeta', v: s.name, d: `${s.name}: ${s.d} ‹ › cambia de diseño y A lo aplica en Anki (cambia también las tarjetas ya creadas del tipo «${OWN_MODEL}»).` };
+      return { l: 'Anki · diseño de tarjeta', v: s.name, d: `${s.name}: ${s.d} ‹ › cambia de diseño y A lo aplica en Anki (actualiza también las tarjetas ya creadas del tipo «${OWN_MODEL}»).` };
     }
     case 'ankiauto':
-      return { l: 'Anki · abrir al jugar', v: app.config.ankiAutostart ? 'Sí' : 'No', d: 'Al lanzar una novela japonesa, si Anki no está abierto se abre minimizado (sin quitar el foco al juego) para poder enviar tarjetas desde la página de lectura.' };
+      return { l: 'Anki · abrir ya al empezar la novela', v: app.config.ankiAutostart ? 'Sí' : 'No', d: 'Opcional: normalmente no hace falta tener Anki abierto al jugar porque Visor guarda en cola local y sincroniza al cerrar.' };
     case 'ankiexe':
       return { l: 'Anki · programa', v: app.config.ankiExe || 'Buscar solo', d: 'Ruta de anki.exe. Vacío = se busca en las carpetas de instalación habituales (Archivos de programa\\Anki, AppData\\Local\\Programs\\Anki). Pulsa A para escribirla.' };
     case 'phrasesreview':
@@ -239,7 +271,9 @@ export function readingRow(id: ReadingId): { l: string; v: string; d: string } {
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!IS_TAURI) {
     if (cmd === 'ai_list_gemini_models') return GEMINI_DEFAULT_MODELS as T;
-    if (cmd === 'anki_test') return { ok: true, deck: 'Japonés::Minado', model: 'Lapis', decks: ['Japonés::Minado', 'Japonés::Novelas'], models: ['Lapis', 'Básico'] } as T;
+    if (cmd === 'anki_test') return { ok: true, deck: 'Japonés::Frases', model: 'Visor · Japonés', decks: ['Japonés::Vocabulario', 'Japonés::Frases'], models: ['Visor · Japonés', 'Lapis'] } as T;
+    if (cmd === 'anki_sync_now') return { synced: 0, failed: 0, remaining: 0, ankiwebSynced: true, message: 'Cola sincronizada (demo).' } as T;
+    if (cmd === 'anki_queue_summary') return { pending: 0, synced: 0, error: 0, total: 0, words: 0, sentences: 0 } as T;
     if (cmd === 'anki_create_deck') return app.config.ankiDeck as T;
     if (cmd === 'anki_apply_style') return styleOf(app.config.ankiStyle).name as T;
     if (cmd === 'anki_fields') return ['Expression', 'ExpressionReading', 'MainDefinition', 'Sentence', 'SentenceAudio', 'Picture'] as T;
@@ -400,10 +434,39 @@ export function readingAct(id: ReadingId, dir: number) {
     openOsk({ label: 'Dirección de AnkiConnect', value: app.config.ankiUrl, maxLen: 120, hint: 'Por defecto http://127.0.0.1:8765', onDone: (v) => void patchConfig({ ankiUrl: v.trim() || 'http://127.0.0.1:8765' }) });
   } else if (id === 'ankitest' && dir === 0) {
     void testAnki();
-  } else if (id === 'ankideck') {
-    if (dir === 0) openOsk({ label: 'Mazo de Anki', value: app.config.ankiDeck, maxLen: 120, hint: 'Ejemplo: Japonés::Minado', onDone: (v) => void patchConfig({ ankiDeck: v.trim() }) });
+  } else if (id === 'ankisyncnow' && dir === 0) {
+    rd.syncStatus = 'Sincronizando…';
+    toast('Sincronizando cola local con Anki y AnkiWeb…', 2600);
+    void call<{ synced: number; failed: number; remaining: number; message: string }>('anki_sync_now').then(
+      (rep) => {
+        rd.queuePending = rep.remaining;
+        rd.syncStatus = rep.remaining > 0 ? `${rep.remaining} pendientes` : 'Al día';
+        toast(rep.message, 3200);
+      },
+      (e) => {
+        rd.syncStatus = 'Error';
+        toast(errText(e), 4200);
+      },
+    );
+  } else if (id === 'ankisyncexit') {
+    void patchConfig({ ankiSyncOnExit: app.config.ankiSyncOnExit === false });
+    blip(1320);
+  } else if (id === 'ankideckwords') {
+    const cur = app.config.ankiDeckWords || 'Japonés::Vocabulario';
+    if (dir === 0) openOsk({ label: 'Mazo de Vocabulario', value: cur, maxLen: 120, hint: 'Ejemplo: Japonés::Vocabulario', onDone: (v) => void patchConfig({ ankiDeckWords: v.trim() || 'Japonés::Vocabulario' }) });
     else if (!rd.decks.length) toast('Pulsa antes «probar conexión» para traer los mazos', 2600);
-    else { void patchConfig({ ankiDeck: cycle(rd.decks, app.config.ankiDeck, dir) }); blip(880); }
+    else { void patchConfig({ ankiDeckWords: cycle(rd.decks, cur, dir) }); blip(880); }
+  } else if (id === 'ankideck') {
+    const cur = app.config.ankiDeckSentences || app.config.ankiDeck || 'Japonés::Frases';
+    if (dir === 0) openOsk({ label: 'Mazo de Frases', value: cur, maxLen: 120, hint: 'Ejemplo: Japonés::Frases', onDone: (v) => { const d = v.trim() || 'Japonés::Frases'; void patchConfig({ ankiDeckSentences: d, ankiDeck: d }); } });
+    else if (!rd.decks.length) toast('Pulsa antes «probar conexión» para traer los mazos', 2600);
+    else { const d = cycle(rd.decks, cur, dir); void patchConfig({ ankiDeckSentences: d, ankiDeck: d }); blip(880); }
+  } else if (id === 'ankiwordhint') {
+    void patchConfig({ ankiWordHint: app.config.ankiWordHint === false });
+    blip(1320);
+  } else if (id === 'ankiautograph') {
+    void patchConfig({ ankiAutoGraph: app.config.ankiAutoGraph === false });
+    blip(1320);
   } else if (id === 'ankicreate' && dir === 0) {
     void call<string>('anki_create_deck').then((d) => { toast(`Mazo «${d}» listo en Anki`, 2600); void testAnki(); }, (e) => toast(errText(e), 4200));
   } else if (id === 'ankimodel') {

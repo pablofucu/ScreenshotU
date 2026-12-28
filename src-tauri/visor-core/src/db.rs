@@ -308,6 +308,8 @@ pub const MIGRATIONS: &[&str] = &[
     crate::releases::SCHEMA,
     // 30: Lista de deseados (orden personalizado, flag in_wishlist) y enlaces Steam/VNDB/IGDB por titulo (LDD-3).
     crate::releases::WISHLIST_SCHEMA,
+    // 31: Cola local de tarjetas de Anki (Vocabulario / Frases con TranslationGraph v2 y sync silencioso, MAV-1).
+    crate::jp::cards::SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -490,7 +492,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let c = open_connection(&d.path().join("sub/visor.db")).unwrap();
         let t = tables(&c);
-        for want in ["favorites", "games", "play_stats", "sessions", "hidden", "title_prefs", "title_magpie", "sagas", "saga_members", "sgdb", "novel_prefs", "known_words", "phrases", "phrase_tags", "title_status", "save_paths", "meta", "achievements", "achievement_unlocks", "title_achievements_pref", "switch_titles", "switch_daily", "switch_players", "devices", "title_framegen", "optiscaler_manifests", "fg_session_health", "title_pad"] {
+        for want in ["favorites", "games", "play_stats", "sessions", "hidden", "title_prefs", "title_magpie", "sagas", "saga_members", "sgdb", "novel_prefs", "known_words", "phrases", "phrase_tags", "anki_cards", "title_status", "save_paths", "meta", "achievements", "achievement_unlocks", "title_achievements_pref", "switch_titles", "switch_daily", "switch_players", "devices", "title_framegen", "optiscaler_manifests", "fg_session_health", "title_pad"] {
             assert!(t.iter().any(|x| x == want), "falta la tabla {want}: {t:?}");
         }
         let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
@@ -1320,6 +1322,43 @@ mod tests {
             let gone = reconcile_wishlist(c, &[], &[], &[], &[]).unwrap();
             assert_eq!(gone, vec![added.id]);
             assert!(!get_by_id(c, added.id).unwrap().unwrap().in_wishlist);
+        });
+    }
+
+    #[test]
+    fn migration_31_creates_anki_cards_queue() {
+        use crate::jp::cards::{card_get, card_upsert, cards_summary, CardKind, QueuedCard, DEFAULT_DECK_WORDS};
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..30]).unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let id = card_upsert(
+                c,
+                &QueuedCard {
+                    game_id: "jvn:1".into(),
+                    game_name: "Demo".into(),
+                    phrase_id: "ph1".into(),
+                    kind: CardKind::Word,
+                    deck: DEFAULT_DECK_WORDS.into(),
+                    word_base: Some("雪".into()),
+                    text: "雪が降る".into(),
+                    created_at: 100,
+                    updated_at: 100,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let got = card_get(c, &id).unwrap().unwrap();
+            assert_eq!(got.deck, DEFAULT_DECK_WORDS);
+            assert_eq!(cards_summary(c, None).unwrap().pending, 1);
         });
     }
 }
