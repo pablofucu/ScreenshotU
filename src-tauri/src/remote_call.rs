@@ -6,7 +6,7 @@
 //! copias de seguridad y biblioteca, abrir carpetas o elegir rutas del PC, texthook, Anki, el lector de novelas y
 //! los datos del propio servidor remoto.
 use crate::state::AppState;
-use crate::{achievements, glossary, novel, releases, saves, sgdb};
+use crate::{achievements, anki, glossary, novel, releases, saves, sgdb};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
@@ -230,6 +230,21 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
         "phrases_delete" => val(glossary::phrases_delete(app.clone(), arg(a, "gameId")?, arg(a, "id")?)),
         "phrases_due_count" => val(glossary::phrases_due_count(app.clone(), arg(a, "gameId")?)),
         "phrases_media_dir" => val(glossary::phrases_media_dir(app.clone())),
+        "anki_test" => val(block(anki::anki_test(app.clone()))),
+        "anki_create_deck" => out(block(anki::anki_create_deck(app.clone()))),
+        "anki_apply_style" => out(block(anki::anki_apply_style(app.clone()))),
+        "anki_sync_now" => out(block(anki::anki_sync_now(app.clone()))),
+        "anki_queue_list" => val(anki::anki_queue_list(
+            app.clone(),
+            arg(a, "gameId")?,
+            arg(a, "status")?,
+            arg(a, "kind")?,
+        )),
+        "anki_queue_summary" => val(anki::anki_queue_summary(app.clone(), arg(a, "gameId")?)),
+        "anki_queue_delete" => val(anki::anki_queue_delete(app.clone(), arg(a, "id")?)),
+        "anki_queue_requeue" => val(anki::anki_queue_requeue(app.clone(), arg(a, "id")?)),
+        "anki_fields" => out(block(anki::anki_fields(app.clone(), arg(a, "model")?))),
+        "anki_guess_map" => out(block(anki::anki_guess_map(app.clone(), arg(a, "model")?))),
         "novel_get_prefs" => val(novel::novel_get_prefs(app.clone(), arg(a, "gameId")?)),
         "novel_save_prefs" => out(novel::novel_save_prefs(app.clone(), arg(a, "gameId")?, arg(a, "prefs")?)),
         "readstats_get" => val(novel::readstats::readstats_get(app.clone(), arg(a, "gameId")?)),
@@ -249,6 +264,12 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
         "reads_upload" => out(crate::installs::reads_upload(&st(), caller, arg(a, "reads")?)),
         "phrases_upload" => out(crate::installs::phrases_upload(&st(), caller, arg(a, "phrases")?)),
         "phrase_media_upload" => out(crate::installs::phrase_media_upload(&st(), caller, &arg::<String>(a, "name")?, &arg::<String>(a, "data")?)),
+        "anki_cards_upload" => out(crate::installs::anki_cards_upload(&app, &st(), caller, arg(a, "cards")?)),
+        "anki_cards_flush" => out(crate::installs::anki_cards_flush(
+            &app,
+            caller,
+            a.get("allowLaunch").and_then(|v| v.as_bool()).unwrap_or(false),
+        )),
         _ => Err(CALL_NOT_ALLOWED.into()),
     }
 }

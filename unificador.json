@@ -21802,6 +21802,278 @@
           }
         }
       ]
+    },
+    {
+      "key": "GDF",
+      "name": "Grabación de frases y cola Multi-PC",
+      "goal": "Arreglar audio de frases en PC cliente, sincronizar cola Anki al PC principal y rediseñar la interfaz de gestión",
+      "icon": "🎙️",
+      "color": 5,
+      "created": "2026-12-29T23:14:18+01:00",
+      "by": "agy",
+      "next_id": 10,
+      "phases": [
+        {
+          "name": "Motor y telemetría",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDF-1",
+              "title": "Arreglar noEngine, caché y rutas locales en PC cliente",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:14:29+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:17:21+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Rutas locales audio_engine_* y audio_session_diag en ipc.ts, arreglo de noEngine en caché y avisos claros en Overlay/Reader/Settings"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-29T23:17:21+01:00",
+              "result": "Rutas locales audio_engine_* y audio_session_diag en ipc.ts, arreglo de noEngine en caché y avisos claros en Overlay/Reader/Settings"
+            },
+            {
+              "id": "GDF-2",
+              "title": "Telemetría en vivo del búfer WASAPI y registro de extracciones",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:17:21+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:17:21+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Telemetría en vivo WASAPI (RingDiag), log rotado audio-capture.log, registro de últimas extracciones y audio_session_diag"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-29T23:17:21+01:00",
+              "result": "Telemetría en vivo WASAPI (RingDiag), log rotado audio-capture.log, registro de últimas extracciones y audio_session_diag"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-29T23:17:21+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Cola Anki Multi-PC",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDF-3",
+              "title": "Subir tarjetas anki_cards y media del cliente al PC principal",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:17:22+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:21:50+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Migración #32 (host_synced_ms, source_device), sync cliente→host en client.rs/installs.rs y subida de MP3/capturas"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-29T23:21:50+01:00",
+              "result": "Migración #32 (host_synced_ms, source_device), sync cliente→host en client.rs/installs.rs y subida de MP3/capturas"
+            },
+            {
+              "id": "GDF-4",
+              "title": "Exponer anki_* en remote_call y volcar a AnkiWeb en el host",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:21:50+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:21:50+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Comandos anki_* y anki_cards_upload/flush expuestos en remote_call.rs, volcado desde el host a AnkiWeb y mezcla local+host en phrases.svelte.ts"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2026-12-29T23:21:50+01:00",
+              "result": "Comandos anki_* y anki_cards_upload/flush expuestos en remote_call.rs, volcado desde el host a AnkiWeb y mezcla local+host en phrases.svelte.ts"
+            },
+            {
+              "id": "GDF-5",
+              "title": "Pruebas en visor-core, cargo check y npm run check",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:21:51+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:21:51+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "cargo test -p visor-core (504 ok), cargo check (0 errores) y npm run check (0 errores, 0 avisos)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2026-12-29T23:21:51+01:00",
+              "result": "cargo test -p visor-core (504 ok), cargo check (0 errores) y npm run check (0 errores, 0 avisos)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-29T23:21:51+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Propuestas de interfaz",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDF-6",
+              "title": "Maquetas HTML del centro de frases y panel en partida",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:21:51+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:21:52+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "3 propuestas HTML autocontenidas publicadas en Unificador (Claro/Oscuro + vistas App principal y En partida)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-29T23:21:52+01:00",
+              "result": "3 propuestas HTML autocontenidas publicadas en Unificador (Claro/Oscuro + vistas App principal y En partida)"
+            },
+            {
+              "id": "GDF-7",
+              "title": "Elegir propuesta visual en Unificador",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:21:52+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:31:28+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Propuesta 1 elegida por el usuario con foco en mayor detalle visual y acabado"
+                }
+              ],
+              "cat": "decidir",
+              "updated": "2026-12-29T23:31:28+01:00",
+              "result": "Propuesta 1 elegida por el usuario con foco en mayor detalle visual y acabado"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-29T23:31:28+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Interfaz nueva",
+          "icon": "",
+          "steps": [
+            {
+              "id": "GDF-8",
+              "title": "Panel de audio y frases en partida (Overlay y Lector)",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:31:28+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:33:54+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Componente AudioStudioPanel con medidor WASAPI en vivo, estado del motor neural y registro de extracciones integrado en Overlay (botón + pestaña Audio) y Reader (pastilla + modal)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-29T23:33:54+01:00",
+              "result": "Componente AudioStudioPanel con medidor WASAPI en vivo, estado del motor neural y registro de extracciones integrado en Overlay (botón + pestaña Audio) y Reader (pastilla + modal)"
+            },
+            {
+              "id": "GDF-9",
+              "title": "Rediseño del centro de Mazos y frases en la app",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2026-12-29T23:33:54+01:00",
+                  "by": "agy",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2026-12-29T23:36:56+01:00",
+                  "by": "agy",
+                  "kind": "done",
+                  "text": "Rediseño detallado de Phrases.svelte y phrases.svelte.ts (tira de salud del motor neural local, puente Multi-PC, cobertura visual de audio, filtros con contadores, miniaturas, inspector con onda animada y soporte completo de mando). npm run check (0/0), npm run build y cargo test (504 ok)"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2026-12-29T23:36:56+01:00",
+              "result": "Rediseño detallado de Phrases.svelte y phrases.svelte.ts (tira de salud del motor neural local, puente Multi-PC, cobertura visual de audio, filtros con contadores, miniaturas, inspector con onda animada y soporte completo de mando). npm run check (0/0), npm run build y cargo test (504 ok)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "agy",
+            "at": "2026-12-29T23:36:56+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -24045,9 +24317,44 @@
       "answer": null,
       "by": "ia",
       "created": "2026-12-26T19:09:44+01:00"
+    },
+    {
+      "id": "P-64",
+      "kind": "proposal",
+      "title": "Nueva interfaz de grabación de frases y cola Multi-PC",
+      "text": "",
+      "step": "GDF-6",
+      "branch": "GDF",
+      "options": [
+        {
+          "label": "Estudio de audio y mazos",
+          "desc": "Tira superior con salud del motor local y puente a PC-COMPUTER, filtros por estado/audio, onda en el inspector y pestaña Audio en el overlay",
+          "file": ".unificador/propuestas/P-64/1.html"
+        },
+        {
+          "label": "Cabina de grabación y cola",
+          "desc": "Mesa panorámica superior con log en vivo y diagrama Fuyocomputadora→PC-COMPUTER→AnkiWeb, tarjetas en cuadrícula y cabina flotante en partida",
+          "file": ".unificador/propuestas/P-64/2.html"
+        },
+        {
+          "label": "Bandeja limpia de sofá",
+          "desc": "Un solo panel continuo con banner solo si falta algo, vista tipo ficha de Anki y punto de estado mínimo sobre la novela",
+          "file": ".unificador/propuestas/P-64/3.html"
+        }
+      ],
+      "recommend": 1,
+      "answer": {
+        "option": 1,
+        "text": "Propuesta 1 (Estudio de audio y mazos) elegida, haciéndola más bonita y detallada",
+        "by": "persona",
+        "at": "2026-12-29T23:31:28+01:00",
+        "seen": true
+      },
+      "by": "agy",
+      "created": "2026-12-29T23:21:51+01:00"
     }
   ],
-  "next_ask": 64,
+  "next_ask": 65,
   "next_tweak": 23,
   "tweaks": [
     {
@@ -24319,6 +24626,34 @@
       "by": "antigravity",
       "at": "2026-12-28T03:48:53+01:00",
       "ref": "AJD/Saneado, caché y pruebas"
+    },
+    {
+      "text": "🎙️ Grabación de frases y cola Multi-PC: Motor y telemetría",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-29T23:17:21+01:00",
+      "ref": "GDF/Motor y telemetría"
+    },
+    {
+      "text": "🎙️ Grabación de frases y cola Multi-PC: Cola Anki Multi-PC",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-29T23:21:51+01:00",
+      "ref": "GDF/Cola Anki Multi-PC"
+    },
+    {
+      "text": "🎙️ Grabación de frases y cola Multi-PC: Propuestas de interfaz",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-29T23:31:28+01:00",
+      "ref": "GDF/Propuestas de interfaz"
+    },
+    {
+      "text": "🎙️ Grabación de frases y cola Multi-PC: Interfaz nueva",
+      "kind": "fase",
+      "by": "agy",
+      "at": "2026-12-29T23:36:56+01:00",
+      "ref": "GDF/Interfaz nueva"
     }
   ],
   "git_since": "3d0e77323c1fc47651e28c246f3071e8cc4784d4",

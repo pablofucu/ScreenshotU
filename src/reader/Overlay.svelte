@@ -7,6 +7,7 @@
     AnkiState,
     AudioEngineStatus,
     AudioInfo,
+    AudioSessionDiag,
     DictState,
     Explanation,
     NovelPrefs,
@@ -43,6 +44,7 @@
   } from './overlay-helpers';
   import WordList from './WordList.svelte';
   import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
+  import AudioStudioPanel from './AudioStudioPanel.svelte';
   import TranslationGraphView from './TranslationGraphView.svelte';
   import Glossary from './Glossary.svelte';
   import Stats from './Stats.svelte';
@@ -114,6 +116,7 @@
   let shots = $state<ShotRef[]>([]);
   let audioMap = $state<Record<number, AudioInfo>>({});
   let audioEngine = $state<AudioEngineStatus | null>(null);
+  let audioDiag = $state<AudioSessionDiag | null>(null);
   let live = $state<ReadLive | null>(null);
   let glossary = $state<{ phrases: Phrase[]; dueCount: number }>({ phrases: [], dueCount: 0 });
   let readStats = $state<ReadStats | null>(null);
@@ -133,7 +136,7 @@
   let localTHoldFired = false;
   let drawerOpen = $state(false);
   let drawerPinned = $state(false);
-  let drawerTab = $state<'study' | 'words' | 'history'>('study');
+  let drawerTab = $state<'study' | 'words' | 'audio' | 'history'>('study');
   let wordFilter = $state<'all' | 'new'>('all');
   let openWordKey = $state<string | null>(null);
   let hoverRow = $state<string | null>(null);
@@ -430,6 +433,10 @@
       if (m.anki) anki = m.anki;
       if (m.shots) shots = m.shots;
       if (m.audioEngine) audioEngine = m.audioEngine;
+      if (m.audioDiag) {
+        audioDiag = m.audioDiag;
+        audioEngine = m.audioDiag.engine;
+      }
       audioMap = {};
       if (m.readLive !== undefined) live = m.readLive;
       // Arranque silencioso: nunca abrir el modal bloqueante HookPanel al segundo 0 sobre el menu de titulo.
@@ -466,9 +473,13 @@
       }
     } else if (m.type === 'audioEngine') {
       audioEngine = m.engine;
+      if (audioDiag) audioDiag = { ...audioDiag, engine: m.engine };
       if (ankiFor && audioMap[ankiFor.lineId]) {
         audioMap[ankiFor.lineId] = { ...audioMap[ankiFor.lineId], engine: m.engine };
       }
+    } else if (m.type === 'audioDiag') {
+      audioDiag = m.diag;
+      audioEngine = m.diag.engine;
     } else if (m.type === 'toast') {
       showToast(m.msg, !!m.bad);
     } else if (m.type === 'ai') {
@@ -518,10 +529,19 @@
         ankiFor = null;
         ankiErr = '';
         const target = m.word ? `«${m.word}» → Vocabulario` : 'Frase → Frases';
-        const aud = m.hasAudio
-          ? (m.audioScore && m.audioScore > 0 ? ` · voz ${Math.round(m.audioScore * 100)} %` : ' · con audio')
-          : ' · sin voz';
-        showToast(`${target}${aud}`);
+        if (m.hasAudio) {
+          const aud = m.audioScore && m.audioScore > 0 ? ` · voz ${Math.round(m.audioScore * 100)} %` : ' · con audio';
+          showToast(`${target}${aud}`);
+        } else if (m.audioReason === 'noEngine') {
+          showToast(`${target} · SIN AUDIO: falta instalar el motor neural en este PC (Ajustar o Ajustes › Lectura)`, true);
+        } else {
+          const why =
+            m.audioReason === 'mismatch' ? 'solo música/ruido'
+              : m.audioReason === 'bleedPrev' || m.audioReason === 'bleedNext' ? 'cola de otra frase'
+                : m.audioReason === 'noSession' || m.audioReason === 'expired' ? 'fuera del búfer'
+                  : 'sin doblaje';
+          showToast(`${target} · ${why}`);
+        }
       } else {
         ankiErr = m.error ?? 'No se pudo guardar la tarjeta';
         if (m.quick) showToast(ankiErr, true);
@@ -684,6 +704,30 @@
     ankiFor = { lineId: current.id, word };
     if (!anki?.ok) send({ type: 'ankiTest' });
   }
+
+  function openAnkiForLine(lineId: number, word: WordInfo | null) {
+    ankiErr = '';
+    ankiFor = { lineId, word };
+    if (!anki?.ok) send({ type: 'ankiTest' });
+  }
+
+  const audioBadgeState = $derived.by(() => {
+    const eng = audioDiag?.engine ?? audioEngine;
+    const ring = audioDiag?.ring;
+    if (eng?.installing) return { kind: 'warn' as const, label: `Audio ${eng.progress}%` };
+    if (eng && !eng.ready) return { kind: 'warn' as const, label: 'Sin motor' };
+    if (ring?.mode === 'error') return { kind: 'warn' as const, label: 'Error audio' };
+    if (ring?.active && (ring.levelPct ?? 0) > 6) return { kind: 'ok' as const, label: 'Audio' };
+    if (eng?.ready) return { kind: 'ok' as const, label: 'Audio' };
+    return { kind: 'wait' as const, label: 'Audio' };
+  });
+
+  $effect(() => {
+    if (!drawerOpen || drawerTab !== 'audio') return;
+    send({ type: 'audioDiagGet' });
+    const id = window.setInterval(() => send({ type: 'audioDiagGet' }), 1200);
+    return () => clearInterval(id);
+  });
 
   function sendAnki(opts: SendOpts) {
     if (!ankiFor) return;
@@ -1090,7 +1134,7 @@
       }
     } else if (action === 'wordPrev' || action === 'wordNext') {
       if (drawerOpen && !activeWord) {
-        const tabs: Array<typeof drawerTab> = ['study', 'words', 'history'];
+        const tabs: Array<typeof drawerTab> = ['study', 'words', 'audio', 'history'];
         const i = tabs.indexOf(drawerTab);
         drawerTab = tabs[(i + (action === 'wordNext' ? 1 : -1) + tabs.length) % tabs.length];
       } else {
@@ -1410,6 +1454,35 @@
         <button
           type="button"
           class="ov-btn"
+          class:on={drawerOpen && drawerTab === 'audio'}
+          class:hook-ok={audioBadgeState.kind === 'ok' && !(drawerOpen && drawerTab === 'audio')}
+          class:hook-warn={audioBadgeState.kind === 'warn' && !(drawerOpen && drawerTab === 'audio')}
+          class:hook-wait={audioBadgeState.kind === 'wait' && !(drawerOpen && drawerTab === 'audio')}
+          title="Abrir estudio de audio de frases, motor neural y búfer WASAPI"
+          onclick={() => {
+            if (drawerOpen && drawerTab === 'audio') {
+              drawerOpen = false;
+              drawerPinned = false;
+            } else {
+              drawerTab = 'audio';
+              drawerOpen = true;
+              drawerPinned = true;
+              drawerOpenedAt = Date.now();
+              send({ type: 'audioDiagGet' });
+            }
+          }}
+        >
+          <span
+            class="ov-dot"
+            class:ok={audioBadgeState.kind === 'ok'}
+            class:warn={audioBadgeState.kind === 'warn'}
+            class:wait={audioBadgeState.kind === 'wait'}
+          ></span>
+          {audioBadgeState.label}
+        </button>
+        <button
+          type="button"
+          class="ov-btn"
           class:on={drawerOpen}
           title="Abrir/fijar panel lateral (Alt+M / R3)"
           onclick={() => {
@@ -1651,6 +1724,18 @@
       <button type="button" class="ov-btn" class:on={drawerTab === 'words'} onclick={() => (drawerTab = 'words')}>
         Palabras ({current?.words?.length ?? 0})
       </button>
+      <button
+        type="button"
+        class="ov-btn"
+        class:on={drawerTab === 'audio'}
+        class:hook-warn={drawerTab !== 'audio' && !!audioEngine && !audioEngine.ready}
+        onclick={() => {
+          drawerTab = 'audio';
+          send({ type: 'audioDiagGet' });
+        }}
+      >
+        Audio{audioDiag?.recent?.length ? ` (${audioDiag.recent.length})` : ''}
+      </button>
       <button type="button" class="ov-btn" class:on={drawerTab === 'history'} onclick={() => (drawerTab = 'history')}>
         Historial ({lines.length})
       </button>
@@ -1760,6 +1845,19 @@
           onknown={toggleKnown}
           onanki={(w) => openAnki(w)}
           onquickanki={(w) => current && quickSaveCard(current.id, w)}
+        />
+      {:else if drawerTab === 'audio'}
+        <AudioStudioPanel
+          diag={audioDiag}
+          engine={audioEngine}
+          {anki}
+          currentLine={current}
+          compact={true}
+          oninstall={() => installAudioEngine(current?.id ?? 0)}
+          onextract={(lid, force) => extractAudio(lid, force)}
+          onrescue={(lid) => openAnkiForLine(lid, null)}
+          onsync={() => send({ type: 'ankiSync' })}
+          onrefresh={() => send({ type: 'audioDiagGet' })}
         />
       {:else}
         {#each [...lines].reverse().slice(0, 60) as ln (ln.id)}

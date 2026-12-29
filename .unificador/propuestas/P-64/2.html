@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 2 · Cabina de grabación y cola</title>
+<style>
+  :root{
+    --round:'M PLUS Rounded 1c','Segoe UI',system-ui,-apple-system,sans-serif;
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(95,110,135,.34);
+    --bg1:#eaf1fb;--bg2:#dfe7f5;--face:#eef2f8;--glass-top:rgba(255,255,255,.78);--glass-bot:rgba(235,242,252,.58);
+    --glass-in:rgba(255,255,255,.62);--chip:rgba(255,255,255,.84);--hl:rgba(255,255,255,.95);
+    --f1:#2f5fd0;--gf:linear-gradient(180deg,#4878eb,#2b58c8);--v1:#3F63E0;--on:#ffffff;
+    --ok:#3BB54A;--ok-f:#27833a;--bad:#E8384F;--warn:#F2B807;
+    --sh-1:0 0 0 1px rgba(95,110,135,.22),0 14px 30px -18px rgba(35,45,68,.42);
+    --sh-2:0 0 0 2px #4878eb,0 16px 32px -14px rgba(43,88,200,.42);
+    --r-s:12px;--r-m:18px;--r-l:26px;--r-pill:999px;
+  }
+  [data-theme="dark"]{
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.26);
+    --bg1:#12151d;--bg2:#1a1e2a;--face:#1e222d;--glass-top:rgba(48,54,68,.72);--glass-bot:rgba(24,28,38,.66);
+    --glass-in:rgba(255,255,255,.06);--chip:rgba(42,47,60,.86);--hl:rgba(255,255,255,.12);
+    --f1:#628eff;--gf:linear-gradient(180deg,#5b85f4,#3b61d6);--v1:#6e94ff;--on:#ffffff;
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 16px 36px -18px rgba(0,0,0,.75);
+    --sh-2:0 0 0 2px #6e94ff,0 16px 34px -12px rgba(98,142,255,.45);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;font-family:var(--round);color:var(--ink);padding:16px;
+    background:radial-gradient(1100px 600px at 12% 8%,rgba(63,99,224,.16),transparent 62%),
+               radial-gradient(900px 540px at 90% 92%,rgba(0,160,216,.14),transparent 62%),
+               linear-gradient(160deg,var(--bg1),var(--bg2));
+  }
+  .wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .demo-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+  .demo-seg{display:inline-flex;gap:6px;padding:4px;border-radius:var(--r-pill);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg-btn{border:0;background:transparent;color:var(--ink-2);font:700 13px/1 var(--round);padding:8px 14px;border-radius:var(--r-pill);cursor:pointer}
+  .seg-btn.on{background:var(--gf);color:var(--on)}
+  .glass{
+    border-radius:var(--r-l);padding:20px;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));
+    backdrop-filter:blur(14px) saturate(1.5);
+    box-shadow:inset 0 1.5px 0 var(--hl),var(--sh-1);
+    display:flex;flex-direction:column;gap:16px;
+  }
+  .btn-main{
+    display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border:0;border-radius:var(--r-pill);
+    background:var(--gf);color:var(--on);font:800 13.5px/1 var(--round);cursor:pointer;
+  }
+  .btn-soft{
+    display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;border-radius:var(--r-pill);
+    background:var(--chip);color:var(--ink);font:700 12.5px/1 var(--round);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .btn-soft.warn{background:color-mix(in srgb,var(--warn) 24%,var(--chip));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 65%,transparent)}
+
+  /* Mesa panorámica superior: 2 cabinas gemelas */
+  .deck-top{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
+  .panel{
+    border-radius:var(--r-m);padding:16px;background:var(--glass-in);
+    box-shadow:inset 0 1px 0 var(--hl),inset 0 0 0 1px var(--line);
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .phead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .phead h2{margin:0;font:800 17px/1.2 var(--round)}
+  .pipe{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .node{
+    flex:1;min-width:120px;padding:10px 12px;border-radius:14px;background:var(--chip);
+    box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:3px;
+  }
+  .node b{font:800 13px/1.2 var(--round)}
+  .node span{font:500 12px/1.2 var(--round);color:var(--ink-2)}
+  .arrow{font:800 15px/1 var(--round);color:var(--v1)}
+  .prog{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+  .prog i{display:block;height:100%;width:0;background:var(--gf);transition:width .4s ease}
+  .log-mini{font:500 12px/1.45 ui-monospace,Consolas,monospace;color:var(--ink-2);background:var(--chip);padding:8px 10px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+
+  /* Cuadrícula visual de tarjetas */
+  .grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+  .vcard{
+    border-radius:var(--r-m);overflow:hidden;background:var(--glass-in);
+    box-shadow:inset 0 1px 0 var(--hl),inset 0 0 0 1px var(--line);
+    display:flex;flex-direction:column;
+  }
+  .vcard.sel{box-shadow:var(--sh-2)}
+  .vshot{
+    height:92px;padding:10px 12px;display:flex;justify-content:space-between;align-items:flex-end;color:#fff;
+    background:linear-gradient(135deg,#243754,#496999 55%,#8db6df);position:relative;
+  }
+  .vshot::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(10,16,28,.72))}
+  .vshot span{position:relative;z-index:1;font:700 12px/1 var(--round)}
+  .vbody{padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .vjp{font:700 15.5px/1.35 var(--round)}
+  .vtr{font:500 13px/1.35 var(--round);color:var(--ink-2)}
+  .mini-wf{display:flex;align-items:flex-end;gap:2px;height:22px}
+  .mini-wf i{flex:1;border-radius:2px;background:var(--v1);opacity:.85}
+  .mini-wf.off i{background:var(--ink-3);opacity:.3}
+  .vfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid var(--line)}
+  .tag{padding:3px 9px;border-radius:99px;font:700 11.5px/1 var(--round);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+  .tag.ok{color:var(--ok-f);background:color-mix(in srgb,var(--ok) 18%,transparent)}
+  [data-theme="dark"] .tag.ok{color:#74e884}
+  .tag.warn{background:color-mix(in srgb,var(--warn) 24%,transparent)}
+
+  /* Vista en partida: Cabina superior flotante */
+  .game-stage{
+    position:relative;border-radius:var(--r-l);overflow:hidden;min-height:520px;padding:18px;
+    background:linear-gradient(155deg,#1d2d44 0%,#355070 46%,#6d597a 100%);
+    display:flex;flex-direction:column;justify-content:space-between;color:#fff;box-shadow:var(--sh-1);
+  }
+  .cabin{
+    display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:18px;
+    background:rgba(15,19,29,.84);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+  }
+  .chip-live{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:12px;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font:700 12px/1.2 var(--round);cursor:pointer;color:#eef2fa;
+  }
+  .chip-live.ok{border-color:rgba(76,209,92,.45)}
+  .chip-live.warn{border-color:rgba(242,184,7,.55);color:#ffe07d}
+  .vn-box{
+    border-radius:18px;padding:18px 22px;background:rgba(13,17,26,.82);backdrop-filter:blur(12px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);max-width:860px;margin:0 auto;width:100%;
+  }
+  .hidden{display:none!important}
+  @media (max-width:860px){.deck-top{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="demo-bar">
+    <div class="demo-seg">
+      <button class="seg-btn on" onclick="setView('app',this)">App principal · Cabina de grabación y cola</button>
+      <button class="seg-btn" onclick="setView('game',this)">En partida · Cabina flotante</button>
+    </div>
+    <div class="demo-seg">
+      <button class="seg-btn on" onclick="setTheme('light',this)">Claro</button>
+      <button class="seg-btn" onclick="setTheme('dark',this)">Noche ahumada</button>
+    </div>
+  </div>
+
+  <section class="glass" id="view-app">
+    <div class="deck-top">
+      <div class="panel">
+        <div class="phead">
+          <h2>Motor neural y búfer de este PC</h2>
+          <button class="btn-soft warn" id="instBtn" onclick="runInstall()">Instalar en Fuyocomputadora (167 MB)</button>
+        </div>
+        <div class="prog"><i id="progBar"></i></div>
+        <div class="log-mini" id="logBox">[21:12] ring mode=process pid=18908 (SiglusEngine.exe)<br>[21:14] extract line=14 -> noEngine (motor sin instalar en este PC)<br>[21:28] extract line=92 -> noEngine (motor sin instalar en este PC)</div>
+      </div>
+
+      <div class="panel">
+        <div class="phead">
+          <h2>Puente Multi-PC → AnkiWeb</h2>
+          <button class="btn-main">Subir y sincronizar (5)</button>
+        </div>
+        <div class="pipe">
+          <div class="node"><b>Fuyocomputadora</b><span>5 tarjetas en local</span></div>
+          <span class="arrow">→</span>
+          <div class="node"><b>PC-COMPUTER</b><span>Tailscale · 12 ms</span></div>
+          <span class="arrow">→</span>
+          <div class="node"><b>AnkiWeb</b><span>Anki Desktop abierto</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-cards">
+      <article class="vcard sel">
+        <div class="vshot"><span>鴎 · Vocabulario</span><span>夫婦</span></div>
+        <div class="vbody">
+          <div class="vjp">「若い夫婦……パパとママがここにきて、これを買った……？」</div>
+          <div class="vtr">¿Una pareja joven…? ¿Papá y mamá vinieron aquí y compraron esto…?</div>
+          <div class="mini-wf"><i style="height:35%"></i><i style="height:75%"></i><i style="height:95%"></i><i style="height:60%"></i><i style="height:82%"></i><i style="height:50%"></i><i style="height:88%"></i><i style="height:40%"></i><i style="height:70%"></i><i style="height:30%"></i></div>
+          <div class="vfoot"><span class="tag ok">Voz 93 % · 2,8 s</span><div><button class="btn-soft">Oír</button> <button class="btn-soft">Gráfico</button></div></div>
+        </div>
+      </article>
+
+      <article class="vcard">
+        <div class="vshot"><span>鞄屋の店長 · Frase</span><span>Japonés::Frases</span></div>
+        <div class="vbody">
+          <div class="vjp">「おたからをさがしてる？？？ほっほう。それは、子宝のことかの」</div>
+          <div class="vtr">¿Buscando un tesoro??? Vaya, vaya. ¿Te refieres a un tesoro de hijos, acaso?</div>
+          <div class="mini-wf off"><i style="height:18%"></i><i style="height:24%"></i><i style="height:15%"></i><i style="height:20%"></i><i style="height:16%"></i><i style="height:22%"></i><i style="height:18%"></i><i style="height:14%"></i></div>
+          <div class="vfoot"><span class="tag warn">Sin audio (noEngine)</span><div><button class="btn-soft warn">Sintético</button> <button class="btn-soft">Gráfico</button></div></div>
+        </div>
+      </article>
+
+      <article class="vcard">
+        <div class="vshot"><span>羽依里 · Vocabulario</span><span>より</span></div>
+        <div class="vbody">
+          <div class="vjp">「よりにもよって青のスーツケースはないよな」</div>
+          <div class="vtr">De todos los colores posibles, tenía que ser la maleta azul, ¿eh?</div>
+          <div class="mini-wf"><i style="height:30%"></i><i style="height:85%"></i><i style="height:70%"></i><i style="height:92%"></i><i style="height:64%"></i><i style="height:78%"></i><i style="height:45%"></i><i style="height:35%"></i></div>
+          <div class="vfoot"><span class="tag ok">Voz 89 % · 1,9 s</span><div><button class="btn-soft">Oír</button> <button class="btn-soft">Gráfico</button></div></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="game-stage hidden" id="view-game">
+    <div class="cabin">
+      <strong style="font-size:13px">Cabina · SiglusEngine (PID 18908 · 180 s)</strong>
+      <span class="chip-live ok">1. 若い夫婦… · Voz 93 % · Oír</span>
+      <span class="chip-live warn">2. そしてその時… · BGM · Rescatar</span>
+      <span class="chip-live ok">3. よりにもよって… · Voz 89 %</span>
+      <span style="margin-left:auto" class="chip-live">Cola: 5 → PC-COMPUTER</span>
+    </div>
+    <div class="vn-box">
+      <div style="font:800 13px/1 var(--round);color:#90b4ff;margin-bottom:8px">鴎</div>
+      <div style="font:700 22px/1.5 var(--round)">「若い夫婦……パパとママがここにきて、これを買った……？」</div>
+    </div>
+  </section>
+</div>
+<script>
+function setView(v,btn){
+  document.getElementById('view-app').classList.toggle('hidden',v!=='app');
+  document.getElementById('view-game').classList.toggle('hidden',v!=='game');
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function setTheme(t,btn){
+  document.documentElement.setAttribute('data-theme',t);
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function runInstall(){
+  document.getElementById('progBar').style.width='100%';
+  document.getElementById('instBtn').textContent='Motor listo · 168 MB';
+  document.getElementById('instBtn').classList.remove('warn');
+  document.getElementById('logBox').innerHTML='[21:35] engine installed ok (Silero VAD v5 + SenseVoice-Small)<br>[21:35] ring mode=process pid=18908 · listo para extraer voces';
+}
+</script>
+</body>
+</html>

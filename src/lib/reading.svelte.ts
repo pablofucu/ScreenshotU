@@ -135,7 +135,21 @@ function probeAudioEngine() {
     rd.engine = { ready: true, installing: false, progress: 100, stage: 'Motor listo', version: 'demo', dir: '', sizeMb: 168, error: null };
     return;
   }
-  void call<AudioEngineStatus>('audio_engine_status').then((st) => { rd.engine = st; }).catch(() => {});
+  void call<AudioEngineStatus>('audio_engine_status').then(
+    (st) => { rd.engine = st; },
+    (e) => {
+      rd.engine = {
+        ready: false,
+        installing: false,
+        progress: 0,
+        stage: '',
+        version: '',
+        dir: '',
+        sizeMb: 0,
+        error: errText(e),
+      };
+    },
+  );
   if (!engineListenerReady) {
     engineListenerReady = true;
     void import('@tauri-apps/api/event').then(({ listen }) =>

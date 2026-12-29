@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 3 · Bandeja limpia de sofá</title>
+<style>
+  :root{
+    --round:'M PLUS Rounded 1c','Segoe UI',system-ui,-apple-system,sans-serif;
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);
+    --bg1:#eaf1fb;--bg2:#dfe7f5;--glass-top:rgba(255,255,255,.80);--glass-bot:rgba(235,242,252,.64);
+    --chip:rgba(255,255,255,.84);--hl:rgba(255,255,255,.95);
+    --f1:#2f5fd0;--gf:linear-gradient(180deg,#4878eb,#2b58c8);--v1:#3F63E0;--on:#ffffff;
+    --ok:#3BB54A;--ok-f:#27833a;--warn:#F2B807;--bad:#E8384F;
+    --sh-1:0 0 0 1px rgba(95,110,135,.22),0 14px 30px -18px rgba(35,45,68,.42);
+    --r-s:12px;--r-m:18px;--r-l:26px;--r-pill:999px;
+  }
+  [data-theme="dark"]{
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);
+    --bg1:#12151d;--bg2:#1a1e2a;--glass-top:rgba(48,54,68,.76);--glass-bot:rgba(24,28,38,.70);
+    --chip:rgba(42,47,60,.88);--hl:rgba(255,255,255,.12);
+    --f1:#628eff;--gf:linear-gradient(180deg,#5b85f4,#3b61d6);--v1:#6e94ff;--on:#ffffff;
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 16px 36px -18px rgba(0,0,0,.75);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;font-family:var(--round);color:var(--ink);padding:16px;
+    background:radial-gradient(1100px 600px at 12% 8%,rgba(63,99,224,.14),transparent 62%),linear-gradient(160deg,var(--bg1),var(--bg2));
+  }
+  .wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .demo-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+  .demo-seg{display:inline-flex;gap:6px;padding:4px;border-radius:var(--r-pill);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg-btn{border:0;background:transparent;color:var(--ink-2);font:700 13px/1 var(--round);padding:8px 14px;border-radius:var(--r-pill);cursor:pointer}
+  .seg-btn.on{background:var(--gf);color:var(--on)}
+  .sheet{
+    border-radius:var(--r-l);overflow:hidden;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));
+    backdrop-filter:blur(14px) saturate(1.5);
+    box-shadow:inset 0 1.5px 0 var(--hl),var(--sh-1);
+  }
+  .banner{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 22px;background:color-mix(in srgb,var(--warn) 22%,transparent);border-bottom:1px solid var(--line);
+    font:700 13.5px/1.3 var(--round);
+  }
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line)}
+  .topbar h1{margin:0;font:800 24px/1.15 var(--round)}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .tab{border:0;height:36px;padding:0 16px;border-radius:99px;background:transparent;color:var(--ink-2);font:700 14px/1 var(--round);cursor:pointer}
+  .tab.on{background:var(--gf);color:var(--on)}
+  .btn-main{height:40px;padding:0 18px;border:0;border-radius:99px;background:var(--gf);color:var(--on);font:800 14px/1 var(--round);cursor:pointer}
+  .btn-soft{height:36px;padding:0 14px;border:0;border-radius:99px;background:var(--chip);color:var(--ink);font:700 13px/1 var(--round);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line)}
+
+  .body{display:grid;grid-template-columns:1fr 1.05fr}
+  .col-l{border-right:1px solid var(--line)}
+  .item{
+    width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);
+    padding:16px 22px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  .item.on{background:color-mix(in srgb,var(--v1) 12%,transparent);box-shadow:inset 4px 0 0 var(--v1)}
+  .item b{display:block;font:700 16px/1.3 var(--round)}
+  .item small{display:block;font:500 13.5px/1.35 var(--round);color:var(--ink-2);margin-top:3px}
+  .pill{padding:4px 10px;border-radius:99px;font:700 12px/1 var(--round);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+  .pill.ok{color:var(--ok-f)}
+  [data-theme="dark"] .pill.ok{color:#74e884}
+
+  .col-r{padding:24px;display:flex;flex-direction:column;gap:16px;justify-content:space-between}
+  .anki-card{
+    border-radius:20px;padding:22px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .card-word{font:800 32px/1.2 var(--round)}
+  .card-sent{font:700 18px/1.5 var(--round)}
+  .card-tr{font:500 15px/1.4 var(--round);color:var(--ink-2)}
+  .acts{display:flex;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
+
+  .sys-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:22px}
+  .sys-box{padding:18px;border-radius:18px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:10px}
+
+  /* Vista en partida minimalista */
+  .game-stage{
+    position:relative;border-radius:var(--r-l);overflow:hidden;min-height:500px;padding:22px;
+    background:linear-gradient(155deg,#1d2d44 0%,#355070 46%,#6d597a 100%);
+    display:flex;flex-direction:column;justify-content:flex-end;gap:14px;color:#fff;box-shadow:var(--sh-1);
+  }
+  .vn-wrap{max-width:860px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:8px}
+  .vn-status{display:flex;align-items:center;gap:10px;font:700 12.5px/1 var(--round);opacity:.92}
+  .dot{width:9px;height:9px;border-radius:50%;background:#4cd15c;box-shadow:0 0 10px #4cd15c}
+  .vn-box{border-radius:18px;padding:18px 22px;background:rgba(13,17,26,.84);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+  .hidden{display:none!important}
+  @media (max-width:860px){.body,.sys-grid{grid-template-columns:1fr}.col-l{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="demo-bar">
+    <div class="demo-seg">
+      <button class="seg-btn on" onclick="setView('app',this)">App principal · Bandeja limpia de sofá</button>
+      <button class="seg-btn" onclick="setView('game',this)">En partida · Indicador mínimo</button>
+    </div>
+    <div class="demo-seg">
+      <button class="seg-btn on" onclick="setTheme('light',this)">Claro</button>
+      <button class="seg-btn" onclick="setTheme('dark',this)">Noche ahumada</button>
+    </div>
+  </div>
+
+  <section class="sheet" id="view-app">
+    <div class="banner" id="warnBar">
+      <span>Atención: falta el motor neural de audio en Fuyocomputadora (~167 MB). Las frases nuevas salen sin voz hasta instalarlo.</span>
+      <button class="btn-soft" onclick="document.getElementById('warnBar').classList.add('hidden')">Instalar ahora en este PC</button>
+    </div>
+    <div class="topbar">
+      <div><h1>Mazos y frases</h1></div>
+      <div class="tabs">
+        <button class="tab on" onclick="setTab('queue',this)">Cola Anki (5)</button>
+        <button class="tab" onclick="setTab('sys',this)">Motor y red</button>
+      </div>
+      <button class="btn-main">Sincronizar con PC-COMPUTER</button>
+    </div>
+
+    <div class="body" id="tab-queue">
+      <div class="col-l">
+        <button class="item on"><span><b>夫婦 · 若い夫婦……パパとママがここにきて…</b><small>Japonés::Vocabulario · Pendiente en Fuyocomputadora</small></span><span class="pill ok">Audio MP3</span></button>
+        <button class="item"><span><b>「おたからをさがしてる？？？ほっほう…」</b><small>Japonés::Frases · Pendiente en Fuyocomputadora</small></span><span class="pill">Sin audio</span></button>
+        <button class="item"><span><b>より · よりにもよって青のスーツケースはないよな</b><small>Japonés::Vocabulario · Pendiente en PC-COMPUTER</small></span><span class="pill ok">Audio MP3</span></button>
+        <button class="item"><span><b>「やれやれ。女心が分からない奴だな」</b><small>Japonés::Frases · Pendiente en Fuyocomputadora</small></span><span class="pill">Sin audio</span></button>
+      </div>
+      <div class="col-r">
+        <div class="anki-card">
+          <div style="display:flex;justify-content:space-between;font:700 13px/1 var(--round);color:var(--ink-2)"><span>Japonés::Vocabulario · Click Card</span><span>Summer Pockets</span></div>
+          <div class="card-word" lang="ja">夫婦</div>
+          <div class="card-sent" lang="ja">「若い夫婦……パパとママがここにきて、これを買った……？」</div>
+          <div class="card-tr">¿Una pareja joven…? ¿Papá y mamá vinieron aquí y compraron esto…?</div>
+          <div class="acts">
+            <button class="btn-main">Oír voz (2,8 s)</button>
+            <button class="btn-soft">Ver gráfico v2</button>
+            <button class="btn-soft">Borrar</button>
+          </div>
+        </div>
+        <div style="font:700 13px/1 var(--round);color:var(--ink-2)">A Sincronizar · LT Oír · Y Filtro · RB Motor y red · B Atrás</div>
+      </div>
+    </div>
+
+    <div class="sys-grid hidden" id="tab-sys">
+      <div class="sys-box">
+        <strong style="font-size:17px">Motor neural en Fuyocomputadora</strong>
+        <span style="color:var(--ink-2);font-size:14px">Silero VAD v5 + SenseVoice-Small (local en este equipo).</span>
+        <div><button class="btn-main">Instalar motor (167 MB)</button></div>
+      </div>
+      <div class="sys-box">
+        <strong style="font-size:17px">Sincronización Multi-PC</strong>
+        <span style="color:var(--ink-2);font-size:14px">Las tarjetas y sus MP3 suben por Tailscale a PC-COMPUTER, que los vuelca a AnkiWeb para AnkiDroid.</span>
+        <div><button class="btn-soft">Comprobar conexión con PC-COMPUTER</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="game-stage hidden" id="view-game">
+    <div class="vn-wrap">
+      <div class="vn-status">
+        <span class="dot"></span>
+        <span>Audio listo · última frase: Voz 93 % (2,8 s) · 5 en cola → PC-COMPUTER</span>
+      </div>
+      <div class="vn-box">
+        <div style="font:800 13px/1 var(--round);color:#90b4ff;margin-bottom:8px">鴎</div>
+        <div style="font:700 22px/1.5 var(--round)">「若い夫婦……パパとママがここにきて、これを買った……？」</div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+function setView(v,btn){
+  document.getElementById('view-app').classList.toggle('hidden',v!=='app');
+  document.getElementById('view-game').classList.toggle('hidden',v!=='game');
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function setTheme(t,btn){
+  document.documentElement.setAttribute('data-theme',t);
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function setTab(t,btn){
+  document.getElementById('tab-queue').classList.toggle('hidden',t!=='queue');
+  document.getElementById('tab-sys').classList.toggle('hidden',t!=='sys');
+  btn.parentElement.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+</script>
+</body>
+</html>

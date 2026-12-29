@@ -52,6 +52,13 @@ CREATE INDEX anki_cards_game   ON anki_cards(game_id, created_at);
 CREATE INDEX anki_cards_phrase ON anki_cards(phrase_id);
 "#;
 
+/// Migración #32: sincronización multi-PC de `anki_cards` desde clientes hacia el PC principal.
+pub const SYNC_SCHEMA: &str = r#"
+ALTER TABLE anki_cards ADD COLUMN host_synced_ms INTEGER;
+ALTER TABLE anki_cards ADD COLUMN source_device TEXT NOT NULL DEFAULT '';
+CREATE INDEX anki_cards_host_sync ON anki_cards(host_synced_ms);
+"#;
+
 pub const DEFAULT_DECK_WORDS: &str = "Japonés::Vocabulario";
 pub const DEFAULT_DECK_SENTENCES: &str = "Japonés::Frases";
 
@@ -143,6 +150,10 @@ pub struct QueuedCard {
     pub created_at: i64,
     pub updated_at: i64,
     pub synced_at: Option<i64>,
+    /// Marca de subida al PC principal (en modo cliente: `None` = falta subir al host).
+    pub host_synced_ms: Option<i64>,
+    /// Dispositivo cliente de origen (`""` si se creó en este equipo).
+    pub source_device: String,
 }
 
 impl Default for QueuedCard {
@@ -178,6 +189,8 @@ impl Default for QueuedCard {
             created_at: 0,
             updated_at: 0,
             synced_at: None,
+            host_synced_ms: None,
+            source_device: String::new(),
         }
     }
 }
@@ -303,7 +316,7 @@ pub fn card_tags(game_name: &str, kind: CardKind, extra: &[String]) -> Vec<Strin
 const COLS: &str = "id, game_id, game_name, phrase_id, kind, deck, model, word_base, word_tok, word_json,
     who, text, toks_json, words_json, grammar_json, translation, explanation_json, graph_json,
     shot, audio, audio_kind, word_hint, note, tags_json, status, anki_note_id, last_error,
-    created_at, updated_at, synced_at";
+    created_at, updated_at, synced_at, host_synced_ms, source_device";
 
 fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QueuedCard> {
     let kind_s: String = r.get(4)?;
@@ -348,6 +361,8 @@ fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QueuedCard> {
         created_at: r.get(27)?,
         updated_at: r.get(28)?,
         synced_at: r.get(29)?,
+        host_synced_ms: r.get(30)?,
+        source_device: r.get::<_, String>(31).unwrap_or_default(),
     })
 }
 
@@ -370,7 +385,7 @@ pub fn card_upsert(c: &Connection, card: &QueuedCard) -> Result<String> {
             "INSERT INTO anki_cards({COLS}) VALUES (
                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
                 ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
-                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30
+                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32
             )
             ON CONFLICT(id) DO UPDATE SET
                 game_name = excluded.game_name,
@@ -387,9 +402,9 @@ pub fn card_upsert(c: &Connection, card: &QueuedCard) -> Result<String> {
                 translation = COALESCE(excluded.translation, anki_cards.translation),
                 explanation_json = COALESCE(excluded.explanation_json, anki_cards.explanation_json),
                 graph_json = COALESCE(excluded.graph_json, anki_cards.graph_json),
-                shot = excluded.shot,
-                audio = excluded.audio,
-                audio_kind = excluded.audio_kind,
+                shot = COALESCE(excluded.shot, anki_cards.shot),
+                audio = COALESCE(excluded.audio, anki_cards.audio),
+                audio_kind = CASE WHEN excluded.audio IS NOT NULL THEN excluded.audio_kind ELSE anki_cards.audio_kind END,
                 word_hint = excluded.word_hint,
                 note = excluded.note,
                 tags_json = excluded.tags_json,
@@ -397,7 +412,9 @@ pub fn card_upsert(c: &Connection, card: &QueuedCard) -> Result<String> {
                 anki_note_id = COALESCE(excluded.anki_note_id, anki_cards.anki_note_id),
                 last_error = excluded.last_error,
                 updated_at = excluded.updated_at,
-                synced_at = COALESCE(excluded.synced_at, anki_cards.synced_at)"
+                synced_at = COALESCE(excluded.synced_at, anki_cards.synced_at),
+                host_synced_ms = excluded.host_synced_ms,
+                source_device = CASE WHEN excluded.source_device != '' THEN excluded.source_device ELSE anki_cards.source_device END"
         ),
         params![
             id,
@@ -430,6 +447,8 @@ pub fn card_upsert(c: &Connection, card: &QueuedCard) -> Result<String> {
             card.created_at,
             card.updated_at,
             card.synced_at,
+            card.host_synced_ms,
+            card.source_device,
         ],
     )?;
     Ok(id)
@@ -510,7 +529,8 @@ pub fn cards_update_graph_for_phrase(
          SET translation = COALESCE(?1, translation),
              explanation_json = COALESCE(?2, explanation_json),
              graph_json = COALESCE(?3, graph_json),
-             updated_at = ?4
+             updated_at = ?4,
+             host_synced_ms = NULL
          WHERE phrase_id = ?5",
         params![translation, ex_json, gr_json, now_ms, phrase_id],
     )?;
@@ -526,7 +546,7 @@ pub fn card_update_audio(
     now_ms: i64,
 ) -> Result<bool> {
     let n = c.execute(
-        "UPDATE anki_cards SET audio = ?1, audio_kind = ?2, updated_at = ?3 WHERE id = ?4",
+        "UPDATE anki_cards SET audio = ?1, audio_kind = ?2, updated_at = ?3, host_synced_ms = NULL WHERE id = ?4",
         params![audio, audio_kind, now_ms, id],
     )?;
     Ok(n > 0)
@@ -535,10 +555,102 @@ pub fn card_update_audio(
 /// Re-encola una tarjeta sincronizada o con error para volver a subir/actualizar en Anki.
 pub fn card_requeue(c: &Connection, id: &str, now_ms: i64) -> Result<bool> {
     let n = c.execute(
-        "UPDATE anki_cards SET status = 'pending', last_error = NULL, updated_at = ?1 WHERE id = ?2",
+        "UPDATE anki_cards SET status = 'pending', last_error = NULL, updated_at = ?1, host_synced_ms = NULL WHERE id = ?2",
         params![now_ms, id],
     )?;
     Ok(n > 0)
+}
+
+/* ------------------------------------------------------------------ */
+/* Sincronización Multi-PC (cliente → PC principal)                   */
+/* ------------------------------------------------------------------ */
+
+/// Nombres de archivo de media (`shot`, `audio`) que acompañan a una tarjeta.
+pub fn card_media_of(card: &QueuedCard) -> Vec<String> {
+    [&card.shot, &card.audio]
+        .into_iter()
+        .flatten()
+        .filter(|m| !m.is_empty())
+        .cloned()
+        .collect()
+}
+
+/// Tarjetas creadas en este PC cliente que aún no se han subido al PC principal.
+pub fn cards_unsynced_to_host(c: &Connection, limit: usize) -> Result<Vec<QueuedCard>> {
+    let mut st = c.prepare(&format!(
+        "SELECT {COLS} FROM anki_cards WHERE source_device = '' AND host_synced_ms IS NULL ORDER BY created_at ASC LIMIT ?1"
+    ))?;
+    let rows = st.query_map([limit as i64], from_row)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Marca como subidas al PC principal las tarjetas con esos `id`.
+pub fn cards_mark_host_synced(c: &Connection, ids: &[String], now_ms: i64) -> Result<()> {
+    let tx = c.unchecked_transaction()?;
+    {
+        let mut st = tx.prepare("UPDATE anki_cards SET host_synced_ms = ?1 WHERE id = ?2")?;
+        for id in ids {
+            st.execute(params![now_ms, id])?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Guarda en el PC principal una tarjeta recibida desde un PC cliente (`device_id`).
+/// Si el host ya la tenía sincronizada con Anki, conserva su estado `synced` y su `anki_note_id`
+/// mientras enriquece captura/audio/gráfico que faltasen. Si era nueva o seguía pendiente, queda lista
+/// en `pending` para volcarla a AnkiConnect + AnkiWeb desde el host.
+pub fn card_put_from_client(c: &Connection, device_id: &str, card: &QueuedCard, now_ms: i64) -> Result<Option<String>> {
+    if device_id.trim().is_empty() || card.game_id.trim().is_empty() || card.text.trim().is_empty() {
+        return Ok(None);
+    }
+    let id = if card.id.is_empty() {
+        card_id(&card.game_id, &card.phrase_id, card.kind, card.word_base.as_deref())
+    } else {
+        card.id.clone()
+    };
+    let mut merged = card.clone();
+    merged.id = id.clone();
+    merged.source_device = device_id.to_string();
+    merged.host_synced_ms = Some(now_ms);
+    if let Some(existing) = card_get(c, &id)? {
+        if existing.status == CardStatus::Synced {
+            merged.status = CardStatus::Synced;
+            merged.anki_note_id = existing.anki_note_id;
+            merged.synced_at = existing.synced_at;
+            merged.last_error = None;
+        } else {
+            merged.status = CardStatus::Pending;
+            merged.last_error = None;
+        }
+        if merged.translation.is_none() {
+            merged.translation = existing.translation;
+        }
+        if merged.explanation.is_none() {
+            merged.explanation = existing.explanation;
+        }
+        if merged.graph.is_none() {
+            merged.graph = existing.graph;
+        }
+        if merged.shot.is_none() {
+            merged.shot = existing.shot;
+        }
+        if merged.audio.is_none() {
+            merged.audio = existing.audio;
+            merged.audio_kind = existing.audio_kind;
+        }
+        if merged.note.trim().is_empty() {
+            merged.note = existing.note;
+        }
+    } else {
+        merged.status = CardStatus::Pending;
+        merged.anki_note_id = None;
+        merged.synced_at = None;
+        merged.last_error = None;
+    }
+    card_upsert(c, &merged)?;
+    Ok(Some(id))
 }
 
 pub fn card_delete(c: &Connection, id: &str) -> Result<bool> {
@@ -701,6 +813,54 @@ mod tests {
 
             assert!(card_delete(c, &sid).unwrap());
             assert_eq!(cards_list(c, None, None, None).unwrap().len(), 1);
+        });
+    }
+
+    #[test]
+    fn sync_cliente_a_host_conserva_synced_y_reencola_modificadas() {
+        let client_db = Db::open_memory().unwrap();
+        let host_db = Db::open_memory().unwrap();
+        let card = QueuedCard {
+            game_id: "jvn:sp".into(),
+            game_name: "Summer Pockets".into(),
+            phrase_id: "p9".into(),
+            kind: CardKind::Sentence,
+            deck: DEFAULT_DECK_SENTENCES.into(),
+            text: "「やれやれ。女心が分からない奴だな」".into(),
+            shot: Some("shot-p9.jpg".into()),
+            audio: Some("audio-p9.mp3".into()),
+            audio_kind: "clip".into(),
+            created_at: 1000,
+            updated_at: 1000,
+            ..Default::default()
+        };
+
+        let uploaded = client_db.with(|c| {
+            let id = card_upsert(c, &card).unwrap();
+            let pending = cards_unsynced_to_host(c, 50).unwrap();
+            assert_eq!(pending.len(), 1);
+            assert_eq!(card_media_of(&pending[0]), vec!["shot-p9.jpg", "audio-p9.mp3"]);
+            cards_mark_host_synced(c, &[id.clone()], 2000).unwrap();
+            assert!(cards_unsynced_to_host(c, 50).unwrap().is_empty());
+            // Si luego cambia el audio localmente, vuelve a quedar pendiente de subir al host.
+            assert!(card_update_audio(c, &id, Some("audio-p9-v2.mp3"), "clip", 2500).unwrap());
+            let again = cards_unsynced_to_host(c, 50).unwrap();
+            assert_eq!(again.len(), 1);
+            again[0].clone()
+        });
+
+        host_db.with(|c| {
+            let id = card_put_from_client(c, "dev-fuyo", &uploaded, 3000).unwrap().unwrap();
+            let stored = card_get(c, &id).unwrap().unwrap();
+            assert_eq!(stored.source_device, "dev-fuyo");
+            assert_eq!(stored.status, CardStatus::Pending);
+            assert_eq!(stored.host_synced_ms, Some(3000));
+            // Host sincroniza con Anki y luego llega otra subida del mismo cliente: no pierde el estado Synced.
+            assert!(card_mark_synced(c, &id, 7777, 4000).unwrap());
+            let _ = card_put_from_client(c, "dev-fuyo", &uploaded, 5000).unwrap();
+            let after = card_get(c, &id).unwrap().unwrap();
+            assert_eq!(after.status, CardStatus::Synced);
+            assert_eq!(after.anki_note_id, Some(7777));
         });
     }
 }

@@ -1211,6 +1211,13 @@ fn sync_once(app: &AppHandle) -> Result<usize, String> {
             first_err.get_or_insert(e);
         }
     }
+    match sync_anki_cards_inner(&st, &cfg, &ver, now, false) {
+        Ok((k, _)) => n += k,
+        Err(e) => {
+            eprintln!("cliente: fallo sync_anki_cards: {e}");
+            first_err.get_or_insert(e);
+        }
+    }
     match sync_pending_shots(app, &st, &cfg, &ver) {
         Ok(k) => n += k,
         Err(e) => {
@@ -1276,6 +1283,99 @@ fn sync_reading(st: &AppState, cfg: &ClientCfg, ver: &str, mine: &std::collectio
         .collect();
     st.db.with(|c| readsync::mark_phrases_synced(c, &ok, now)).map_err(|e| e.to_string())?;
     Ok(n + ok.len())
+}
+
+/// Sube las tarjetas `anki_cards` pendientes (y sus capturas/audios MP3) desde este PC cliente al PC principal.
+/// Si `allow_launch` es `true`, pide además al PC principal que las vuelque a Anki + AnkiWeb (abriendo Anki
+/// minimizado en el host si hace falta). Si es `false`, solo vuelca si Anki ya está abierto en el host.
+fn sync_anki_cards_inner(
+    st: &AppState,
+    cfg: &ClientCfg,
+    ver: &str,
+    now: i64,
+    allow_launch: bool,
+) -> Result<(usize, Option<String>), String> {
+    use visor_core::jp::cards;
+    use visor_core::readsync;
+    let pending = st.db.with(|c| cards::cards_unsynced_to_host(c, 200)).map_err(|e| e.to_string())?;
+    let mut uploaded_count = 0usize;
+    if !pending.is_empty() {
+        #[derive(Deserialize)]
+        struct Up {
+            saved: Vec<String>,
+            missing: Vec<String>,
+        }
+        let res = host_call(cfg, ver, "anki_cards_upload", serde_json::json!({ "cards": pending }))?;
+        let up: Up = serde_json::from_value(res).map_err(|e| e.to_string())?;
+        let dir = st.paths.glossary.join("media");
+        let mut failed: Vec<String> = Vec::new();
+        for m in &up.missing {
+            let Some(f) = readsync::media_path(&dir, m) else { continue };
+            let Ok(bytes) = std::fs::read(&f) else { continue };
+            let args = serde_json::json!({ "name": m, "data": readsync::encode_media(&bytes) });
+            if let Err(e) = rc::call_long(cfg.addr(), &cfg.token, ver, "phrase_media_upload", args) {
+                eprintln!("cliente: no se pudo subir media de tarjeta {m}: {e:#}");
+                failed.push(m.clone());
+            }
+        }
+        let ok_ids: Vec<String> = up
+            .saved
+            .into_iter()
+            .filter(|id| {
+                pending
+                    .iter()
+                    .find(|c| c.id == *id)
+                    .is_none_or(|c| cards::card_media_of(c).iter().all(|m| !failed.contains(m)))
+            })
+            .collect();
+        uploaded_count = ok_ids.len();
+        if !ok_ids.is_empty() {
+            st.db
+                .with(|c| cards::cards_mark_host_synced(c, &ok_ids, now))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let mut host_msg = None;
+    if uploaded_count > 0 || allow_launch {
+        match rc::call_long(
+            cfg.addr(),
+            &cfg.token,
+            ver,
+            "anki_cards_flush",
+            serde_json::json!({ "allowLaunch": allow_launch }),
+        ) {
+            Ok(v) => {
+                host_msg = v.get("message").and_then(|m| m.as_str()).map(String::from);
+            }
+            Err(e) if allow_launch => {
+                return Err(format!("Subidas a {}, pero falló el volcado a Anki: {e:#}", cfg.host_name));
+            }
+            Err(_) => {}
+        }
+    }
+    Ok((uploaded_count, host_msg))
+}
+
+/// Llamado desde `anki.rs` en un PC cliente: sube las tarjetas locales al PC principal y solicita volcado a AnkiWeb.
+pub fn sync_anki_cards_now(app: &AppHandle, allow_launch: bool) -> Result<(usize, String), String> {
+    let st = app.state::<AppState>();
+    let cfg = current(&st)?;
+    let _ = probe(&cfg, false);
+    let ver = version(app);
+    let now = crate::saves::local_now_ms();
+    let (n, host_msg) = sync_anki_cards_inner(&st, &cfg, &ver, now, allow_launch)?;
+    let msg = match host_msg {
+        Some(m) if n > 0 => format!("{n} tarjeta(s) subidas a {} · {m}", cfg.host_name),
+        Some(m) => format!("{}: {m}", cfg.host_name),
+        None if n > 0 => format!("{n} tarjeta(s) enviadas a {} para sincronizar con AnkiWeb.", cfg.host_name),
+        None => format!("Cola sincronizada con {}.", cfg.host_name),
+    };
+    Ok((n, msg))
+}
+
+/// Nombre del PC principal al que está emparejado este cliente (o `None` en el PC principal).
+pub fn host_name(app: &AppHandle) -> Option<String> {
+    ClientCfg::load(&app.state::<AppState>().config_dir).map(|c| c.host_name)
 }
 
 /// Sube ya las partidas pendientes (p. ej. al acabar una).

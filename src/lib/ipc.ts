@@ -25,6 +25,8 @@ const isLocal = (cmd: string) =>
   cmd === 'novel_yomitan_css' ||
   cmd === 'windows_game_info' ||
   cmd === 'open_windows_setting' ||
+  cmd === 'audio_session_diag' ||
+  cmd.startsWith('audio_engine_') ||
   cmd.startsWith('client_') ||
   cmd.startsWith('quickmenu_') ||
   cmd.startsWith('nexus_') ||

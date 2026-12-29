@@ -528,6 +528,8 @@
         <span class="merr">{error}</span>
       {:else if couchMode}
         <span class="mut" style="font-size:12px"><b>A</b> Guardar · <b>X</b> Oír · <b>Y</b> Audio · <b>LB/LT</b> Captura · <b>←→</b> Mazo · <b>B</b> Cerrar</span>
+      {:else if anki?.clientHost}
+        <span class="mut" style="font-size:12px">Se guardará y enviará a {anki.clientHost} para sincronizar con AnkiWeb</span>
       {:else if anki?.ok}
         <span class="mut" style="font-size:12px">Anki conectado · se enviará al instante y sincronizará con AnkiWeb</span>
       {:else}

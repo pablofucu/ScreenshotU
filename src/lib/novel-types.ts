@@ -165,9 +165,42 @@ export interface QueuedCard {
   createdAt: number;
   updatedAt: number;
   syncedAt: number | null;
+  hostSyncedMs?: number | null;
+  sourceDevice?: string;
+}
+export interface RingDiag {
+  active: boolean;
+  pid: number;
+  mode: 'process' | 'default' | 'starting' | 'error' | 'idle' | string;
+  bufferedSecs: number;
+  packets: number;
+  nonSilentPackets: number;
+  levelPct: number;
+  lastError: string | null;
+}
+export interface RecentAudioEvent {
+  lineId: number;
+  atMs: number;
+  who: string | null;
+  text: string;
+  verdict: string;
+  reason: string | null;
+  score: number;
+  transcript: string;
+  durationMs: number;
+  hasClip: boolean;
+  hasWindow: boolean;
+}
+export interface AudioSessionDiag {
+  engine: AudioEngineStatus;
+  ring: RingDiag;
+  timelineLines: number;
+  cachedClips: number;
+  recent: RecentAudioEvent[];
 }
 export interface AnkiState {
   ok: boolean;
+  clientHost?: string;
   deck: string;
   deckWords?: string;
   deckSentences?: string;
@@ -207,7 +240,7 @@ export interface ReadStats {
 /** Sesion de lectura en curso. `lastMs`/`pauseMs` permiten seguir el reloj en la pagina. */
 export interface ReadLive { startMs: number; lines: number; chars: number; activeMs: number; cph: number; lastMs: number; pauseMs: number }
 export type ReaderMsg =
-  | { type: 'hello'; game: string | null; prefs: NovelPrefs | null; history: ReaderLine[]; dicts?: DictState; known?: string[]; anki?: AnkiState; shots?: ShotRef[]; readLive?: ReadLive | null; needHook?: boolean; audioEngine?: AudioEngineStatus }
+  | { type: 'hello'; game: string | null; prefs: NovelPrefs | null; history: ReaderLine[]; dicts?: DictState; known?: string[]; anki?: AnkiState; shots?: ShotRef[]; readLive?: ReadLive | null; needHook?: boolean; audioEngine?: AudioEngineStatus; audioDiag?: AudioSessionDiag }
   | { type: 'readLive'; live: ReadLive | null }
   | { type: 'stats'; stats: ReadStats }
   | { type: 'line'; line: ReaderLine }
@@ -218,9 +251,10 @@ export type ReaderMsg =
   | { type: 'phrase'; lineId: number; starred: boolean; inAnki: boolean; hasAudio: boolean; hasSynth: boolean; translation?: string | null; explanation?: Explanation | null; graph?: TranslationGraph | null }
   | ({ type: 'audioInfo' } & AudioInfo)
   | { type: 'audioEngine'; engine: AudioEngineStatus }
+  | { type: 'audioDiag'; diag: AudioSessionDiag }
   | { type: 'anki'; state: AnkiState }
   | { type: 'shots'; shots: ShotRef[] }
-  | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; queued?: boolean; quick?: boolean; cardId?: string; deck?: string; kind?: 'word' | 'sentence'; hasAudio?: boolean; audioVerdict?: string | null; audioScore?: number; audioDurationMs?: number; hasGraph?: boolean; queue?: QueueSummary; error?: string }
+  | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; queued?: boolean; quick?: boolean; cardId?: string; deck?: string; kind?: 'word' | 'sentence'; hasAudio?: boolean; audioVerdict?: string | null; audioReason?: string | null; audioScore?: number; audioDurationMs?: number; audioTranscript?: string; hasGraph?: boolean; queue?: QueueSummary; error?: string }
   | { type: 'toast'; msg: string; bad?: boolean }
   | { type: 'glossary'; phrases: Phrase[]; dueCount: number }
   | { type: 'hookRes'; id: number; ok: boolean; value?: unknown; error?: string }

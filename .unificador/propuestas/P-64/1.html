@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 1 · Estudio de audio y mazos</title>
+<style>
+  :root{
+    --round:'M PLUS Rounded 1c','Segoe UI',system-ui,-apple-system,sans-serif;
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(95,110,135,.34);
+    --bg1:#eaf1fb;--bg2:#dfe7f5;--face:#eef2f8;--glass-top:rgba(255,255,255,.78);--glass-bot:rgba(235,242,252,.58);
+    --glass-in:rgba(255,255,255,.62);--chip:rgba(255,255,255,.82);--hl:rgba(255,255,255,.95);
+    --f1:#2f5fd0;--f2:#1f48b0;--gf:linear-gradient(180deg,#4878eb,#2b58c8);--v1:#3F63E0;--on:#ffffff;
+    --ok:#3BB54A;--ok-f:#27833a;--bad:#E8384F;--bad-f:#d92c44;--warn:#F2B807;--on-warn:#3a414e;
+    --sh-1:0 0 0 1px rgba(95,110,135,.22),0 14px 30px -18px rgba(35,45,68,.42);
+    --sh-2:0 0 0 2px #4878eb,0 16px 32px -14px rgba(43,88,200,.42);
+    --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:26px;--r-pill:999px;
+  }
+  [data-theme="dark"]{
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.26);
+    --bg1:#12151d;--bg2:#1a1e2a;--face:#1e222d;--glass-top:rgba(48,54,68,.72);--glass-bot:rgba(24,28,38,.66);
+    --glass-in:rgba(255,255,255,.06);--chip:rgba(42,47,60,.86);--hl:rgba(255,255,255,.12);
+    --f1:#628eff;--f2:#3f63e0;--gf:linear-gradient(180deg,#5b85f4,#3b61d6);--v1:#6e94ff;--on:#ffffff;
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 16px 36px -18px rgba(0,0,0,.75);
+    --sh-2:0 0 0 2px #6e94ff,0 16px 34px -12px rgba(98,142,255,.45);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;font-family:var(--round);color:var(--ink);
+    background:radial-gradient(1100px 600px at 12% 8%,rgba(63,99,224,.16),transparent 62%),
+               radial-gradient(900px 540px at 90% 92%,rgba(0,160,216,.14),transparent 62%),
+               linear-gradient(160deg,var(--bg1),var(--bg2));
+    padding:16px;
+  }
+  .wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  .demo-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+  .demo-seg{display:inline-flex;gap:6px;padding:4px;border-radius:var(--r-pill);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg-btn{border:0;background:transparent;color:var(--ink-2);font:700 13px/1 var(--round);padding:8px 14px;border-radius:var(--r-pill);cursor:pointer}
+  .seg-btn.on{background:var(--gf);color:var(--on)}
+  .glass{
+    border-radius:var(--r-l);padding:20px;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));
+    backdrop-filter:blur(14px) saturate(1.5);
+    box-shadow:inset 0 1.5px 0 var(--hl),var(--sh-1);
+    display:flex;flex-direction:column;gap:16px;
+  }
+  .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .title-box h1{margin:0;font:800 26px/1.15 var(--round)}
+  .title-box p{margin:4px 0 0;font:500 14px/1.35 var(--round);color:var(--ink-2)}
+  .head-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn-main{
+    display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border:0;border-radius:var(--r-pill);
+    background:var(--gf);color:var(--on);font:800 14px/1 var(--round);cursor:pointer;
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),0 10px 20px -12px rgba(43,88,200,.7);
+  }
+  .btn-soft{
+    display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:0;border-radius:var(--r-pill);
+    background:var(--chip);color:var(--ink);font:700 13px/1 var(--round);cursor:pointer;
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .btn-soft.warn{background:color-mix(in srgb,var(--warn) 24%,var(--chip));color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 65%,transparent)}
+  .btn-soft.bad{color:var(--bad)}
+  .ic{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* Tira de salud del sistema (3 cápsulas claras) */
+  .health-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .hcard{
+    border-radius:var(--r-m);padding:12px 14px;background:var(--glass-in);
+    box-shadow:inset 0 1px 0 var(--hl),inset 0 0 0 1px var(--line);
+    display:flex;align-items:center;gap:12px;min-width:0;
+  }
+  .hcard.alert{box-shadow:inset 0 1px 0 var(--hl),inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 75%,transparent)}
+  .dot-ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff}
+  .dot-ico.ok{background:linear-gradient(135deg,#4cd15c,var(--ok-f))}
+  .dot-ico.warn{background:linear-gradient(135deg,#ffd042,#d49400);color:#2b2300}
+  .dot-ico.blue{background:linear-gradient(135deg,#33b8ee,#007eb8)}
+  .hmeta{flex:1;min-width:0}
+  .hmeta b{display:block;font:800 13px/1.2 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hmeta span{display:block;font:500 12.5px/1.3 var(--round);color:var(--ink-2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* Filtros */
+  .filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .chip{
+    height:34px;padding:0 13px;border:0;border-radius:var(--r-pill);background:var(--chip);color:var(--ink-2);
+    font:700 13px/1 var(--round);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  }
+  .chip.on{background:var(--gf);color:var(--on);box-shadow:none}
+  .chip .cnt{opacity:.78;font-size:12px}
+
+  /* Cuerpo maestro-detalle */
+  .split{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;align-items:start}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .row{
+    display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--r-m);
+    background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;text-align:left;border:0;color:var(--ink);width:100%;
+    transition:transform .14s ease,box-shadow .14s ease;
+  }
+  .row.sel{box-shadow:var(--sh-2);transform:translateY(-1px)}
+  .row-main{flex:1;min-width:0}
+  .row-jp{font:700 15.5px/1.25 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-sub{font:500 13px/1.3 var(--round);color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badges{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+  .tag{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:var(--r-pill);
+    font:700 11.5px/1.1 var(--round);background:var(--chip);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok-f);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 45%,transparent)}
+  [data-theme="dark"] .tag.ok{color:#74e884}
+  .tag.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 60%,transparent)}
+  .tag.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent)}
+
+  /* Inspector derecho */
+  .det{
+    border-radius:var(--r-m);padding:16px;background:var(--glass-in);
+    box-shadow:inset 0 1px 0 var(--hl),inset 0 0 0 1px var(--line);
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .shot-mock{
+    position:relative;border-radius:var(--r-s);overflow:hidden;aspect-ratio:16/8.2;
+    background:linear-gradient(135deg,#253654,#4c6b9a 52%,#9ec2e6);
+    display:flex;align-items:flex-end;padding:12px;color:#fff;
+  }
+  .shot-mock::before{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(circle at 75% 24%,rgba(255,244,196,.48),transparent 42%),
+               linear-gradient(180deg,transparent 35%,rgba(12,18,30,.72));
+  }
+  .shot-cap{position:relative;z-index:1;display:flex;width:100%;justify-content:space-between;align-items:center;font:700 12px/1 var(--round)}
+  .jp-big{margin:0;font:700 20px/1.45 var(--round)}
+  .jp-big ruby rt{font-size:11px;color:var(--ink-2)}
+  .tr{margin:0;font:500 14.5px/1.4 var(--round);color:var(--ink-2)}
+  .wf-box{
+    border-radius:var(--r-s);padding:10px 12px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .wf-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 12.5px/1 var(--round)}
+  .wf-bars{display:flex;align-items:flex-end;gap:2.5px;height:36px;padding:4px 0}
+  .wf-bars i{flex:1;border-radius:3px;background:color-mix(in srgb,var(--ink-3) 35%,transparent)}
+  .wf-bars i.on{background:var(--v1)}
+  .det-acts{display:flex;flex-wrap:wrap;gap:8px}
+  .hints{
+    display:flex;flex-wrap:wrap;gap:14px;justify-content:center;padding:8px 14px;border-radius:var(--r-pill);
+    background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);font:700 13px/1 var(--round);color:var(--ink-2);
+  }
+  .hints span{display:inline-flex;align-items:center;gap:6px}
+  .k{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;font:800 11.5px/1 var(--round);background:var(--face);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}
+
+  /* Vista en partida (Overlay) */
+  .game-stage{
+    position:relative;border-radius:var(--r-l);overflow:hidden;min-height:520px;
+    background:linear-gradient(155deg,#1d2d44 0%,#355070 46%,#6d597a 100%);
+    box-shadow:var(--sh-1);display:grid;grid-template-columns:1fr 370px;
+  }
+  .game-scene{position:relative;padding:20px;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+  .rec-pill{
+    align-self:flex-start;display:inline-flex;align-items:center;gap:9px;padding:7px 14px;border-radius:999px;
+    background:rgba(16,20,30,.78);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
+    font:700 12.5px/1 var(--round);
+  }
+  .meter{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+  .meter i{width:3px;border-radius:2px;background:#4cd15c}
+  .vn-box{
+    border-radius:18px;padding:18px 22px;background:rgba(13,17,26,.82);backdrop-filter:blur(12px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+  }
+  .vn-who{display:inline-block;padding:4px 12px;border-radius:99px;background:rgba(72,120,235,.35);font:800 13px/1 var(--round);margin-bottom:8px}
+  .vn-text{font:700 22px/1.55 var(--round);margin:0}
+  .ov-drawer{
+    background:rgba(18,22,32,.92);color:#eef2fa;backdrop-filter:blur(16px);
+    border-left:1px solid rgba(255,255,255,.12);padding:16px;display:flex;flex-direction:column;gap:12px;
+  }
+  .ov-tabs{display:flex;gap:6px}
+  .ov-tab{flex:1;border:0;border-radius:99px;padding:7px 8px;font:700 12px/1 var(--round);background:rgba(255,255,255,.08);color:#b7c1d6;cursor:pointer}
+  .ov-tab.on{background:#3f63e0;color:#fff}
+  .ov-card{border-radius:14px;padding:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:8px}
+  .ov-ev{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:4px}
+  .ov-ev-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font:700 12px/1 var(--round)}
+  .ov-ev-jp{font:700 13.5px/1.3 var(--round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ov-ev-asr{font:500 11.5px/1.25 var(--round);color:#9aa7c0}
+  .hidden{display:none!important}
+  @media (max-width:920px){
+    .health-strip,.split,.game-stage{grid-template-columns:1fr}
+    .ov-drawer{border-left:0;border-top:1px solid rgba(255,255,255,.12)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="root">
+  <div class="demo-bar">
+    <div class="demo-seg">
+      <button class="seg-btn on" onclick="setView('app',this)">App principal · Estudio de audio y mazos</button>
+      <button class="seg-btn" onclick="setView('game',this)">En partida · Overlay (Audio y tarjetas)</button>
+    </div>
+    <div class="demo-seg">
+      <button class="seg-btn on" onclick="setTheme('light',this)">Claro</button>
+      <button class="seg-btn" onclick="setTheme('dark',this)">Noche ahumada</button>
+    </div>
+  </div>
+
+  <!-- VISTA 1: APP PRINCIPAL -->
+  <section class="glass" id="view-app">
+    <div class="head">
+      <div class="title-box">
+        <h1>Mazos y frases · Summer Pockets</h1>
+        <p>Centro unificado de tarjetas, audio automático y sincronización Multi-PC hacia AnkiWeb</p>
+      </div>
+      <div class="head-acts">
+        <button class="btn-soft">Glosario y repaso (23)</button>
+        <button class="btn-main">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          Sincronizar con PC-COMPUTER (5)
+        </button>
+      </div>
+    </div>
+
+    <div class="health-strip">
+      <div class="hcard alert" id="engCard">
+        <span class="dot-ico warn">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+        </span>
+        <div class="hmeta">
+          <b id="engTitle">Motor neural · Sin instalar en Fuyocomputadora</b>
+          <span id="engSub">Falta Silero VAD + SenseVoice (~167 MB) en este PC</span>
+        </div>
+        <button class="btn-soft warn" id="engBtn" onclick="installDemo()">Instalar</button>
+      </div>
+
+      <div class="hcard">
+        <span class="dot-ico blue">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+        </span>
+        <div class="hmeta">
+          <b>Puente Multi-PC → PC-COMPUTER</b>
+          <span>Tailscale activo · AnkiWeb listo en el host</span>
+        </div>
+        <span class="tag ok">Conectado</span>
+      </div>
+
+      <div class="hcard">
+        <span class="dot-ico ok">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </span>
+        <div class="hmeta">
+          <b>Cola de tarjetas · 5 pendientes</b>
+          <span>3 Vocabulario · 2 Frases · 2 sin audio</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="filters">
+      <button class="chip on">Todas <span class="cnt">5</span></button>
+      <button class="chip">Pendientes <span class="cnt">5</span></button>
+      <button class="chip">Sin audio <span class="cnt">2</span></button>
+      <button class="chip">Vocabulario <span class="cnt">3</span></button>
+      <button class="chip">Frases <span class="cnt">2</span></button>
+      <button class="chip">Con error <span class="cnt">0</span></button>
+    </div>
+
+    <div class="split">
+      <div class="list" id="cardList"></div>
+      <div class="det" id="cardDet"></div>
+    </div>
+
+    <div class="hints">
+      <span><b class="k">A</b> Sincronizar</span>
+      <span><b class="k">Y</b> Filtro</span>
+      <span><b class="k">LT</b> Oír audio</span>
+      <span><b class="k">RB</b> Instalar motor</span>
+      <span><b class="k">X</b> Re-encolar / Borrar</span>
+      <span><b class="k">B</b> Atrás</span>
+    </div>
+  </section>
+
+  <!-- VISTA 2: EN PARTIDA (OVERLAY) -->
+  <section class="game-stage hidden" id="view-game">
+    <div class="game-scene">
+      <div class="rec-pill">
+        <span class="meter"><i style="height:6px"></i><i style="height:13px"></i><i style="height:9px"></i></span>
+        <span>Búfer WASAPI · SiglusEngine · 180 s</span>
+        <span style="opacity:.6">|</span>
+        <span style="color:#74e884">Motor neural listo</span>
+      </div>
+
+      <div class="vn-box">
+        <span class="vn-who">鴎</span>
+        <p class="vn-text">「若い夫婦……パパとママがここにきて、これを買った……？」</p>
+      </div>
+    </div>
+
+    <aside class="ov-drawer">
+      <div class="ov-tabs">
+        <button class="ov-tab">Estudio</button>
+        <button class="ov-tab">Palabras (7)</button>
+        <button class="ov-tab on">Audio (4)</button>
+        <button class="ov-tab">Historial</button>
+      </div>
+
+      <div class="ov-card">
+        <div class="ov-ev-top">
+          <span>Captura de proceso · PID 18908</span>
+          <span style="color:#74e884">Señal activa</span>
+        </div>
+        <div class="ov-ev-asr">Búfer 180 s · 4 820 paquetes con audio · Silero VAD + SenseVoice listos</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="ov-tab on" style="flex:none;padding:7px 12px">Subir 5 a PC-COMPUTER</button>
+          <button class="ov-tab" style="flex:none;padding:7px 12px">Re-analizar frase</button>
+        </div>
+      </div>
+
+      <div class="ov-ev">
+        <div class="ov-ev-top">
+          <span style="color:#74e884">Voz detectada · 93 % · 2,8 s</span>
+          <button class="ov-tab" style="flex:none;padding:4px 10px">Oír</button>
+        </div>
+        <div class="ov-ev-jp">「若い夫婦……パパとママがここにきて…」</div>
+        <div class="ov-ev-asr">SenseVoice: わかいふうふ ぱぱとままがここにきてこれをかった</div>
+      </div>
+
+      <div class="ov-ev">
+        <div class="ov-ev-top">
+          <span style="color:#ffd042">Sin voz · solo música (BGM)</span>
+          <button class="ov-tab" style="flex:none;padding:4px 10px">Rescatar onda</button>
+        </div>
+        <div class="ov-ev-jp">そしてその時、私もすでに……</div>
+        <div class="ov-ev-asr">Motivo: narración sin doblaje · disponible en búfer (hace 42 s)</div>
+      </div>
+
+      <div class="ov-ev">
+        <div class="ov-ev-top">
+          <span style="color:#74e884">Voz detectada · 89 % · 1,9 s</span>
+          <button class="ov-tab" style="flex:none;padding:4px 10px">Oír</button>
+        </div>
+        <div class="ov-ev-jp">「よりにもよって青のスーツケースはないよな」</div>
+        <div class="ov-ev-asr">SenseVoice: よりにもよってあおのすーつけーすはないよな</div>
+      </div>
+    </aside>
+  </section>
+</div>
+<script>
+const CARDS=[
+  {id:1,kind:'Vocabulario',word:'夫婦',who:'鴎',jp:'「<ruby>若<rt>わか</rt></ruby>い<ruby>夫婦<rt>ふうふ</rt></ruby>……パパとママがここにきて、これを<ruby>買<rt>か</rt></ruby>った……？」',plain:'「若い夫婦……パパとママがここにきて、これを買った……？」',tr:'¿Una pareja joven…? ¿Papá y mamá vinieron aquí y compraron esto…?',deck:'Japonés::Vocabulario',audio:true,score:'Voz · 93 % · 2,8 s',asr:'わかいふうふ ぱぱとままがここにきてこれをかった',status:'Pendiente · en Fuyocomputadora',reason:null},
+  {id:2,kind:'Frase',word:null,who:'鞄屋の店長',jp:'「おたからをさがしてる？？？ほっほう。それは、<ruby>子宝<rt>こだから</rt></ruby>のことかの」',plain:'「おたからをさがしてる？？？ほっほう。それは、子宝のことかの」',tr:'¿Buscando un tesoro??? Vaya, vaya. ¿Te refieres a un tesoro de hijos, acaso?',deck:'Japonés::Frases',audio:false,score:null,asr:'',status:'Pendiente · sin audio',reason:'Se guardó cuando faltaba el motor neural en Fuyocomputadora.'},
+  {id:3,kind:'Vocabulario',word:'より',who:'羽依里',jp:'「よりにもよって<ruby>青<rt>あお</rt></ruby>のスーツケースはないよな」',plain:'「よりにもよって青のスーツケースはないよな」',tr:'De todos los colores posibles, tenía que ser la maleta azul, ¿eh?',deck:'Japonés::Vocabulario',audio:true,score:'Voz · 89 % · 1,9 s',asr:'よりにもよってあおのすーつけーすはないよな',status:'Pendiente · en PC-COMPUTER',reason:null},
+  {id:4,kind:'Frase',word:null,who:'羽依里',jp:'「やれやれ。<ruby>女心<rt>おんなごころ</rt></ruby>が<ruby>分<rt>わ</rt></ruby>からない<ruby>奴<rt>やつ</rt></ruby>だな」',plain:'「やれやれ。女心が分からない奴だな」',tr:'Vaya, vaya. Qué poco entiendes el corazón de las mujeres.',deck:'Japonés::Frases',audio:false,score:null,asr:'',status:'Pendiente · sin audio',reason:'Faltaba el motor neural en Fuyocomputadora. Puedes añadir voz sintética.'},
+  {id:5,kind:'Vocabulario',word:'分かる',who:'羽依里',jp:'「やれやれ。<ruby>女心<rt>おんなごころ</rt></ruby>が<ruby>分<rt>わ</rt></ruby>からない<ruby>奴<rt>やつ</rt></ruby>だな」',plain:'「やれやれ。女心が分からない奴だな」',tr:'Vaya, vaya. Qué poco entiendes el corazón de las mujeres.',deck:'Japonés::Vocabulario',audio:true,score:'Voz · 91 % · 2,1 s',asr:'やれやれ おんなごころがわからないやつだな',status:'Sincronizada en AnkiWeb',reason:null}
+];
+let sel=0;
+function render(){
+  const list=document.getElementById('cardList');
+  list.innerHTML=CARDS.map((c,i)=>`
+    <button class="row ${i===sel?'sel':''}" onclick="sel=${i};render()">
+      <div class="row-main">
+        <div class="row-jp">${c.word?c.word+' · ':''}${c.plain}</div>
+        <div class="row-sub">${c.deck} · ${c.tr}</div>
+      </div>
+      <div class="badges">
+        <span class="tag ${c.audio?'ok':'warn'}">${c.audio?'Audio MP3':'Sin audio'}</span>
+        <span class="tag">${c.status}</span>
+      </div>
+    </button>`).join('');
+  const c=CARDS[sel];
+  const peaks=[14,22,18,54,82,92,68,75,40,86,95,72,58,64,88,79,45,30,18,12,16,28,62,74,50,24,14,10];
+  document.getElementById('cardDet').innerHTML=`
+    <div class="shot-mock"><div class="shot-cap"><span>Summer Pockets · ${c.who}</span><span>${c.deck}</span></div></div>
+    <p class="jp-big" lang="ja">${c.jp}</p>
+    <p class="tr">${c.tr}</p>
+    <div class="wf-box">
+      <div class="wf-top">
+        <span>${c.audio?c.score:'Sin audio capturado'}</span>
+        <span style="color:var(--ink-2)">${c.audio?'MP3 128 kbps':'Voz sintética opcional'}</span>
+      </div>
+      ${c.audio
+        ? `<div class="wf-bars">${peaks.map((p,idx)=>`<i class="${idx>2&&idx<24?'on':''}" style="height:${p}%"></i>`).join('')}</div>
+           <div style="font:500 12px/1.3 var(--round);color:var(--ink-2)">SenseVoice: ${c.asr}</div>`
+        : `<div style="font:500 12.5px/1.35 var(--round);color:var(--ink-2)">${c.reason}</div>`}
+    </div>
+    <div class="det-acts">
+      ${c.audio?'<button class="btn-soft">Oír audio</button>':'<button class="btn-soft warn">Generar voz sintética</button>'}
+      <button class="btn-soft">Ver gráfico v2</button>
+      <button class="btn-soft">Re-encolar</button>
+      <button class="btn-soft bad">Borrar</button>
+    </div>`;
+}
+function setView(v,btn){
+  document.getElementById('view-app').classList.toggle('hidden',v!=='app');
+  document.getElementById('view-game').classList.toggle('hidden',v!=='game');
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function setTheme(t,btn){
+  document.documentElement.setAttribute('data-theme',t);
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function installDemo(){
+  const btn=document.getElementById('engBtn');
+  btn.textContent='Instalando 64 %…';
+  setTimeout(()=>{
+    document.getElementById('engCard').classList.remove('alert');
+    document.getElementById('engTitle').textContent='Motor neural · Listo en Fuyocomputadora';
+    document.getElementById('engSub').textContent='168 MB · Silero VAD v5 + SenseVoice-Small';
+    btn.classList.remove('warn');btn.textContent='Listo';
+  },900);
+}
+render();
+</script>
+</body>
+</html>

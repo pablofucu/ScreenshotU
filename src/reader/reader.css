@@ -551,3 +551,5 @@ rt { user-select: none; -webkit-user-select: none; }
 .sgame b { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) { .sgame { grid-template-columns: 1fr 1fr; } }
 .ankist svg { width: 17px; height: 17px; flex: none; }
+.ankist.warn i { background: var(--warn); }
+.ankist.warn b { color: var(--rd-star-ink); }

@@ -233,6 +233,53 @@ pub fn phrase_media_upload(state: &AppState, caller: &Caller, name: &str, data: 
     Ok(true)
 }
 
+#[derive(Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardsUploaded {
+    /// `id` de las tarjetas guardadas en el host.
+    pub saved: Vec<String>,
+    /// Archivos de media (`shot`, `audio`) que faltan en el host (se suben con `phrase_media_upload`).
+    pub missing: Vec<String>,
+}
+
+/// Guarda en el host las tarjetas `anki_cards` subidas por un PC cliente para volcarlas a AnkiWeb desde aquí.
+pub fn anki_cards_upload(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    caller: &Caller,
+    cards: Vec<visor_core::jp::cards::QueuedCard>,
+) -> Result<CardsUploaded, String> {
+    let device = pc_caller(caller)?;
+    let now = now_ms();
+    let dir = phrase_media_dir(state);
+    let mut out = CardsUploaded::default();
+    for card in cards.into_iter().take(200) {
+        let media = visor_core::jp::cards::card_media_of(&card);
+        let saved_id = state
+            .db
+            .with(|c| visor_core::jp::cards::card_put_from_client(c, device, &card, now))
+            .map_err(|e| e.to_string())?;
+        if let Some(id) = saved_id {
+            out.saved.push(id);
+            for m in media {
+                if readsync::media_path(&dir, &m).is_some_and(|f| !f.exists()) && !out.missing.contains(&m) {
+                    out.missing.push(m);
+                }
+            }
+        }
+    }
+    if !out.saved.is_empty() {
+        crate::anki::broadcast_state(app);
+    }
+    Ok(out)
+}
+
+/// Dispara el volcado de la cola del host hacia AnkiConnect + AnkiWeb tras recibir tarjetas de un PC cliente.
+pub fn anki_cards_flush(app: &tauri::AppHandle, caller: &Caller, allow_launch: bool) -> Result<crate::anki::SyncReport, String> {
+    pc_caller(caller)?;
+    crate::anki::flush_from_client(app, allow_launch)
+}
+
 /// Rellena `installed_on` de los titulos con los PCs cliente que los tienen instalados.
 pub fn fill_installed(state: &AppState, lib: &mut Library) {
     let Ok((by, names)) = state.db.with(|c| anyhow::Ok((installs::by_game(c)?, visor_core::devices::names(c)?))) else { return };

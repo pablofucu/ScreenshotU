@@ -158,6 +158,29 @@ pub fn state(app: &AppHandle) -> Value {
     let syncing = SYNCING.load(Ordering::Relaxed);
     let dw = deck_for_kind(&c, CardKind::Word, None);
     let ds = deck_for_kind(&c, CardKind::Sentence, None);
+    if let Some(host) = crate::client::host_name(app) {
+        let model = if c.anki_model.is_empty() { OWN_MODEL.to_string() } else { c.anki_model.clone() };
+        let models = if c.anki_model.is_empty() || c.anki_model == OWN_MODEL {
+            vec![OWN_MODEL.to_string()]
+        } else {
+            vec![OWN_MODEL.to_string(), c.anki_model.clone()]
+        };
+        return json!({
+            "ok": true,
+            "clientHost": host,
+            "deck": ds,
+            "deckWords": dw,
+            "deckSentences": ds,
+            "wordHint": c.anki_word_hint,
+            "autoGraph": c.anki_auto_graph,
+            "syncOnExit": c.anki_sync_on_exit,
+            "model": model,
+            "decks": vec![dw, ds],
+            "models": models,
+            "queue": q,
+            "syncing": syncing,
+        });
+    }
     let model_of = |list: &[String]| {
         if !c.anki_model.is_empty() && list.contains(&c.anki_model) {
             c.anki_model.clone()
@@ -262,8 +285,10 @@ pub fn send_note(app: &AppHandle, req: Value) {
                     "kind": outcome.kind.as_str(),
                     "hasAudio": outcome.has_audio,
                     "audioVerdict": outcome.audio_verdict,
+                    "audioReason": outcome.audio_reason,
                     "audioScore": outcome.audio_score,
                     "audioDurationMs": outcome.audio_duration_ms,
+                    "audioTranscript": outcome.audio_transcript,
                     "hasGraph": outcome.has_graph,
                     "queue": q,
                 }));
@@ -295,8 +320,10 @@ struct EnqueueOutcome {
     word_base: Option<String>,
     has_audio: bool,
     audio_verdict: Option<String>,
+    audio_reason: Option<String>,
     audio_score: f32,
     audio_duration_ms: u32,
+    audio_transcript: String,
     has_graph: bool,
     need_bg_graph: bool,
 }
@@ -356,16 +383,20 @@ fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<Enque
     let media = glossary::media_dir(app);
     let mut saved_clip: Option<String> = None;
     let mut audio_verdict: Option<String> = None;
+    let mut audio_reason: Option<String> = None;
     let mut audio_score: f32 = 0.0;
     let mut audio_duration_ms: u32 = 0;
+    let mut audio_transcript = String::new();
 
     let (audio_file, audio_kind) = match audio_mode {
         "auto" => {
-            let (has_clip, verdict, score, dur_ms) = crate::audio::extract_for_line_blocking(app, line_id);
-            audio_verdict = Some(verdict);
-            audio_score = score;
-            audio_duration_ms = dur_ms;
-            if has_clip {
+            let ex = crate::audio::extract_for_line_blocking(app, line_id);
+            audio_verdict = Some(ex.verdict);
+            audio_reason = ex.reason;
+            audio_score = ex.score;
+            audio_duration_ms = ex.duration_ms;
+            audio_transcript = ex.transcript;
+            if ex.has_clip {
                 match crate::audio::save_clip_for_phrase(app, line_id, &phrase.id)? {
                     Some(f) => {
                         saved_clip = Some(f.clone());
@@ -464,6 +495,8 @@ fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<Enque
         created_at: now,
         updated_at: now,
         synced_at: None,
+        host_synced_ms: None,
+        source_device: String::new(),
     };
 
     db(app)
@@ -480,8 +513,10 @@ fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<Enque
         word_base,
         has_audio: audio_file.is_some(),
         audio_verdict,
+        audio_reason,
         audio_score,
         audio_duration_ms,
+        audio_transcript,
         has_graph: has_valid_graph,
         need_bg_graph,
     })
@@ -522,6 +557,12 @@ fn spawn_post_save_pipeline(app: AppHandle, out: EnqueueOutcome) {
                     });
                 }
             }
+        }
+        // En un PC cliente emparejado, subimos la tarjeta y su media al PC principal (donde vive Anki).
+        if crate::client::is_paired(&app) {
+            let _ = crate::client::sync_anki_cards_now(&app, false);
+            broadcast_state(&app);
+            return;
         }
         // Si AnkiConnect ya está abierto en este momento, volcamos al instante y agendamos `sync` con debounce.
         let c = cfg(&app);
@@ -637,10 +678,16 @@ fn enqueue_stored_phrase(app: &AppHandle, phrase_id: &str) -> Result<(String, bo
         created_at: now,
         updated_at: now,
         synced_at: None,
+        host_synced_ms: None,
+        source_device: String::new(),
     };
     db(app)
         .with(|conn| cards::card_upsert(conn, &card))
         .map_err(|e| format!("No se pudo guardar en cola: {e}"))?;
+    if crate::client::is_paired(app) {
+        let synced_now = crate::client::sync_anki_cards_now(app, false).is_ok();
+        return Ok((deck, synced_now));
+    }
     let synced_now = if is_connect_up(&c.anki_url) {
         let _ = flush_pending_inner(app, false, false);
         schedule_debounced_ankiweb_sync(app.clone());
@@ -843,6 +890,12 @@ fn anki_process_running() -> bool {
 pub fn ensure_running(app: &AppHandle) {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("anki-start".into()).spawn(move || {
+        if crate::client::is_paired(&app) {
+            broadcast_state(&app);
+            let _ = crate::client::sync_anki_cards_now(&app, false);
+            broadcast_state(&app);
+            return;
+        }
         let c = cfg(&app);
         if c.anki_autostart && !is_connect_up(&c.anki_url) {
             if !anki_process_running() {
@@ -884,9 +937,33 @@ pub fn ensure_running(app: &AppHandle) {
 
 /// Al cerrar la novela visual: si hay tarjetas pendientes en cola y `anki_sync_on_exit` está activo,
 /// vuelca todo silenciosamente a Anki, dispara `sync` hacia AnkiWeb (AnkiDroid) y cierra Anki si lo abrió Visor.
+/// En un PC cliente emparejado, sube las tarjetas al PC principal para que sea el host quien las vuelque a AnkiWeb.
 pub fn on_novel_exit(app: &AppHandle) {
     let c = cfg(app);
     if !c.anki_sync_on_exit {
+        return;
+    }
+    if crate::client::is_paired(app) {
+        let has_unsynced = db(app)
+            .with(|conn| cards::cards_unsynced_to_host(conn, 1))
+            .map(|v| !v.is_empty())
+            .unwrap_or(false);
+        if !has_unsynced {
+            return;
+        }
+        let app = app.clone();
+        let _ = std::thread::Builder::new().name("anki-client-exit-sync".into()).spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            match crate::client::sync_anki_cards_now(&app, true) {
+                Ok((_, msg)) => {
+                    let _ = app.emit("th-log", format!("Anki (host): {msg}"));
+                }
+                Err(e) => {
+                    let _ = app.emit("th-log", format!("Anki (cola local conservada): {e}"));
+                }
+            }
+            broadcast_state(&app);
+        });
         return;
     }
     let q = queue_summary(app, None);
@@ -907,6 +984,25 @@ pub fn on_novel_exit(app: &AppHandle) {
         }
         broadcast_state(&app);
     });
+}
+
+/// Volcado solicitado por un PC cliente tras subir tarjetas nuevas al host.
+pub fn flush_from_client(app: &AppHandle, allow_launch: bool) -> Result<SyncReport, String> {
+    let c = cfg(app);
+    let can_launch = allow_launch && c.anki_sync_on_exit;
+    let rep = match flush_pending_inner(app, can_launch, true) {
+        Ok(r) => r,
+        Err(_) if !can_launch => SyncReport {
+            synced: 0,
+            failed: 0,
+            remaining: queue_summary(app, None).pending + queue_summary(app, None).error,
+            ankiweb_synced: false,
+            message: "Tarjetas guardadas en la cola del PC principal (se subirán al abrir Anki).".into(),
+        },
+        Err(e) => return Err(e),
+    };
+    broadcast_state(app);
+    Ok(rep)
 }
 
 /// Repara notas previas sin `{{Audio}}` y adjunta audio faltante si existía en el glosario.
@@ -961,6 +1057,19 @@ fn repair_audio(app: &AppHandle, c: &visor_core::Config) -> Result<(), String> {
 pub fn trigger_sync_ws(app: &AppHandle) {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("anki-ws-sync".into()).spawn(move || {
+        if let Some(host) = crate::client::host_name(&app) {
+            crate::reader::server::send(json!({ "type": "toast", "msg": format!("Subiendo cola a {host} y sincronizando con AnkiWeb…") }));
+            match crate::client::sync_anki_cards_now(&app, true) {
+                Ok((_, msg)) => {
+                    crate::reader::server::send(json!({ "type": "toast", "msg": msg, "bad": false }));
+                }
+                Err(e) => {
+                    crate::reader::server::send(json!({ "type": "toast", "msg": e, "bad": true }));
+                }
+            }
+            broadcast_state(&app);
+            return;
+        }
         crate::reader::server::send(json!({ "type": "toast", "msg": "Sincronizando cola con Anki y AnkiWeb…" }));
         match flush_pending_inner(&app, true, true) {
             Ok(rep) => {

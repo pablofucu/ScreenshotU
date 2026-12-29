@@ -5,7 +5,11 @@
 //! - Rellena huecos de silencio sincronizados con un reloj monotónico para que el índice de fotogramas
 //!   coincida con los eventos de LunaHook aunque el juego no emita paquetes en silencio.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use serde::Serialize;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -15,25 +19,140 @@ pub const SAMPLE_RATE: u32 = 44_100;
 pub const CHANNELS: usize = 2;
 /// Duración guardada en RAM (3 minutos de lectura reciente).
 pub const RING_SECS: u32 = 180;
+const LOG_MAX_BYTES: u64 = 512 * 1024;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RingDiag {
+    pub active: bool,
+    pub pid: u32,
+    /// `"process"` (loopback del proceso), `"default"` (salida por defecto), `"starting"`, `"error"` o `"idle"`.
+    pub mode: String,
+    pub buffered_secs: f32,
+    pub packets: u64,
+    pub non_silent_packets: u64,
+    /// Nivel reciente de señal (0..=100) para mostrar actividad de audio en vivo.
+    pub level_pct: u8,
+    pub last_error: Option<String>,
+}
+
+impl Default for RingDiag {
+    fn default() -> Self {
+        Self {
+            active: false,
+            pid: 0,
+            mode: "idle".into(),
+            buffered_secs: 0.0,
+            packets: 0,
+            non_silent_packets: 0,
+            level_pct: 0,
+            last_error: None,
+        }
+    }
+}
+
+struct RingTelemetry {
+    active: AtomicBool,
+    pid: AtomicU32,
+    mode: Mutex<String>,
+    packets: AtomicU64,
+    non_silent_packets: AtomicU64,
+    level_pct: AtomicU8,
+    last_error: Mutex<Option<String>>,
+    log_path: Option<PathBuf>,
+}
+
+impl RingTelemetry {
+    fn new(pid: u32, log_dir: Option<PathBuf>) -> Self {
+        Self {
+            active: AtomicBool::new(true),
+            pid: AtomicU32::new(pid),
+            mode: Mutex::new("starting".into()),
+            packets: AtomicU64::new(0),
+            non_silent_packets: AtomicU64::new(0),
+            level_pct: AtomicU8::new(0),
+            last_error: Mutex::new(None),
+            log_path: log_dir.map(|d| d.join("audio-capture.log")),
+        }
+    }
+
+    fn set_mode(&self, m: &str) {
+        *self.mode.lock().unwrap_or_else(|e| e.into_inner()) = m.to_string();
+    }
+
+    fn set_error(&self, err: Option<String>) {
+        *self.last_error.lock().unwrap_or_else(|e| e.into_inner()) = err;
+    }
+
+    fn log(&self, line: &str) {
+        if let Some(p) = &self.log_path {
+            append_log_file(p, line);
+        }
+    }
+}
+
+/// Escribe una línea con marca temporal en `<config_dir>/logs/audio-capture.log` (rotado a ~512 KB).
+pub fn append_log(cfg_dir: &Path, line: &str) {
+    append_log_file(&cfg_dir.join("logs").join("audio-capture.log"), line);
+}
+
+fn append_log_file(path: &Path, line: &str) {
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if fs::metadata(path).map(|m| m.len() > LOG_MAX_BYTES).unwrap_or(false) {
+        let old = path.with_extension("log.old");
+        let _ = fs::remove_file(&old);
+        let _ = fs::rename(path, &old);
+    }
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "[{ts}] {line}");
+    }
+}
 
 pub struct RingHandle {
     pub ring: Arc<Mutex<AudioRing>>,
     stop: Arc<AtomicBool>,
+    tel: Arc<RingTelemetry>,
     join: Option<JoinHandle<()>>,
 }
 
 impl RingHandle {
     /// Arranca la captura continua para `pid` (o salida por defecto si `pid == 0`).
-    pub fn start(pid: u32) -> Self {
+    pub fn start(pid: u32, log_dir: Option<PathBuf>) -> Self {
         let ring = Arc::new(Mutex::new(AudioRing::new(SAMPLE_RATE, CHANNELS, RING_SECS)));
         let stop = Arc::new(AtomicBool::new(false));
+        let tel = Arc::new(RingTelemetry::new(pid, log_dir));
         let r2 = ring.clone();
         let s2 = stop.clone();
+        let t2 = tel.clone();
         let join = std::thread::Builder::new()
             .name("audio-ring".into())
-            .spawn(move || capture_loop(pid, r2, s2))
+            .spawn(move || capture_loop(pid, r2, s2, t2))
             .ok();
-        Self { ring, stop, join }
+        Self { ring, stop, tel, join }
+    }
+
+    /// Diagnóstico en vivo del búfer WASAPI (modo, señal, segundos en RAM y último error).
+    pub fn diag(&self) -> RingDiag {
+        let buffered_frames = {
+            let g = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+            g.total_frames().saturating_sub(g.oldest_frame())
+        };
+        RingDiag {
+            active: self.tel.active.load(Ordering::Relaxed),
+            pid: self.tel.pid.load(Ordering::Relaxed),
+            mode: self.tel.mode.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+            buffered_secs: buffered_frames as f32 / SAMPLE_RATE as f32,
+            packets: self.tel.packets.load(Ordering::Relaxed),
+            non_silent_packets: self.tel.non_silent_packets.load(Ordering::Relaxed),
+            level_pct: self.tel.level_pct.load(Ordering::Relaxed),
+            last_error: self.tel.last_error.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+        }
     }
 
     /// Fotograma monotónico actual del búfer circular.
@@ -57,6 +176,7 @@ impl RingHandle {
 
     pub fn stop(mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        self.tel.active.store(false, Ordering::SeqCst);
         if let Some(j) = self.join.take() {
             let _ = j.join();
         }
@@ -67,6 +187,7 @@ impl RingHandle {
 impl Drop for RingHandle {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        self.tel.active.store(false, Ordering::SeqCst);
         if let Some(j) = self.join.take() {
             let _ = j.join();
         }
@@ -74,17 +195,23 @@ impl Drop for RingHandle {
 }
 
 #[cfg(windows)]
-fn capture_loop(pid: u32, ring: Arc<Mutex<AudioRing>>, stop: Arc<AtomicBool>) {
+fn capture_loop(pid: u32, ring: Arc<Mutex<AudioRing>>, stop: Arc<AtomicBool>, tel: Arc<RingTelemetry>) {
     use wasapi::initialize_mta;
     let _ = initialize_mta();
     let t0 = Instant::now();
+    tel.log(&format!("ring start pid={pid}"));
     // Si el dispositivo o la sesión de audio se reinician, reintentamos suavemente sin perder el reloj.
     while !stop.load(Ordering::SeqCst) {
-        if let Err(e) = run_once(pid, &ring, &stop, t0) {
+        if let Err(e) = run_once(pid, &ring, &stop, t0, &tel) {
             eprintln!("audio-ring: {e}");
+            tel.set_mode("error");
+            tel.set_error(Some(e.clone()));
+            tel.level_pct.store(0, Ordering::Relaxed);
+            tel.log(&format!("ring error pid={pid}: {e}"));
             // Rellenamos silencio mientras esperamos para no descuadrar los índices de fotogramas.
             for _ in 0..10 {
                 if stop.load(Ordering::SeqCst) {
+                    tel.active.store(false, Ordering::SeqCst);
                     return;
                 }
                 std::thread::sleep(Duration::from_millis(50));
@@ -92,6 +219,12 @@ fn capture_loop(pid: u32, ring: Arc<Mutex<AudioRing>>, stop: Arc<AtomicBool>) {
             }
         }
     }
+    tel.active.store(false, Ordering::SeqCst);
+    tel.log(&format!(
+        "ring stop pid={pid} packets={} non_silent={}",
+        tel.packets.load(Ordering::Relaxed),
+        tel.non_silent_packets.load(Ordering::Relaxed),
+    ));
 }
 
 #[cfg(windows)]
@@ -108,7 +241,13 @@ fn sync_silence(ring: &Arc<Mutex<AudioRing>>, t0: Instant) {
 }
 
 #[cfg(windows)]
-fn run_once(pid: u32, ring: &Arc<Mutex<AudioRing>>, stop: &Arc<AtomicBool>, t0: Instant) -> Result<(), String> {
+fn run_once(
+    pid: u32,
+    ring: &Arc<Mutex<AudioRing>>,
+    stop: &Arc<AtomicBool>,
+    t0: Instant,
+    tel: &Arc<RingTelemetry>,
+) -> Result<(), String> {
     use std::collections::VecDeque;
     use wasapi::{AudioClient, Direction, SampleType, StreamMode, WaveFormat};
 
@@ -119,14 +258,27 @@ fn run_once(pid: u32, ring: &Arc<Mutex<AudioRing>>, stop: &Arc<AtomicBool>, t0: 
         let process = AudioClient::new_application_loopback_client(pid, true)
             .and_then(|mut c| c.initialize_client(&fmt, &Direction::Capture, &mode).map(|_| c));
         match process {
-            Ok(c) => c,
+            Ok(c) => {
+                tel.set_mode("process");
+                tel.set_error(None);
+                tel.log(&format!("ring mode=process pid={pid}"));
+                c
+            }
             Err(e) => {
                 eprintln!("audio-ring: loopback del proceso {pid} no disponible ({e}); usando salida por defecto");
-                open_default_loopback(&fmt, &mode)?
+                tel.log(&format!("ring loopback pid={pid} fallback to default ({e})"));
+                let c = open_default_loopback(&fmt, &mode)?;
+                tel.set_mode("default");
+                tel.set_error(None);
+                c
             }
         }
     } else {
-        open_default_loopback(&fmt, &mode)?
+        let c = open_default_loopback(&fmt, &mode)?;
+        tel.set_mode("default");
+        tel.set_error(None);
+        tel.log("ring mode=default (pid=0)");
+        c
     };
 
     let h_event = client.set_get_eventhandle().map_err(|e| format!("eventhandle: {e}"))?;
@@ -148,6 +300,14 @@ fn run_once(pid: u32, ring: &Arc<Mutex<AudioRing>>, stop: &Arc<AtomicBool>, t0: 
             if avail > 0 {
                 let bytes: Vec<u8> = queue.drain(..avail).collect();
                 let samples = bytes_to_i16(&bytes);
+                let peak = samples.iter().fold(0i32, |m, &s| m.max((s as i32).abs()));
+                tel.packets.fetch_add(1, Ordering::Relaxed);
+                if peak > 96 {
+                    tel.non_silent_packets.fetch_add(1, Ordering::Relaxed);
+                }
+                let lvl = (((peak as f32 / 32768.0).sqrt()) * 100.0).round().clamp(0.0, 100.0) as u8;
+                tel.level_pct.store(lvl, Ordering::Relaxed);
+
                 let mut g = ring.lock().unwrap_or_else(|e| e.into_inner());
                 // Si llevabamos silencio largo antes de este paquete, sincronizamos el reloj antes de empujar.
                 let want = (t0.elapsed().as_secs_f64() * SAMPLE_RATE as f64) as u64;
@@ -163,6 +323,10 @@ fn run_once(pid: u32, ring: &Arc<Mutex<AudioRing>>, stop: &Arc<AtomicBool>, t0: 
             }
         }
         if h_event.wait_for_event(40).is_err() || !got_audio {
+            let prev = tel.level_pct.load(Ordering::Relaxed);
+            if prev > 0 {
+                tel.level_pct.store(prev.saturating_sub(18), Ordering::Relaxed);
+            }
             sync_silence(ring, t0);
         }
     }
@@ -183,9 +347,11 @@ fn open_default_loopback(fmt: &wasapi::WaveFormat, mode: &wasapi::StreamMode) ->
 }
 
 #[cfg(not(windows))]
-fn capture_loop(_pid: u32, ring: Arc<Mutex<AudioRing>>, stop: Arc<AtomicBool>) {
+fn capture_loop(_pid: u32, ring: Arc<Mutex<AudioRing>>, stop: Arc<AtomicBool>, tel: Arc<RingTelemetry>) {
+    tel.set_mode("default");
     while !stop.load(Ordering::SeqCst) {
         std::thread::sleep(Duration::from_millis(100));
         ring.lock().unwrap_or_else(|e| e.into_inner()).push_silence(SAMPLE_RATE as usize / 10);
     }
+    tel.active.store(false, Ordering::SeqCst);
 }

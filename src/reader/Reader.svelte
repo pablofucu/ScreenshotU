@@ -3,13 +3,14 @@
   // las palabras en acordeon (nuevas, gramatica, conocidas) y un pie con las estadisticas de la sesion.
   // Todo lo que usa IA, Anki o audio lo hace la app: aqui solo se piden cosas por WebSocket y se pintan las respuestas.
   import { onMount, tick } from 'svelte';
-  import type { AnkiState, AudioEngineStatus, AudioInfo, DictState, Explanation, NovelPrefs, Phrase, ReadLive, ReadStats, ReaderLine, ReaderMsg, ShotRef, TranslationGraph, WordInfo } from '../lib/novel-types';
+  import type { AnkiState, AudioEngineStatus, AudioInfo, AudioSessionDiag, DictState, Explanation, NovelPrefs, Phrase, ReadLive, ReadStats, ReaderLine, ReaderMsg, ShotRef, TranslationGraph, WordInfo } from '../lib/novel-types';
   import { connect, type Link } from './ws';
   import { createDemoLink, demoPrefs } from './demo';
   import { lineHtml } from './render';
   import { ICON, demo, fmtDur, fmtNum } from './util';
   import WordList from './WordList.svelte';
   import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
+  import AudioStudioPanel from './AudioStudioPanel.svelte';
   import TranslationGraphView from './TranslationGraphView.svelte';
   import Glossary from './Glossary.svelte';
   import Stats from './Stats.svelte';
@@ -75,6 +76,8 @@
   let ankiErr = $state('');
   let audioMap = $state<Record<number, AudioInfo>>({});
   let audioEngine = $state<AudioEngineStatus | null>(null);
+  let audioDiag = $state<AudioSessionDiag | null>(null);
+  let aOpen = $state(false);
   let toastMsg = $state<{ msg: string; bad: boolean } | null>(null);
   let toastTimer: number | undefined;
 
@@ -217,6 +220,10 @@
       setPrefs(m.prefs);
       if (m.dicts) dicts = m.dicts;
       if (m.audioEngine) audioEngine = m.audioEngine;
+      if (m.audioDiag) {
+        audioDiag = m.audioDiag;
+        audioEngine = m.audioDiag.engine;
+      }
       known = new Set(m.known ?? []);
       anki = m.anki ?? anki;
       shots = m.shots ?? [];
@@ -292,9 +299,13 @@
       }
     } else if (m.type === 'audioEngine') {
       audioEngine = m.engine;
+      if (audioDiag) audioDiag = { ...audioDiag, engine: m.engine };
       if (ankiFor && audioMap[ankiFor.lineId]) {
         audioMap[ankiFor.lineId] = { ...audioMap[ankiFor.lineId], engine: m.engine };
       }
+    } else if (m.type === 'audioDiag') {
+      audioDiag = m.diag;
+      audioEngine = m.diag.engine;
     } else if (m.type === 'ankiResult') {
       const mine = !!ankiFor && ankiFor.lineId === m.lineId;
       if (mine) sending = false;
@@ -309,10 +320,19 @@
           lineSt(m.lineId).inAnki = true;
         }
         const target = m.word ? `«${m.word}» → Vocabulario` : 'Frase → Frases';
-        const aud = m.hasAudio
-          ? (m.audioScore && m.audioScore > 0 ? ` · voz ${Math.round(m.audioScore * 100)} %` : ' · con audio')
-          : ' · sin voz';
-        toast(`${target}${aud}`);
+        if (m.hasAudio) {
+          const aud = m.audioScore && m.audioScore > 0 ? ` · voz ${Math.round(m.audioScore * 100)} %` : ' · con audio';
+          toast(`${target}${aud}`);
+        } else if (m.audioReason === 'noEngine') {
+          toast(`${target} · SIN AUDIO: falta instalar el motor neural en este PC (Ajustar o Ajustes › Lectura)`, true);
+        } else {
+          const why =
+            m.audioReason === 'mismatch' ? 'solo música/ruido'
+              : m.audioReason === 'bleedPrev' || m.audioReason === 'bleedNext' ? 'cola de otra frase'
+                : m.audioReason === 'noSession' || m.audioReason === 'expired' ? 'fuera del búfer'
+                  : 'sin doblaje';
+          toast(`${target} · ${why}`);
+        }
       } else if (mine) ankiErr = m.error ?? 'No se pudo guardar la tarjeta.';
       else toast(m.error ?? 'No se pudo guardar la tarjeta.', true);
     } else if (m.type === 'glossary') {
@@ -527,6 +547,19 @@
     sending = false;
     ankiErr = '';
   }
+  function openAnkiForLine(lineId: number, word: WordInfo | null) {
+    aOpen = false;
+    ankiFor = { lineId, word };
+    if (!anki?.ok) testAnki();
+    sending = false;
+    ankiErr = '';
+  }
+  $effect(() => {
+    if (!aOpen) return;
+    send({ type: 'audioDiagGet' });
+    const id = window.setInterval(() => send({ type: 'audioDiagGet' }), 1200);
+    return () => clearInterval(id);
+  });
   const extractAudio = (lineId: number, force: boolean) => {
     if (!send({ type: 'audioExtract', lineId, force })) toast(NOLINK, true);
   };
@@ -637,7 +670,16 @@
   <button class="ankist pill" class:ok={anki?.ok || qPend === 0} class:bad={!!anki?.queue?.error}
     onclick={() => (qPend > 0 ? syncAnki() : testAnki())}
     title={qPend > 0 ? `${qPend} tarjeta(s) pendientes en cola local · clic para sincronizar ahora con Anki y AnkiWeb` : anki?.ok ? 'AnkiConnect conectado (clic para comprobar)' : 'Anki cerrado (las tarjetas se guardan en la cola local y se sincronizan al cerrar la novela)'}>
-    <i></i>Anki{#if qPend > 0}<b>· {qPend} en cola</b>{:else if anki?.ok}<b>· conectado</b>{:else}<b>· cola lista</b>{/if}
+    <i></i>Anki{#if qPend > 0}<b>· {qPend} en cola</b>{:else if anki?.clientHost}<b>· vía {anki.clientHost}</b>{:else if anki?.ok}<b>· conectado</b>{:else}<b>· cola lista</b>{/if}
+  </button>
+  <button
+    class="ankist pill"
+    class:ok={!!(audioDiag?.engine ?? audioEngine)?.ready}
+    class:warn={!!(audioDiag?.engine ?? audioEngine) && !(audioDiag?.engine ?? audioEngine)?.ready}
+    onclick={() => { aOpen = true; send({ type: 'audioDiagGet' }); }}
+    title="Estudio de audio de frases: motor neural local, señal WASAPI en vivo y rescate de onda"
+  >
+    <i></i>Audio{#if (audioDiag?.engine ?? audioEngine)?.installing}<b>· {(audioDiag?.engine ?? audioEngine)?.progress}%</b>{:else if (audioDiag?.engine ?? audioEngine) && !(audioDiag?.engine ?? audioEngine)?.ready}<b>· sin motor</b>{:else if audioDiag?.ring?.active}<b>· listo</b>{/if}
   </button>
   <button class="ankist pill" onclick={() => (gOpen = true)} title="Frases guardadas del juego, repaso con SRS">{@html ICON.book}Glosario{#if glossary.dueCount}<b style="color:var(--rd-gram)">· {glossary.dueCount}</b>{/if}</button>
   <button class="ankist pill" onclick={() => (sOpen = true)} title="Estadísticas de lectura: velocidad, días, palabras nuevas">{@html ICON.chart}Estadísticas</button>
@@ -785,6 +827,31 @@
     else openAnki(w);
   }}
 />
+
+{#if aOpen}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="veil" onclick={(e) => e.target === e.currentTarget && (aOpen = false)}>
+    <div class="modal" style="width:min(680px,100%)" role="dialog" aria-label="Estudio de audio de frases">
+      <div class="mh">
+        <span class="logo">{@html ICON.wave}</span>
+        <span>Estudio de audio de frases</span>
+        <span class="sp"></span>
+        <button class="ib" onclick={() => (aOpen = false)} aria-label="Cerrar">✕</button>
+      </div>
+      <AudioStudioPanel
+        diag={audioDiag}
+        engine={audioEngine}
+        {anki}
+        currentLine={current}
+        oninstall={() => installAudioEngine(current?.id ?? 0)}
+        onextract={(lid, force) => extractAudio(lid, force)}
+        onrescue={(lid) => openAnkiForLine(lid, null)}
+        onsync={syncAnki}
+        onrefresh={() => send({ type: 'audioDiagGet' })}
+      />
+    </div>
+  </div>
+{/if}
 
 {#if ankiFor && current}
   {@const fl = lines.find((l) => l.id === ankiFor!.lineId) ?? current}

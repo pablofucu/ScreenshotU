@@ -2025,6 +2025,7 @@ pub fn run() {
             anki::anki_queue_requeue,
             anki::anki_fields,
             anki::anki_guess_map,
+            audio::audio_session_diag,
             audio::audio_engine_status,
             audio::audio_engine_install,
             audio::audio_engine_remove,

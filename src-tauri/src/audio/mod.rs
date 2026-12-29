@@ -40,6 +40,46 @@ const PAD_AFTER_MS: u32 = 200;
 const WAVEFORM_BARS: usize = 96;
 const MAX_TIMELINE_LINES: usize = 250;
 const MAX_CACHED_CLIPS: usize = 24;
+const MAX_RECENT_EVENTS: usize = 20;
+
+/// Resultado estructurado de la extracción síncrona de audio para guardado en 1 toque.
+#[derive(Debug, Clone)]
+pub struct ExtractOutcome {
+    pub has_clip: bool,
+    pub verdict: String,
+    pub reason: Option<String>,
+    pub score: f32,
+    pub duration_ms: u32,
+    pub transcript: String,
+}
+
+/// Evento reciente del pipeline de audio (para el panel en partida y diagnóstico).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentAudioEvent {
+    pub line_id: u64,
+    pub at_ms: i64,
+    pub who: Option<String>,
+    pub text: String,
+    pub verdict: String,
+    pub reason: Option<String>,
+    pub score: f32,
+    pub transcript: String,
+    pub duration_ms: u32,
+    pub has_clip: bool,
+    pub has_window: bool,
+}
+
+/// Diagnóstico completo en vivo de la captura de audio de frases.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioSessionDiag {
+    pub engine: EngineStatus,
+    pub ring: ring::RingDiag,
+    pub timeline_lines: usize,
+    pub cached_clips: usize,
+    pub recent: Vec<RecentAudioEvent>,
+}
 
 #[derive(Clone)]
 struct LineMark {
@@ -47,6 +87,8 @@ struct LineMark {
     end_frame: Option<u64>,
     morae: String,
     has_speaker: bool,
+    who: Option<String>,
+    text: String,
 }
 
 struct CachedExtraction {
@@ -77,6 +119,7 @@ struct SessionAudio {
     timeline: BTreeMap<u64, LineMark>,
     last_line_id: Option<u64>,
     cache: HashMap<u64, CachedExtraction>,
+    recent: Vec<RecentAudioEvent>,
 }
 
 static SESSION: Mutex<Option<SessionAudio>> = Mutex::new(None);
@@ -88,17 +131,24 @@ static VERSION_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 /* ------------------------------------------------------------------ */
 
 /// Arranca el búfer circular WASAPI para el proceso del juego.
-pub fn start_session(pid: u32) {
+pub fn start_session(app: &AppHandle, pid: u32) {
+    let cfg_dir = config_dir(app);
+    let log_dir = cfg_dir.join("logs");
     let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(old) = g.take() {
         old.ring.stop();
     }
     *g = Some(SessionAudio {
-        ring: RingHandle::start(pid),
+        ring: RingHandle::start(pid, Some(log_dir)),
         timeline: BTreeMap::new(),
         last_line_id: None,
         cache: HashMap::new(),
+        recent: Vec::new(),
     });
+    drop(g);
+    let eng_ready = pkg::is_ready(&cfg_dir);
+    ring::append_log(&cfg_dir, &format!("session start pid={pid} engine_ready={eng_ready}"));
+    push_diag(app);
 }
 
 /// Detiene la captura, libera los 31 MB del búfer y descarga el motor neural de RAM.
@@ -143,6 +193,8 @@ pub fn on_line(line: &ReaderLine, first_frame: u64) {
             end_frame: None,
             morae,
             has_speaker: line.who.is_some(),
+            who: line.who.clone(),
+            text: line.text.clone(),
         },
     );
     sess.last_line_id = Some(line.id);
@@ -225,10 +277,16 @@ fn config_dir(app: &AppHandle) -> PathBuf {
 }
 
 fn emit_cached(cfg_dir: &PathBuf, line_id: u64, c: &CachedExtraction) {
+    let eng = pkg::status(cfg_dir);
+    let status = if c.reason.as_deref() == Some("noEngine") && !eng.ready {
+        "noEngine"
+    } else {
+        "ready"
+    };
     send_info(AudioInfoPayload {
         kind: "audioInfo",
         line_id,
-        status: "ready",
+        status,
         verdict: Some(c.verdict.clone()),
         confidence: c.confidence.clone(),
         reason: c.reason.clone(),
@@ -244,49 +302,157 @@ fn emit_cached(cfg_dir: &PathBuf, line_id: u64, c: &CachedExtraction) {
         has_clip: c.clip_mp3.is_some(),
         has_window: !c.window_pcm.is_empty(),
         audio_ver: c.version,
-        engine: pkg::status(cfg_dir),
+        engine: eng,
         error: None,
     });
+}
+
+fn record_event(cfg_dir: &PathBuf, line_id: u64, c: &CachedExtraction) {
+    let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(sess) = g.as_mut() else { return };
+    let (who, text) = sess
+        .timeline
+        .get(&line_id)
+        .map(|m| (m.who.clone(), m.text.clone()))
+        .unwrap_or((None, String::new()));
+    let ev = RecentAudioEvent {
+        line_id,
+        at_ms: glossary::now_ms(),
+        who,
+        text: text.clone(),
+        verdict: c.verdict.clone(),
+        reason: c.reason.clone(),
+        score: c.score,
+        transcript: c.transcript.clone(),
+        duration_ms: c.duration_ms,
+        has_clip: c.clip_mp3.is_some(),
+        has_window: !c.window_pcm.is_empty(),
+    };
+    sess.recent.retain(|x| x.line_id != line_id);
+    sess.recent.insert(0, ev);
+    if sess.recent.len() > MAX_RECENT_EVENTS {
+        sess.recent.truncate(MAX_RECENT_EVENTS);
+    }
+    let rd = sess.ring.diag();
+    drop(g);
+    ring::append_log(
+        cfg_dir,
+        &format!(
+            "extract line={line_id} verdict={} reason={:?} score={:.2} dur_ms={} has_clip={} ring_mode={} non_silent={} asr={:?}",
+            c.verdict, c.reason, c.score, c.duration_ms, c.clip_mp3.is_some(), rd.mode, rd.non_silent_packets, c.transcript
+        ),
+    );
+}
+
+/// Construye el diagnóstico en vivo de la captura de audio (motor + búfer WASAPI + últimas extracciones).
+pub fn session_diag(cfg_dir: &PathBuf) -> AudioSessionDiag {
+    let engine = pkg::status(cfg_dir);
+    let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
+    match g.as_ref() {
+        Some(sess) => AudioSessionDiag {
+            engine,
+            ring: sess.ring.diag(),
+            timeline_lines: sess.timeline.len(),
+            cached_clips: sess.cache.values().filter(|c| c.clip_mp3.is_some()).count(),
+            recent: sess.recent.clone(),
+        },
+        None => AudioSessionDiag {
+            engine,
+            ring: ring::RingDiag::default(),
+            timeline_lines: 0,
+            cached_clips: 0,
+            recent: Vec::new(),
+        },
+    }
+}
+
+/// Envía el diagnóstico actual de audio a la página de lectura / overlay.
+pub fn push_diag(app: &AppHandle) {
+    let diag = session_diag(&config_dir(app));
+    if let Ok(v) = serde_json::to_value(&diag) {
+        crate::reader::server::set_extra("audioDiag", v.clone());
+        crate::reader::server::send(json!({ "type": "audioDiag", "diag": v }));
+    }
 }
 
 /// Extrae y verifica automáticamente la voz de `line_id` desde el búfer circular retroactivo.
 pub fn extract_for_line(app: &AppHandle, line_id: u64, force: bool) {
     let cfg_dir = config_dir(app);
-    // Si ya está en caché y no se pidió forzar, devolvemos al instante (< 1 ms).
+    // Si ya está en caché y no se pidió forzar, devolvemos al instante (< 1 ms),
+    // salvo que fuera un `noEngine` antiguo y el motor neural ya esté instalado.
     if !force {
+        let eng_ready = pkg::is_ready(&cfg_dir);
         let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(c) = g.as_ref().and_then(|s| s.cache.get(&line_id)) {
-            emit_cached(&cfg_dir, line_id, c);
-            return;
+            let stale_no_engine = c.reason.as_deref() == Some("noEngine") && eng_ready;
+            if !stale_no_engine {
+                emit_cached(&cfg_dir, line_id, c);
+                return;
+            }
         }
     }
 
     let app = app.clone();
     let _ = std::thread::Builder::new().name("audio-extract".into()).spawn(move || {
         extract_worker(&app, &cfg_dir, line_id);
+        push_diag(&app);
     });
 }
 
 /// Versión síncrona para guardado en 1 toque: si no está en caché, analiza el búfer en el hilo actual
-/// y devuelve `(has_clip, verdict, score, duration_ms)`.
-pub fn extract_for_line_blocking(app: &AppHandle, line_id: u64) -> (bool, String, f32, u32) {
+/// y devuelve el veredicto completo incluyendo el motivo (`noEngine`, `noSpeech`, `bleedPrev`, etc.).
+pub fn extract_for_line_blocking(app: &AppHandle, line_id: u64) -> ExtractOutcome {
     let cfg_dir = config_dir(app);
+    let eng_ready = pkg::is_ready(&cfg_dir);
     let cached = {
         let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
-        g.as_ref().and_then(|s| s.cache.get(&line_id)).map(|c| {
+        g.as_ref().and_then(|s| s.cache.get(&line_id)).and_then(|c| {
+            let stale_no_engine = c.reason.as_deref() == Some("noEngine") && eng_ready;
+            if stale_no_engine {
+                return None;
+            }
             emit_cached(&cfg_dir, line_id, c);
-            (c.clip_mp3.is_some(), c.verdict.clone(), c.score, c.duration_ms)
+            Some(ExtractOutcome {
+                has_clip: c.clip_mp3.is_some(),
+                verdict: c.verdict.clone(),
+                reason: c.reason.clone(),
+                score: c.score,
+                duration_ms: c.duration_ms,
+                transcript: c.transcript.clone(),
+            })
         })
     };
     if let Some(res) = cached {
         return res;
     }
     extract_worker(app, &cfg_dir, line_id);
+    push_diag(app);
     let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
-    g.as_ref()
-        .and_then(|s| s.cache.get(&line_id))
-        .map(|c| (c.clip_mp3.is_some(), c.verdict.clone(), c.score, c.duration_ms))
-        .unwrap_or((false, "unvoiced".into(), 0.0, 0))
+    if let Some(c) = g.as_ref().and_then(|s| s.cache.get(&line_id)) {
+        return ExtractOutcome {
+            has_clip: c.clip_mp3.is_some(),
+            verdict: c.verdict.clone(),
+            reason: c.reason.clone(),
+            score: c.score,
+            duration_ms: c.duration_ms,
+            transcript: c.transcript.clone(),
+        };
+    }
+    let reason = if !pkg::is_ready(&cfg_dir) {
+        Some("noEngine".into())
+    } else if g.is_none() {
+        Some("noSession".into())
+    } else {
+        Some("expired".into())
+    };
+    ExtractOutcome {
+        has_clip: false,
+        verdict: "unvoiced".into(),
+        reason,
+        score: 0.0,
+        duration_ms: 0,
+        transcript: String::new(),
+    }
 }
 
 fn ensure_engine_loaded(cfg_dir: &PathBuf) -> Result<(), String> {
@@ -388,8 +554,10 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
                 engine: eng_status,
                 error: None,
             });
+            record_event(cfg_dir, line_id, &raw_cache);
             store_cache(line_id, raw_cache);
         } else {
+            ring::append_log(cfg_dir, &format!("extract line={line_id} noEngine (sin ventana en búfer)"));
             send_info(AudioInfoPayload {
                 kind: "audioInfo",
                 line_id,
@@ -652,6 +820,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
     };
 
     emit_cached(cfg_dir, line_id, &cached);
+    record_event(cfg_dir, line_id, &cached);
     store_cache(line_id, cached);
 }
 
@@ -844,18 +1013,48 @@ pub fn trim_for_line(app: &AppHandle, line_id: u64, start_ms: u32, end_ms: u32) 
         let ver = VERSION_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 
         let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(c) = g.as_mut().and_then(|s| s.cache.get_mut(&line_id)) {
-            c.clip_mp3 = Some(Arc::new(encoded));
-            c.trim_start_ms = start_ms;
-            c.trim_end_ms = end_ms;
-            c.duration_ms = dur_ms;
-            c.verdict = "manual".into();
-            c.confidence = Some("manual".into());
-            c.reason = None;
-            c.version = ver;
-            emit_cached(&cfg_dir, line_id, c);
+        let mut trimmed_snapshot: Option<RecentAudioEvent> = None;
+        if let Some(sess) = g.as_mut() {
+            let (who, text) = sess
+                .timeline
+                .get(&line_id)
+                .map(|m| (m.who.clone(), m.text.clone()))
+                .unwrap_or((None, String::new()));
+            if let Some(c) = sess.cache.get_mut(&line_id) {
+                c.clip_mp3 = Some(Arc::new(encoded));
+                c.trim_start_ms = start_ms;
+                c.trim_end_ms = end_ms;
+                c.duration_ms = dur_ms;
+                c.verdict = "manual".into();
+                c.confidence = Some("manual".into());
+                c.reason = None;
+                c.version = ver;
+                emit_cached(&cfg_dir, line_id, c);
+                trimmed_snapshot = Some(RecentAudioEvent {
+                    line_id,
+                    at_ms: glossary::now_ms(),
+                    who,
+                    text,
+                    verdict: c.verdict.clone(),
+                    reason: None,
+                    score: c.score,
+                    transcript: c.transcript.clone(),
+                    duration_ms: dur_ms,
+                    has_clip: true,
+                    has_window: !c.window_pcm.is_empty(),
+                });
+            }
+            if let Some(ev) = trimmed_snapshot {
+                sess.recent.retain(|x| x.line_id != line_id);
+                sess.recent.insert(0, ev);
+                if sess.recent.len() > MAX_RECENT_EVENTS {
+                    sess.recent.truncate(MAX_RECENT_EVENTS);
+                }
+            }
         }
         drop(g);
+        ring::append_log(&cfg_dir, &format!("trim line={line_id} start_ms={start_ms} end_ms={end_ms} dur_ms={dur_ms}"));
+        push_diag(&app);
         // Si la frase ya está guardada en el glosario, actualizamos su archivo de audio en disco.
         if let Some((p, _)) = glossary::update_line(&app, line_id, |_| ()) {
             if let Ok(Some(fname)) = save_clip_for_phrase(&app, line_id, &p.id) {
@@ -958,16 +1157,26 @@ pub fn install_engine_async(app: &AppHandle, reextract_line: Option<u64>) {
         let _ = app.emit("audio-engine-progress", json!({ "progress": st.progress, "stage": st.stage, "engine": st }));
         match res {
             Ok(()) => {
+                ring::append_log(&cfg_dir, "engine installed ok");
                 crate::reader::server::send(json!({ "type": "toast", "msg": "Motor neural de audio listo" }));
                 if let Some(lid) = reextract_line {
                     extract_for_line(&app, lid, true);
+                } else {
+                    push_diag(&app);
                 }
             }
             Err(e) => {
+                ring::append_log(&cfg_dir, &format!("engine install failed: {e}"));
                 crate::reader::server::send(json!({ "type": "toast", "msg": e, "bad": true }));
+                push_diag(&app);
             }
         }
     });
+}
+
+#[tauri::command]
+pub fn audio_session_diag(app: AppHandle) -> AudioSessionDiag {
+    session_diag(&config_dir(&app))
 }
 
 #[tauri::command]

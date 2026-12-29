@@ -338,7 +338,7 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
     };
     let Some(pid) = pid else { return };
     // Arrancar el bufer circular retroactivo de audio del proceso del juego (180 s en RAM).
-    crate::audio::start_session(pid);
+    crate::audio::start_session(&app, pid);
     // El hilo guardado se elige antes de conectar para no perder las primeras lineas.
     if let Some(k) = prefs.thread_key.clone() {
         crate::texthook::select_thread(k);
@@ -858,6 +858,9 @@ pub fn init(app: &AppHandle) {
         Some("audioEngineInstall") => {
             let line_id = v.get("lineId").and_then(|x| x.as_u64());
             crate::audio::install_engine_async(&app3, line_id);
+        }
+        Some("audioDiagGet") => {
+            crate::audio::push_diag(&app3);
         }
         Some("synth") => {
             if let Some(id) = v.get("lineId").and_then(|x| x.as_u64()) {

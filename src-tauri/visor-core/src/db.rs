@@ -310,6 +310,8 @@ pub const MIGRATIONS: &[&str] = &[
     crate::releases::WISHLIST_SCHEMA,
     // 31: Cola local de tarjetas de Anki (Vocabulario / Frases con TranslationGraph v2 y sync silencioso, MAV-1).
     crate::jp::cards::SCHEMA,
+    // 32: Sincronización multi-PC de `anki_cards` desde clientes al PC principal (GDF-3).
+    crate::jp::cards::SYNC_SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -1359,6 +1361,57 @@ mod tests {
             let got = card_get(c, &id).unwrap().unwrap();
             assert_eq!(got.deck, DEFAULT_DECK_WORDS);
             assert_eq!(cards_summary(c, None).unwrap().pending, 1);
+        });
+    }
+
+    #[test]
+    fn migration_32_adds_anki_cards_host_sync_columns() {
+        use crate::jp::cards::{
+            card_get, card_upsert, cards_mark_host_synced, cards_unsynced_to_host, CardKind, QueuedCard,
+            DEFAULT_DECK_SENTENCES,
+        };
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..31]).unwrap();
+            c.execute(
+                "INSERT INTO anki_cards(id, game_id, game_name, phrase_id, kind, deck, text, created_at, updated_at)
+                 VALUES ('c1', 'jvn:1', 'Demo', 'ph1', 'sentence', ?1, 'テスト', 100, 100)",
+                [DEFAULT_DECK_SENTENCES],
+            )
+            .unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let unsynced = cards_unsynced_to_host(c, 10).unwrap();
+            assert_eq!(unsynced.len(), 1);
+            assert_eq!(unsynced[0].id, "c1");
+            assert_eq!(unsynced[0].source_device, "");
+            assert_eq!(unsynced[0].host_synced_ms, None);
+            cards_mark_host_synced(c, &["c1".into()], 999).unwrap();
+            assert!(cards_unsynced_to_host(c, 10).unwrap().is_empty());
+            let _ = card_upsert(
+                c,
+                &QueuedCard {
+                    id: "c1".into(),
+                    game_id: "jvn:1".into(),
+                    game_name: "Demo".into(),
+                    phrase_id: "ph1".into(),
+                    kind: CardKind::Sentence,
+                    deck: DEFAULT_DECK_SENTENCES.into(),
+                    text: "テスト".into(),
+                    created_at: 100,
+                    updated_at: 200,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(card_get(c, "c1").unwrap().unwrap().host_synced_ms, None);
         });
     }
 }
