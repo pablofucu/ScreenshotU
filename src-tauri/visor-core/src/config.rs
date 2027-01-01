@@ -482,7 +482,7 @@ impl Config {
         c.anki_deck = c.anki_deck.trim().to_string();
         c.anki_model = c.anki_model.trim().to_string();
         if !crate::jp::anki_tpl::STYLES.iter().any(|s| s.0 == c.anki_style) {
-            c.anki_style = "limpio".into();
+            c.anki_style = "escena".into();
         }
         c.anki_exe = c.anki_exe.trim().to_string();
         if c.deepseek_model.is_empty() {

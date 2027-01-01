@@ -45,6 +45,19 @@ pub fn style_name(id: &str) -> &'static str {
     STYLES.iter().find(|s| s.0 == id).map(|s| s.1).unwrap_or(STYLES[0].1)
 }
 
+/// Detecta qué diseño de `STYLES` tiene ya instalada una plantilla (para no pisarlo al actualizarla).
+pub fn detect_style(front: &str, back: &str) -> Option<&'static str> {
+    for src in [front, back] {
+        for (id, _) in STYLES {
+            let marker = format!(r#"class="v {id}"#);
+            if src.contains(&marker) {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
 /// Mapeo fijo del tipo de nota propio.
 pub fn own_map() -> AnkiMap {
     AnkiMap {
@@ -1571,5 +1584,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn detecta_estilo_desde_plantilla() {
+        for (id, _) in STYLES {
+            let (front, back, _) = templates(id);
+            assert_eq!(detect_style(&front, ""), Some(id), "front de {id}");
+            assert_eq!(detect_style("", &back), Some(id), "back de {id}");
+            assert_eq!(detect_style(&front, &back), Some(id), "ambos de {id}");
+        }
+        assert_eq!(detect_style("<div>otro</div>", "<div>reverso</div>"), None);
     }
 }

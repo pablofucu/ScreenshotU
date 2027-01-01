@@ -94,17 +94,14 @@ fn ensure_model(url: &str, style: &str) -> Result<(), String> {
         )?;
         added_any = true;
     }
-    let mut needs_tpl_update = added_any;
-    if !needs_tpl_update {
-        if let Ok(tpls) = call(url, "modelTemplates", json!({ "modelName": OWN_MODEL })) {
-            let back = tpls["Tarjeta"]["Back"].as_str().unwrap_or("");
-            if !back.contains("vg-vlist") {
-                needs_tpl_update = true;
-            }
-        }
-    }
+    let tpls = call(url, "modelTemplates", json!({ "modelName": OWN_MODEL })).ok();
+    let front = tpls.as_ref().and_then(|t| t["Tarjeta"]["Front"].as_str()).unwrap_or("");
+    let back = tpls.as_ref().and_then(|t| t["Tarjeta"]["Back"].as_str()).unwrap_or("");
+    let needs_tpl_update = added_any || (tpls.is_some() && !back.contains("vg-vlist"));
     if needs_tpl_update {
-        let (tpl, css) = anki_tpl::update_model_params(style);
+        // Conserva el diseño que ya tenía la plantilla en Anki para no pisarlo con un valor antiguo de config.json.
+        let target_style = anki_tpl::detect_style(front, back).unwrap_or(style);
+        let (tpl, css) = anki_tpl::update_model_params(target_style);
         call(url, "updateModelTemplates", tpl)?;
         call(url, "updateModelStyling", css)?;
     }
@@ -1080,8 +1077,10 @@ fn repair_audio(app: &AppHandle, c: &visor_core::Config) -> Result<(), String> {
     }
     let tpl = call(url, "modelTemplates", json!({ "modelName": OWN_MODEL }))?;
     let front = tpl["Tarjeta"]["Front"].as_str().unwrap_or("");
+    let back = tpl["Tarjeta"]["Back"].as_str().unwrap_or("");
     if !front.is_empty() && !front.contains("{{Audio}}") {
-        apply_style(url, &c.anki_style)?;
+        let target_style = anki_tpl::detect_style(front, back).unwrap_or(&c.anki_style);
+        apply_style(url, target_style)?;
     }
     let media = glossary::media_dir(app);
     let phrases: Vec<Phrase> = glossary::list(app, None, &Default::default())

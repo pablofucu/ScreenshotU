@@ -105,7 +105,7 @@
   const ntMinLim = $derived(app.config.nintendoMinMinutes ?? 60);
   const connLive = $derived(connView.list.filter((d) => !d.revoked));
   const connCur = $derived(connLive[connView.sel] ?? connLive[0]);
-  const ankiStyleId = $derived(app.config.ankiStyle || 'limpio');
+  const ankiStyleId = $derived(app.config.ankiStyle || 'escena');
   const stalledDays = $derived(app.config.listStalledDays ?? 30);
   const stalledAct = $derived(
     app.config.listStalledAction === 'pending' ? 'Pasar a Pendiente' : app.config.listStalledAction === 'dropped' ? 'Pasar a Abandonado' : 'Preguntar',

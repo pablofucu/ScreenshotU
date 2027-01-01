@@ -55,7 +55,7 @@ export const DEFAULT_CONFIG: Config = {
   ankiUrl: 'http://127.0.0.1:8765',
   ankiDeck: 'Japonés::Novelas',
   ankiModel: '',
-  ankiStyle: 'limpio',
+  ankiStyle: 'escena',
   ankiAutostart: true,
   ankiExe: '',
   ankiMap: { word: 'Word', reading: 'WordReading', meaning: 'PrimaryDefinition', sentence: 'Sentence', translation: 'SentenceTranslation', shot: 'Picture', audio: 'SentenceAudio' },
