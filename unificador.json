@@ -24816,7 +24816,7 @@
     }
   ],
   "next_ask": 66,
-  "next_tweak": 23,
+  "next_tweak": 24,
   "tweaks": [
     {
       "id": "R-1",
@@ -25014,6 +25014,15 @@
       "at": "2026-12-24T01:10:08+01:00",
       "commits": [
         "a8ce1079de3522c0a6832fd3392d0dd149dc57cb"
+      ]
+    },
+    {
+      "id": "R-23",
+      "title": "Conservar el diseño de la plantilla de Anki al actualizarla automáticamente y usar «Escena de juego» como valor por defecto",
+      "by": "ia",
+      "at": "2027-01-02T00:46:35+01:00",
+      "commits": [
+        "3373803a32172f928dced04f3685ac428aa6eb03"
       ]
     }
   ],
@@ -27265,6 +27274,19 @@
           "kind": "arreglo",
           "by": "antigravity",
           "at": "2027-01-01T23:32:05+01:00"
+        }
+      ]
+    },
+    {
+      "version": "3.13.1",
+      "at": "2027-01-02T00:46:46+01:00",
+      "by": "ia",
+      "news": [
+        {
+          "text": "Las actualizaciones automáticas de la plantilla de Anki conservan el diseño que ya tenías (Escena, Limpio, Cuaderno o Contexto) y usan «Escena de juego» por defecto.",
+          "kind": "arreglo",
+          "by": "ia",
+          "at": "2027-01-02T00:46:35+01:00"
         }
       ]
     }
