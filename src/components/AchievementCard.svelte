@@ -278,6 +278,9 @@
   onclick={onCardClick}
   title="Ver lista de logros (A)"
 >
+  {#if isPlat}
+    <span class="rb-star-ring" aria-hidden="true" style="--v1:var(--arc-azul);--v2:var(--arc-anil)"></span>
+  {/if}
   <div class="face" bind:this={faceEl}>
     {#if (!summary && ownList.length === 0) || total === 0}
       <!-- Sin logros: portada normal -->
@@ -307,7 +310,7 @@
           {#if isPlat}
             <span class="plat-chip">
               <AchMedal plat size={14} />
-              <span>100 %</span>
+              <span class="rb-shiny">100 %</span>
             </span>
           {:else}
             <span class="pct-tag">

@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 2 · Cápsula flotante + Cajón Cuaderno lateral</title>
+<style>
+  :root{
+    --round:'M PLUS Rounded 1c','Segoe UI',system-ui,-apple-system,sans-serif;
+    --jp:'Yu Gothic UI','Hiragino Kaku Gothic ProN','Meiryo',sans-serif;
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(95,110,135,.35);
+    --bg1:#e8effa;--bg2:#dce5f4;--face:#eef2f8;
+    --glass-top:rgba(255,255,255,.84);--glass-bot:rgba(234,241,252,.70);
+    --glass-in:rgba(255,255,255,.68);--chip:rgba(255,255,255,.88);--hl:rgba(255,255,255,.96);
+    --panel:rgba(255,255,255,.92);--scrim:rgba(18,24,36,.44);
+    --f1:#007cad;--f2:#00608a;--gf:linear-gradient(180deg,#1ab5e8,#0080b8);--v1:#00A0D8;--on:#ffffff;
+    --ok:#3BB54A;--ok-f:#27833a;--bad:#E8384F;--bad-f:#d92c44;--warn:#F2B807;
+    --sh-1:0 0 0 1px rgba(95,110,135,.22),0 14px 30px -18px rgba(35,45,68,.42);
+    --sh-3:0 0 0 1px rgba(95,110,135,.24),0 12px 24px -8px rgba(18,24,36,.28),0 32px 60px -20px rgba(18,24,36,.52);
+    --ring:0 0 0 2.5px var(--f1),0 0 18px 2px rgba(0,160,216,.38);
+    --r-s:12px;--r-m:18px;--r-l:26px;--r-pill:999px;
+  }
+  [data-theme="dark"]{
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.26);
+    --bg1:#12151d;--bg2:#181d29;--face:#1e222d;
+    --glass-top:rgba(46,52,66,.86);--glass-bot:rgba(24,28,38,.86);
+    --glass-in:rgba(255,255,255,.07);--chip:rgba(40,46,60,.92);--hl:rgba(255,255,255,.12);
+    --panel:rgba(24,28,38,.95);--scrim:rgba(0,0,0,.62);
+    --f1:#3ec5f2;--f2:#0090c4;--gf:linear-gradient(180deg,#2ec0f0,#008cc0);--v1:#3ec5f2;--on:#ffffff;
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 16px 36px -18px rgba(0,0,0,.75);
+    --sh-3:0 0 0 1px rgba(200,210,235,.18),0 16px 36px -10px rgba(0,0,0,.75),0 36px 64px -22px rgba(0,0,0,.9);
+    --ring:0 0 0 2.5px #3ec5f2,0 0 22px 3px rgba(62,197,242,.45);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;font-family:var(--round);color:var(--ink);
+    background:radial-gradient(900px 520px at 12% 8%,rgba(0,160,216,.15),transparent 60%),
+               linear-gradient(160deg,var(--bg1),var(--bg2));
+    padding:14px;
+  }
+  .wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .ic{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ic.s{width:15px;height:15px}
+  .sp{flex:1}
+
+  .sim-bar{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 14px;border-radius:var(--r-m);
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));
+    box-shadow:inset 0 1px 0 var(--hl),var(--sh-1);
+  }
+  .sim-title b{display:block;font:800 15px/1.2 var(--round)}
+  .sim-title span{display:block;font:500 12.5px/1.3 var(--round);color:var(--ink-2)}
+  .seg{display:inline-flex;padding:3px;border-radius:var(--r-pill);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg button{border:0;background:transparent;color:var(--ink-2);font:700 12.5px/1 var(--round);padding:7px 12px;border-radius:var(--r-pill);cursor:pointer}
+  .seg button.on{background:var(--gf);color:var(--on)}
+  .btn-pill{
+    display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;border-radius:var(--r-pill);
+    background:var(--chip);color:var(--ink);font:700 12.5px/1 var(--round);cursor:pointer;
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .btn-pill.main{background:var(--gf);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+  .btn-pill.saved{background:color-mix(in srgb,var(--ok) 20%,var(--chip));color:var(--ok-f);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 55%,transparent)}
+  [data-theme="dark"] .btn-pill.saved{color:var(--ok)}
+  .pad-bar{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--r-m);
+    background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;color:var(--ink-2);
+  }
+  .pad-btn{
+    display:inline-flex;align-items:center;gap:5px;border:0;border-radius:var(--r-pill);
+    background:var(--chip);color:var(--ink);font:700 12px/1 var(--round);padding:6px 10px;cursor:pointer;
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .gl{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;font:800 11px/1 var(--round);background:var(--face);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}
+
+  /* Escenario 1 pantalla: texto limpio sin barra fija + cápsula flotante colapsable */
+  .stage-1p{
+    position:relative;width:100%;aspect-ratio:16/9;min-height:460px;border-radius:var(--r-l);overflow:hidden;
+    box-shadow:var(--sh-3);background:#1b2845;user-select:none;
+  }
+  .stage-1p.hide{display:none}
+  .vn-bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  /* Cápsula flotante superior derecha (se puede plegar dejando solo un botón de ojo) */
+  .float-capsule{
+    position:absolute;top:14px;right:14px;z-index:35;display:flex;align-items:center;gap:6px;
+    padding:5px 7px;border-radius:var(--r-pill);
+    background:color-mix(in srgb,var(--panel) 86%,transparent);backdrop-filter:blur(16px);
+    box-shadow:inset 0 1px 0 var(--hl),var(--sh-3);transition:all .2s ease;
+  }
+  .float-capsule.mini .cap-extra{display:none}
+  .cap-btn{
+    display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px;border:0;border-radius:var(--r-pill);
+    background:var(--chip);color:var(--ink);font:700 12.5px/1 var(--round);cursor:pointer;
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .cap-btn.primary{background:var(--gf);color:#fff;box-shadow:none}
+  .cap-btn.saved{background:color-mix(in srgb,var(--ok) 22%,var(--chip));color:var(--ok-f)}
+  [data-theme="dark"] .cap-btn.saved{color:var(--ok)}
+  .cap-btn.icon{padding:0 9px}
+
+  /* Caja de diálogo ultralimpia (sin barra encima!) */
+  .clean-box{
+    position:absolute;left:6%;right:6%;bottom:4%;z-index:20;
+    border-radius:20px;padding:14px 20px 16px;
+    background:rgba(16,22,34,.74);color:#f8fafc;backdrop-filter:blur(12px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 18px 40px -14px rgba(0,0,0,.65);
+    transition:opacity .22s ease,transform .22s ease;
+  }
+  .clean-box.hidden{opacity:0;transform:translateY(28px);pointer-events:none}
+  .clean-who{
+    position:absolute;left:18px;top:-15px;padding:5px 14px;border-radius:999px;
+    background:linear-gradient(135deg,#00A0D8,#3F63E0);color:#fff;font:800 13px/1 var(--round);
+    box-shadow:0 6px 14px -6px rgba(0,0,0,.55);
+  }
+  .clean-text{
+    font-family:var(--jp);font-size:clamp(20px,2.4vw,29px);line-height:1.75;font-weight:700;
+    display:flex;flex-wrap:wrap;gap:1px 0;
+  }
+  .w{padding:1px 3px;border-radius:7px;cursor:pointer}
+  .w:hover,.w.sel{background:rgba(62,197,242,.28);box-shadow:inset 0 0 0 1.5px #3ec5f2}
+  .w.saved-w{border-bottom:2.5px solid #4ade80}
+  .w rt{font-size:.46em;color:#cbd5e1}
+
+  /* Popover pegado justo encima de la caja */
+  .pop-strip{
+    position:absolute;left:6%;right:6%;bottom:30%;z-index:30;display:none;
+    align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:18px;
+    background:var(--panel);backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 var(--hl),var(--sh-3);
+  }
+  .pop-strip.show{display:flex}
+  .pop-term{font-family:var(--jp);font-size:21px;font-weight:800}
+  .pop-def{font-size:13.5px;color:var(--ink-2);flex:1;min-width:180px}
+
+  /* Cajón lateral Cuaderno (45% ancho, deja ver la novela a la izquierda!) */
+  .side-drawer{
+    position:absolute;top:0;right:0;bottom:0;width:min(460px,92%);z-index:70;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));backdrop-filter:blur(20px);
+    box-shadow:-12px 0 40px rgba(0,0,0,.38),inset 1px 0 0 var(--hl);
+    padding:16px;display:flex;flex-direction:column;gap:11px;
+    transform:translateX(104%);transition:transform .24s cubic-bezier(.2,.8,.3,1);
+  }
+  .side-drawer.open{transform:translateX(0)}
+  .feed{display:flex;flex-direction:column;gap:9px;overflow:auto;flex:1;padding-right:3px}
+  .fcard{
+    border-radius:16px;padding:11px 12px;background:var(--glass-in);
+    box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:7px;cursor:pointer;
+  }
+  .fcard.open{background:var(--chip);box-shadow:var(--ring)}
+  .fcard-top{display:flex;align-items:center;gap:8px}
+  .fthumb{width:54px;height:34px;border-radius:7px;overflow:hidden;flex:none}
+  .ftitle{flex:1;min-width:0}
+  .ftitle b{display:block;font-family:var(--jp);font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ftitle small{display:block;font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fcard-body{display:none;flex-direction:column;gap:7px;padding-top:7px;border-top:1px solid var(--line)}
+  .fcard.open .fcard-body{display:flex}
+  .tag{padding:3px 8px;border-radius:999px;font:700 11px/1 var(--round);background:var(--glass-in);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+  .tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok-f)}
+  [data-theme="dark"] .tag.ok{color:var(--ok)}
+  .tag.info{background:color-mix(in srgb,var(--f1) 18%,transparent);color:var(--f1)}
+
+  /* Traductor (z-index 60) y Modal Ajuste (z-index 90) */
+  .tr-layer{
+    position:absolute;inset:14px;z-index:60;border-radius:24px;display:none;flex-direction:column;gap:12px;
+    background:var(--panel);backdrop-filter:blur(18px);box-shadow:var(--sh-3);padding:16px;overflow:auto;
+  }
+  .tr-layer.show{display:flex}
+  .modal-veil{
+    position:absolute;inset:0;z-index:90;background:var(--scrim);backdrop-filter:blur(6px);
+    display:none;place-items:center;padding:14px;
+  }
+  .modal-veil.show{display:grid}
+  .modal-box{
+    width:min(760px,100%);border-radius:22px;padding:16px;background:var(--panel);box-shadow:var(--sh-3);
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .wf-box{position:relative;height:62px;border-radius:12px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);padding:8px;display:flex;align-items:flex-end;gap:3px}
+  .wf-bar{flex:1;border-radius:3px;background:var(--v1)}
+
+  .toast{
+    position:absolute;left:50%;top:16px;transform:translateX(-50%) translateY(-14px);z-index:120;
+    padding:9px 16px;border-radius:999px;background:rgba(16,22,34,.92);color:#fff;font:700 13px/1.2 var(--round);
+    opacity:0;pointer-events:none;transition:all .18s ease;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* 2 pantallas: Lectura + Cuaderno siempre visible a la derecha (colapsable) */
+  .stage-2p{
+    display:none;grid-template-columns:1.15fr .85fr;gap:14px;border-radius:var(--r-l);padding:16px;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));box-shadow:var(--sh-3);min-height:520px;
+  }
+  .stage-2p.show{display:grid}
+  .col-panel{padding:14px;border-radius:18px;background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:10px}
+
+  @media (max-width:860px){
+    .stage-1p{aspect-ratio:auto;min-height:540px}
+    .stage-2p.show{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sim-bar">
+    <div class="sim-title">
+      <b>Propuesta 2 · Cápsula flotante + Cajón Cuaderno lateral</b>
+      <span>Máximo arte visible: texto sin barra fija encima, cápsula plegable y Cuaderno lateral deslizable sin tapar toda la novela.</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="seg">
+        <button id="m1Btn" class="on" onclick="setMode('1p')">1 pantalla (Overlay)</button>
+        <button id="m2Btn" onclick="setMode('2p')">2 pantallas (Dividido)</button>
+      </div>
+      <button class="btn-pill" id="themeBtn" onclick="toggleTheme()">Tema oscuro</button>
+    </div>
+  </div>
+
+  <div class="pad-bar">
+    <b>Prueba el mando:</b>
+    <button class="pad-btn" onclick="stepWord(-1)"><span class="gl">←</span> Palabra ant.</button>
+    <button class="pad-btn" onclick="stepWord(1)"><span class="gl">→</span> Palabra sig.</button>
+    <button class="pad-btn" onclick="savePhrase()"><span class="gl">↓</span> + Frase directa</button>
+    <button class="pad-btn" onclick="openAdjust()"><span class="gl">↓</span> Mantener: Onda</button>
+    <button class="pad-btn" onclick="toggleTr()"><span class="gl">↑</span> Traductor</button>
+    <button class="pad-btn" onclick="toggleDrawer()"><span class="gl">R3</span> Abrir/cerrar Cuaderno lateral</button>
+    <button class="pad-btn" onclick="cycleHide()"><span class="gl">L3</span> Ocultar barra / Todo</button>
+  </div>
+
+  <!-- 1 PANTALLA -->
+  <section class="stage-1p" id="stage1p">
+    <svg class="vn-bg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1d4ed8"/><stop offset="55%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#fed7aa"/></linearGradient>
+        <linearGradient id="sea2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0369a1"/><stop offset="100%" stop-color="#0c2d57"/></linearGradient>
+      </defs>
+      <rect width="1280" height="470" fill="url(#sky2)"/>
+      <circle cx="310" cy="150" r="62" fill="#fef3c7" opacity=".88"/>
+      <rect y="455" width="1280" height="265" fill="url(#sea2)"/>
+      <g transform="translate(360,170)">
+        <ellipse cx="145" cy="115" rx="78" ry="86" fill="#312e81"/>
+        <circle cx="145" cy="108" r="56" fill="#fde2c8"/>
+        <path d="M74 210 Q145 170 216 210 L248 420 L44 420 Z" fill="#f8fafc"/>
+        <path d="M115 204 L145 268 L175 204 Z" fill="#0ea5e9"/>
+      </g>
+    </svg>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Cápsula flotante superior derecha -->
+    <div class="float-capsule" id="capsule">
+      <button class="cap-btn primary cap-extra" id="capPhrase" onclick="savePhrase()">+ Frase (F)</button>
+      <button class="cap-btn icon cap-extra" onclick="openAdjust()" title="Ajustar onda">
+        <svg class="ic s" viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 12 3-8 2 4 2-2h4"/></svg>
+      </button>
+      <button class="cap-btn cap-extra" onclick="toggleTr()">Traducir</button>
+      <button class="cap-btn cap-extra" onclick="toggleDrawer()">Cuaderno (<span class="cnt-all">3</span>)</button>
+      <button class="cap-btn icon" id="hideBtn" onclick="cycleHide()" title="Alternar: visible → solo texto → todo oculto (ver novela entera)">
+        <svg class="ic s" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      </button>
+    </div>
+
+    <!-- Franja diccionario horizontal pegada encima del diálogo -->
+    <div class="pop-strip" id="popStrip">
+      <span class="pop-term" id="pTerm"></span>
+      <span class="tag" id="pRead"></span>
+      <span class="pop-def" id="pDef"></span>
+      <button class="btn-pill main" onclick="saveActiveWord()">+ Palabra (X)</button>
+      <button class="btn-pill" onclick="openAdjust()">Ajustar</button>
+      <button class="btn-pill" onclick="closePop()">Cerrar (B)</button>
+    </div>
+
+    <!-- Caja de diálogo desnuda sin barra encima -->
+    <section class="clean-box" id="cleanBox">
+      <span class="clean-who">鴎</span>
+      <div class="clean-text" id="cleanText" lang="ja"></div>
+    </section>
+
+    <!-- Traductor visual -->
+    <div class="tr-layer" id="trLayer">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <b style="font-size:17px;flex:1">«Sí. Hoy hace un día buenísimo. Así que vayamos caminando hasta la playa.»</b>
+        <button class="btn-pill main" onclick="savePhrase()">+ Frase (X)</button>
+        <button class="btn-pill" onclick="openAdjust()">Ajustar onda</button>
+        <button class="btn-pill" onclick="toggleTr()">Cerrar (B)</button>
+      </div>
+      <div style="font-size:13px;color:var(--ink-2)">
+        En Propuesta 2 también el modal de ajuste y el toast salen siempre por encima del traductor (nunca ocultos detrás).
+      </div>
+    </div>
+
+    <!-- Cajón lateral Cuaderno (deja ver la novela a la izquierda) -->
+    <aside class="side-drawer" id="sideDrawer">
+      <div style="display:flex;align-items:center;gap:8px">
+        <b style="font-size:18px">Cuaderno</b>
+        <span class="tag ok">Anki listo</span>
+        <span class="sp"></span>
+        <button class="btn-pill main" onclick="toast('Sincronizado con AnkiWeb')">Sync</button>
+        <button class="btn-pill" onclick="toggleDrawer()">Cerrar</button>
+      </div>
+      <div class="seg" style="align-self:flex-start">
+        <button class="on" onclick="setFilter('all',this)">Todo (<span class="cnt-all">3</span>)</button>
+        <button onclick="setFilter('word',this)">Palabras (<span class="cnt-w">1</span>)</button>
+        <button onclick="setFilter('sentence',this)">Frases (<span class="cnt-s">2</span>)</button>
+      </div>
+      <div class="feed" id="feed1p"></div>
+    </aside>
+
+    <!-- Modal de ajuste siempre encima -->
+    <div class="modal-veil" id="adjVeil" onclick="if(event.target===this)closeAdjust()">
+      <div class="modal-box">
+        <div style="display:flex;align-items:center;gap:8px">
+          <b style="font-size:17px">Ajuste rápido · Audio compuesto (3 oraciones)</b>
+          <span class="tag ok">94 % · 4,8 s</span>
+          <span class="sp"></span>
+          <button class="btn-pill" onclick="closeAdjust()">Cerrar (B)</button>
+        </div>
+        <div class="wf-box" id="wf2"></div>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2)">
+          <span>1 · そうだね</span><span>2 · 今日はすごくいい天気だよ</span><span>3 · 海まで歩いて行こうよ</span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-pill" onclick="toast('Escuchando las 3 oraciones completas…')">Oír (X)</button>
+          <span class="sp"></span>
+          <button class="btn-pill main" onclick="closeAdjust();savePhrase()">Guardar tarjeta (A)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 PANTALLAS (Dividido: Lectura izquierda + Cuaderno siempre a mano derecha) -->
+  <section class="stage-2p" id="stage2p">
+    <div class="col-panel">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <b style="font-size:16px">Lectura · Summer Pockets</b>
+        <span class="sp"></span>
+        <button class="btn-pill main" onclick="savePhrase()">+ Frase (F)</button>
+        <button class="btn-pill" onclick="openAdjust()">Onda</button>
+        <button class="btn-pill" onclick="toast('Traductor abierto')">Traducir (T)</button>
+      </div>
+      <div style="padding:14px;border-radius:16px;background:var(--chip);font-family:var(--jp);font-size:22px;line-height:1.7;font-weight:700" id="r2Sent"></div>
+      <div style="font-size:12.5px;color:var(--ink-2)">Haz clic en cualquier palabra para guardarla al vuelo en tu Cuaderno de la derecha.</div>
+    </div>
+    <div class="col-panel">
+      <div style="display:flex;align-items:center;gap:8px">
+        <b style="font-size:16px">Cuaderno en vivo (<span class="cnt-all">3</span>)</b>
+        <span class="sp"></span>
+        <button class="btn-pill main" onclick="toast('Sincronizado con AnkiWeb')">Sincronizar</button>
+      </div>
+      <div class="feed" id="feed2p"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const WORDS = [
+  { key:'そうだね', surf:'そうだね。', read:'そうだね', def:'Sí, tienes razón' },
+  { key:'今日', surf:'今日は', read:'きょう', def:'hoy (tema)' },
+  { key:'すごく', surf:'すごく', read:'すごく', def:'muchísimo' },
+  { key:'いい', surf:'いい', read:'いい', def:'bueno, agradable' },
+  { key:'天気', surf:'天気だよ。だから、', read:'てんき', def:'tiempo atmosférico, clima' },
+  { key:'海', surf:'海まで', read:'うみ', def:'mar, playa' },
+  { key:'歩く', surf:'歩いて', read:'あるいて', def:'caminar (forma -te)' },
+  { key:'行く', surf:'行こうよ！', read:'いこうよ', def:'vamos (volitivo)' }
+];
+const CARDS = [
+  { id:'c1', kind:'word', word:'天気', jp:'今日はすごくいい天気だよ。', tr:'Hoy hace un día buenísimo.', audio:'MP3 · 4,8 s', status:'En Anki' },
+  { id:'c2', kind:'sentence', word:null, jp:'若い夫婦……パパとママがここにきて、これを買った……？', tr:'¿Una pareja joven…? ¿Papá y mamá compraron esto…?', audio:'MP3 · 3,4 s', status:'Pendiente' },
+  { id:'c3', kind:'sentence', word:null, jp:'夏休みの終わりって、どうしてこんなに早いんだろうね。', tr:'¿Por qué el final del verano llega tan rápido?', audio:'MP3 · 3,9 s', status:'En Anki' }
+];
+let wIdx = -1, hideStep = 0, filt = 'all', openId = 'c1', savedW = new Set(['天気']), tmr = null;
+
+function renderText() {
+  const h = WORDS.map((w,i) => `<span class="w ${i===wIdx?'sel':''} ${savedW.has(w.key)?'saved-w':''}" onclick="pickW(${i})">${w.surf}</span>`).join('');
+  document.getElementById('cleanText').innerHTML = h;
+  document.getElementById('r2Sent').innerHTML = h;
+}
+function pickW(i) {
+  if (hideStep === 2) { hideStep = 0; applyHide(); }
+  wIdx = i; const w = WORDS[i];
+  document.getElementById('pTerm').textContent = w.key;
+  document.getElementById('pRead').textContent = w.read;
+  document.getElementById('pDef').textContent = w.def;
+  document.getElementById('popStrip').classList.add('show');
+  renderText();
+}
+function stepWord(d) { pickW((wIdx + d + WORDS.length) % WORDS.length); }
+function closePop() { wIdx = -1; document.getElementById('popStrip').classList.remove('show'); renderText(); }
+function saveActiveWord() {
+  if (wIdx < 0) return;
+  const w = WORDS[wIdx];
+  if (!savedW.has(w.key)) {
+    savedW.add(w.key);
+    CARDS.unshift({ id:'w'+Date.now(), kind:'word', word:w.key, jp:'そうだね。今日はすごくいい天気だよ。だから、海まで歩いて行こうよ！', tr:w.def, audio:'MP3 · 4,8 s (3/3)', status:'Pendiente' });
+    openId = CARDS[0].id;
+  }
+  renderText(); renderFeed();
+  toast(`«${w.key}» añadida al Cuaderno lateral`);
+}
+function savePhrase() {
+  document.getElementById('capPhrase').className = 'cap-btn saved cap-extra';
+  document.getElementById('capPhrase').textContent = 'Frase guardada';
+  if (!CARDS.some(c => c.kind==='sentence' && c.jp.startsWith('そうだね'))) {
+    CARDS.unshift({ id:'s'+Date.now(), kind:'sentence', word:null, jp:'そうだね。今日はすごくいい天気だよ。だから、海まで歩いて行こうよ！', tr:'Sí. Hoy hace un día buenísimo. Así que vayamos caminando hasta la playa.', audio:'MP3 · 4,8 s (3/3)', status:'Pendiente' });
+    openId = CARDS[0].id; renderFeed();
+  }
+  toast('Frase guardada en 1 toque · audio 3/3 (94 %)');
+}
+function cycleHide() {
+  hideStep = (hideStep + 1) % 3; // 0 visible, 1 cápsula plegada (solo texto), 2 todo oculto (solo arte)
+  applyHide();
+}
+function applyHide() {
+  const cap = document.getElementById('capsule');
+  const box = document.getElementById('cleanBox');
+  cap.classList.toggle('mini', hideStep >= 1);
+  box.classList.toggle('hidden', hideStep === 2);
+  if (hideStep === 2) { closePop(); toast('Novela limpia: pulsa el ojo o L3 para recuperar el texto'); }
+  else if (hideStep === 1) toast('Cápsula plegada: solo queda el texto japonés');
+}
+function toggleDrawer() { document.getElementById('sideDrawer').classList.toggle('open'); renderFeed(); }
+function toggleTr() { closePop(); document.getElementById('trLayer').classList.toggle('show'); }
+function openAdjust() { document.getElementById('adjVeil').classList.add('show'); }
+function closeAdjust() { document.getElementById('adjVeil').classList.remove('show'); }
+function setFilter(f, b) {
+  filt = f; b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); renderFeed();
+}
+function renderFeed() {
+  document.querySelectorAll('.cnt-all').forEach(e => e.textContent = CARDS.length);
+  document.querySelectorAll('.cnt-w').forEach(e => e.textContent = CARDS.filter(c=>c.kind==='word').length);
+  document.querySelectorAll('.cnt-s').forEach(e => e.textContent = CARDS.filter(c=>c.kind==='sentence').length);
+  const list = CARDS.filter(c => filt==='all' || c.kind===filt);
+  const html = list.map(c => `
+    <div class="fcard ${c.id===openId?'open':''}" onclick="openId='${c.id}';renderFeed()">
+      <div class="fcard-top">
+        <div class="fthumb"><svg viewBox="0 0 60 38" width="100%" height="100%"><rect width="60" height="24" fill="#60a5fa"/><rect y="24" width="60" height="14" fill="#0369a1"/></svg></div>
+        <div class="ftitle"><b>${c.word ? '<span style="color:var(--f1)">'+c.word+'</span> · ' : ''}${c.jp}</b><small>${c.tr}</small></div>
+        <span class="tag ${c.status==='En Anki'?'ok':'info'}">${c.status}</span>
+      </div>
+      <div class="fcard-body">
+        <div style="font-size:12.5px;color:var(--ink-2)">${c.audio} · ${c.kind==='word'?'Japonés::Vocabulario':'Japonés::Frases'}</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn-pill main" onclick="event.stopPropagation();toast('Reproduciendo ${c.audio}')">Oír audio</button>
+          <button class="btn-pill" onclick="event.stopPropagation();toggleDrawer();toggleTr()">Gráfico v2</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('feed1p').innerHTML = html;
+  document.getElementById('feed2p').innerHTML = html;
+}
+function setMode(m) {
+  document.getElementById('m1Btn').classList.toggle('on', m==='1p');
+  document.getElementById('m2Btn').classList.toggle('on', m==='2p');
+  document.getElementById('stage1p').classList.toggle('hide', m==='2p');
+  document.getElementById('stage2p').classList.toggle('show', m==='2p');
+}
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  document.getElementById('themeBtn').textContent = dark ? 'Tema oscuro' : 'Tema claro';
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(tmr); tmr = setTimeout(() => el.classList.remove('show'), 2500);
+}
+[12,28,74,88,48,14,10,36,80,94,82,66,76,42,14,12,48,90,96,74,82,52,18].forEach(h => {
+  const d = document.createElement('div'); d.className = 'wf-bar'; d.style.height = h + '%';
+  document.getElementById('wf2').appendChild(d);
+});
+renderText(); renderFeed();
+</script>
+</body>
+</html>

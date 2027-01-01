@@ -1,5 +1,5 @@
 // Lineas de ejemplo (de la maqueta docs/archivo/maquetas/design/lectura-propuestas.html) para `reader.html?demo`, sin WebSocket.
-import type { ReadLive, ReadStats, AnkiState, DictState, Explanation, GrammarHit, KanjiInfo, NovelPrefs, Phrase, PhraseFilter, Pos, ReaderLine, ReaderMsg, Tok, TranslationGraph, WordDef, WordInfo } from '../lib/novel-types';
+import type { ReadLive, ReadStats, AnkiState, DictState, Explanation, GrammarHit, KanjiInfo, NovelPrefs, Phrase, PhraseFilter, Pos, QueuedCard, QueueSummary, ReaderLine, ReaderMsg, Tok, TranslationGraph, WordDef, WordInfo } from '../lib/novel-types';
 import type { Link } from './ws';
 
 /** '降[ふ]り続[つづ]いて|v|降り続く' -> Tok con trozos (base, furigana) y forma de diccionario opcional. */
@@ -399,16 +399,65 @@ export function createDemoLink(onMsg: (m: ReaderMsg) => void, onState: (o: boole
     };
   };
 
+  // Cuaderno unificado de demostracion (palabras + frases)
+  const nbCards: QueuedCard[] = [];
+  const nbSummary = (): QueueSummary => ({
+    pending: nbCards.filter((c) => c.status === 'pending').length,
+    synced: nbCards.filter((c) => c.status === 'synced').length,
+    error: nbCards.filter((c) => c.status === 'error').length,
+    total: nbCards.length,
+    words: nbCards.filter((c) => c.kind === 'word').length,
+    sentences: nbCards.filter((c) => c.kind === 'sentence').length,
+  });
+  const pushNotebook = () => {
+    const summary = nbSummary();
+    onMsg({ type: 'notebook', cards: [...nbCards], summary, allSummary: summary, scopeAll: false });
+  };
+
   // arranque: como el `hello` real
   for (const id of [1, 4]) {
     const p = ensure(id);
     p.translation = TRANS[id - 1];
     p.explanation = EXPL[id - 1];
     p.starred = id === 4;
+    const l = lineOf(id);
+    nbCards.push({
+      id: `demo-card-${id}`,
+      gameId: 'demo',
+      gameName: 'Demo',
+      phraseId: p.id,
+      kind: 'sentence',
+      deck: 'Japonés::Frases',
+      model: 'Visor · Japonés',
+      wordBase: null,
+      wordTok: null,
+      word: null,
+      who: l.who,
+      text: l.text,
+      toks: l.toks,
+      words: l.words ?? [],
+      grammar: l.grammar ?? [],
+      translation: p.translation,
+      explanation: p.explanation,
+      graph: demoGraphFor(id, l, p.translation ?? ''),
+      shot: null,
+      audio: null,
+      audioKind: 'none',
+      wordHint: false,
+      note: '',
+      tags: ['visor-lectura', 'tipo::frase'],
+      status: id === 1 ? 'synced' : 'pending',
+      ankiNoteId: id === 1 ? 1700000000001 : null,
+      lastError: null,
+      createdAt: Date.now() - id * 60000,
+      updatedAt: Date.now() - id * 60000,
+      syncedAt: id === 1 ? Date.now() - 30000 : null,
+    });
   }
   later(30, () => {
     onState(true);
-    onMsg({ type: 'hello', game: 'Demo', prefs: structuredClone(demoPrefs) as NovelPrefs, history: demoLines.slice(0, shown), dicts: demoDicts, known: [...known], anki: demoAnki, shots: shotsFor(shown), readLive: { ...live } });
+    const summary = nbSummary();
+    onMsg({ type: 'hello', game: 'Demo', prefs: structuredClone(demoPrefs) as NovelPrefs, history: demoLines.slice(0, shown), dicts: demoDicts, known: [...known], anki: demoAnki, shots: shotsFor(shown), readLive: { ...live }, notebook: { cards: [...nbCards], summary, allSummary: summary, scopeAll: false } });
     pushPhrase(1);
     pushPhrase(4);
   });
@@ -456,11 +505,66 @@ export function createDemoLink(onMsg: (m: ReaderMsg) => void, onState: (o: boole
         break;
       }
       case 'anki':
-        later(700, () => {
-          upd(id, (p) => (p.ankiNoteId = 1700000000000 + id));
-          onMsg({ type: 'ankiResult', lineId: id, word: m.word, ok: true, noteId: 1700000000000 + id });
+        later(400, () => {
+          const l = lineOf(id);
+          const p = ensure(id);
+          upd(id, (x) => (x.ankiNoteId = 1700000000000 + id));
+          const w = m.word ? (l.words ?? []).find((x) => x.base === m.word) ?? null : null;
+          const cid = `demo-${id}-${m.word ?? 'sent'}`;
+          const card: QueuedCard = {
+            id: cid,
+            gameId: 'demo',
+            gameName: 'Demo',
+            phraseId: p.id,
+            kind: w ? 'word' : 'sentence',
+            deck: m.deck || (w ? 'Japonés::Vocabulario' : 'Japonés::Frases'),
+            model: m.model || 'Visor · Japonés',
+            wordBase: w?.base ?? null,
+            wordTok: w?.tok ?? null,
+            word: w,
+            who: l.who,
+            text: l.text,
+            toks: l.toks,
+            words: l.words ?? [],
+            grammar: l.grammar ?? [],
+            translation: p.translation ?? TRANS[id - 1] ?? null,
+            explanation: p.explanation,
+            graph: p.graph ?? demoGraphFor(id, l, TRANS[id - 1] ?? ''),
+            shot: null,
+            audio: null,
+            audioKind: 'none',
+            wordHint: m.wordHint ?? true,
+            note: m.note ?? '',
+            tags: ['visor-lectura'],
+            status: 'pending',
+            ankiNoteId: null,
+            lastError: null,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            syncedAt: null,
+          };
+          const idx = nbCards.findIndex((c) => c.id === cid);
+          if (idx >= 0) nbCards[idx] = card;
+          else nbCards.unshift(card);
+          onMsg({ type: 'ankiResult', lineId: id, word: m.word, ok: true, noteId: 1700000000000 + id, queue: nbSummary() });
+          pushNotebook();
         });
         break;
+      case 'notebookList':
+        pushNotebook();
+        break;
+      case 'notebookDelete': {
+        const idx = nbCards.findIndex((c) => c.id === m.id);
+        if (idx >= 0) nbCards.splice(idx, 1);
+        pushNotebook();
+        break;
+      }
+      case 'notebookRequeue': {
+        const c = nbCards.find((x) => x.id === m.id);
+        if (c) c.status = 'pending';
+        pushNotebook();
+        break;
+      }
       case 'audioExtract': {
         const l = lineOf(id);
         const voiced = !!l?.who;

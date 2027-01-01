@@ -27,6 +27,9 @@ export function setServerBase(url: string) {
 /** URL de la captura de una linea (la app la sirve desde memoria o disco). */
 export const shotUrl = (lineId: number) => (demo ? demoShot(lineId) : `${serverBase}/shot/${lineId}`);
 
+/** URL de un archivo guardado en la carpeta de medios (captura o audio del cuaderno). */
+export const mediaUrl = (file: string) => (demo || !file ? '' : `${serverBase}/media/${file}`);
+
 /** URL del audio de una linea: `clip` = voz extraida, `win` = ventana del bufer, `synth` = voz sintetica. */
 export const audioUrl = (lineId: number, kind: 'clip' | 'win' | 'synth', v = 0) => (demo ? '' : `${serverBase}/audio/${lineId}/${kind}?v=${v}`);
 

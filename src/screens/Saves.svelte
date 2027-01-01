@@ -357,7 +357,7 @@
       {/if}
     </div>
 
-    <div class="lwrap">
+    <div class="lwrap rb-list-fade">
       {#if cur?.unsavedChanges && !canClientSync}
         <button type="button" class="unsaved-row" disabled={!!sv.busy} onclick={() => backupNow()}>
           <span class="tl-dot warn"></span>

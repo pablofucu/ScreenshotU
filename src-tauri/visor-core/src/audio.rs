@@ -812,8 +812,23 @@ pub enum ClipDecision {
     },
 }
 
+/// Comprueba si `next` es una continuación progresiva de `prev` dentro de la misma caja de diálogo
+/// (p. ej. caja que va añadiendo oración 1 -> oración 1+2 -> oración 1+2+3 sin borrarse).
+pub fn is_progressive_continuation(prev_text: &str, next_text: &str, prev_morae: &str, next_morae: &str) -> bool {
+    const TRIM: &[char] = &[' ', '\t', '\r', '\n', '\u{3000}', '「', '」', '『', '』', '（', '）', '(', ')'];
+    let p_tx = prev_text.trim_matches(TRIM);
+    let n_tx = next_text.trim_matches(TRIM);
+    if p_tx.chars().count() >= 2 && n_tx.len() > p_tx.len() && n_tx.starts_with(p_tx) {
+        return true;
+    }
+    let p_len = prev_morae.chars().count();
+    let n_len = next_morae.chars().count();
+    p_len >= 3 && n_len > p_len + 1 && next_morae.starts_with(prev_morae)
+}
+
 /// Evalua todos los segmentos VAD+ASR de la ventana (individuales y grupos contiguos separados por pausas
-/// dramaticas de hasta 1,8 s) y decide de forma determinista si la frase `N` esta doblada y su recorte exacto.
+/// dramaticas o entre oraciones compuestas de hasta 4,2 s) y decide de forma determinista si la frase `N`
+/// esta doblada y su recorte exacto.
 pub fn decide_clip(input: &DecisionInput) -> ClipDecision {
     // Margen temporal donde puede empezar/terminar una voz de la linea N.
     let win_a = (input.line_start_s - 0.45).max(0.0);
@@ -838,18 +853,25 @@ pub fn decide_clip(input: &DecisionInput) -> ClipDecision {
     let prev_chars: Vec<char> = input.prev_morae.as_deref().unwrap_or("").chars().collect();
     let next_chars: Vec<char> = input.next_morae.as_deref().unwrap_or("").chars().collect();
 
-    // Si la linea actual es casi identica a la anterior (repeticion literaria), no penalizar por `prev`.
-    let prev_same_as_target = !prev_chars.is_empty()
-        && !target_chars.is_empty()
-        && align_morae(&prev_chars, &target_chars).needle_cov >= 0.85
-        && align_morae(&target_chars, &prev_chars).needle_cov >= 0.85;
+    // Si la linea actual es casi identica a la anterior (repeticion literaria) o es una continuacion progresiva
+    // de la caja anterior (`prev` es prefijo/subconjunto de `target`), no penalizar por `prev`.
+    let prev_is_progressive = !prev_chars.is_empty()
+        && target_chars.len() > prev_chars.len()
+        && (target_chars.starts_with(&prev_chars)
+            || (prev_chars.len() >= 4 && align_morae(&target_chars, &prev_chars).needle_cov >= 0.85));
+    let prev_same_as_target = prev_is_progressive
+        || (!prev_chars.is_empty()
+            && !target_chars.is_empty()
+            && align_morae(&prev_chars, &target_chars).needle_cov >= 0.85
+            && align_morae(&target_chars, &prev_chars).needle_cov >= 0.85);
     let next_same_as_target = !next_chars.is_empty()
         && !target_chars.is_empty()
         && align_morae(&next_chars, &target_chars).needle_cov >= 0.85
         && align_morae(&target_chars, &next_chars).needle_cov >= 0.85;
 
-    // Construimos candidatos: cada segmento suelto + agrupaciones contiguas con pausas <= 1.8 s
-    // (para soportar pausas dramaticas en mitad de una frase larga, pero sin pegar dos repeticiones).
+    // Construimos candidatos: cada segmento suelto + agrupaciones contiguas con pausas <= 4.2 s
+    // (soporta frases compuestas de varias oraciones y pausas dramaticas largas; si el jugador repite la voz,
+    // el ranking penaliza la menor precision `hay_prec` y la mayor duracion para elegir una sola toma).
     struct EvalCand {
         vad_start_s: f32,
         vad_end_s: f32,
@@ -867,7 +889,10 @@ pub fn decide_clip(input: &DecisionInput) -> ClipDecision {
             let seg = touching[j];
             if j > i {
                 let gap = seg.start_s - prev_end;
-                if gap > 1.80 {
+                if gap > 4.20 {
+                    break;
+                }
+                if seg.end_s - start_s > 38.0 {
                     break;
                 }
                 // No unir un tramo que empieza claramente ya dentro de la siguiente linea.
@@ -887,9 +912,8 @@ pub fn decide_clip(input: &DecisionInput) -> ClipDecision {
                 transcript: combined_text.clone(),
                 morae: combined_morae.clone(),
             });
-            // Permitir hasta 6 tramos seguidos (frases largas con varias respiraciones);
-            // si el usuario repitio la voz entera, el ranking penaliza la menor precision y mayor duracion.
-            if j - i >= 5 {
+            // Permitir hasta 12 tramos seguidos (frases compuestas de varias oraciones con respiraciones).
+            if j - i >= 11 {
                 break;
             }
         }
@@ -897,7 +921,7 @@ pub fn decide_clip(input: &DecisionInput) -> ClipDecision {
 
     // ---- CASO A: Frase normal (>= 4 moras) -> verificacion fonetica estricta ----
     if target_chars.len() >= 4 {
-        let mut best_voiced: Option<(f32, f32, f32, Confidence, String)> = None;
+        let mut best_voiced: Option<(f32, f32, f32, Confidence, f32, String)> = None;
         let mut saw_prev_bleed = false;
         let mut saw_next_bleed = false;
         let mut best_reject_score = 0.0f32;
@@ -998,24 +1022,19 @@ pub fn decide_clip(input: &DecisionInput) -> ClipDecision {
             }
 
             // En caso de repeticion de voz (2 tomas iguales), preferimos mayor cobertura y menor desperdicio (tramo mas limpio).
-            // Nota: en frases largas con respiraciones, unir tramos sube mucho `needle_cov` manteniendo `hay_prec` alto.
-            let rank = al.score + 0.25 * al.needle_cov + 0.25 * al.hay_prec - 0.012 * (trim_end - trim_start).max(0.0);
+            // En frases compuestas con varias oraciones y pausas largas, unir tramos sube mucho `needle_cov` manteniendo `hay_prec` alto.
+            let rank = al.score + 0.35 * al.needle_cov + 0.25 * al.hay_prec - 0.006 * (trim_end - trim_start).max(0.0);
             let replace = match &best_voiced {
                 None => true,
-                Some((best_rank, _, _, _, _)) => rank > *best_rank,
+                Some((best_rank, _, _, _, _, _)) => rank > *best_rank,
             };
             if replace {
-                best_voiced = Some((rank, trim_start, trim_end, conf, c.transcript.clone()));
+                best_voiced = Some((rank, trim_start, trim_end, conf, al.score, c.transcript.clone()));
             }
         }
 
-        if let Some((_, start_s, end_s, confidence, transcript)) = best_voiced {
-            // Recalcular score limpio para mostrar en la insignia.
-            let final_score = cands
-                .iter()
-                .map(|c| align_morae(&c.morae.iter().map(|m| m.ch).collect::<Vec<_>>(), &target_chars).score)
-                .fold(0.0f32, f32::max);
-            return ClipDecision::Voiced { start_s, end_s, confidence, score: final_score, transcript };
+        if let Some((_, start_s, end_s, confidence, score, transcript)) = best_voiced {
+            return ClipDecision::Voiced { start_s, end_s, confidence, score, transcript };
         }
 
         let reason = if saw_prev_bleed {
@@ -1379,6 +1398,89 @@ mod tests {
         let peaks = waveform_peaks(&stereo, 2, 40);
         assert_eq!(peaks.len(), 40);
         assert!(peaks.iter().all(|&p| p >= 90));
+    }
+
+    #[test]
+    fn frase_compuesta_tres_oraciones_con_pausas_largas_se_captura_entera() {
+        // Caso real de novela visual: 3 oraciones en una sola caja con pausas de 2,6 s y 3,2 s entre ellas.
+        let input = DecisionInput {
+            line_start_s: 1.5,
+            line_end_s: 16.0,
+            target_morae: normalize_phonetic("そうだねきょうはすごくいいてんきだよだからうみまであるいていこうよ"),
+            prev_morae: Some(normalize_phonetic("きのうはよるおそくまでおきていたんだ")),
+            next_morae: None,
+            has_speaker: true,
+            segments: vec![
+                seg("そうだね", 1.70, 2.45, AcousticEvent::Speech),
+                // Pausa larga de 2,65 s entre oracion 1 y 2
+                seg("きょうはすごくいいてんきだよ", 5.10, 7.60, AcousticEvent::Speech),
+                // Pausa larga de 3,20 s entre oracion 2 y 3
+                seg("だからうみまであるいていこうよ", 10.80, 13.50, AcousticEvent::Speech),
+            ],
+        };
+        match decide_clip(&input) {
+            ClipDecision::Voiced { start_s, end_s, confidence, score, .. } => {
+                assert_eq!(confidence, Confidence::High);
+                assert!(score > 0.85, "score={score}");
+                assert!((start_s - 1.70).abs() < 0.08, "start_s={start_s}");
+                assert!((end_s - 13.50).abs() < 0.08, "end_s={end_s}");
+            }
+            other => panic!("esperaba las 3 oraciones unidas, salio {other:?}"),
+        }
+    }
+
+    #[test]
+    fn caja_progresiva_no_rechaza_oraciones_anteriores_como_bleed() {
+        // La caja crecio en 3 clics: (1) "そうだね。" -> (2) "そうだね。今日はすごくいい天気だよ。"
+        // -> (3) "そうだね。今日はすごくいい天気だよ。だから、海まで歩いて行こうよ！".
+        assert!(is_progressive_continuation(
+            "「そうだね。」",
+            "「そうだね。今日はすごくいい天気だよ。」",
+            &normalize_phonetic("そうだね"),
+            &normalize_phonetic("そうだねきょうはすごくいいてんきだよ"),
+        ));
+        assert!(is_progressive_continuation(
+            "そうだね。今日はすごくいい天気だよ。",
+            "そうだね。今日はすごくいい天気だよ。だから、海まで歩いて行こうよ！",
+            &normalize_phonetic("そうだねきょうはすごくいいてんきだよ"),
+            &normalize_phonetic("そうだねきょうはすごくいいてんきだよだからうみまであるいていこうよ"),
+        ));
+        assert!(!is_progressive_continuation(
+            "そうだね。",
+            "そうだね。",
+            &normalize_phonetic("そうだね"),
+            &normalize_phonetic("そうだね"),
+        ));
+        assert!(!is_progressive_continuation(
+            "昨日は雨だったのに",
+            "今日はすごくいい天気だよ",
+            &normalize_phonetic("きのうはあめだったのに"),
+            &normalize_phonetic("きょうはすごくいいてんきだよ"),
+        ));
+
+        // Incluso si `prev_morae` llegara con el prefijo parcial de la caja progresiva (oraciones 1+2),
+        // `decide_clip` no debe marcarlo como BleedFromPrev ni cortar las oraciones 1 y 2.
+        let input = DecisionInput {
+            line_start_s: 1.5,
+            line_end_s: 15.0,
+            target_morae: normalize_phonetic("そうだねきょうはすごくいいてんきだよだからうみまであるいていこうよ"),
+            prev_morae: Some(normalize_phonetic("そうだねきょうはすごくいいてんきだよ")),
+            next_morae: None,
+            has_speaker: true,
+            segments: vec![
+                seg("そうだね", 1.65, 2.30, AcousticEvent::Speech),
+                seg("きょうはすごくいいてんきだよ", 4.60, 7.10, AcousticEvent::Speech),
+                seg("だからうみまであるいていこうよ", 9.90, 12.60, AcousticEvent::Speech),
+            ],
+        };
+        match decide_clip(&input) {
+            ClipDecision::Voiced { start_s, end_s, confidence, .. } => {
+                assert_eq!(confidence, Confidence::High);
+                assert!((start_s - 1.65).abs() < 0.08, "start_s={start_s}");
+                assert!((end_s - 12.60).abs() < 0.08, "end_s={end_s}");
+            }
+            other => panic!("caja progresiva debe capturar las 3 oraciones completas, salio {other:?}"),
+        }
     }
 
     #[test]

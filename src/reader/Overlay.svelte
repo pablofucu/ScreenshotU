@@ -12,8 +12,9 @@
     Explanation,
     NovelPrefs,
     OverlayRect,
-    Phrase,
     ProcInfo,
+    QueuedCard,
+    QueueSummary,
     ReadLive,
     ReadStats,
     ReaderLine,
@@ -46,7 +47,7 @@
   import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
   import AudioStudioPanel from './AudioStudioPanel.svelte';
   import TranslationGraphView from './TranslationGraphView.svelte';
-  import Glossary from './Glossary.svelte';
+  import NotebookView from './NotebookView.svelte';
   import Stats from './Stats.svelte';
   import HookPanel from './HookPanel.svelte';
   import LiveHookMonitor from './LiveHookMonitor.svelte';
@@ -118,7 +119,10 @@
   let audioEngine = $state<AudioEngineStatus | null>(null);
   let audioDiag = $state<AudioSessionDiag | null>(null);
   let live = $state<ReadLive | null>(null);
-  let glossary = $state<{ phrases: Phrase[]; dueCount: number }>({ phrases: [], dueCount: 0 });
+  let nbCards = $state<QueuedCard[]>([]);
+  let nbSummary = $state<QueueSummary | null>(null);
+  let nbAllSummary = $state<QueueSummary | null>(null);
+  let nbScopeAll = $state(false);
   let readStats = $state<ReadStats | null>(null);
 
   // Interfaz overlay
@@ -130,6 +134,8 @@
   let trPickedIdx = $state(0);
   let trFrameEl = $state<HTMLElement | undefined>();
   let ankiModalRef = $state<AnkiModal | undefined>();
+  let nbModalRef = $state<NotebookView | undefined>();
+  let restorePillEl = $state<HTMLElement | undefined>();
   let localTHoldTimer: number | undefined;
   let localTDown = false;
   let localTOpenedThisPress = false;
@@ -144,9 +150,9 @@
 
   // Modales (piden foco temporalmente si el usuario escribe texto)
   let hOpen = $state(false);
-  let gOpen = $state(false);
+  let nbOpen = $state(false);
   let sOpen = $state(false);
-  let ankiFor = $state<{ lineId: number; word: WordInfo | null } | null>(null);
+  let ankiFor = $state<{ lineId: number; word: WordInfo | null; openTrimmer?: boolean } | null>(null);
   let sending = $state(false);
   let ankiErr = $state('');
 
@@ -248,7 +254,8 @@
     return activeWord ? activeWord.tok : -1;
   });
 
-  const modalOpen = $derived(hOpen || gOpen || sOpen || ankiFor !== null);
+  const modalOpen = $derived(hOpen || nbOpen || sOpen || ankiFor !== null);
+  const nbCount = $derived(nbSummary?.total ?? nbCards.length);
   const allowFocus = $derived(modalOpen || hookInputFocused);
   const reachableRight = $derived(computeReachableRight(viewW, gameLogical));
   const hotEdgeStyle = $derived(`left:${Math.max(0, reachableRight - 24).toFixed(1)}px`);
@@ -439,6 +446,12 @@
       }
       audioMap = {};
       if (m.readLive !== undefined) live = m.readLive;
+      if (m.notebook) {
+        nbCards = m.notebook.cards ?? [];
+        nbSummary = m.notebook.summary ?? null;
+        nbAllSummary = m.notebook.allSummary ?? null;
+        nbScopeAll = !!m.notebook.scopeAll;
+      }
       // Arranque silencioso: nunca abrir el modal bloqueante HookPanel al segundo 0 sobre el menu de titulo.
       hookSelected = m.prefs?.threadKey ?? null;
       hookNameThread = m.prefs?.nameThreadKey ?? null;
@@ -462,8 +475,11 @@
       live = m.live;
     } else if (m.type === 'stats') {
       readStats = m.stats;
-    } else if (m.type === 'glossary') {
-      glossary = { phrases: m.phrases, dueCount: m.dueCount };
+    } else if (m.type === 'notebook') {
+      nbCards = m.cards ?? [];
+      nbSummary = m.summary ?? null;
+      nbAllSummary = m.allSummary ?? nbAllSummary;
+      nbScopeAll = !!m.scopeAll;
     } else if (m.type === 'audioInfo') {
       const { type: _t, ...info } = m;
       audioMap[info.lineId] = info;
@@ -639,7 +655,7 @@
     return ws[idx];
   }
 
-  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord') {
+  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'adjustSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord') {
     if (modalOpen || hookInputFocused) return;
     if (action === 'open') {
       openTranslation(false);
@@ -657,7 +673,9 @@
     } else if (action === 'screenVerbs') {
       if (trOpen) trScreen = 'verbs';
     } else if (action === 'saveSentence') {
-      if (trOpen && current) quickSaveCard(current.id, null);
+      if (current) quickSaveCard(current.id, null);
+    } else if (action === 'adjustSentence') {
+      if (current) openAnki(null, true);
     } else if (action === 'pickWord') {
       if (trOpen && currentTrWords().length > 0) {
         trWordPicker = !trWordPicker;
@@ -677,9 +695,12 @@
     }
   }
 
-  function toggleStar() {
-    if (!current) return;
-    send({ type: 'star', lineId: current.id, starred: !cur.starred });
+  function openNotebook() {
+    closePopoverImmediate();
+    drawerOpen = false;
+    drawerPinned = false;
+    nbOpen = true;
+    send({ type: 'notebookList', scopeAll: nbScopeAll });
   }
 
   function quickSaveCard(lineId: number, word: WordInfo | null) {
@@ -698,16 +719,16 @@
     });
   }
 
-  function openAnki(word: WordInfo | null) {
+  function openAnki(word: WordInfo | null, openTrimmer = false) {
     if (!current) return;
     ankiErr = '';
-    ankiFor = { lineId: current.id, word };
+    ankiFor = { lineId: current.id, word, openTrimmer };
     if (!anki?.ok) send({ type: 'ankiTest' });
   }
 
-  function openAnkiForLine(lineId: number, word: WordInfo | null) {
+  function openAnkiForLine(lineId: number, word: WordInfo | null, openTrimmer = true) {
     ankiErr = '';
-    ankiFor = { lineId, word };
+    ankiFor = { lineId, word, openTrimmer };
     if (!anki?.ok) send({ type: 'ankiTest' });
   }
 
@@ -942,13 +963,15 @@
         });
       };
 
-      if (trOpen && trFrameEl) {
+      if (trOpen && trFrameEl && !modalOpen) {
         addEl(trFrameEl, 12);
       } else if (calibrating) {
         addEl(boxEl, 12);
         addEl(calibBannerEl, 8);
+      } else if (boxHidden) {
+        addEl(restorePillEl, 10);
       } else {
-        // Cabecera de herramientas de la caja: clickable para abrir calibracion, furigana, hook o cajon.
+        // Cabecera de herramientas de la caja: clickable para guardar frase, ajustar, traducir, cuaderno u ocultar.
         // Nota: `.ov-hot-edge` NO entra en interactive_rects para evitar ping-pong con Magpie antes de abrir el cajon.
         addEl(toolsEl, 10);
       }
@@ -967,7 +990,7 @@
               calibrating,
               allowFocus,
               panelOpen,
-              translationOpen: trOpen,
+              translationOpen: trOpen && !modalOpen,
             },
           }),
         )
@@ -1050,9 +1073,21 @@
 
   function handlePadAction(action: string, fromPad = true) {
     if (fromPad) couchMode = true;
-    // Si el modal de ajuste de tarjeta está abierto, el mando lo controla entero.
+    // Si el modal de ajuste de tarjeta o el Cuaderno están abiertos, el mando los controla enteros.
     if (ankiFor && ankiModalRef) {
       ankiModalRef.padAction(action);
+      return;
+    }
+    if (nbOpen && nbModalRef) {
+      nbModalRef.padAction(action);
+      return;
+    }
+    if (action === 'saveSentenceQuick') {
+      if (current) quickSaveCard(current.id, null);
+      return;
+    }
+    if (action === 'saveSentenceAdjust') {
+      if (current) openAnki(null, true);
       return;
     }
     if (trOpen) {
@@ -1088,7 +1123,7 @@
       if (action === 'saveAdjust') {
         if (!current) return;
         const pw = trWordPicker ? currentPickedTrWord() : null;
-        openAnki(pw);
+        openAnki(pw, true);
         return;
       }
       if (action === 'verbsHoldStart' || action === 'screenVerbs') {
@@ -1151,8 +1186,8 @@
       if (activeWord && current) quickSaveCard(current.id, activeWord);
       else if (drawerOpen && current) quickSaveCard(current.id, null);
     } else if (action === 'saveAdjust' || action === 'anki') {
-      if (activeWord) openAnki(activeWord);
-      else if (drawerOpen && current) openAnki(null);
+      if (activeWord) openAnki(activeWord, true);
+      else if (drawerOpen && current) openAnki(null, true);
     } else if (action === 'known') {
       if (activeWord) {
         const wasBase = activeWord.base;
@@ -1174,7 +1209,7 @@
         closeTranslation();
       } else if (modalOpen) {
         hOpen = false;
-        gOpen = false;
+        nbOpen = false;
         sOpen = false;
         ankiFor = null;
       } else if (hookFloatOpen) {
@@ -1218,6 +1253,12 @@
             trScreen = 'verbs';
           }
         }, 240);
+      }
+    } else if (e.key === 'f' || e.key === 'F') {
+      if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat && current) {
+        e.preventDefault();
+        if (e.shiftKey) openAnki(null, true);
+        else quickSaveCard(current.id, null);
       }
     } else if (e.key === 'h' || e.key === 'H') {
       hookFloatOpen = !hookFloatOpen;
@@ -1391,107 +1432,91 @@
         <button
           type="button"
           class="ov-btn"
-          title="Reducir tamaño de letra"
-          onclick={() => persistOverlayRect({ ...ovRect, fontSize: ovRect.fontSize - 4 }, true)}
-        >
-          A−
-        </button>
-        <button
-          type="button"
-          class="ov-btn"
-          title="Aumentar tamaño de letra"
-          onclick={() => persistOverlayRect({ ...ovRect, fontSize: ovRect.fontSize + 4 }, true)}
-        >
-          A+
-        </button>
-        <button
-          type="button"
-          class="ov-btn"
-          class:on={calibrating}
-          onclick={() => {
-            calibrating = !calibrating;
-            if (!calibrating) persistOverlayRect({ ...ovRect, locked: true }, true);
-            else persistOverlayRect({ ...ovRect, locked: false }, false);
+          class:primary={!cur.inAnki}
+          class:saved={cur.inAnki}
+          disabled={!current}
+          title="Guardar frase en 1 toque sin abrir traductor (F / mando ↓ · Shift+clic para ajustar)"
+          onclick={(e) => {
+            if (!current) return;
+            if (e.shiftKey) openAnki(null, true);
+            else quickSaveCard(current.id, null);
           }}
         >
-          {calibrating ? 'Bloquear' : 'Calibrar'}
+          <svg class="ov-ic" viewBox="0 0 24 24" aria-hidden="true">
+            {#if cur.inAnki}
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            {:else}
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            {/if}
+          </svg>
+          {cur.inAnki ? 'Guardada' : 'Frase (F)'}
         </button>
         <button
           type="button"
-          class="ov-btn"
-          class:on={reader.furigana === 'all'}
-          onclick={() => {
-            reader = { ...reader, furigana: reader.furigana === 'all' ? 'off' : 'all' };
-            pushReaderPrefs();
-          }}
+          class="ov-btn icon-only"
+          disabled={!current}
+          title="Ajustar audio y captura de esta frase (Shift+F / mantener ↓)"
+          aria-label="Ajustar onda y captura"
+          onclick={() => openAnki(null, true)}
         >
-          Furi
+          <svg class="ov-ic" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12h3l2-6 4 12 3-8 2 4 2-2h4" />
+          </svg>
         </button>
-        <button type="button" class="ov-btn" class:on={trOpen} onclick={requestTranslate}>
-          Traducir (T)
+        <button type="button" class="ov-btn" class:on={trOpen} onclick={requestTranslate} title="Abrir gráfico de traducción visual (T / mando ↑)">
+          Traducir
         </button>
+        <button type="button" class="ov-btn" class:on={nbOpen} onclick={openNotebook} title="Abrir Cuaderno unificado de palabras y frases">
+          Cuaderno{#if nbCount > 0}<span class="ov-badge">{nbCount}</span>{/if}
+        </button>
+        {#if hookBadgeState.kind === 'warn'}
+          <button
+            type="button"
+            class="ov-btn hook-warn"
+            title="Elegir hilo de texto de LunaHook (H)"
+            onclick={() => {
+              hookFloatOpen = !hookFloatOpen;
+              if (hookFloatOpen) refreshHookStatus();
+            }}
+          >
+            <span class="ov-dot warn"></span>
+            {hookBadgeState.label}
+          </button>
+        {/if}
         <button
           type="button"
-          class="ov-btn"
-          class:on={hookBadgeState.kind === 'open'}
-          class:hook-ok={hookBadgeState.kind === 'ok'}
-          class:hook-warn={hookBadgeState.kind === 'warn'}
-          class:hook-wait={hookBadgeState.kind === 'wait'}
-          title="Abrir monitor de hooks en vivo (H) sin bloquear el juego"
-          onclick={() => {
-            hookFloatOpen = !hookFloatOpen;
-            if (hookFloatOpen) refreshHookStatus();
-          }}
-        >
-          <span
-            class="ov-dot"
-            class:ok={hookBadgeState.kind === 'ok' || hookBadgeState.kind === 'open'}
-            class:warn={hookBadgeState.kind === 'warn'}
-            class:wait={hookBadgeState.kind === 'wait'}
-          ></span>
-          {hookBadgeState.label}
-        </button>
-        <button
-          type="button"
-          class="ov-btn"
-          class:on={drawerOpen && drawerTab === 'audio'}
-          class:hook-ok={audioBadgeState.kind === 'ok' && !(drawerOpen && drawerTab === 'audio')}
-          class:hook-warn={audioBadgeState.kind === 'warn' && !(drawerOpen && drawerTab === 'audio')}
-          class:hook-wait={audioBadgeState.kind === 'wait' && !(drawerOpen && drawerTab === 'audio')}
-          title="Abrir estudio de audio de frases, motor neural y búfer WASAPI"
-          onclick={() => {
-            if (drawerOpen && drawerTab === 'audio') {
-              drawerOpen = false;
-              drawerPinned = false;
-            } else {
-              drawerTab = 'audio';
-              drawerOpen = true;
-              drawerPinned = true;
-              drawerOpenedAt = Date.now();
-              send({ type: 'audioDiagGet' });
-            }
-          }}
-        >
-          <span
-            class="ov-dot"
-            class:ok={audioBadgeState.kind === 'ok'}
-            class:warn={audioBadgeState.kind === 'warn'}
-            class:wait={audioBadgeState.kind === 'wait'}
-          ></span>
-          {audioBadgeState.label}
-        </button>
-        <button
-          type="button"
-          class="ov-btn"
+          class="ov-btn icon-only"
           class:on={drawerOpen}
-          title="Abrir/fijar panel lateral (Alt+M / R3)"
+          title="Opciones de lectura, calibración, hooks y audio (Alt+M / R3)"
+          aria-label="Panel lateral"
           onclick={() => {
             drawerOpen = !drawerOpen;
             drawerPinned = drawerOpen;
             if (drawerOpen) drawerOpenedAt = Date.now();
           }}
         >
-          Panel
+          <svg class="ov-ic" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="ov-btn icon-only"
+          title="Ocultar barra y caja para ver la novela entera (L3)"
+          aria-label="Ocultar barra y texto"
+          onclick={() => {
+            boxHidden = true;
+            closePopoverImmediate();
+          }}
+        >
+          <svg class="ov-ic" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
         </button>
       </div>
     </header>
@@ -1570,8 +1595,8 @@
           <span><b>Y</b> Filtro</span>
           <span><b>R3/B</b> Cerrar</span>
         {:else}
-          <span><b>RB</b> Diccionario</span>
           <span><b>←→</b> Palabra</span>
+          <span><b>↓</b> Guardar frase · mantener: ajustar</span>
           <span><b>↑</b> Traducir</span>
           <span><b>R3</b> Panel</span>
           <span><b>L3</b> Ocultar</span>
@@ -1579,6 +1604,22 @@
       </div>
     {/if}
   </section>
+
+  {#if boxHidden && !calibrating && !trOpen && !modalOpen}
+    <button
+      type="button"
+      class="ov-restore-pill"
+      bind:this={restorePillEl}
+      onclick={() => (boxHidden = false)}
+      title="Volver a mostrar la caja de lectura (L3)"
+    >
+      <svg class="ov-ic" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+      Mostrar texto (L3)
+    </button>
+  {/if}
 
   <!-- Popover nativo de diccionario (hover / mando) -->
   {#if activeWord && popPos && !calibrating && !modalOpen}
@@ -1740,7 +1781,7 @@
         Historial ({lines.length})
       </button>
       <span style="flex:1"></span>
-      <button type="button" class="ov-btn" onclick={() => (gOpen = true)} aria-label="Glosario">{@html ICON.book}</button>
+      <button type="button" class="ov-btn" onclick={openNotebook} title="Cuaderno de estudio">Cuaderno{#if nbCount > 0} ({nbCount}){/if}</button>
       <button type="button" class="ov-btn" onclick={() => (sOpen = true)} aria-label="Estadísticas">{@html ICON.chart}</button>
     </div>
 
@@ -1750,12 +1791,10 @@
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button type="button" class="ov-btn" class:on={trOpen} onclick={() => openTranslation(false)}>Traducción gráfica (T)</button>
             <button type="button" class="ov-btn ov-mini-anki" onclick={() => current && quickSaveCard(current.id, null)}>
-              {cur.inAnki ? 'En Frases ✓' : '+ Frase'}
+              {cur.inAnki ? 'En Frases ✓' : '+ Frase (F)'}
             </button>
-            <button type="button" class="ov-btn" onclick={() => openAnki(null)}>Ajustar</button>
-            <button type="button" class="ov-btn ov-mini-star" class:on={cur.starred} onclick={toggleStar}>
-              {cur.starred ? '★ Guardada' : '☆ Guardar'}
-            </button>
+            <button type="button" class="ov-btn" onclick={() => openAnki(null, true)}>Ajustar onda</button>
+            <button type="button" class="ov-btn" onclick={openNotebook}>Cuaderno ({nbCount})</button>
           </div>
           <button type="button" class="ov-trans-btn" class:shown={!!cur.translation} onclick={() => openTranslation(false)}>
             <span class="blurred">
@@ -1771,22 +1810,35 @@
         </div>
 
         <div class="ov-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
             <strong style="font-size:12.5px">Ajustes rápidos del overlay</strong>
-            <button
-              type="button"
-              class="ov-btn"
-              class:on={calibrating}
-              onclick={() => {
-                calibrating = !calibrating;
-                if (calibrating) {
-                  drawerOpen = false;
-                  drawerPinned = false;
-                }
-              }}
-            >
-              Calibrar caja
-            </button>
+            <div style="display:flex;gap:5px">
+              <button
+                type="button"
+                class="ov-btn"
+                class:on={reader.furigana === 'all'}
+                onclick={() => {
+                  reader = { ...reader, furigana: reader.furigana === 'all' ? 'off' : 'all' };
+                  pushReaderPrefs();
+                }}
+              >
+                Furi
+              </button>
+              <button
+                type="button"
+                class="ov-btn"
+                class:on={calibrating}
+                onclick={() => {
+                  calibrating = !calibrating;
+                  if (calibrating) {
+                    drawerOpen = false;
+                    drawerPinned = false;
+                  }
+                }}
+              >
+                Calibrar caja
+              </button>
+            </div>
           </div>
           <label class="ov-slider-row">
             <span>Opacidad {Math.round(ovRect.opacity * 100)}%</span>
@@ -1913,12 +1965,12 @@
     onsavephrase={(quick) => {
       if (!current) return;
       if (quick) quickSaveCard(current.id, null);
-      else openAnki(null);
+      else openAnki(null, true);
     }}
     onsaveword={(w, quick) => {
       if (!current) return;
       if (quick) quickSaveCard(current.id, w);
-      else openAnki(w);
+      else openAnki(w, true);
     }}
   />
 
@@ -1943,6 +1995,7 @@
       {sending}
       error={ankiErr}
       {couchMode}
+      openTrimmer={!!ankiFor.openTrimmer}
       onsend={sendAnki}
       onclose={() => (ankiFor = null)}
       onextract={(force) => extractAudio(fl.id, force)}
@@ -1952,13 +2005,26 @@
       onsynth={() => requestSynth(fl.id)}
     />
   {/if}
-  {#if gOpen}
-    <Glossary
-      phrases={glossary.phrases}
-      dueCount={glossary.dueCount}
+  {#if nbOpen}
+    <NotebookView
+      bind:this={nbModalRef}
+      mode="modal"
+      cards={nbCards}
+      summary={nbSummary}
+      allSummary={nbAllSummary}
+      scopeAll={nbScopeAll}
+      {anki}
+      {audioEngine}
       furigana={reader.furigana === 'all'}
-      onclose={() => (gOpen = false)}
-      {send}
+      {couchMode}
+      onclose={() => (nbOpen = false)}
+      onrefresh={(all) => {
+        nbScopeAll = all;
+        send({ type: 'notebookList', scopeAll: all });
+      }}
+      onsync={() => send({ type: 'ankiSync' })}
+      ondelete={(id) => send({ type: 'notebookDelete', id, scopeAll: nbScopeAll })}
+      onrequeue={(id) => send({ type: 'notebookRequeue', id, scopeAll: nbScopeAll })}
     />
   {/if}
   {#if sOpen}

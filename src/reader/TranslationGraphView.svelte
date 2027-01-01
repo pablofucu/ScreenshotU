@@ -1024,7 +1024,7 @@
 
     position: fixed;
     inset: 0;
-    z-index: 950;
+    z-index: 100;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1044,7 +1044,7 @@
   }
 
   .tg-backdrop.mode-glossary {
-    z-index: 1200;
+    z-index: 160;
   }
 
   .tg-backdrop.tv-mode {

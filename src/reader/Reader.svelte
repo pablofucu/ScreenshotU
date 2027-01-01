@@ -3,7 +3,7 @@
   // las palabras en acordeon (nuevas, gramatica, conocidas) y un pie con las estadisticas de la sesion.
   // Todo lo que usa IA, Anki o audio lo hace la app: aqui solo se piden cosas por WebSocket y se pintan las respuestas.
   import { onMount, tick } from 'svelte';
-  import type { AnkiState, AudioEngineStatus, AudioInfo, AudioSessionDiag, DictState, Explanation, NovelPrefs, Phrase, ReadLive, ReadStats, ReaderLine, ReaderMsg, ShotRef, TranslationGraph, WordInfo } from '../lib/novel-types';
+  import type { AnkiState, AudioEngineStatus, AudioInfo, AudioSessionDiag, DictState, Explanation, NovelPrefs, QueuedCard, QueueSummary, ReadLive, ReadStats, ReaderLine, ReaderMsg, ShotRef, TranslationGraph, WordInfo } from '../lib/novel-types';
   import { connect, type Link } from './ws';
   import { createDemoLink, demoPrefs } from './demo';
   import { lineHtml } from './render';
@@ -12,7 +12,7 @@
   import AnkiModal, { type SendOpts } from './AnkiModal.svelte';
   import AudioStudioPanel from './AudioStudioPanel.svelte';
   import TranslationGraphView from './TranslationGraphView.svelte';
-  import Glossary from './Glossary.svelte';
+  import NotebookView from './NotebookView.svelte';
   import Stats from './Stats.svelte';
   import HookPanel from './HookPanel.svelte';
   import type { HookApi } from '../hook/api';
@@ -71,7 +71,7 @@
   // Anki y audio automatico retroactivo
   let anki = $state<AnkiState | null>(null);
   let shots = $state<ShotRef[]>([]);
-  let ankiFor = $state<{ lineId: number; word: WordInfo | null } | null>(null);
+  let ankiFor = $state<{ lineId: number; word: WordInfo | null; openTrimmer?: boolean } | null>(null);
   let sending = $state(false);
   let ankiErr = $state('');
   let audioMap = $state<Record<number, AudioInfo>>({});
@@ -81,9 +81,13 @@
   let toastMsg = $state<{ msg: string; bad: boolean } | null>(null);
   let toastTimer: number | undefined;
 
-  // glosario
-  let gOpen = $state(false);
-  let glossary = $state<{ phrases: Phrase[]; dueCount: number }>({ phrases: [], dueCount: 0 });
+  // Cuaderno unificado (pestaña integrada en 2 pantallas)
+  let viewTab = $state<'read' | 'notebook'>('read');
+  let nbCards = $state<QueuedCard[]>([]);
+  let nbSummary = $state<QueueSummary | null>(null);
+  let nbAllSummary = $state<QueueSummary | null>(null);
+  let nbScopeAll = $state(false);
+  const nbCount = $derived(nbSummary?.total ?? nbCards.length);
 
   // estadisticas de la sesion
   let startedAt = $state(Date.now());
@@ -234,10 +238,16 @@
       selId = null;
       trOpen = false;
       trScreen = 'map';
+      if (m.notebook) {
+        nbCards = m.notebook.cards ?? [];
+        nbSummary = m.notebook.summary ?? null;
+        nbAllSummary = m.notebook.allSummary ?? null;
+        nbScopeAll = !!m.notebook.scopeAll;
+      }
       (m.history ?? []).forEach(addLine);
       stick = true;
       if (m.needHook && m.game) hOpen = true; // primera vez con este juego: hay que elegir el hilo de texto
-      send({ type: 'glossaryList', filter: {} }); // para el contador de repasos pendientes
+      send({ type: 'notebookList', scopeAll: nbScopeAll });
       send({ type: 'ankiTest' }); // el estado guardado puede ser de antes de abrir Anki
     } else if (m.type === 'line') {
       closed = false;
@@ -335,8 +345,11 @@
         }
       } else if (mine) ankiErr = m.error ?? 'No se pudo guardar la tarjeta.';
       else toast(m.error ?? 'No se pudo guardar la tarjeta.', true);
-    } else if (m.type === 'glossary') {
-      glossary = { phrases: m.phrases, dueCount: m.dueCount };
+    } else if (m.type === 'notebook') {
+      nbCards = m.cards ?? [];
+      nbSummary = m.summary ?? null;
+      nbAllSummary = m.allSummary ?? nbAllSummary;
+      nbScopeAll = !!m.scopeAll;
     } else if (m.type === 'toast') {
       toast(m.msg, !!m.bad);
     } else if (m.type === 'readLive') {
@@ -422,7 +435,7 @@
 
   // Sincroniza el estado abierto/cerrado con el hook global T de la app (modo 2 pantallas).
   $effect(() => {
-    send({ type: 'translationState', open: trOpen });
+    send({ type: 'translationState', open: trOpen && !ankiFor && !hOpen && !sOpen && !aOpen });
   });
 
   /** Mide la ultima frase (`active`) para ajustar la altura de la franja. */
@@ -501,8 +514,8 @@
     trPickedIdx = 0;
   }
 
-  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord') {
-    if (ankiFor || hOpen || gOpen || sOpen) return;
+  function handleTAction(action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'adjustSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord') {
+    if (ankiFor || hOpen || sOpen || aOpen) return;
     const ws = current?.words ?? [];
     if (action === 'open') openTranslation(false);
     else if (action === 'close') { if (trWordPicker) trWordPicker = false; else closeTranslation(); }
@@ -511,17 +524,11 @@
     else if (action === 'toggleScreen') { if (trOpen) trScreen = trScreen === 'map' ? 'verbs' : 'map'; }
     else if (action === 'screenMap') { if (trOpen) trScreen = 'map'; }
     else if (action === 'screenVerbs') { if (trOpen) trScreen = 'verbs'; }
-    else if (action === 'saveSentence') { if (trOpen && current) quickSaveCard(current.id, null); }
+    else if (action === 'saveSentence') { if (current) quickSaveCard(current.id, null); }
+    else if (action === 'adjustSentence') { if (current) openAnki(null, true); }
     else if (action === 'pickWord') { if (trOpen && ws.length) { trWordPicker = !trWordPicker; trPickedIdx = Math.max(0, ws.findIndex((w) => !known.has(w.base))); } }
     else if (action === 'wordPrev' || action === 'wordNext') { if (trOpen && trWordPicker && ws.length) trPickedIdx = (trPickedIdx + (action === 'wordNext' ? 1 : -1) + ws.length) % ws.length; }
     else if (action === 'confirmWord') { if (trOpen && trWordPicker && current && ws.length) quickSaveCard(current.id, ws[((trPickedIdx % ws.length) + ws.length) % ws.length]); }
-  }
-  function toggleStar() {
-    if (!current) return;
-    if (!send({ type: 'star', lineId: current.id })) { toast(NOLINK, true); return; }
-    const s = lineSt(current.id);
-    s.starred = !s.starred;
-    toast(s.starred ? 'Frase guardada en el glosario' : 'Frase quitada de las destacadas');
   }
   function quickSaveCard(lineId: number, word: WordInfo | null) {
     if (!send({
@@ -540,16 +547,16 @@
       toast(NOLINK, true);
     }
   }
-  function openAnki(word: WordInfo | null) {
+  function openAnki(word: WordInfo | null, openTrimmer = false) {
     if (!current) return;
-    ankiFor = { lineId: current.id, word };
+    ankiFor = { lineId: current.id, word, openTrimmer };
     if (!anki?.ok) testAnki();
     sending = false;
     ankiErr = '';
   }
-  function openAnkiForLine(lineId: number, word: WordInfo | null) {
+  function openAnkiForLine(lineId: number, word: WordInfo | null, openTrimmer = true) {
     aOpen = false;
-    ankiFor = { lineId, word };
+    ankiFor = { lineId, word, openTrimmer };
     if (!anki?.ok) testAnki();
     sending = false;
     ankiErr = '';
@@ -588,7 +595,7 @@
   function onKeyDown(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-    if (e.ctrlKey || e.altKey || e.metaKey || ankiFor || hOpen || gOpen || sOpen) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || ankiFor || hOpen || sOpen || aOpen) return;
     const k = e.key.toLowerCase();
     if (k === 'escape' && trOpen) {
       e.preventDefault();
@@ -612,10 +619,14 @@
           }
         }, 240);
       }
-    } else if (k === 'f' && !trOpen) {
-      if (!e.repeat && current) quickSaveCard(current.id, null);
-    } else if (k === 'a' && !trOpen) {
-      if (!e.repeat) openAnki(openKey?.startsWith('w:') ? (current?.words?.find((w) => `w:${w.tok}` === openKey) ?? null) : null);
+    } else if (k === 'f') {
+      if (!e.repeat && current) {
+        e.preventDefault();
+        if (e.shiftKey) openAnki(null, true);
+        else quickSaveCard(current.id, null);
+      }
+    } else if (k === 'a' && !trOpen && viewTab === 'read') {
+      if (!e.repeat) openAnki(openKey?.startsWith('w:') ? (current?.words?.find((w) => `w:${w.tok}` === openKey) ?? null) : null, true);
     }
   }
   function onKeyUp(e: KeyboardEvent) {
@@ -666,6 +677,23 @@
     {#if game}<span class="sep">›</span><span class="cur jp">{game}</span>{/if}
     {#if !online}<span class="off">Sin conexión…</span>{:else if closed}<span class="off">Juego cerrado</span>{/if}
   </div>
+  <div class="seg pill" role="tablist" aria-label="Vista principal">
+    <button type="button" role="tab" aria-selected={viewTab === 'read'} class:on={viewTab === 'read'} onclick={() => (viewTab = 'read')}>
+      Lectura en vivo
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={viewTab === 'notebook'}
+      class:on={viewTab === 'notebook'}
+      onclick={() => {
+        viewTab = 'notebook';
+        send({ type: 'notebookList', scopeAll: nbScopeAll });
+      }}
+    >
+      Cuaderno ({nbCount})
+    </button>
+  </div>
   <span class="sp"></span>
   <button class="ankist pill" class:ok={anki?.ok || qPend === 0} class:bad={!!anki?.queue?.error}
     onclick={() => (qPend > 0 ? syncAnki() : testAnki())}
@@ -681,7 +709,6 @@
   >
     <i></i>Audio{#if (audioDiag?.engine ?? audioEngine)?.installing}<b>· {(audioDiag?.engine ?? audioEngine)?.progress}%</b>{:else if (audioDiag?.engine ?? audioEngine) && !(audioDiag?.engine ?? audioEngine)?.ready}<b>· sin motor</b>{:else if audioDiag?.ring?.active}<b>· listo</b>{/if}
   </button>
-  <button class="ankist pill" onclick={() => (gOpen = true)} title="Frases guardadas del juego, repaso con SRS">{@html ICON.book}Glosario{#if glossary.dueCount}<b style="color:var(--rd-gram)">· {glossary.dueCount}</b>{/if}</button>
   <button class="ankist pill" onclick={() => (sOpen = true)} title="Estadísticas de lectura: velocidad, días, palabras nuevas">{@html ICON.chart}Estadísticas</button>
   <button class="ankist pill" onclick={() => (hOpen = true)} title="Configuración del texthook: hilo de texto, filtros, personajes, códigos H">{@html ICON.gear}Texthook</button>
   <button class="ankist pill" onclick={() => { if (!send({ type: 'switchMode', mode: 'overlay' })) toast(NOLINK, true); else toast('Activando lector en una pantalla…'); }} title="Pasar al overlay nativo sobre la propia pantalla del juego (ideal en 1 monitor o en la tele)">Una pantalla</button>
@@ -696,6 +723,25 @@
 </header>
 
 <div class="layout" style="--fs:{reader.fontSize}px">
+  {#if viewTab === 'notebook'}
+    <NotebookView
+      mode="embedded"
+      cards={nbCards}
+      summary={nbSummary}
+      allSummary={nbAllSummary}
+      scopeAll={nbScopeAll}
+      {anki}
+      {audioEngine}
+      furigana={reader.furigana === 'all'}
+      onrefresh={(all) => {
+        nbScopeAll = all;
+        send({ type: 'notebookList', scopeAll: all });
+      }}
+      onsync={syncAnki}
+      ondelete={(id) => send({ type: 'notebookDelete', id, scopeAll: nbScopeAll })}
+      onrequeue={(id) => send({ type: 'notebookRequeue', id, scopeAll: nbScopeAll })}
+    />
+  {:else}
   <!-- Frases: la ultima abajo del todo de la franja; deslizando hacia arriba, las anteriores -->
   <section class="stage" class:hist={expanded} style="height:{lines.length ? stageH : 'auto'}">
     <main bind:this={scroller} onscroll={onScroll}>
@@ -750,9 +796,12 @@
           <span>Pulsa T para abrir el gráfico completo (traducción, mapa y verbos)</span>
         {/if}
       </button>
-      <button class="btn star" class:on={cur.starred} onclick={toggleStar} title="Guardar la frase en el glosario">{@html cur.starred ? ICON.star : ICON.starO}{cur.starred ? 'Guardada' : 'Guardar'}</button>
-      <button class="btn anki" onclick={() => current && quickSaveCard(current.id, null)} title="Guardar frase en Japonés::Frases en 1 clic (sin necesidad de Anki abierto)">{@html ICON.camera}{cur.inAnki ? 'En Frases ✓' : '+ Frase'} <span class="kbd">F</span></button>
-      <button class="btn" onclick={() => openAnki(null)} title="Ajustar captura, audio o mazo antes de guardar">Ajustar <span class="kbd">A</span></button>
+      <button class="btn anki" onclick={(e) => {
+        if (!current) return;
+        if (e.shiftKey) openAnki(null, true);
+        else quickSaveCard(current.id, null);
+      }} title="Guardar frase en Japonés::Frases en 1 clic sin abrir traductor (F · Shift+clic para ajustar)">{@html ICON.camera}{cur.inAnki ? 'En Frases ✓' : '+ Frase'} <span class="kbd">F</span></button>
+      <button class="btn" onclick={() => openAnki(null, true)} title="Ajustar onda de audio, captura o mazo antes de guardar (Shift+F / A)">{@html ICON.wave}Ajustar onda <span class="kbd">Shift+F</span></button>
     </div>
   {/if}
 
@@ -796,6 +845,7 @@
       </div>
     </section>
   {/if}
+  {/if}
 </div>
 
 <TranslationGraphView
@@ -819,12 +869,12 @@
   onsavephrase={(quick) => {
     if (!current) return;
     if (quick) quickSaveCard(current.id, null);
-    else openAnki(null);
+    else openAnki(null, true);
   }}
   onsaveword={(w, quick) => {
     if (!current) return;
     if (quick) quickSaveCard(current.id, w);
-    else openAnki(w);
+    else openAnki(w, true);
   }}
 />
 
@@ -858,16 +908,13 @@
   {@const fs = st[fl.id] ?? BLANK}
   <AnkiModal line={fl} word={ankiFor.word} translation={fs.translation} graph={fs.graph} {anki} {shots}
     audioInfo={audioMap[fl.id] ?? null} hasSynth={fs.hasSynth} audioVer={fs.audioVer}
+    openTrimmer={!!ankiFor.openTrimmer}
     {sending} error={ankiErr} onsend={sendAnki} onclose={() => (ankiFor = null)}
     onextract={(force) => extractAudio(fl.id, force)}
     ontrim={(a, b) => trimAudio(fl.id, a, b)}
     onexpand={() => expandAudio(fl.id)}
     oninstall={() => installAudioEngine(fl.id)}
     onsynth={() => send({ type: 'synth', lineId: fl.id })} />
-{/if}
-
-{#if gOpen}
-  <Glossary phrases={glossary.phrases} dueCount={glossary.dueCount} furigana={reader.furigana === 'all'} onclose={() => (gOpen = false)} {send} />
 {/if}
 
 {#if sOpen}

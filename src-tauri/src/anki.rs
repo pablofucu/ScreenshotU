@@ -94,7 +94,16 @@ fn ensure_model(url: &str, style: &str) -> Result<(), String> {
         )?;
         added_any = true;
     }
-    if added_any {
+    let mut needs_tpl_update = added_any;
+    if !needs_tpl_update {
+        if let Ok(tpls) = call(url, "modelTemplates", json!({ "modelName": OWN_MODEL })) {
+            let back = tpls["Tarjeta"]["Back"].as_str().unwrap_or("");
+            if !back.contains("vg-vlist") {
+                needs_tpl_update = true;
+            }
+        }
+    }
+    if needs_tpl_update {
         let (tpl, css) = anki_tpl::update_model_params(style);
         call(url, "updateModelTemplates", tpl)?;
         call(url, "updateModelStyling", css)?;
@@ -245,12 +254,69 @@ pub fn state(app: &AppHandle) -> Value {
     }
 }
 
-/// Publica el estado de Anki y la cola a las páginas de lectura y a la app principal.
+/// Publica el estado de Anki, la cola y el Cuaderno unificado a las páginas de lectura y a la app principal.
 pub fn broadcast_state(app: &AppHandle) {
     let s = state(app);
     crate::reader::server::set_extra("anki", s.clone());
     crate::reader::server::send(json!({ "type": "anki", "state": s }));
+    push_notebook(app, false);
     let _ = app.emit("anki-queue-changed", &s);
+}
+
+/// Envía las tarjetas del Cuaderno unificado (Palabras + Frases) a la página de lectura / overlay.
+pub fn push_notebook(app: &AppHandle, scope_all: bool) {
+    let game_id = if scope_all {
+        None
+    } else {
+        crate::novel::current_game().map(|(id, _)| id)
+    };
+    let cards_vec = db(app)
+        .with(|c| cards::cards_list(c, game_id.as_deref(), None, None))
+        .unwrap_or_default();
+    let summary = queue_summary(app, game_id.as_deref());
+    let all_summary = queue_summary(app, None);
+    let payload = json!({
+        "cards": cards_vec,
+        "summary": summary,
+        "allSummary": all_summary,
+        "scopeAll": scope_all || game_id.is_none(),
+    });
+    if !scope_all {
+        crate::reader::server::set_extra("notebook", payload.clone());
+    }
+    crate::reader::server::send(json!({
+        "type": "notebook",
+        "cards": payload["cards"],
+        "summary": payload["summary"],
+        "allSummary": payload["allSummary"],
+        "scopeAll": payload["scopeAll"],
+    }));
+}
+
+pub fn ws_notebook_delete(app: &AppHandle, id: String, scope_all: bool) {
+    let ok = db(app).with(|c| cards::card_delete(c, &id)).unwrap_or(false);
+    if ok {
+        let s = state(app);
+        crate::reader::server::set_extra("anki", s.clone());
+        crate::reader::server::send(json!({ "type": "anki", "state": s }));
+        push_notebook(app, scope_all);
+        let _ = app.emit("anki-queue-changed", &s);
+        crate::reader::server::send(json!({ "type": "toast", "msg": "Tarjeta borrada del cuaderno" }));
+    }
+}
+
+pub fn ws_notebook_requeue(app: &AppHandle, id: String, scope_all: bool) {
+    let ok = db(app)
+        .with(|c| cards::card_requeue(c, &id, glossary::now_ms()))
+        .unwrap_or(false);
+    if ok {
+        let s = state(app);
+        crate::reader::server::set_extra("anki", s.clone());
+        crate::reader::server::send(json!({ "type": "anki", "state": s }));
+        push_notebook(app, scope_all);
+        let _ = app.emit("anki-queue-changed", &s);
+        crate::reader::server::send(json!({ "type": "toast", "msg": "Tarjeta re-encolada para sincronizar" }));
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -292,6 +358,7 @@ pub fn send_note(app: &AppHandle, req: Value) {
                     "hasGraph": outcome.has_graph,
                     "queue": q,
                 }));
+                push_notebook(&app, false);
                 let _ = app.emit("anki-queue-changed", json!({ "queue": q }));
                 // Enriquecimiento en segundo plano (gráfico v2 si faltaba) + volcado oportunista si Anki está abierto.
                 spawn_post_save_pipeline(app.clone(), outcome);

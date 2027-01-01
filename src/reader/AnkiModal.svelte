@@ -17,7 +17,7 @@
   }
 
   let {
-    line, word, translation, graph = null, anki, shots, audioInfo, hasSynth, audioVer, sending, error, couchMode = false,
+    line, word, translation, graph = null, anki, shots, audioInfo, hasSynth, audioVer, sending, error, couchMode = false, openTrimmer = false,
     onsend, onclose, onextract, ontrim, onexpand, oninstall, onsynth,
   }: {
     line: ReaderLine;
@@ -32,6 +32,7 @@
     sending: boolean;
     error: string;
     couchMode?: boolean;
+    openTrimmer?: boolean;
     onsend: (o: SendOpts) => void;
     onclose: () => void;
     onextract: (force: boolean) => void;
@@ -59,6 +60,13 @@
 
   // Editor de forma de onda (recorte fino / rescate del búfer)
   let showTrimmer = $state(false);
+  let trimmerInit = false;
+  $effect.pre(() => {
+    if (!trimmerInit) {
+      trimmerInit = true;
+      showTrimmer = openTrimmer;
+    }
+  });
   let draftStartMs = $state(0);
   let draftEndMs = $state(0);
   let lastSyncedVer = -1;
@@ -220,6 +228,21 @@
     ontrim(Math.round(draftStartMs), Math.round(draftEndMs));
   }
 
+  const stepStarts = $derived(info?.stepStartsMs && info.stepStartsMs.length > 1 ? info.stepStartsMs : []);
+
+  function selectFullCompound() {
+    if (!info) return;
+    draftStartMs = Math.max(0, info.lineStartMs);
+    draftEndMs = Math.min(winDur, Math.max(draftStartMs + 250, info.lineEndMs));
+  }
+
+  function selectLastStep() {
+    if (!info || stepStarts.length < 2) return;
+    const last = stepStarts[stepStarts.length - 1];
+    draftStartMs = Math.max(0, last - 80);
+    draftEndMs = Math.min(winDur, Math.max(draftStartMs + 250, info.lineEndMs));
+  }
+
   const send = () => {
     if (sending || busy) return;
     stopWinPreview();
@@ -240,29 +263,36 @@
       } else if (showTrimmer) {
         toggleWinPreview();
       }
-    } else if (action === 'known') {
+    } else if (action === 'known' || action === 'trWordPickToggle') {
       const order: Array<'clip' | 'synth' | 'none'> = hasClip ? ['clip', 'synth', 'none'] : ['synth', 'none'];
       const next = order[(order.indexOf(audio) + 1) % order.length];
       pickAudio(next);
-    } else if ((action === 'scrollUp' || action === 'scrollDown') && thumbs.length > 1) {
+    } else if ((action === 'scrollUp' || action === 'scrollDown' || action === 'screenMap' || action === 'screenVerbs') && thumbs.length > 1) {
       const idx = thumbs.findIndex((t) => t.lineId === shotSel);
-      const step = action === 'scrollDown' ? 1 : -1;
+      const step = action === 'scrollDown' || action === 'screenVerbs' ? 1 : -1;
       shotSel = thumbs[(Math.max(0, idx) + step + thumbs.length) % thumbs.length].lineId;
     } else if ((action === 'wordPrev' || action === 'wordNext') && deckOptions.length > 1) {
       const idx = deckOptions.indexOf(deck);
       const step = action === 'wordNext' ? 1 : -1;
       deck = deckOptions[(Math.max(0, idx) + step + deckOptions.length) % deckOptions.length];
-    } else if (action === 'translate' || action === 'explain') {
+    } else if (action === 'translate' || action === 'explain' || action === 'verbsToggle') {
       if (word) wordHint = !wordHint;
       else if (!graph) autoGraph = !autoGraph;
     }
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (stopWinPreview(), onclose())} />
+<svelte:window onkeydown={(e) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    stopWinPreview();
+    onclose();
+  }
+}} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="veil" onclick={(e) => e.target === e.currentTarget && (stopWinPreview(), onclose())}>
+<div class="veil anki-veil" onclick={(e) => e.target === e.currentTarget && (stopWinPreview(), onclose())}>
   <div class="modal" role="dialog" aria-label="Guardar tarjeta de Anki">
     <div class="mh">
       <span class="logo">★</span>
@@ -464,6 +494,14 @@
 
           {#if showTrimmer && info?.hasWindow && info.peaks.length > 0}
             <div class="audtrim">
+              {#if stepStarts.length > 1}
+                <div class="audtrimbar">
+                  <span class="audpill ok">Compuesta · {stepStarts.length} partes</span>
+                  <span class="sp"></span>
+                  <button type="button" class="audlnk" onclick={selectFullCompound}>Completa (1–{stepStarts.length})</button>
+                  <button type="button" class="audlnk" onclick={selectLastStep}>Solo última</button>
+                </div>
+              {/if}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
               <div
                 class="audwf"

@@ -73,7 +73,7 @@
             ['LT', 'Oír audio', 'lt'],
             ...(engineMissing ? [['RT', 'Instalar motor', 'rt'] as [string, string, string]] : []),
             ['X', selCard?.status === 'pending' ? 'Borrar' : 'Re-encolar', 'x'],
-            ['LB', 'Glosario', 'lb'],
+            ...(ph.items.length > 0 ? [['LB', 'Histórico SRS', 'lb'] as [string, string, string]] : []),
             ['B', 'Atrás', 'b'],
           ]
         : [
@@ -81,7 +81,7 @@
             ['X', 'Destacar', 'x'],
             ['Y', FILTER_LABEL[ph.filter], 'y'],
             ['LT', 'Oír audio', 'lt'],
-            ['RB', 'Cola Anki', 'rb'],
+            ['RB', 'Cuaderno', 'rb'],
             ['B', 'Atrás', 'b'],
           ],
   );
@@ -122,31 +122,32 @@
             <div class="phbrand">
               <span class="phgem" aria-hidden="true">
                 <svg class="ic" viewBox="0 0 24 24">
-                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                  <line x1="12" y1="19" x2="12" y2="22" />
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
                 </svg>
               </span>
               <div>
-                <h2>Estudio de frases y mazos{#if ph.gameName && ph.gameName !== 'todos los juegos'} · {ph.gameName}{/if}</h2>
+                <h2>Cuaderno de estudio{#if ph.gameName && ph.gameName !== 'todos los juegos'} · {ph.gameName}{/if}</h2>
                 {#if summary}
                   <p class="phread">{summary}</p>
                 {:else}
-                  <p class="phsub">Audio automático, cola offline y sincronización Multi-PC hacia AnkiWeb</p>
+                  <p class="phsub">Palabras y frases guardadas, audio automático y sincronización con AnkiWeb</p>
                 {/if}
               </div>
             </div>
           </div>
 
           <div class="phtabs">
-            <div class="phseg" role="tablist" aria-label="Secciones de frases">
-              <button type="button" class="phseg-btn" class:on={ph.tab === 'cards'} onclick={() => setPhrasesTab('cards')}>
-                Cola Anki <span class="num">{ph.cardCounts.all}</span>
-              </button>
-              <button type="button" class="phseg-btn" class:on={ph.tab === 'phrases'} onclick={() => setPhrasesTab('phrases')}>
-                Glosario y repaso <span class="num">{ph.items.length}</span>
-              </button>
-            </div>
+            {#if ph.items.length > 0 || ph.tab === 'phrases'}
+              <div class="phseg" role="tablist" aria-label="Secciones del cuaderno">
+                <button type="button" class="phseg-btn" class:on={ph.tab === 'cards'} onclick={() => setPhrasesTab('cards')}>
+                  Cuaderno <span class="num">{ph.cardCounts.all}</span>
+                </button>
+                <button type="button" class="phseg-btn" class:on={ph.tab === 'phrases'} onclick={() => setPhrasesTab('phrases')}>
+                  Histórico SRS <span class="num">{ph.items.length}</span>
+                </button>
+              </div>
+            {/if}
 
             {#if ph.tab === 'cards'}
               <button type="button" class="b-main phsync" disabled={ph.syncing} onclick={() => void syncCardsNow()}>
@@ -286,10 +287,10 @@
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
                 <line x1="12" y1="19" x2="12" y2="22" />
               </svg>
-              <h3>{ph.cardFilter === 'all' ? 'Todavía no hay tarjetas en cola' : 'Ninguna tarjeta coincide con este filtro'}</h3>
+              <h3>{ph.cardFilter === 'all' ? 'Todavía no hay palabras ni frases en el cuaderno' : 'Ninguna tarjeta coincide con este filtro'}</h3>
               <p>
                 {ph.cardFilter === 'all'
-                  ? 'Al pulsar X o «+ Frase» / «+ Palabra» mientras lees una novela japonesa, se guarda aquí con su captura, audio MP3 y gráfico v2.'
+                  ? 'Al pulsar F, mando ↓ o «+ Frase» / «+ Palabra» mientras lees una novela japonesa, se guarda aquí con su captura, audio MP3 y gráfico v2.'
                   : 'Cambia el filtro arriba o pulsa Y con el mando para ver el resto de tarjetas.'}
               </p>
             </div>

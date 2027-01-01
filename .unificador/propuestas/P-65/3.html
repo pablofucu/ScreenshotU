@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Propuesta 3 · Dock de mando + Álbum visual de tarjetas</title>
+<style>
+  :root{
+    --round:'M PLUS Rounded 1c','Segoe UI',system-ui,-apple-system,sans-serif;
+    --jp:'Yu Gothic UI','Hiragino Kaku Gothic ProN','Meiryo',sans-serif;
+    --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;--line:rgba(95,110,135,.22);--line-2:rgba(95,110,135,.35);
+    --bg1:#ece9fb;--bg2:#e0e7f6;--face:#eef2f8;
+    --glass-top:rgba(255,255,255,.84);--glass-bot:rgba(238,242,252,.70);
+    --glass-in:rgba(255,255,255,.68);--chip:rgba(255,255,255,.90);--hl:rgba(255,255,255,.96);
+    --panel:rgba(255,255,255,.93);--scrim:rgba(18,24,36,.48);
+    --f1:#7c35b8;--f2:#5f2494;--gf:linear-gradient(180deg,#9a4bd8,#742eb0);--v1:#9A4BD8;--on:#ffffff;
+    --ok:#3BB54A;--ok-f:#27833a;--bad:#E8384F;--bad-f:#d92c44;--warn:#F2B807;
+    --sh-1:0 0 0 1px rgba(95,110,135,.22),0 14px 30px -18px rgba(35,45,68,.42);
+    --sh-3:0 0 0 1px rgba(95,110,135,.24),0 12px 24px -8px rgba(18,24,36,.28),0 32px 60px -20px rgba(18,24,36,.52);
+    --ring:0 0 0 2.5px var(--f1),0 0 20px 2px rgba(154,75,216,.38);
+    --r-s:12px;--r-m:18px;--r-l:26px;--r-pill:999px;
+  }
+  [data-theme="dark"]{
+    --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;--line:rgba(200,210,235,.16);--line-2:rgba(200,210,235,.26);
+    --bg1:#13141f;--bg2:#1b1d2b;--face:#222534;
+    --glass-top:rgba(48,52,70,.86);--glass-bot:rgba(24,26,38,.86);
+    --glass-in:rgba(255,255,255,.07);--chip:rgba(42,46,64,.92);--hl:rgba(255,255,255,.12);
+    --panel:rgba(24,26,38,.95);--scrim:rgba(0,0,0,.64);
+    --f1:#b774f0;--f2:#9145d6;--gf:linear-gradient(180deg,#a85ee6,#7e35bd);--v1:#c084fc;--on:#ffffff;
+    --sh-1:0 0 0 1px rgba(200,210,235,.14),0 16px 36px -18px rgba(0,0,0,.75);
+    --sh-3:0 0 0 1px rgba(200,210,235,.18),0 16px 36px -10px rgba(0,0,0,.75),0 36px 64px -22px rgba(0,0,0,.9);
+    --ring:0 0 0 2.5px #c084fc,0 0 22px 3px rgba(192,132,252,.45);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;font-family:var(--round);color:var(--ink);
+    background:radial-gradient(900px 520px at 14% 8%,rgba(154,75,216,.15),transparent 60%),
+               linear-gradient(160deg,var(--bg1),var(--bg2));
+    padding:14px;
+  }
+  .wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .ic{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ic.s{width:15px;height:15px}
+  .sp{flex:1}
+
+  .sim-bar{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 14px;border-radius:var(--r-m);
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));box-shadow:inset 0 1px 0 var(--hl),var(--sh-1);
+  }
+  .sim-title b{display:block;font:800 15px/1.2 var(--round)}
+  .sim-title span{display:block;font:500 12.5px/1.3 var(--round);color:var(--ink-2)}
+  .seg{display:inline-flex;padding:3px;border-radius:var(--r-pill);background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg button{border:0;background:transparent;color:var(--ink-2);font:700 12.5px/1 var(--round);padding:7px 12px;border-radius:var(--r-pill);cursor:pointer}
+  .seg button.on{background:var(--gf);color:#fff}
+  .btn-pill{
+    display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;border-radius:var(--r-pill);
+    background:var(--chip);color:var(--ink);font:700 12.5px/1 var(--round);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .btn-pill.main{background:var(--gf);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+  .gl{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border-radius:999px;font:800 11px/1 var(--round);background:var(--face);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}
+
+  .stage-1p{
+    position:relative;width:100%;aspect-ratio:16/9;min-height:480px;border-radius:var(--r-l);overflow:hidden;
+    box-shadow:var(--sh-3);background:#1b2845;user-select:none;
+  }
+  .stage-1p.hide{display:none}
+  .vn-bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  /* Caja de lectura + Dock de consola inferior */
+  .sofa-box{
+    position:absolute;left:5%;right:5%;bottom:74px;z-index:20;
+    border-radius:22px;padding:16px 22px;
+    background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(16px);
+    box-shadow:inset 0 1.5px 0 var(--hl),var(--sh-3);transition:all .22s ease;
+  }
+  .sofa-box.hidden{opacity:0;transform:translateY(24px);pointer-events:none}
+  .sofa-text{font-family:var(--jp);font-size:clamp(21px,2.5vw,30px);line-height:1.75;font-weight:700;display:flex;flex-wrap:wrap}
+  .w{padding:1px 4px;border-radius:8px;cursor:pointer}
+  .w:hover,.w.sel{background:color-mix(in srgb,var(--f1) 22%,transparent);box-shadow:inset 0 0 0 2px var(--f1)}
+  .w.saved-w{border-bottom:3px solid var(--ok)}
+
+  .console-dock{
+    position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:28;
+    display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-pill);
+    background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(16px);
+    box-shadow:inset 0 1.5px 0 var(--hl),var(--sh-3);max-width:94%;overflow-x:auto;transition:all .22s ease;
+  }
+  .console-dock.collapsed .dock-item{display:none}
+  .dock-btn{
+    display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:0;border-radius:var(--r-pill);
+    background:var(--chip);color:var(--ink);font:700 13px/1 var(--round);cursor:pointer;white-space:nowrap;
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .dock-btn.main{background:var(--gf);color:#fff;box-shadow:none}
+  .dock-btn:hover{box-shadow:var(--ring)}
+
+  /* Tarjeta de confirmación post-guardado con botón "Ajustar onda" de 1 toque (z-index 110) */
+  .save-card{
+    position:absolute;top:16px;right:16px;z-index:110;width:min(350px,90%);
+    padding:12px 14px;border-radius:18px;background:var(--panel);backdrop-filter:blur(16px);
+    box-shadow:inset 0 1px 0 var(--hl),var(--sh-3);border-left:4px solid var(--ok);
+    display:none;flex-direction:column;gap:8px;
+  }
+  .save-card.show{display:flex}
+
+  /* Popover grande para sofá */
+  .sofa-pop{
+    position:absolute;left:5%;bottom:215px;width:min(440px,90%);z-index:35;display:none;
+    padding:14px 16px;border-radius:20px;background:var(--panel);backdrop-filter:blur(16px);
+    box-shadow:inset 0 1px 0 var(--hl),var(--sh-3);flex-direction:column;gap:8px;
+  }
+  .sofa-pop.show{display:flex}
+
+  /* Álbum visual de tarjetas (Cuaderno en rejilla con capturas) */
+  .album-veil{
+    position:absolute;inset:0;z-index:80;background:var(--scrim);backdrop-filter:blur(8px);
+    display:none;place-items:center;padding:16px;
+  }
+  .album-veil.show{display:grid}
+  .album-win{
+    width:min(1080px,100%);height:min(540px,100%);border-radius:26px;padding:16px 18px;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));backdrop-filter:blur(18px);
+    box-shadow:inset 0 1.5px 0 var(--hl),var(--sh-3);display:flex;flex-direction:column;gap:12px;overflow:hidden;
+  }
+  .album-grid{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;overflow:auto;flex:1;padding:2px;
+  }
+  .acard{
+    border-radius:18px;overflow:hidden;background:var(--glass-in);box-shadow:inset 0 0 0 1px var(--line);
+    display:flex;flex-direction:column;cursor:pointer;transition:transform .14s ease,box-shadow .14s ease;
+  }
+  .acard:hover,.acard.on{transform:translateY(-2px);box-shadow:var(--ring)}
+  .acard-shot{height:96px;position:relative;overflow:hidden}
+  .acard-badges{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:4px}
+  .apill{padding:3px 8px;border-radius:999px;background:rgba(14,18,28,.76);color:#fff;font:700 11px/1.1 var(--round)}
+  .acard-body{padding:10px 12px;display:flex;flex-direction:column;gap:5px;flex:1}
+  .acard-body b{font-family:var(--jp);font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .acard-body small{font-size:12px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .acard-foot{display:flex;gap:6px;margin-top:auto;padding-top:6px}
+
+  /* Modal ajuste encima de todo */
+  .modal-veil{position:absolute;inset:0;z-index:100;background:var(--scrim);backdrop-filter:blur(6px);display:none;place-items:center;padding:14px}
+  .modal-veil.show{display:grid}
+  .modal-box{width:min(760px,100%);border-radius:22px;padding:16px;background:var(--panel);box-shadow:var(--sh-3);display:flex;flex-direction:column;gap:12px}
+  .wf-box{height:60px;border-radius:12px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);padding:8px;display:flex;align-items:flex-end;gap:3px}
+  .wf-bar{flex:1;border-radius:3px;background:var(--v1)}
+
+  .stage-2p{
+    display:none;flex-direction:column;gap:12px;border-radius:var(--r-l);padding:16px;
+    background:linear-gradient(180deg,var(--glass-top),var(--glass-bot));box-shadow:var(--sh-3);min-height:520px;
+  }
+  .stage-2p.show{display:flex}
+
+  @media (max-width:860px){
+    .stage-1p{aspect-ratio:auto;min-height:560px}
+    .album-grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sim-bar">
+    <div class="sim-title">
+      <b>Propuesta 3 · Dock de mando + Álbum visual de tarjetas</b>
+      <span>Pensado para tele/sofá: dock plegable con glifos, tarjeta de confirmación con «Ajustar onda» al vuelo y Cuaderno en rejilla de capturas.</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="seg">
+        <button id="m1Btn" class="on" onclick="setMode('1p')">1 pantalla (Overlay)</button>
+        <button id="m2Btn" onclick="setMode('2p')">2 pantallas (Álbum)</button>
+      </div>
+      <button class="btn-pill" id="themeBtn" onclick="toggleTheme()">Tema oscuro</button>
+    </div>
+  </div>
+
+  <!-- 1 PANTALLA -->
+  <section class="stage-1p" id="stage1p">
+    <svg class="vn-bg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4c1d95"/><stop offset="50%" stop-color="#c084fc"/><stop offset="100%" stop-color="#fed7aa"/></linearGradient>
+        <linearGradient id="sea3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient>
+      </defs>
+      <rect width="1280" height="470" fill="url(#sky3)"/>
+      <circle cx="640" cy="240" r="78" fill="#fef08a" opacity=".82"/>
+      <rect y="455" width="1280" height="265" fill="url(#sea3)"/>
+    </svg>
+
+    <!-- Confirmación inteligente arriba a la derecha (permite ajustar onda DESPUÉS de guardar en 1 toque!) -->
+    <div class="save-card" id="saveCard">
+      <div style="display:flex;align-items:center;gap:8px">
+        <b style="font-size:14px" id="scTitle">Frase guardada en Frases</b>
+        <span class="sp"></span>
+        <button class="btn-pill" style="height:26px;padding:0 9px" onclick="hideSaveCard()">✕</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--ink-2)" id="scSub">Audio detectado: 3/3 oraciones · 94 % · 4,8 s</div>
+      <div style="display:flex;gap:6px">
+        <button class="btn-pill main" style="height:30px" onclick="openAdjust()">Ajustar onda</button>
+        <button class="btn-pill" style="height:30px" onclick="hideSaveCard();toggleAlbum()">Ver en Cuaderno</button>
+      </div>
+    </div>
+
+    <!-- Popover grande de palabra para sofá -->
+    <div class="sofa-pop" id="sofaPop">
+      <div style="display:flex;align-items:baseline;gap:8px">
+        <b style="font-family:var(--jp);font-size:24px" id="spTerm"></b>
+        <span style="color:var(--ink-2);font-weight:700" id="spRead"></span>
+      </div>
+      <div style="font-size:14px;color:var(--ink-2)" id="spDef"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px">
+        <button class="btn-pill main" onclick="saveWord()"><span class="gl">X</span> Guardar palabra</button>
+        <button class="btn-pill" onclick="openAdjust()">Ajustar</button>
+        <button class="btn-pill" onclick="closePop()"><span class="gl">B</span> Cerrar</button>
+      </div>
+    </div>
+
+    <!-- Caja de lectura -->
+    <section class="sofa-box" id="sofaBox">
+      <div style="font-size:13px;font-weight:800;color:var(--f1);margin-bottom:6px">鴎 · Summer Pockets</div>
+      <div class="sofa-text" id="sofaText" lang="ja"></div>
+    </section>
+
+    <!-- Dock inferior estilo consola (plegable por completo!) -->
+    <nav class="console-dock" id="dock">
+      <button class="dock-btn dock-item" onclick="stepW(-1)"><span class="gl">←</span></button>
+      <button class="dock-btn dock-item" onclick="stepW(1)"><span class="gl">→</span> Palabra</button>
+      <button class="dock-btn main dock-item" onclick="savePhrase()"><span class="gl">↓</span> + Frase</button>
+      <button class="dock-btn dock-item" onclick="openAdjust()">Onda</button>
+      <button class="dock-btn dock-item" onclick="showCard('Traductor abierto','Con z-index corregido: Ajustar y avisos siempre encima')">
+        <span class="gl">↑</span> Traducir
+      </button>
+      <button class="dock-btn dock-item" onclick="toggleAlbum()"><span class="gl">≡</span> Cuaderno (<span class="cnt-all">3</span>)</button>
+      <button class="dock-btn" id="eyeDock" onclick="toggleHide()" title="Ocultar texto y dock para ver la novela limpia">
+        <svg class="ic s" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        <span id="eyeTx">Ocultar</span>
+      </button>
+    </nav>
+
+    <!-- Cuaderno en Álbum visual de tarjetas -->
+    <div class="album-veil" id="albumVeil" onclick="if(event.target===this)toggleAlbum()">
+      <div class="album-win">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <b style="font-size:20px">Cuaderno visual</b>
+          <div class="seg">
+            <button class="on" onclick="setFilt('all',this)">Todo (<span class="cnt-all">3</span>)</button>
+            <button onclick="setFilt('word',this)">Palabras (<span class="cnt-w">1</span>)</button>
+            <button onclick="setFilt('sentence',this)">Frases (<span class="cnt-s">2</span>)</button>
+          </div>
+          <span class="sp"></span>
+          <button class="btn-pill main" onclick="showCard('AnkiWeb actualizado','Todas las tarjetas y audios sincronizados')">Sincronizar</button>
+          <button class="btn-pill" onclick="toggleAlbum()">Cerrar (B)</button>
+        </div>
+        <div class="album-grid" id="album1p"></div>
+      </div>
+    </div>
+
+    <!-- Modal ajuste -->
+    <div class="modal-veil" id="adjVeil" onclick="if(event.target===this)closeAdjust()">
+      <div class="modal-box">
+        <div style="display:flex;align-items:center;gap:8px">
+          <b style="font-size:17px">Recorte de audio · Frase compuesta (3/3)</b>
+          <span class="sp"></span>
+          <button class="btn-pill" onclick="closeAdjust()">Cerrar (B)</button>
+        </div>
+        <div class="wf-box" id="wf3"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-pill" onclick="showCard('Reproduciendo audio','Tramo 0,0 s – 4,8 s (3 oraciones completas)')">Oír (X)</button>
+          <span class="sp"></span>
+          <button class="btn-pill main" onclick="closeAdjust();savePhrase()">Aplicar y guardar (A)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 PANTALLAS -->
+  <section class="stage-2p" id="stage2p">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <b style="font-size:18px">Segundo monitor · Álbum de palabras y frases</b>
+      <div class="seg">
+        <button class="on" onclick="setFilt('all',this)">Todo (<span class="cnt-all">3</span>)</button>
+        <button onclick="setFilt('word',this)">Palabras (<span class="cnt-w">1</span>)</button>
+        <button onclick="setFilt('sentence',this)">Frases (<span class="cnt-s">2</span>)</button>
+      </div>
+      <span class="sp"></span>
+      <button class="btn-pill main" onclick="savePhrase()">+ Guardar frase actual (F)</button>
+    </div>
+    <div class="album-grid" id="album2p" style="min-height:380px"></div>
+  </section>
+</div>
+
+<script>
+const WORDS = [
+  { key:'そうだね', surf:'そうだね。', read:'そうだね', def:'Sí, tienes razón' },
+  { key:'今日', surf:'今日は', read:'きょう', def:'hoy' },
+  { key:'天気', surf:'すごくいい天気だよ。', read:'てんき', def:'tiempo atmosférico, clima' },
+  { key:'海', surf:'だから、海まで', read:'うみ', def:'mar, playa' },
+  { key:'歩く', surf:'歩いて行こうよ！', read:'あるいて', def:'vayamos caminando' }
+];
+const CARDS = [
+  { id:'c1', kind:'word', word:'天気', jp:'今日はすごくいい天気だよ。', tr:'Hoy hace un día buenísimo.', audio:'MP3 · 4,8 s', game:'Summer Pockets' },
+  { id:'c2', kind:'sentence', word:null, jp:'若い夫婦……パパとママがここにきて、これを買った……？', tr:'¿Una pareja joven…? ¿Papá y mamá compraron esto…?', audio:'MP3 · 3,4 s', game:'Summer Pockets' },
+  { id:'c3', kind:'sentence', word:null, jp:'夏休みの終わりって、どうしてこんなに早いんだろうね。', tr:'¿Por qué el final del verano llega tan rápido?', audio:'MP3 · 3,9 s', game:'Summer Pockets' }
+];
+let wi = -1, hidden = false, filt = 'all', savedW = new Set(['天気']), cardTmr = null;
+
+function renderText() {
+  document.getElementById('sofaText').innerHTML = WORDS.map((w,i) =>
+    `<span class="w ${i===wi?'sel':''} ${savedW.has(w.key)?'saved-w':''}" onclick="pickW(${i})">${w.surf}</span>`
+  ).join('');
+}
+function pickW(i) {
+  if (hidden) toggleHide();
+  wi = i; const w = WORDS[i];
+  document.getElementById('spTerm').textContent = w.key;
+  document.getElementById('spRead').textContent = `【${w.read}】`;
+  document.getElementById('spDef').textContent = w.def;
+  document.getElementById('sofaPop').classList.add('show');
+  renderText();
+}
+function stepW(d) { pickW((wi + d + WORDS.length) % WORDS.length); }
+function closePop() { wi = -1; document.getElementById('sofaPop').classList.remove('show'); renderText(); }
+function saveWord() {
+  if (wi < 0) return;
+  const w = WORDS[wi];
+  if (!savedW.has(w.key)) {
+    savedW.add(w.key);
+    CARDS.unshift({ id:'w'+Date.now(), kind:'word', word:w.key, jp:'そうだね。今日はすごくいい天気だよ。だから、海まで歩いて行こうよ！', tr:w.def, audio:'MP3 · 4,8 s (3/3)', game:'Summer Pockets' });
+  }
+  renderText(); renderAlbum();
+  showCard(`«${w.key}» guardada en Palabras`, 'Con audio 3/3 (94 %) · Puedes ajustar la onda ahora si quieres');
+}
+function savePhrase() {
+  if (!CARDS.some(c => c.kind==='sentence' && c.jp.startsWith('そうだね'))) {
+    CARDS.unshift({ id:'s'+Date.now(), kind:'sentence', word:null, jp:'そうだね。今日はすごくいい天気だよ。だから、海まで歩いて行こうよ！', tr:'Sí. Hoy hace un día buenísimo. Así que vayamos caminando hasta la playa.', audio:'MP3 · 4,8 s (3/3)', game:'Summer Pockets' });
+    renderAlbum();
+  }
+  showCard('Frase guardada sin abrir traductor', 'Audio detectado: 3/3 oraciones · 94 % · 4,8 s');
+}
+function toggleHide() {
+  hidden = !hidden;
+  document.getElementById('sofaBox').classList.toggle('hidden', hidden);
+  document.getElementById('dock').classList.toggle('collapsed', hidden);
+  document.getElementById('eyeTx').textContent = hidden ? 'Mostrar (L3)' : 'Ocultar';
+  if (hidden) closePop();
+}
+function showCard(t, s) {
+  document.getElementById('scTitle').textContent = t;
+  document.getElementById('scSub').textContent = s;
+  document.getElementById('saveCard').classList.add('show');
+  clearTimeout(cardTmr);
+  cardTmr = setTimeout(hideSaveCard, 4500);
+}
+function hideSaveCard() { document.getElementById('saveCard').classList.remove('show'); }
+function toggleAlbum() { document.getElementById('albumVeil').classList.toggle('show'); renderAlbum(); }
+function openAdjust() { hideSaveCard(); document.getElementById('adjVeil').classList.add('show'); }
+function closeAdjust() { document.getElementById('adjVeil').classList.remove('show'); }
+function setFilt(f, b) {
+  filt = f; b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); renderAlbum();
+}
+function renderAlbum() {
+  document.querySelectorAll('.cnt-all').forEach(e=>e.textContent=CARDS.length);
+  document.querySelectorAll('.cnt-w').forEach(e=>e.textContent=CARDS.filter(c=>c.kind==='word').length);
+  document.querySelectorAll('.cnt-s').forEach(e=>e.textContent=CARDS.filter(c=>c.kind==='sentence').length);
+  const html = CARDS.filter(c => filt==='all' || c.kind===filt).map((c, idx) => `
+    <article class="acard ${idx===0?'on':''}">
+      <div class="acard-shot">
+        <svg viewBox="0 0 320 110" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+          <rect width="320" height="70" fill="${c.kind==='word'?'#7c3aed':'#2563eb'}"/>
+          <rect y="70" width="320" height="40" fill="#1e1b4b"/>
+          <circle cx="255" cy="34" r="18" fill="#fef08a" opacity=".8"/>
+        </svg>
+        <div class="acard-badges">
+          <span class="apill">${c.kind==='word'?'Palabra':'Frase'}</span>
+          <span class="apill">${c.audio}</span>
+        </div>
+      </div>
+      <div class="acard-body">
+        <b>${c.word ? '<span style="color:var(--f1)">'+c.word+'</span> · ' : ''}${c.jp}</b>
+        <small>${c.tr}</small>
+        <div class="acard-foot">
+          <button class="btn-pill main" style="height:28px;font-size:12px" onclick="showCard('Reproduciendo audio','${c.audio}')">Oír</button>
+          <button class="btn-pill" style="height:28px;font-size:12px" onclick="openAdjust()">Onda</button>
+        </div>
+      </div>
+    </article>
+  `).join('');
+  document.getElementById('album1p').innerHTML = html;
+  document.getElementById('album2p').innerHTML = html;
+}
+function setMode(m) {
+  document.getElementById('m1Btn').classList.toggle('on', m==='1p');
+  document.getElementById('m2Btn').classList.toggle('on', m==='2p');
+  document.getElementById('stage1p').classList.toggle('hide', m==='2p');
+  document.getElementById('stage2p').classList.toggle('show', m==='2p');
+}
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  document.getElementById('themeBtn').textContent = dark ? 'Tema oscuro' : 'Tema claro';
+}
+[14,32,76,88,52,14,10,40,84,96,80,68,74,44,12,14,52,92,98,76,84,54,18].forEach(h => {
+  const d = document.createElement('div'); d.className = 'wf-bar'; d.style.height = h + '%';
+  document.getElementById('wf3').appendChild(d);
+});
+renderText(); renderAlbum();
+</script>
+</body>
+</html>

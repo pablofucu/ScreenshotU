@@ -322,6 +322,7 @@ pub fn on_launch(app: AppHandle, game: Game, pids: Arc<Mutex<Vec<u32>>>) {
     // Sin hilo guardado (primera vez con este juego) la pagina de lectura abre sola la configuracion del texthook.
     crate::reader::server::set_extra("needHook", serde_json::json!(prefs.thread_key.is_none()));
     crate::reader::server::set_session(Some(game.name.clone()), Some(prefs.clone()));
+    crate::anki::push_notebook(&app, false);
     let device = app.state::<crate::state::AppState>().active.lock().unwrap().as_ref().map(|a| a.device.clone()).unwrap_or_default();
     readstats::start(&app, &game.id, &game.name, &device);
 
@@ -880,6 +881,22 @@ pub fn init(app: &AppHandle) {
         Some("ankiTest") => crate::anki::ensure_running(&app3),
         Some("ankiSync") => crate::anki::trigger_sync_ws(&app3),
         Some("anki" | "ankiSend") => crate::anki::send_note(&app3, v.clone()),
+        Some("notebookList") => {
+            let scope_all = v.get("scopeAll").and_then(|x| x.as_bool()).unwrap_or(false);
+            crate::anki::push_notebook(&app3, scope_all);
+        }
+        Some("notebookDelete") => {
+            if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
+                let scope_all = v.get("scopeAll").and_then(|x| x.as_bool()).unwrap_or(false);
+                crate::anki::ws_notebook_delete(&app3, id.to_string(), scope_all);
+            }
+        }
+        Some("notebookRequeue") => {
+            if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
+                let scope_all = v.get("scopeAll").and_then(|x| x.as_bool()).unwrap_or(false);
+                crate::anki::ws_notebook_requeue(&app3, id.to_string(), scope_all);
+            }
+        }
         Some("known") => {
             if let Some(b) = v.get("base").and_then(|b| b.as_str()) {
                 toggle_known(&app3, b);

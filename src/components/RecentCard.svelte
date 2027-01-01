@@ -39,6 +39,7 @@
     <div class="rfb plain"></div>
   {/if}
   <div class="rshade"></div>
+  <span class="rb-glare" aria-hidden="true"></span>
   {#if showLogo}
     <img class="rlogo" alt={t.name} src={logoUrl} draggable="false" onerror={() => (logoBad = logoUrl ?? '')} />
   {:else}

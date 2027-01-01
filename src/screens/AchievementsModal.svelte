@@ -245,7 +245,7 @@
       <span class="ac-cnt">{selected ? achState.selectedIdx + 1 : 0}/{filtered.length}</span>
     </nav>
 
-    <div class="ac-list" bind:this={listEl}>
+    <div class="ac-list rb-list-fade" bind:this={listEl}>
       {#if filtered.length === 0}
         <div class="empty">
           {@html trophySvg}

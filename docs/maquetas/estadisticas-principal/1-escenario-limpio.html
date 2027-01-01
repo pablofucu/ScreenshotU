@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta 1 · Escenario limpio · Estadísticas</title>
+<style>
+:root{
+  --round:'M PLUS Rounded 1c','Nunito','Segoe UI Variable','Segoe UI','Yu Gothic UI','Hiragino Maru Gothic ProN',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  min-height:100%;font-family:var(--round);
+  background:#dfe3e9;color:#3a414e;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+body.page-dark{background:#0f1218;color:#e6e9f0}
+button{font-family:var(--round)}
+
+/* --- Barra del prototipo (fuera del escenario) --- */
+.deck{max-width:1308px;margin:0 auto;padding:12px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.bar{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;
+  padding:12px 16px;border-radius:20px;
+  background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 1px rgba(95,110,135,.22);color:#3a414e;
+}
+body.page-dark .bar{background:rgba(28,32,42,.92);box-shadow:inset 0 0 0 1px rgba(200,210,235,.16);color:#e6e9f0}
+.bar-t{display:flex;flex-direction:column;gap:2px;min-width:220px;flex:1}
+.bar-t b{font-size:15px;font-weight:800;line-height:1.2}
+.bar-t span{font-size:13px;font-weight:500;opacity:.82;line-height:1.35}
+.bar-ctrls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg{
+  display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:999px;
+  background:rgba(128,140,165,.14);box-shadow:inset 0 0 0 1px rgba(128,140,165,.22);
+}
+.seg button{
+  appearance:none;border:0;background:transparent;color:inherit;
+  font:700 13px/1 var(--round);height:30px;padding:0 12px;border-radius:999px;
+  cursor:pointer;opacity:.78;white-space:nowrap;
+  transition:opacity 160ms ease,background-color 160ms ease,transform 120ms ease;
+}
+.seg button:hover{opacity:1}
+.seg button:active{transform:scale(.96)}
+.seg button.on{background:linear-gradient(115deg,#3253c5,#5336b8);color:#fff;opacity:1}
+
+/* --- Escenario 1280x720 escalable --- */
+.stage-wrap{
+  width:100%;position:relative;overflow:hidden;border-radius:24px;
+  box-shadow:0 24px 60px -22px rgba(20,26,36,.42);
+}
+body.page-dark .stage-wrap{box-shadow:0 24px 60px -20px rgba(0,0,0,.72)}
+
+#stage{
+  width:1280px;height:720px;position:absolute;left:0;top:0;transform-origin:0 0;
+  overflow:hidden;user-select:none;font-family:var(--round);
+  /* Tokens oficiales (src/tokens.css) */
+  --ink:#3a414e;--ink-2:#5f6776;--ink-3:#757d8c;
+  --line:rgba(95,110,135,.22);--line-2:rgba(150,160,180,.35);
+  --face:#dfe3e9;--face-hi:rgba(247,249,252,.94);--panel:rgba(255,255,255,.78);
+  --glass-top:rgba(255,255,255,.76);--glass-mid:rgba(255,255,255,.34);--glass-bot:rgba(225,234,246,.24);
+  --glass-in:rgba(255,255,255,.54);--glass-chip:rgba(255,255,255,.82);
+  --pill-top:rgba(255,255,255,.84);--pill-bot:rgba(255,255,255,.56);--pill-glow:rgba(255,255,255,.92);
+  --tile-bg:rgba(255,255,255,.64);
+  --hl:rgba(255,255,255,1);--hl-ring:rgba(255,255,255,.58);--hl-bot:rgba(255,255,255,.94);--tint-base:#ffffff;
+  --btn-top:#ffffff;--btn-bot:#f2f5fa;--btn-hl:#ffffff;--btn-sh:rgba(30,40,60,.18);
+  --btn-n-fg:var(--ink);--btn-n-ring:rgba(95,110,135,.36);
+  --btn-a-fg:#1f7a32;--btn-a-ring:#3BB54A;
+  --btn-b-fg:#c9243b;--btn-b-ring:#E8384F;
+  --btn-y-fg:#825600;--btn-y-ring:#e5a800;
+  --ok:#3BB54A;--bad:#E8384F;--warn:#F2B807;--ok-f:#27833a;--bad-f:#d92c44;
+  --arc-rojo:#E8384F;--arc-naranja:#F27A1A;--arc-amarillo:#F2B807;--arc-verde:#3BB54A;
+  --arc-azul:#00A0D8;--arc-anil:#3F63E0;--arc-violeta:#9A4BD8;
+  --r-xs:6px;--r-s:12px;--r-m:18px;--r-l:28px;--r-pill:999px;
+  --t-xs:11px;--t-s:13px;--t-m:15px;--t-l:17px;--t-xl:20px;--t-2xl:28px;--t-3xl:44px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --band:64px;--gut:24px;
+  --d-1:120ms;--d-2:200ms;--d-3:300ms;
+  --e-soft:cubic-bezier(.2,.8,.3,1);--e-bounce:cubic-bezier(.34,1.32,.64,1);
+  /* Acento sección Estadísticas (Añil -> Violeta) */
+  --g1:#3F63E0;--g2:#9A4BD8;--f1:#2f4fc4;--f2:#7935b5;--gf:linear-gradient(115deg,var(--f1),var(--f2));
+  --v1:#3F63E0;--v2:#9A4BD8;--gv:linear-gradient(115deg,var(--v1),var(--v2));
+  --acc:var(--f1);--on:#ffffff;
+  --sh-1:0 0 0 1px rgba(95,110,135,.22),0 2px 3px rgba(40,50,70,.08),0 18px 30px -16px rgba(40,50,70,.36);
+  color:var(--ink);
+  background:radial-gradient(120% 90% at 50% 0%,#f8f9fc 0%,#eceff4 58%,#e2e6ee 100%);
+}
+#stage[data-theme=dark]{
+  color-scheme:dark;
+  --ink:#e6e9f0;--ink-2:#b4bccb;--ink-3:#8f98a9;
+  --line:rgba(200,210,235,.15);--line-2:rgba(200,210,235,.24);
+  --face:#262a33;--face-hi:rgba(34,38,48,.96);--panel:rgba(30,34,43,.82);
+  --glass-top:rgba(62,68,84,.64);--glass-mid:rgba(36,40,50,.46);--glass-bot:rgba(20,22,28,.40);
+  --glass-in:rgba(255,255,255,.07);--glass-chip:rgba(40,44,56,.86);
+  --pill-top:rgba(52,57,70,.88);--pill-bot:rgba(36,40,50,.82);--pill-glow:rgba(255,255,255,.06);
+  --tile-bg:rgba(44,49,62,.52);
+  --hl:rgba(255,255,255,.12);--hl-ring:rgba(255,255,255,.07);--hl-bot:rgba(255,255,255,.04);--tint-base:#262a33;
+  --btn-top:#303645;--btn-bot:#232733;--btn-hl:rgba(255,255,255,.14);--btn-sh:rgba(0,0,0,.45);
+  --btn-n-fg:var(--ink);--btn-n-ring:rgba(200,210,235,.32);
+  --btn-a-fg:#62e674;--btn-a-ring:rgba(59,181,74,.78);
+  --btn-b-fg:#ff6b7d;--btn-b-ring:rgba(232,56,79,.80);
+  --btn-y-fg:#ffd94a;--btn-y-ring:rgba(242,184,7,.82);
+  --ok-f:#62e674;--bad-f:#ff6b7d;
+  --sh-1:0 0 0 1px rgba(200,210,235,.14),0 2px 3px rgba(0,0,0,.30),0 18px 30px -16px rgba(0,0,0,.70);
+  background:radial-gradient(120% 90% at 50% 0%,#232734 0%,#161820 60%,#0f1116 100%);
+}
+
+/* Fondo atmosférico suave acorde al tono activo */
+.bg-glow{
+  position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(640px 420px at 14% 12%,color-mix(in srgb,var(--cat-v,var(--v1)) 16%,transparent),transparent 70%),
+    radial-gradient(560px 400px at 86% 24%,color-mix(in srgb,var(--v2) 13%,transparent),transparent 72%),
+    radial-gradient(620px 380px at 56% 96%,color-mix(in srgb,var(--cat-v,var(--arc-azul)) 10%,transparent),transparent 70%);
+  transition:background 300ms var(--e-soft);
+}
+#stage[data-theme=dark] .bg-glow{opacity:.55}
+
+/* --- Superficies Cristal Wii U --- */
+.glass{
+  --r:var(--r-l);--bw:8px;position:relative;border-radius:var(--r);padding:var(--bw);isolation:isolate;
+  background:linear-gradient(180deg,var(--glass-top) 0%,var(--glass-mid) 46%,var(--glass-bot) 100%);
+  -webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
+  box-shadow:inset 0 1.5px 0 var(--hl),inset 0 0 0 1px var(--hl-ring),inset 0 -10px 14px -8px var(--hl-bot),var(--sh-1);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft);
+}
+.glass::before{
+  content:'';position:absolute;z-index:2;left:2px;right:2px;top:2px;height:34%;pointer-events:none;
+  border-radius:calc(var(--r) - 2px) calc(var(--r) - 2px) 50% 50% / calc(var(--r) - 2px) calc(var(--r) - 2px) 22% 22%;
+  background:linear-gradient(180deg,var(--tile-bg) 0%,rgba(255,255,255,.18) 65%,rgba(255,255,255,.02) 100%);opacity:.75;
+}
+.glass::after{
+  content:'';position:absolute;z-index:3;left:12%;top:3px;width:28%;height:4px;border-radius:var(--r-xs);pointer-events:none;
+  background:radial-gradient(ellipse 50% 50% at 45% 50%,rgba(255,255,255,.92),rgba(255,255,255,.35) 55%,rgba(255,255,255,0) 100%);opacity:.85;
+}
+#stage[data-theme=dark] .glass::before{opacity:.32}
+#stage[data-theme=dark] .glass::after{opacity:.28}
+.glass>.face{
+  position:relative;z-index:1;width:100%;height:100%;border-radius:calc(var(--r) - var(--bw) + 2px);
+  background:var(--panel);overflow:hidden;
+}
+.glass.focused{box-shadow:inset 0 1.5px 0 var(--hl),0 16px 28px -12px rgba(40,50,70,.36)}
+.pill{
+  -webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);
+  background:linear-gradient(180deg,var(--pill-top),var(--pill-bot));
+  box-shadow:inset 0 1px 0 var(--glass-top),inset 0 -6px 10px -6px var(--pill-glow),0 0 0 1px var(--line),0 10px 20px -12px rgba(40,50,70,.35);
+}
+#stage[data-theme=dark] .pill{box-shadow:inset 0 1px 0 var(--hl),0 0 0 1px var(--line),0 10px 20px -12px rgba(0,0,0,.65)}
+
+/* --- Barra superior (§10: y 0..76) --- */
+.top{position:absolute;left:0;right:0;top:0;height:76px;z-index:5}
+.sec-emblem{
+  position:absolute;left:24px;top:14px;width:50px;height:50px;--r:15px;--bw:4px;padding:var(--bw);
+}
+.sec-emblem>.face{
+  display:grid;place-items:center;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--arc-anil) 28%,#fff) 0%,var(--arc-anil) 54%,#263c9e 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
+}
+.sec-emblem svg{width:30px;height:30px;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.25))}
+.crumb{
+  position:absolute;left:88px;top:19px;height:40px;display:flex;align-items:center;gap:10px;
+  padding:0 18px;border-radius:var(--r-pill);font:700 var(--t-xl)/1 var(--round);color:var(--ink-2);
+}
+.crumb .sep{color:var(--ink-3);font-weight:500}
+.crumb .cur{color:var(--f1)}
+#stage[data-theme=dark] .crumb .cur{color:color-mix(in srgb,var(--v1) 65%,#fff)}
+.clock{
+  position:absolute;right:24px;top:22px;display:flex;align-items:center;gap:10px;
+  font:700 var(--t-xl)/1 var(--round);color:var(--ink-2);font-variant-numeric:tabular-nums;
+}
+.clock small{font-size:var(--t-m);font-weight:500;color:var(--ink-2)}
+.pad-ic{display:inline-flex;align-items:center;gap:5px}
+
+/* --- Subbarra de periodo y pestañas (y: 80..124, x: 24..1256) --- */
+.sx{
+  position:absolute;left:var(--gut);right:var(--gut);top:80px;height:44px;
+  display:flex;align-items:center;gap:var(--s-3);z-index:4;
+}
+.gl-bar{
+  display:inline-flex;align-items:center;gap:4px;height:42px;padding:4px;border-radius:var(--r-pill);
+  font:700 var(--t-m)/1 var(--round);color:var(--ink-2);
+}
+.per-btn{
+  width:34px;height:34px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--f1);
+  display:grid;place-items:center;cursor:pointer;
+  transition:background-color var(--d-1) var(--e-soft),transform var(--d-1) var(--e-bounce);
+}
+#stage[data-theme=dark] .per-btn{color:color-mix(in srgb,var(--v1) 70%,#fff)}
+.per-btn:hover:not(:disabled){background:color-mix(in srgb,var(--f1) 12%,transparent)}
+.per-btn:active:not(:disabled){transform:scale(.92)}
+.per-btn:disabled{opacity:.35;cursor:default}
+.per-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.per-lbl{
+  min-width:168px;text-align:center;color:var(--ink);font:800 var(--t-m)/1 var(--round);
+  padding:0 6px;font-variant-numeric:tabular-nums;
+}
+.vsw{margin-left:auto;position:relative;gap:2px}
+.vsw button{
+  position:relative;z-index:1;appearance:none;border:0;background:transparent;color:var(--ink-2);
+  height:34px;padding:0 16px;border-radius:var(--r-pill);cursor:pointer;
+  font:700 var(--t-m)/1 var(--round);white-space:nowrap;
+  transition:color var(--d-2) var(--e-soft),background-color var(--d-2) var(--e-soft);
+}
+.vsw button:hover:not(.on){color:var(--ink)}
+.vsw button.on{
+  color:var(--on);background:var(--gf);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -8px var(--f2);
+}
+
+/* --- Cinta horizontal de categorías (alineada con LT/RT, y: 136..196) --- */
+.cat-strip{
+  position:absolute;left:var(--gut);right:var(--gut);top:134px;height:56px;z-index:3;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s-3);
+}
+.cat-tab{
+  appearance:none;border:0;text-align:left;cursor:pointer;
+  display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:var(--r-m);
+  background:var(--panel);color:var(--ink);
+  box-shadow:inset 0 1px 0 var(--hl-ring),0 0 0 1px var(--line),0 8px 18px -12px rgba(30,40,60,.25);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft),background-color var(--d-2) var(--e-soft);
+}
+.cat-tab:hover{transform:translateY(-2px);background:var(--face-hi)}
+.cat-tab:active{transform:scale(.98);transition-duration:var(--d-1)}
+.cat-tab.on{
+  background:var(--face-hi);transform:scale(1.025);
+  box-shadow:inset 0 1px 0 var(--hl),0 0 0 2.5px var(--cc),0 14px 24px -14px color-mix(in srgb,var(--cc) 65%,transparent);
+}
+.cat-ic{
+  width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--cc) 78%,#fff),var(--cc));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 10px -4px color-mix(in srgb,var(--cc) 55%,transparent);
+}
+.cat-ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.28))}
+.cat-meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.cat-nm{font:800 var(--t-m)/1.15 var(--round);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-hr{font:500 var(--t-s)/1.15 var(--round);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.cat-tab.on .cat-hr{font-weight:700;color:var(--ink)}
+
+/* --- Escenario principal asimétrico (y: 202..644, altura 442px) --- */
+.workspace{
+  position:absolute;left:var(--gut);right:var(--gut);top:202px;bottom:76px;z-index:2;
+  display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:var(--s-4);
+}
+.col-right{display:grid;grid-template-rows:minmax(0,1.38fr) minmax(0,.92fr);gap:var(--s-4);min-height:0;min-width:0}
+
+/* Panel izquierdo: Resumen + Gráfico protagonista */
+.hero-card>.face{display:flex;flex-direction:column;padding:20px 24px 16px;gap:14px}
+.hero-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.hero-kpi{display:flex;flex-direction:column;gap:4px}
+.hero-title{font:700 var(--t-l)/1.2 var(--round);color:var(--ink-2)}
+.hero-num{
+  display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+}
+.hero-num strong{
+  font:800 var(--t-3xl)/1 var(--round);letter-spacing:-.025em;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.hero-num strong small{font:800 var(--t-xl)/1 var(--round);color:var(--ink-2);margin-left:3px}
+.hero-delta{font:700 var(--t-m)/1.2 var(--round);font-variant-numeric:tabular-nums}
+.hero-delta.up{color:var(--ok-f)}
+.hero-delta.dn{color:var(--bad-f)}
+.hero-sub{font:500 var(--t-s)/1.3 var(--round);color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* Inspector del día enfocado (sin cajas anidadas: limpio a la derecha de la cabecera) */
+.day-readout{
+  text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:190px;
+}
+.day-readout b{font:800 var(--t-l)/1.2 var(--round);color:var(--ink);font-variant-numeric:tabular-nums}
+.day-readout span{font:500 var(--t-s)/1.25 var(--round);color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* Área del gráfico semanal con líneas de referencia reales */
+.chart-area{
+  position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;
+  padding-top:12px;
+}
+.grid-lines{
+  position:absolute;left:0;right:0;top:28px;bottom:34px;pointer-events:none;
+  display:flex;flex-direction:column;justify-content:space-between;
+}
+.gline{
+  position:relative;width:100%;height:1px;background:var(--line);
+}
+.gline span{
+  position:absolute;right:0;top:-17px;font:500 var(--t-s)/1 var(--round);
+  color:var(--ink-2);font-variant-numeric:tabular-nums;
+}
+.goal-line{
+  position:absolute;left:0;right:34px;z-index:3;pointer-events:none;
+  border-top:2px dashed var(--cat-v);
+}
+.goal-line span{
+  position:absolute;right:0;top:-22px;padding:2px 8px;border-radius:var(--r-pill);
+  font:700 var(--t-s)/1.2 var(--round);color:var(--ink);
+  background:var(--face-hi);box-shadow:0 0 0 1px color-mix(in srgb,var(--cat-v) 45%,transparent);
+}
+.bars{
+  position:relative;z-index:2;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;
+  height:100%;align-items:end;padding-right:36px;
+}
+.bcol{
+  appearance:none;border:0;background:transparent;padding:0;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;
+  height:100%;min-height:0;color:inherit;
+}
+.bval{
+  font:700 var(--t-s)/1 var(--round);color:var(--ink-2);font-variant-numeric:tabular-nums;
+  height:15px;white-space:nowrap;transition:color var(--d-1) var(--e-soft);
+}
+.bcol.sel .bval,.bcol:hover .bval{color:var(--ink);font-weight:800}
+.tube{
+  position:relative;width:100%;max-width:46px;flex:1;min-height:0;border-radius:14px;overflow:hidden;
+  display:flex;flex-direction:column-reverse;
+  background:color-mix(in srgb,var(--ink-3) 10%,transparent);
+  box-shadow:inset 0 2px 5px rgba(30,40,60,.12);
+  transition:transform var(--d-2) var(--e-bounce),box-shadow var(--d-2) var(--e-soft);
+}
+#stage[data-theme=dark] .tube{background:rgba(255,255,255,.06);box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
+.bcol:hover .tube,.bcol.sel .tube{
+  transform:scaleX(1.06) translateY(-2px);
+  box-shadow:inset 0 0 0 2px var(--cat-v),0 10px 18px -10px color-mix(in srgb,var(--cat-v) 55%,transparent);
+}
+.bcol.today .tube{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--cat-v) 75%,transparent)}
+.seg-bar{
+  display:block;flex:none;width:100%;height:var(--h);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--k) 72%,#fff),var(--k));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42);
+  transform-origin:bottom;animation:barGrow 520ms var(--e-soft) both;
+  animation-delay:calc(var(--i) * 45ms);
+}
+.seg-bar:last-child{border-radius:10px 10px 0 0}
+.bday{
+  font:700 var(--t-s)/1.25 var(--round);color:var(--ink-2);padding:2px 10px;border-radius:var(--r-pill);
+  transition:background-color var(--d-1) var(--e-soft),color var(--d-1) var(--e-soft);
+}
+.bcol.today .bday{
+  background:var(--cat-f);color:#fff;font-weight:800;
+}
+.bcol.sel:not(.today) .bday{color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,transparent)}
+
+/* Pie limpio dentro del cristal principal (sin pastillas decorativas) */
+.hero-foot{
+  display:flex;align-items:center;flex-wrap:wrap;gap:18px;
+  padding-top:12px;border-top:1px solid var(--line);
+  font:500 var(--t-s)/1.3 var(--round);color:var(--ink-2);font-variant-numeric:tabular-nums;
+}
+.foot-item{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.foot-item b{color:var(--ink);font-weight:700}
+.foot-item svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--cat-v)}
+.foot-dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--arc-violeta)}
+
+/* Panel derecho superior: Lo más activo / Lo más jugado (filas legibles a 3m) */
+.panel-card>.face{display:flex;flex-direction:column;padding:13px 18px;gap:8px}
+.p-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.p-head h2{font:800 var(--t-l)/1.2 var(--round);color:var(--ink)}
+.p-head span{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+.top-list{display:flex;flex-direction:column;gap:5px;flex:1;justify-content:center}
+.top-row{
+  display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:11px;
+  padding:3px 8px;margin:0 -8px;border-radius:var(--r-s);cursor:pointer;
+  transition:background-color var(--d-1) var(--e-soft),transform var(--d-2) var(--e-bounce);
+}
+.top-row:hover{background:var(--glass-in);transform:translateX(3px)}
+.cov-sm{
+  width:30px;height:40px;border-radius:7px;overflow:hidden;flex:none;
+  box-shadow:0 4px 10px -4px rgba(20,26,36,.42);
+}
+.cov-sm svg{display:block;width:100%;height:100%}
+.tr-mid{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tr-name{
+  font:700 var(--t-m)/1.15 var(--round);color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.tr-meta{display:flex;align-items:center;gap:8px}
+.tr-cat{font:500 var(--t-s)/1 var(--round);color:var(--ink-2);white-space:nowrap}
+.tr-bar{
+  flex:1;height:5px;border-radius:var(--r-pill);background:var(--line);overflow:hidden;max-width:110px;
+}
+.tr-bar i{
+  display:block;height:100%;width:var(--w);border-radius:var(--r-pill);background:var(--rc);
+  transform-origin:left;animation:barGrowX 520ms var(--e-soft) both;
+}
+.tr-val{
+  font:800 var(--t-m)/1 var(--round);color:var(--ink);white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Panel derecho inferior: Metas diarias */
+.goals-wrap{display:flex;flex-direction:column;gap:6px;flex:1;justify-content:center}
+.g-hdr{
+  display:grid;grid-template-columns:minmax(0,1fr) 160px 38px;align-items:center;gap:8px;
+  padding-bottom:1px;
+}
+.g-days{display:grid;grid-template-columns:repeat(7,19px);justify-content:space-between;text-align:center}
+.g-days span{font:700 var(--t-s)/1 var(--round);color:var(--ink-2)}
+.g-row{
+  display:grid;grid-template-columns:minmax(0,1fr) 160px 38px;align-items:center;gap:8px;
+}
+.g-nm{
+  display:flex;align-items:center;gap:8px;min-width:0;
+  font:700 var(--t-m)/1.15 var(--round);color:var(--ink);
+}
+.g-nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-nm i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--gc)}
+.g-dots{display:grid;grid-template-columns:repeat(7,19px);justify-content:space-between}
+.g-dot{
+  width:19px;height:19px;border-radius:50%;border:2.5px solid var(--gc);opacity:.32;
+  transition:transform var(--d-2) var(--e-bounce),opacity var(--d-2) var(--e-soft);
+}
+.g-dot.ok{background:var(--gc);opacity:1;box-shadow:0 3px 8px -3px color-mix(in srgb,var(--gc) 65%,transparent)}
+.g-dot.hf{opacity:.82;background:linear-gradient(to top,var(--gc) 50%,transparent 50%)}
+.g-ratio{
+  text-align:right;font:700 var(--t-s)/1 var(--round);color:var(--ink-2);
+  font-variant-numeric:tabular-nums;
+}
+.g-ratio b{color:var(--ink);font-weight:800}
+
+/* Lectura en japonés (solo en categoría Novelas japonesas) */
+.jp-strip{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+  padding-top:10px;border-top:1px solid var(--line);
+}
+.jp-stat{display:flex;flex-direction:column;gap:2px}
+.jp-stat b{font:800 var(--t-xl)/1.1 var(--round);color:var(--ink);font-variant-numeric:tabular-nums}
+.jp-stat span{font:500 var(--t-s)/1.2 var(--round);color:var(--ink-2)}
+
+/* --- Banda inferior de pistas (§10: y 656..720) --- */
+.hints{
+  position:absolute;left:var(--gut);right:var(--gut);bottom:13px;height:38px;
+  display:flex;align-items:center;gap:var(--s-2);z-index:5;
+}
+.hbar{height:38px;display:inline-flex;align-items:center;padding:0 7px;border-radius:var(--r-pill)}
+.hbar.act{margin-left:auto}
+.hitem{
+  display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;
+  font:700 var(--t-m)/1 var(--round);color:var(--ink-2);position:relative;white-space:nowrap;
+}
+.hitem+.hitem::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--line)}
+.btn{
+  min-width:23px;height:22px;border-radius:var(--r-pill);padding:0 6px;
+  display:inline-grid;place-items:center;font:800 11.5px/1 var(--round);
+  color:var(--bfg,var(--btn-n-fg));
+  background:linear-gradient(180deg,var(--btn-top),var(--btn-bot));
+  box-shadow:inset 0 1px 0 var(--btn-hl),0 0 0 1.8px var(--bring,var(--btn-n-ring)),0 2px 4px -1px var(--btn-sh);
+}
+.btn.sh{border-radius:6px;font-size:11px;padding:0 7px}
+.btn.y{--bfg:var(--btn-y-fg);--bring:var(--btn-y-ring)}
+.btn.b{--bfg:var(--btn-b-fg);--bring:var(--btn-b-ring)}
+.shp{display:inline-flex;gap:3px}
+
+@keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes barGrowX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){
+  .seg-bar,.tr-bar i{animation:none!important}
+  .cat-tab,.tube,.top-row,.glass{transition:none!important}
+}
+
+/* --- Adaptación móvil (< 700px): flujo vertical limpio sin scroll horizontal --- */
+@media (max-width:700px){
+  .deck{padding:10px 10px 24px}
+  .stage-wrap{height:auto!important;border-radius:20px}
+  #stage{
+    position:relative;width:100%!important;height:auto!important;transform:none!important;
+    padding:14px 12px 18px;display:flex;flex-direction:column;gap:14px;
+  }
+  .top{position:relative;height:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .sec-emblem{position:relative;left:auto;top:auto;width:42px;height:42px}
+  .sec-emblem svg{width:24px;height:24px}
+  .crumb{position:relative;left:auto;top:auto;height:36px;font-size:15px;padding:0 14px}
+  .clock{position:relative;right:auto;top:auto;margin-left:auto;font-size:15px}
+  .sx{position:relative;left:auto;right:auto;top:auto;height:auto;flex-wrap:wrap;gap:8px}
+  .vsw{margin-left:0;width:100%;justify-content:space-between}
+  .vsw button{flex:1;padding:0 10px;font-size:13px}
+  .cat-strip{position:relative;left:auto;right:auto;top:auto;height:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cat-tab:first-child{grid-column:1 / -1}
+  .workspace{position:relative;left:auto;right:auto;top:auto;bottom:auto;grid-template-columns:minmax(0,1fr);gap:12px}
+  .glass,.glass>.face,.col-right{min-width:0;max-width:100%}
+  .hero-card>.face{padding:16px 14px}
+  .panel-card>.face{padding:14px}
+  .col-right{grid-template-rows:auto auto;gap:12px}
+  .hero-head{flex-direction:column;align-items:flex-start;gap:8px}
+  .day-readout{align-items:flex-start;text-align:left;min-width:0}
+  .chart-area{min-height:200px}
+  .grid-lines span{display:none}
+  .bars{gap:4px;padding-right:0}
+  .tube{max-width:30px}
+  .bval{font-size:11px;letter-spacing:-.02em}
+  .bday{padding:2px 5px;font-size:12px}
+  .g-hdr,.g-row{grid-template-columns:minmax(0,1fr) 132px 32px;gap:6px}
+  .g-days,.g-dots{grid-template-columns:repeat(7,16px)}
+  .g-dot{width:16px;height:16px;border-width:2px}
+  .g-nm{font-size:13px}
+  .hints{display:none}
+}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="bar">
+    <div class="bar-t">
+      <b>Propuesta 1 · Escenario limpio</b>
+      <span>Cinta horizontal de categorías alineada con LT/RT, gráfico protagonista con rejilla y lectura del día, portadas en lista legible a 3 m y metas sin ruido.</span>
+    </div>
+    <div class="bar-ctrls">
+      <div class="seg" role="group" aria-label="Tema">
+        <button type="button" class="on" data-theme-btn="light">Claro</button>
+        <button type="button" data-theme-btn="dark">Noche ahumada</button>
+      </div>
+      <div class="seg" role="group" aria-label="Semana">
+        <button type="button" class="on" data-week-btn="0">Esta semana</button>
+        <button type="button" data-week-btn="-1">Semana pasada</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="wrap">
+    <div id="stage" data-theme="light">
+      <div class="bg-glow"></div>
+
+      <!-- Barra superior -->
+      <header class="top">
+        <div class="glass sec-emblem" aria-hidden="true">
+          <div class="face">
+            <svg viewBox="0 0 120 120" fill="none">
+              <rect x="20" y="65" width="19" height="27" rx="5" fill="#fff" opacity=".36"/>
+              <rect x="50.5" y="51" width="19" height="41" rx="5" fill="#fff" opacity=".66"/>
+              <rect x="81" y="35" width="19" height="57" rx="5" fill="#fff"/>
+              <rect x="16" y="96" width="88" height="6" rx="3" fill="#fff"/>
+              <path stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M26 51L56 38L89 20"/>
+              <circle cx="90.5" cy="20" r="7" fill="#fff"/>
+            </svg>
+          </div>
+        </div>
+        <div class="crumb pill">
+          <span>Inicio</span><span class="sep">›</span><span>Estadísticas</span><span class="sep">›</span><span class="cur">Mi actividad</span>
+        </div>
+        <div class="clock">
+          <span>26/12 <small>(sáb)</small></span>
+          <span>19:00</span>
+          <span class="pad-ic" title="Mando conectado">
+            <svg width="28" height="18" viewBox="0 0 30 20" aria-hidden="true">
+              <rect x="1" y="3" width="28" height="14" rx="7" fill="var(--f1)"/>
+              <circle cx="8" cy="10" r="3" fill="#fff"/><circle cx="22" cy="10" r="2" fill="#fff"/>
+            </svg>
+          </span>
+        </div>
+      </header>
+
+      <!-- Periodo y pestañas -->
+      <div class="sx">
+        <div class="gl-bar pill">
+          <button type="button" class="per-btn" id="prevWeek" aria-label="Semana anterior">
+            <svg viewBox="0 0 12 12"><path d="M7.5 2 3.5 6l4 4"/></svg>
+          </button>
+          <span class="per-lbl" id="perLbl">Esta semana</span>
+          <button type="button" class="per-btn" id="nextWeek" aria-label="Semana siguiente" disabled>
+            <svg viewBox="0 0 12 12"><path d="M4.5 2l4 4-4 4"/></svg>
+          </button>
+        </div>
+        <div class="gl-bar pill vsw" role="tablist" aria-label="Vistas de actividad">
+          <button type="button" class="on" role="tab" aria-selected="true">Semana</button>
+          <button type="button" role="tab" aria-selected="false">Días y rachas</button>
+          <button type="button" role="tab" aria-selected="false">Terminados</button>
+        </div>
+      </div>
+
+      <!-- Cinta horizontal de categorías (LT/RT) -->
+      <nav class="cat-strip" id="catStrip" aria-label="Categorías"></nav>
+
+      <!-- Escenario principal -->
+      <main class="workspace">
+        <section class="glass hero-card">
+          <div class="face" id="heroFace"></div>
+        </section>
+
+        <div class="col-right">
+          <section class="glass panel-card">
+            <div class="face" id="topsFace"></div>
+          </section>
+          <section class="glass panel-card">
+            <div class="face" id="goalsFace"></div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Banda inferior de pistas -->
+      <footer class="hints">
+        <div class="hbar pill">
+          <span class="hitem"><span class="shp"><span class="btn sh">LB</span><span class="btn sh">RB</span></span><span>Pestaña</span></span>
+          <span class="hitem"><span class="shp"><span class="btn sh">LT</span><span class="btn sh">RT</span></span><span>Categoría</span></span>
+          <span class="hitem"><span class="btn sh">Start</span><span>Menú</span></span>
+        </div>
+        <div class="hbar pill act">
+          <span class="hitem"><span class="btn y">Y</span><span>Tu año</span></span>
+          <span class="hitem"><span class="btn b">B</span><span>Volver</span></span>
+        </div>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  switch: '<rect x="3" y="4" width="6" height="16" rx="3"/><rect x="15" y="4" width="6" height="16" rx="3"/><path d="M9 6h6M9 18h6"/><circle cx="6" cy="9" r=".5"/><circle cx="18" cy="15" r=".5"/>',
+  pad: '<path d="M7 8h10a4 4 0 0 1 4 4l.5 4a2.5 2.5 0 0 1-4.5 1.5L15.5 16h-7L7 17.5A2.5 2.5 0 0 1 2.5 16L3 12a4 4 0 0 1 4-4z"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 20h8"/>',
+  cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  flag: '<path d="M5 22V3"/><path d="M5 3h12l-2.5 4.5L17 12H5"/>'
+};
+
+const CATS = [
+  { id:'all', name:'Todas', full:'Todas las categorías', icon:'grid', col:'#3F63E0', fill:'#2f4fc4', goal:0, kind:'play' },
+  { id:'switch', name:'Switch', full:'Switch', icon:'switch', col:'#E8384F', fill:'#b51d32', goal:45, kind:'play' },
+  { id:'pc', name:'Juegos PC', full:'Juegos PC', icon:'pad', col:'#F27A1A', fill:'#a84705', goal:60, kind:'play' },
+  { id:'vn', name:'Novelas visuales', full:'Novelas visuales', icon:'book', col:'#F2B807', fill:'#8c6700', goal:30, kind:'read' },
+  { id:'jvn', name:'Novelas japonesas', full:'Novelas japonesas', icon:'book', col:'#3BB54A', fill:'#1f742c', goal:40, kind:'read' }
+];
+
+const DAYS_SHORT = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const DAYS_INIT = ['L','M','X','J','V','S','D'];
+
+function coverSvg(a, b, mono){
+  return `<svg viewBox="0 0 68 92" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs><linearGradient id="g${mono}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${a}"/><stop offset="100%" stop-color="${b}"/></linearGradient></defs>
+    <rect width="68" height="92" fill="url(#g${mono})"/>
+    <circle cx="56" cy="18" r="24" fill="#fff" opacity=".16"/>
+    <circle cx="14" cy="78" r="20" fill="#000" opacity=".14"/>
+    <text x="34" y="54" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-weight="800" font-size="22" opacity=".92">${mono}</text>
+  </svg>`;
+}
+
+const DATA = {
+  0: {
+    label:'Esta semana', dates:'21 al 27 dic', today:5,
+    byCat:{
+      switch:{ days:[55,40,75,0,50,95,0], prev:270, achs:5, shots:16, finished:['Fire Emblem Engage'], milestone:null,
+        tops:[
+          { name:'Xenoblade Chronicles 3', min:190, c1:'#E8384F', c2:'#6b1730', m:'XC' },
+          { name:'Zelda: Tears of the Kingdom', min:85, c1:'#1d8f7a', c2:'#103d47', m:'ZK' },
+          { name:'Fire Emblem Engage', min:40, c1:'#3F63E0', c2:'#b51d32', m:'FE' }
+        ]},
+      pc:{ days:[80,65,90,45,70,85,0], prev:380, achs:9, shots:12, finished:[], milestone:'Elden Ring pasa de 120 h',
+        tops:[
+          { name:'Elden Ring', min:245, c1:'#c88a24', c2:'#2a231c', m:'ER' },
+          { name:'Hades II', min:130, c1:'#2ba67c', c2:'#2a1d4d', m:'H2' },
+          { name:'Persona 3 Reload', min:60, c1:'#00A0D8', c2:'#17275c', m:'P3' }
+        ]},
+      vn:{ days:[35,0,40,30,20,45,0], prev:185, achs:0, shots:6, finished:[], milestone:null,
+        tops:[
+          { name:'Umineko When They Cry', min:115, c1:'#b5223b', c2:'#251924', m:'UM' },
+          { name:'The House in Fata Morgana', min:55, c1:'#9a6b1f', c2:'#2e1c1b', m:'FM' }
+        ]},
+      jvn:{ days:[45,40,25,50,40,0,0], prev:150, achs:0, shots:4, finished:[], milestone:null,
+        jp:{ chars:24820, cph:6410, fresh:43 },
+        tops:[
+          { name:'White Album 2', min:135, c1:'#5b8ec4', c2:'#1f3254', m:'WA' },
+          { name:'Subarashiki Hibi', min:65, c1:'#3BB54A', c2:'#1d4c3e', m:'SH' }
+        ]}
+    }
+  },
+  '-1': {
+    label:'Semana pasada', dates:'14 al 20 dic', today:-1,
+    byCat:{
+      switch:{ days:[45,50,30,45,60,40,0], prev:290, achs:3, shots:11, finished:[], milestone:null,
+        tops:[
+          { name:'Xenoblade Chronicles 3', min:160, c1:'#E8384F', c2:'#6b1730', m:'XC' },
+          { name:'Fire Emblem Engage', min:110, c1:'#3F63E0', c2:'#b51d32', m:'FE' }
+        ]},
+      pc:{ days:[60,55,75,60,40,50,40], prev:410, achs:7, shots:14, finished:['Hades II'], milestone:null,
+        tops:[
+          { name:'Elden Ring', min:210, c1:'#c88a24', c2:'#2a231c', m:'ER' },
+          { name:'Hades II', min:170, c1:'#2ba67c', c2:'#2a1d4d', m:'H2' }
+        ]},
+      vn:{ days:[30,35,0,40,30,25,25], prev:160, achs:0, shots:5, finished:[], milestone:null,
+        tops:[
+          { name:'Umineko When They Cry', min:140, c1:'#b5223b', c2:'#251924', m:'UM' },
+          { name:'The House in Fata Morgana', min:45, c1:'#9a6b1f', c2:'#2e1c1b', m:'FM' }
+        ]},
+      jvn:{ days:[40,0,45,0,30,35,0], prev:170, achs:0, shots:3, finished:[], milestone:null,
+        jp:{ chars:18450, cph:6150, fresh:31 },
+        tops:[
+          { name:'White Album 2', min:105, c1:'#5b8ec4', c2:'#1f3254', m:'WA' },
+          { name:'Subarashiki Hibi', min:45, c1:'#3BB54A', c2:'#1d4c3e', m:'SH' }
+        ]}
+    }
+  }
+};
+
+let state = { week: 0, cat: 'all', day: 5, theme: 'light' };
+
+const fmtHM = (m) => {
+  m = Math.round(m);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h} h ${String(r).padStart(2,'0')}` : `${h} h`;
+};
+const fmtParts = (m) => {
+  m = Math.round(m);
+  if (m < 60) return { v: m, u: 'min' };
+  const h = Math.floor(m / 60), r = m % 60;
+  return { v: h, u: r ? `h ${String(r).padStart(2,'0')}` : 'h' };
+};
+const sum = (a) => a.reduce((x,y) => x + y, 0);
+const nf = (n) => n.toLocaleString('es-ES');
+
+function activeCatList(){
+  return state.cat === 'all' ? CATS.slice(1) : CATS.filter(c => c.id === state.cat);
+}
+
+function render(){
+  const stage = document.getElementById('stage');
+  const wk = DATA[state.week];
+  const curCat = CATS.find(c => c.id === state.cat);
+  const list = activeCatList();
+
+  stage.style.setProperty('--cat-v', curCat.col);
+  stage.style.setProperty('--cat-f', curCat.fill);
+
+  document.getElementById('perLbl').textContent = wk.label;
+  document.getElementById('prevWeek').disabled = state.week === -1;
+  document.getElementById('nextWeek').disabled = state.week === 0;
+
+  // 1. Cinta horizontal de categorías
+  const strip = document.getElementById('catStrip');
+  const totalAll = CATS.slice(1).reduce((a,c) => a + sum(wk.byCat[c.id].days), 0);
+  strip.innerHTML = CATS.map(c => {
+    const mins = c.id === 'all' ? totalAll : sum(wk.byCat[c.id].days);
+    return `<button type="button" class="cat-tab${c.id === state.cat ? ' on' : ''}" style="--cc:${c.col}" data-cat="${c.id}">
+      <span class="cat-ic"><svg viewBox="0 0 24 24">${ICONS[c.icon]}</svg></span>
+      <span class="cat-meta">
+        <span class="cat-nm">${c.name}</span>
+        <span class="cat-hr">${mins > 0 ? fmtHM(mins) : 'Sin actividad'}</span>
+      </span>
+    </button>`;
+  }).join('');
+
+  // 2. Cálculos del bloque protagonista
+  const perDay = Array.from({length:7}, (_,i) => list.reduce((a,c) => a + wk.byCat[c.id].days[i], 0));
+  const totalMin = sum(perDay);
+  const prevMin = list.reduce((a,c) => a + wk.byCat[c.id].prev, 0);
+  const diff = totalMin - prevMin;
+  const activeDays = perDay.filter(v => v > 0).length;
+  const avg = activeDays ? totalMin / activeDays : 0;
+  const tp = fmtParts(totalMin);
+
+  // Día seleccionado por defecto: hoy si tiene actividad o pico de la semana
+  if (state.day < 0 || state.day > 6) {
+    const peakI = perDay.indexOf(Math.max(...perDay));
+    state.day = wk.today >= 0 && perDay[wk.today] > 0 ? wk.today : peakI;
+  }
+  const dMin = perDay[state.day];
+  const dSplit = list.map(c => ({ name:c.name, m:wk.byCat[c.id].days[state.day] })).filter(x => x.m > 0);
+  const dDetail = dMin > 0
+    ? (state.cat === 'all' ? dSplit.map(x => `${x.name} ${fmtHM(x.m)}`).slice(0,2).join(' · ') + (dSplit.length > 2 ? ` · +${dSplit.length - 2}` : '') : `${curCat.name} · ${dMin >= curCat.goal ? 'Meta cumplida' : `Faltan ${curCat.goal - dMin} min`}`)
+    : 'Sin actividad ese día';
+
+  const goalMin = curCat.goal;
+  const rawMax = Math.max(60, goalMin * 1.25, ...perDay);
+  const ceilH = Math.ceil(rawMax / 60);
+  const chartMax = ceilH * 60;
+  const ticks = [ceilH, Math.round(ceilH / 2), 0];
+
+  const fin = list.flatMap(c => wk.byCat[c.id].finished);
+  const achs = list.reduce((a,c) => a + wk.byCat[c.id].achs, 0);
+  const shots = list.reduce((a,c) => a + wk.byCat[c.id].shots, 0);
+  const mile = list.map(c => wk.byCat[c.id].milestone).find(Boolean);
+
+  document.getElementById('heroFace').innerHTML = `
+    <div class="hero-head">
+      <div class="hero-kpi">
+        <div class="hero-title">${curCat.full} · ${wk.dates}</div>
+        <div class="hero-num">
+          <strong>${tp.v}<small>${tp.u}</small></strong>
+          <span class="hero-delta ${diff >= 0 ? 'up' : 'dn'}">${diff >= 0 ? '+' : '-'}${fmtHM(Math.abs(diff))} frente a la anterior</span>
+        </div>
+        <div class="hero-sub">${activeDays} de 7 días con actividad · media de ${fmtHM(avg)} al día</div>
+      </div>
+      <div class="day-readout">
+        <b>${DAYS_SHORT[state.day]} · ${dMin > 0 ? fmtHM(dMin) : '0 min'}</b>
+        <span>${dDetail}</span>
+      </div>
+    </div>
+
+    <div class="chart-area">
+      <div class="grid-lines">
+        ${ticks.map(h => `<div class="gline">${h > 0 ? `<span>${h} h</span>` : ''}</div>`).join('')}
+      </div>
+      ${goalMin > 0 ? `<div class="goal-line" style="bottom:calc(48px + ${(goalMin / chartMax) * 100}% * 0.78)"><span>Meta ${goalMin} min</span></div>` : ''}
+      <div class="bars">
+        ${perDay.map((m, i) => {
+          const segs = list.filter(c => wk.byCat[c.id].days[i] > 0).map(c => ({
+            col: c.col,
+            h: (wk.byCat[c.id].days[i] / chartMax) * 100
+          }));
+          return `<button type="button" class="bcol${i === wk.today ? ' today' : ''}${i === state.day ? ' sel' : ''}" data-day="${i}">
+            <span class="bval">${m > 0 ? fmtHM(m) : ''}</span>
+            <span class="tube">${segs.map(s => `<i class="seg-bar" style="--h:${s.h}%;--k:${s.col};--i:${i}"></i>`).join('')}</span>
+            <span class="bday">${DAYS_SHORT[i]}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="hero-foot">
+      ${fin.length ? `<span class="foot-item"><i class="foot-dot"></i>Terminado: <b>${fin.join(', ')}</b></span>` : ''}
+      ${achs ? `<span class="foot-item"><svg viewBox="0 0 24 24">${ICONS.trophy}</svg><b>${achs}</b> logros</span>` : ''}
+      ${shots ? `<span class="foot-item"><svg viewBox="0 0 24 24">${ICONS.cam}</svg><b>${shots}</b> capturas</span>` : ''}
+      ${mile ? `<span class="foot-item"><svg viewBox="0 0 24 24">${ICONS.flag}</svg><b>${mile}</b></span>` : ''}
+    </div>
+  `;
+
+  // 3. Lo más activo (NUNCA mezcla títulos en ranking: en Todas es 1 por categoría)
+  const tops = state.cat === 'all'
+    ? CATS.slice(1).map(c => ({ ...wk.byCat[c.id].tops[0], cat: c.name, col: c.col }))
+    : wk.byCat[state.cat].tops.map(t => ({ ...t, cat: '', col: curCat.col }));
+  const maxTop = Math.max(1, ...tops.map(t => t.min));
+
+  document.getElementById('topsFace').innerHTML = `
+    <div class="p-head">
+      <h2>${state.cat === 'all' ? 'Lo más activo por categoría' : (curCat.kind === 'read' ? 'Lo más leído' : 'Lo más jugado')}</h2>
+      <span>${state.cat === 'all' ? '1 por categoría' : curCat.name}</span>
+    </div>
+    <div class="top-list">
+      ${tops.map(t => `<div class="top-row" style="--rc:${t.col}">
+        <span class="cov-sm">${coverSvg(t.c1, t.c2, t.m)}</span>
+        <span class="tr-mid">
+          <span class="tr-name">${t.name}</span>
+          <span class="tr-meta">
+            ${t.cat ? `<span class="tr-cat">${t.cat}</span>` : ''}
+            <span class="tr-bar"><i style="--w:${Math.round((t.min / maxTop) * 100)}%"></i></span>
+          </span>
+        </span>
+        <span class="tr-val">${fmtHM(t.min)}</span>
+      </div>`).join('')}
+    </div>
+  `;
+
+  // 4. Metas diarias (y lectura en japonés si toca)
+  const jp = state.cat === 'jvn' ? wk.byCat.jvn.jp : null;
+  document.getElementById('goalsFace').innerHTML = `
+    <div class="p-head">
+      <h2>${jp ? 'Meta y lectura en japonés' : 'Metas diarias'}</h2>
+      <span>${state.cat === 'all' ? 'Cumplimiento semanal' : `${curCat.goal} min al día`}</span>
+    </div>
+    <div class="goals-wrap">
+      <div class="g-hdr">
+        <span></span>
+        <div class="g-days">${DAYS_INIT.map(d => `<span>${d}</span>`).join('')}</div>
+        <span></span>
+      </div>
+      ${list.map(c => {
+        const ds = wk.byCat[c.id].days;
+        const met = ds.filter(v => v >= c.goal).length;
+        return `<div class="g-row" style="--gc:${c.col}">
+          <span class="g-nm"><i></i><span>${c.name}</span></span>
+          <span class="g-dots">${ds.map(v => `<i class="g-dot ${v >= c.goal ? 'ok' : v > 0 ? 'hf' : ''}"></i>`).join('')}</span>
+          <span class="g-ratio"><b>${met}</b>/7</span>
+        </div>`;
+      }).join('')}
+      ${jp ? `<div class="jp-strip">
+        <div class="jp-stat"><b>${nf(jp.chars)}</b><span>caracteres</span></div>
+        <div class="jp-stat"><b>${nf(jp.cph)}/h</b><span>velocidad</span></div>
+        <div class="jp-stat"><b>${nf(jp.fresh)}</b><span>palabras nuevas</span></div>
+      </div>` : ''}
+    </div>
+  `;
+
+  // Eventos interactivos
+  strip.querySelectorAll('.cat-tab').forEach(b => b.addEventListener('click', () => {
+    state.cat = b.dataset.cat;
+    render();
+  }));
+  const updateDay = (dIdx) => {
+    state.day = dIdx;
+    const m = perDay[dIdx];
+    const sp = list.map(c => ({ name:c.name, m:wk.byCat[c.id].days[dIdx] })).filter(x => x.m > 0);
+    const det = m > 0
+      ? (state.cat === 'all' ? sp.map(x => `${x.name} ${fmtHM(x.m)}`).slice(0,2).join(' · ') + (sp.length > 2 ? ` · +${sp.length - 2}` : '') : `${curCat.name} · ${m >= curCat.goal ? 'Meta cumplida' : `Faltan ${curCat.goal - m} min`}`)
+      : 'Sin actividad ese día';
+    const ro = document.querySelector('#heroFace .day-readout');
+    if (ro) ro.innerHTML = `<b>${DAYS_SHORT[dIdx]} · ${m > 0 ? fmtHM(m) : '0 min'}</b><span>${det}</span>`;
+    document.querySelectorAll('#heroFace .bcol').forEach(el => el.classList.toggle('sel', Number(el.dataset.day) === dIdx));
+  };
+  document.querySelectorAll('.bcol').forEach(b => {
+    b.addEventListener('click', () => updateDay(Number(b.dataset.day)));
+    b.addEventListener('mouseenter', () => updateDay(Number(b.dataset.day)));
+  });
+}
+
+function setTheme(t){
+  state.theme = t;
+  document.getElementById('stage').dataset.theme = t;
+  document.body.classList.toggle('page-dark', t === 'dark');
+  document.querySelectorAll('[data-theme-btn]').forEach(b => b.classList.toggle('on', b.dataset.themeBtn === t));
+}
+function setWeek(w){
+  state.week = w;
+  state.day = DATA[w].today >= 0 ? DATA[w].today : 2;
+  document.querySelectorAll('[data-week-btn]').forEach(b => b.classList.toggle('on', Number(b.dataset.weekBtn) === w));
+  render();
+}
+
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeBtn)));
+document.querySelectorAll('[data-week-btn]').forEach(b => b.addEventListener('click', () => setWeek(Number(b.dataset.weekBtn))));
+document.getElementById('prevWeek').addEventListener('click', () => setWeek(-1));
+document.getElementById('nextWeek').addEventListener('click', () => setWeek(0));
+
+function fitStage(){
+  const wrap = document.getElementById('wrap');
+  const stage = document.getElementById('stage');
+  if (window.innerWidth <= 700) {
+    wrap.style.height = 'auto';
+    stage.style.transform = 'none';
+    return;
+  }
+  const s = wrap.clientWidth / 1280;
+  stage.style.transform = `scale(${s})`;
+  wrap.style.height = `${Math.round(720 * s)}px`;
+}
+new ResizeObserver(fitStage).observe(document.getElementById('wrap'));
+window.addEventListener('resize', fitStage);
+render();
+fitStage();
+</script>
+</body>
+</html>

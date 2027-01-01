@@ -79,6 +79,20 @@ mod imp {
         }
     }
 
+    fn non_shift_modifier_down() -> bool {
+        unsafe {
+            let down = |vk: i32| ((GetAsyncKeyState(vk) as u16) & 0x8000) != 0;
+            down(VK_CONTROL.0 as i32)
+                || down(VK_MENU.0 as i32)
+                || down(VK_LWIN.0 as i32)
+                || down(VK_RWIN.0 as i32)
+        }
+    }
+
+    fn shift_down() -> bool {
+        unsafe { ((GetAsyncKeyState(VK_SHIFT.0 as i32) as u16) & 0x8000) != 0 }
+    }
+
     /// Comprueba si el foco actual pertenece al juego, a `VisorMagpie` o al propio `reader-overlay`.
     fn foreground_is_game_or_overlay(pids: &Arc<Mutex<Vec<u32>>>) -> bool {
         if crate::quickmenu::is_open() || crate::reader::overlay::is_allow_focus() {
@@ -194,19 +208,30 @@ mod imp {
                 if consume {
                     return LRESULT(1);
                 }
+            } else if vk == VK_F.0 && is_down && !non_shift_modifier_down() {
+                // F (guardado directo de frase sin abrir traductor) y Shift+F (abrir modal de ajuste de onda),
+                // activos tanto con el traductor cerrado como abierto en 1 o 2 pantallas.
+                let ok = ctx_lock()
+                    .lock()
+                    .ok()
+                    .and_then(|g| g.as_ref().map(|c| foreground_is_game_or_overlay(&c.pids)))
+                    .unwrap_or(false);
+                if ok {
+                    emit_action(if shift_down() { "adjustSentence" } else { "saveSentence" });
+                    return LRESULT(1);
+                }
             } else if is_down
                 && is_translation_open()
                 && crate::reader::overlay::is_visible()
                 && !modifier_down()
             {
                 // Con el gráfico abierto a pantalla completa en modo 1 pantalla, el foco sigue en el juego:
-                // capturamos Esc, Tab, 1, 2, F (guardar frase), W (elegir palabra), ←/→ y Enter.
+                // capturamos Esc, Tab, 1, 2, W (elegir palabra), ←/→ y Enter (F ya se captura arriba siempre).
                 let act = match vk {
                     x if x == VK_ESCAPE.0 => Some("close"),
                     x if x == VK_TAB.0 => Some("toggleScreen"),
                     x if x == VK_1.0 => Some("screenMap"),
                     x if x == VK_2.0 => Some("screenVerbs"),
-                    x if x == VK_F.0 => Some("saveSentence"),
                     x if x == VK_W.0 => Some("pickWord"),
                     x if x == VK_LEFT.0 => Some("wordPrev"),
                     x if x == VK_RIGHT.0 => Some("wordNext"),

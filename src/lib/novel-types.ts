@@ -123,6 +123,7 @@ export interface AudioInfo {
   windowDurMs: number;
   lineStartMs: number;
   lineEndMs: number;
+  stepStartsMs?: number[];
   trimStartMs: number;
   trimEndMs: number;
   peaks: number[];
@@ -239,8 +240,14 @@ export interface ReadStats {
 }
 /** Sesion de lectura en curso. `lastMs`/`pauseMs` permiten seguir el reloj en la pagina. */
 export interface ReadLive { startMs: number; lines: number; chars: number; activeMs: number; cph: number; lastMs: number; pauseMs: number }
+export interface NotebookState {
+  cards: QueuedCard[];
+  summary: QueueSummary;
+  allSummary?: QueueSummary;
+  scopeAll?: boolean;
+}
 export type ReaderMsg =
-  | { type: 'hello'; game: string | null; prefs: NovelPrefs | null; history: ReaderLine[]; dicts?: DictState; known?: string[]; anki?: AnkiState; shots?: ShotRef[]; readLive?: ReadLive | null; needHook?: boolean; audioEngine?: AudioEngineStatus; audioDiag?: AudioSessionDiag }
+  | { type: 'hello'; game: string | null; prefs: NovelPrefs | null; history: ReaderLine[]; dicts?: DictState; known?: string[]; anki?: AnkiState; shots?: ShotRef[]; readLive?: ReadLive | null; needHook?: boolean; audioEngine?: AudioEngineStatus; audioDiag?: AudioSessionDiag; notebook?: NotebookState }
   | { type: 'readLive'; live: ReadLive | null }
   | { type: 'stats'; stats: ReadStats }
   | { type: 'line'; line: ReaderLine }
@@ -257,7 +264,8 @@ export type ReaderMsg =
   | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; queued?: boolean; quick?: boolean; cardId?: string; deck?: string; kind?: 'word' | 'sentence'; hasAudio?: boolean; audioVerdict?: string | null; audioReason?: string | null; audioScore?: number; audioDurationMs?: number; audioTranscript?: string; hasGraph?: boolean; queue?: QueueSummary; error?: string }
   | { type: 'toast'; msg: string; bad?: boolean }
   | { type: 'glossary'; phrases: Phrase[]; dueCount: number }
+  | { type: 'notebook'; cards: QueuedCard[]; summary: QueueSummary; allSummary?: QueueSummary; scopeAll?: boolean }
   | { type: 'hookRes'; id: number; ok: boolean; value?: unknown; error?: string }
   | { type: 'hookEvt'; event: string; payload: unknown }
-  | { type: 'tAction'; action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord' }
+  | { type: 'tAction'; action: 'open' | 'close' | 'holdStart' | 'holdEnd' | 'toggleScreen' | 'screenMap' | 'screenVerbs' | 'saveSentence' | 'adjustSentence' | 'pickWord' | 'wordPrev' | 'wordNext' | 'confirmWord' }
   | { type: 'bye' };

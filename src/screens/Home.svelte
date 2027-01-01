@@ -76,6 +76,7 @@
   const cx0 = $derived((1280 - rowW) / 2);
   const rx = $derived(cx0 + recent.length * (CW + CGAP));
   const focusRec = $derived(app.focus.startsWith('rec') ? recent[+app.focus.slice(3)] : undefined);
+  const focusDockIdx = $derived(app.focus.startsWith('dock') ? +app.focus.slice(4) : -1);
   // Debajo de cada juego, una sola idea: cuándo y las horas («Ayer · 23 h leídas»). Sin capturas.
   function meta(t: (typeof recent)[number]['t'], p: (typeof plats)[number]) {
     const when = t.lastPlayed ? fmtAgo(t.lastPlayed) : t.shots[0] ? `Captura del ${fmtShort(t.shots[0].date)}` : '';
@@ -228,6 +229,7 @@
         class:dutil={d.kind === 'util'}
         class:dsec={d.kind === 'sec'}
         class:f={app.focus === 'dock' + i}
+        class:dnear={focusDockIdx >= 0 && Math.abs(i - focusDockIdx) === 1}
         data-k="dock{i}"
         data-act="dock:{i}"
         data-hero="dock:{i}"

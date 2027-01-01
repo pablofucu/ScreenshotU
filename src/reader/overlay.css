@@ -166,6 +166,57 @@ body {
   color: var(--on);
   box-shadow: none;
 }
+.ov-btn.primary {
+  background: var(--gf);
+  color: var(--on);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--on) 40%, transparent);
+}
+.ov-btn.saved {
+  background: color-mix(in srgb, var(--ok) 20%, var(--glass-chip));
+  color: var(--ok-f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 55%, transparent);
+}
+.ov-stage[data-theme='dark'] .ov-btn.saved {
+  color: var(--ok);
+}
+.ov-btn.icon-only {
+  padding: 0 calc(9px * var(--ov-s));
+}
+.ov-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(18px * var(--ov-s));
+  height: calc(18px * var(--ov-s));
+  padding: 0 calc(5px * var(--ov-s));
+  border-radius: var(--r-pill);
+  background: var(--f1);
+  color: var(--on);
+  font: 800 calc(11px * var(--ov-s))/1 var(--round);
+}
+.ov-restore-pill {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(7px * var(--ov-s));
+  height: calc(38px * var(--ov-s));
+  padding: 0 calc(14px * var(--ov-s));
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ov-box-solid) 90%, transparent);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--hl), 0 0 0 1.5px var(--line-2), var(--sh-3);
+  font: 700 calc(13px * var(--ov-s))/1 var(--round);
+  cursor: pointer;
+  transition: transform var(--d-1) var(--e-bounce), box-shadow var(--d-1);
+}
+.ov-restore-pill:hover {
+  transform: scale(1.04);
+  box-shadow: inset 0 1px 0 var(--hl), 0 0 0 1.5px var(--v1), var(--sh-3);
+}
 .ov-btn.hook-ok {
   background: color-mix(in srgb, var(--ok) 18%, var(--glass-chip));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 55%, transparent);
@@ -657,13 +708,13 @@ body {
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 70;
+  z-index: 500;
   padding: calc(9px * var(--ov-s)) calc(18px * var(--ov-s));
   border-radius: var(--r-pill);
   font: 800 calc(14px * var(--ov-s))/1 var(--round);
   background: var(--gf);
   color: var(--on);
-  box-shadow: var(--sh-2);
+  box-shadow: var(--sh-3);
   pointer-events: none;
 }
 .ov-toast.bad {

@@ -173,3 +173,65 @@
     radial-gradient(circle at 0% 0%,rgba(125,211,252,.16),transparent 34%),
     radial-gradient(circle at 100% 0%,rgba(56,189,248,.12),transparent 30%);
 }
+
+/* ---------- Micro-efectos inspirados en React Bits (adaptados a mando y cristal Wii U) ---------- */
+@property --rb-ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+
+/* Barrido especular diagonal al recibir foco (.glass.f) */
+.rb-glare{
+  position:absolute;inset:-30%;z-index:6;pointer-events:none;opacity:0;
+  background:linear-gradient(115deg,transparent 34%,color-mix(in srgb,var(--on) 58%,transparent) 49%,color-mix(in srgb,var(--on) 85%,transparent) 51%,transparent 66%);
+  transform:translateX(-115%) skewX(-12deg);
+}
+#stage[data-theme=dark] .rb-glare{
+  background:linear-gradient(115deg,transparent 34%,rgba(255,255,255,.26) 49%,rgba(255,255,255,.42) 51%,transparent 66%);
+}
+.glass.f .rb-glare{animation:rbGlarePass 520ms var(--e-soft) 1 forwards}
+@keyframes rbGlarePass{
+  0%{transform:translateX(-115%) skewX(-12deg);opacity:0}
+  18%{opacity:1}
+  84%{opacity:.82}
+  100%{transform:translateX(115%) skewX(-12deg);opacity:0}
+}
+
+/* Texto con destello sutil (Platino, Juego del año) */
+.rb-shiny{
+  background:linear-gradient(110deg,currentColor 35%,color-mix(in srgb,var(--on) 78%,currentColor) 50%,currentColor 65%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+  animation:rbShinySlide 3.4s linear infinite;
+}
+@keyframes rbShinySlide{0%{background-position:120% 0}100%{background-position:-120% 0}}
+
+/* Borde luminoso lento (Platino y altar de racha activa): capa dedicada sin pisar .glass::after */
+.rb-star-ring{
+  position:absolute;inset:-2px;z-index:4;border-radius:calc(var(--r,var(--r-l)) + 2px);padding:2px;pointer-events:none;opacity:.78;
+  background:conic-gradient(from var(--rb-ang,0deg),transparent 0deg 268deg,var(--v1,var(--arc-azul)) 308deg,var(--on) 326deg,var(--v2,var(--arc-anil)) 344deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  animation:rbStarSpin 5.6s linear infinite;
+}
+@keyframes rbStarSpin{to{--rb-ang:360deg}}
+
+/* Entrada escalonada suave de bloques (Resumen anual) */
+.rb-rise{
+  opacity:0;transform:translateY(12px);
+  animation:rbRiseIn var(--d-3) var(--e-soft) var(--rb-stagger,0ms) forwards;
+}
+@keyframes rbRiseIn{to{opacity:1;transform:translateY(0)}}
+
+/* Desvanecimiento en bordes superior e inferior para listas largas con scroll (§10) */
+.rb-list-fade{
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 16px,#000 calc(100% - 26px),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 16px,#000 calc(100% - 26px),transparent 100%);
+}
+
+.tablet .rb-glare,.tablet .rb-star-ring{display:none}
+@media (prefers-reduced-motion: reduce){
+  .glass.f .rb-glare,.rb-shiny,.rb-star-ring,.rb-rise{animation:none!important}
+  .rb-glare{display:none}
+  .rb-shiny{-webkit-text-fill-color:currentColor;background:none}
+  .rb-rise{opacity:1;transform:none}
+}

@@ -69,12 +69,18 @@ pub fn graph_json_for_anki(graph: Option<&TranslationGraph>) -> String {
     raw.replace('&', "\\u0026").replace('<', "\\u003c").replace('>', "\\u003e")
 }
 
-/// Texto corto de escena: personaje + `graph.scene` (para situar la frase en el reverso).
+/// Texto corto de escena: personaje + `graph.scene` (para situar la frase en el reverso, sin duplicar el nombre).
 pub fn scene_html(line: &ReaderLine, graph: Option<&TranslationGraph>) -> String {
     let who = line.who.as_deref().map(str::trim).filter(|s| !s.is_empty());
     let sc = graph.map(|g| g.scene.trim()).filter(|s| !s.is_empty());
     match (who, sc) {
-        (Some(w), Some(s)) => format!(r#"<b class="vx-who">{}</b> · {}"#, esc(w), esc(s)),
+        (Some(w), Some(s)) => {
+            if let Some(rest) = s.strip_prefix(w) {
+                format!(r#"<b class="vx-who">{}</b>{}"#, esc(w), esc(rest))
+            } else {
+                format!(r#"<b class="vx-who">{}</b> · {}"#, esc(w), esc(s))
+            }
+        }
         (None, Some(s)) => esc(s),
         (Some(w), None) => format!(r#"<b class="vx-who">{}</b>"#, esc(w)),
         (None, None) => String::new(),
@@ -406,12 +412,11 @@ const COMMON_V2_JS: &str = r#"
   });
 
   var html = '<div class="vg-wrap">';
-  if (verbs.length > 0) {
-    html += '<div class="vg-tabs">' +
-      '<button type="button" class="vg-tab on" data-tab="map">Mapa</button>' +
-      '<button type="button" class="vg-tab" data-tab="verbs">Verbos <span class="vg-cnt">' + verbs.length + '</span></button>' +
-      '</div>';
-  }
+  html += '<div class="vg-tabs">' +
+    '<button type="button" class="vg-tab on" data-tab="map">Mapa</button>' +
+    '<button type="button" class="vg-tab" data-tab="list">Vertical</button>' +
+    (verbs.length > 0 ? '<button type="button" class="vg-tab" data-tab="verbs">Verbos <span class="vg-cnt">' + verbs.length + '</span></button>' : '') +
+    '</div>';
 
   // Vista 1: Mapa de bandas + arcos
   html += '<div class="vg-pane on" data-pane="map">';
@@ -419,9 +424,11 @@ const COMMON_V2_JS: &str = r#"
     var bc = BAND_COLORS[b.kind] || 'var(--g-voice)';
     html += '<div class="vg-band" style="--bc:' + bc + '">';
     if (graph.bands.length > 1) {
-      html += '<div class="vg-bhead"><span class="vg-bid">' + escH(b.id) + '</span><span class="vg-brole">' + escH(b.role) + '</span></div>';
+      html += '<div class="vg-bhead"><span class="vg-bid">' + escH(b.id) + '</span><span class="vg-brole">' + escH(b.role) + '</span><span class="vg-shint">desliza →</span></div>';
+    } else {
+      html += '<div class="vg-bhead vg-bhead-solo"><span class="vg-shint">desliza →</span></div>';
     }
-    html += '<div class="vg-scroll"><div class="vg-stage" data-bi="' + bi + '"><svg class="vg-arcs" aria-hidden="true"></svg><div class="vg-row">';
+    html += '<div class="vg-scroll-wrap"><div class="vg-scroll"><div class="vg-stage" data-bi="' + bi + '"><svg class="vg-arcs" aria-hidden="true"></svg><div class="vg-row">';
     var groups = {};
     (b.groups || []).forEach(function (g) { groups[g.id] = g; });
     var chunks = b.chunks || [];
@@ -441,7 +448,67 @@ const COMMON_V2_JS: &str = r#"
         i++;
       }
     }
-    html += '</div></div></div>';
+    html += '</div></div></div></div>';
+    if (Array.isArray(b.notes) && b.notes.length) {
+      html += '<div class="vg-notes">' + b.notes.map(function (n) { return '<div>' + boldH(n, bc) + '</div>'; }).join('') + '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Vista 1B: Vertical (móvil sin scroll horizontal: mismos 8 colores, piezas y relaciones explícitas)
+  html += '<div class="vg-pane" data-pane="list">';
+  graph.bands.forEach(function (b, bi) {
+    var bc = BAND_COLORS[b.kind] || 'var(--g-voice)';
+    var byId = {};
+    (b.chunks || []).forEach(function (c) { byId[c.id] = c; });
+    html += '<div class="vg-band" style="--bc:' + bc + '">';
+    if (graph.bands.length > 1) {
+      html += '<div class="vg-bhead"><span class="vg-bid">' + escH(b.id) + '</span><span class="vg-brole">' + escH(b.role) + '</span></div>';
+    }
+    html += '<div class="vg-vlist">';
+    (b.chunks || []).forEach(function (ch) {
+      var hasV = !ch.omitted && ch.decomp && Array.isArray(ch.decomp.pieces) && ch.decomp.pieces.length >= 2;
+      var cls = 'vg-li' + (ch.core ? ' core' : '') + (hasV ? ' has-v' : '') + (ch.omitted ? ' ghost' : '');
+      var jump = hasV ? ' data-jump="b' + bi + '-c' + ch.id + '"' : '';
+      var pillHtml = '';
+      if (ch.omitted) {
+        pillHtml = '<div class="vg-gcard"><span class="vg-ges">' + escH(ch.omitted_es || '(Omitido)') + '</span>' +
+          (ch.jp ? '<span class="vg-gjp jp">' + escH(ch.jp) + '</span>' : '') + '</div>';
+      } else {
+        var pHtml = ch.particle ? '<span class="vg-pt" style="--pc:' + ((!ch.particle_color || ch.particle_color === 'base') ? 'var(--g-base-bg)' : cOf(ch.particle_color, 'var(--g-focus)')) + '">' + escH(ch.particle) + '</span>' : '';
+        if (hasV) {
+          var segs = ch.decomp.pieces.map(function (p) {
+            var sc = cOf(p.color);
+            var sb = (!p.color || p.color === 'base') ? 'var(--g-base-bg)' : sc;
+            return '<span class="vg-seg" style="--sc:' + sc + ';--sb:' + sb + '"><b class="jp">' + escH(p.jp) + '</b><i>' + escH(p.mini) + '</i></span>';
+          }).join('');
+          pillHtml = '<div class="vg-pill"><span class="vg-segs">' + segs + '</span>' + pHtml + '</div>';
+        } else {
+          var hasC = ch.color && ch.color !== 'base';
+          var cc = cOf(ch.color);
+          var pb = ch.particle ? cOf(ch.particle_color, 'var(--g-focus)') : (hasC ? cc : 'var(--vg-bd)');
+          pillHtml = '<div class="vg-pill' + (hasC ? ' has-c' : '') + '" style="--pb:' + pb + ';--cc:' + cc + '"><span class="vg-w jp" style="color:' + cc + '">' + escH(ch.jp) + '</span>' + pHtml + '</div>';
+        }
+      }
+      var relHtml = '';
+      if (ch.target !== null && ch.target !== undefined && byId[ch.target] && ch.target !== ch.id) {
+        var tgt = byId[ch.target];
+        var tTxt = tgt.omitted ? (tgt.omitted_es || '(Omitido)') : (tgt.jp + (tgt.particle || ''));
+        var ac = cOf(ch.arc_color, 'var(--vg-mut)');
+        relHtml = '<div class="vg-lrel" style="--ac:' + ac + '"><span class="vg-lrel-tag">' + escH(ch.rel || 'modifica a') + '</span><span class="vg-lrel-arr">→</span><span class="vg-lrel-tgt jp">' + escH(tTxt) + '</span></div>';
+      }
+      var metaParts = [];
+      if (ch.gloss) metaParts.push('<span class="vg-lgl">' + escH(ch.gloss) + '</span>');
+      if (ch.explain) {
+        var exC = ch.particle ? cOf(ch.particle_color, 'var(--g-focus)') : (ch.color && ch.color !== 'base' ? cOf(ch.color) : 'var(--vg-mut)');
+        metaParts.push('<span class="vg-lex" style="color:' + exC + '">' + escH(ch.explain) + '</span>');
+      }
+      if (hasV) metaParts.push('<span class="vg-vj">ver verbos →</span>');
+      html += '<div class="' + cls + '"' + jump + '><div class="vg-ltop">' + pillHtml +
+        '<div class="vg-lmeta">' + metaParts.join('') + '</div></div>' + relHtml + '</div>';
+    });
+    html += '</div>';
     if (Array.isArray(b.notes) && b.notes.length) {
       html += '<div class="vg-notes">' + b.notes.map(function (n) { return '<div>' + boldH(n, bc) + '</div>'; }).join('') + '</div>';
     }
@@ -462,8 +529,9 @@ const COMMON_V2_JS: &str = r#"
       var acc = '';
       d.pieces.forEach(function (p, pi) {
         var sc = cOf(p.color);
+        var sb = (!p.color || p.color === 'base') ? 'var(--g-base-bg)' : sc;
         if (pi > 0) {
-          html += '<div class="vg-conn" style="--sc:' + sc + '"><span class="vg-arr">↓</span>' +
+          html += '<div class="vg-conn" style="--sc:' + sc + ';--sb:' + sb + '"><span class="vg-arr">↓</span>' +
             '<span class="vg-add jp">+ ' + escH(p.jp) + '</span>' +
             '<span class="vg-kind">' + escH(p.kind) + (p.hint ? ' · ' + escH(p.hint) : '') + '</span></div>';
         }
@@ -488,10 +556,12 @@ const COMMON_V2_JS: &str = r#"
         '<div class="vg-gcard" data-anchor="1"><span class="vg-ges">' + escH(ch.omitted_es || '(Omitido)') + '</span>' +
         (ch.jp ? '<span class="vg-gjp jp">' + escH(ch.jp) + '</span>' : '') + '</div></div>';
     }
-    var pHtml = ch.particle ? '<span class="vg-pt" style="--pc:' + cOf(ch.particle_color, 'var(--g-focus)') + '">' + escH(ch.particle) + '</span>' : '';
+    var pHtml = ch.particle ? '<span class="vg-pt" style="--pc:' + ((!ch.particle_color || ch.particle_color === 'base') ? 'var(--g-base-bg)' : cOf(ch.particle_color, 'var(--g-focus)')) + '">' + escH(ch.particle) + '</span>' : '';
     if (ch.decomp && Array.isArray(ch.decomp.pieces) && ch.decomp.pieces.length >= 2) {
       var segs = ch.decomp.pieces.map(function (p) {
-        return '<span class="vg-seg" style="--sc:' + cOf(p.color) + '"><b class="jp">' + escH(p.jp) + '</b><i>' + escH(p.mini) + '</i></span>';
+        var sc = cOf(p.color);
+        var sb = (!p.color || p.color === 'base') ? 'var(--g-base-bg)' : sc;
+        return '<span class="vg-seg" style="--sc:' + sc + ';--sb:' + sb + '"><b class="jp">' + escH(p.jp) + '</b><i>' + escH(p.mini) + '</i></span>';
       }).join('');
       return '<div class="' + cls + ' has-v" data-cid="' + ch.id + '" data-jump="b' + bi + '-c' + ch.id + '">' +
         '<div class="vg-pill" data-anchor="1"><span class="vg-segs">' + segs + '</span>' + pHtml + '</div>' +
@@ -500,10 +570,11 @@ const COMMON_V2_JS: &str = r#"
     var hasC = ch.color && ch.color !== 'base';
     var cc = cOf(ch.color);
     var pb = ch.particle ? cOf(ch.particle_color, 'var(--g-focus)') : (hasC ? cc : 'var(--vg-bd)');
+    var exC = ch.particle ? cOf(ch.particle_color, 'var(--g-focus)') : (hasC ? cc : 'var(--vg-mut)');
     return '<div class="' + cls + '" data-cid="' + ch.id + '">' +
       '<div class="vg-pill' + (hasC ? ' has-c' : '') + '" data-anchor="1" style="--pb:' + pb + ';--cc:' + cc + '"><span class="vg-w jp" style="color:' + cc + '">' + escH(ch.jp) + '</span>' + pHtml + '</div>' +
       (ch.gloss ? '<span class="vg-gl">' + escH(ch.gloss) + '</span>' : '') +
-      (ch.explain ? '<span class="vg-ex" style="color:' + pb + '">' + escH(ch.explain) + '</span>' : '') +
+      (ch.explain ? '<span class="vg-ex" style="color:' + exC + '">' + escH(ch.explain) + '</span>' : '') +
       '</div>';
   }
 
@@ -512,7 +583,9 @@ const COMMON_V2_JS: &str = r#"
   if (fb) fb.style.display = 'none';
 
   // Pestañas Mapa / Verbos
-  function setTab(name, focusKey) {
+  var userPickedTab = false;
+  function setTab(name, focusKey, manual) {
+    if (manual) userPickedTab = true;
     host.querySelectorAll('.vg-tab').forEach(function (t) { t.classList.toggle('on', t.getAttribute('data-tab') === name); });
     host.querySelectorAll('.vg-pane').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-pane') === name); });
     if (name === 'map') {
@@ -524,10 +597,10 @@ const COMMON_V2_JS: &str = r#"
   }
   host.querySelectorAll('.vg-tab').forEach(function (t) {
     t.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    t.addEventListener('click', function () { setTab(t.getAttribute('data-tab')); });
+    t.addEventListener('click', function () { setTab(t.getAttribute('data-tab'), null, true); });
   });
-  host.querySelectorAll('.vg-ch.has-v').forEach(function (el) {
-    el.addEventListener('click', function (e) { e.stopPropagation(); setTab('verbs', el.getAttribute('data-jump')); });
+  host.querySelectorAll('.vg-ch.has-v, .vg-li.has-v').forEach(function (el) {
+    el.addEventListener('click', function (e) { e.stopPropagation(); setTab('verbs', el.getAttribute('data-jump'), true); });
   });
 
   // Dibujo de arcos SVG kakari-uke con niveles anti-solape
@@ -556,6 +629,25 @@ const COMMON_V2_JS: &str = r#"
       });
       arcs.sort(function (a, b) { return a.span - b.span || a.fromPos - b.fromPos; });
 
+      var incoming = {}, outgoing = {};
+      arcs.forEach(function (a) {
+        if (!incoming[a.to]) incoming[a.to] = [];
+        incoming[a.to].push(a);
+        outgoing[a.from] = true;
+      });
+      Object.keys(incoming).forEach(function (k) {
+        incoming[k].sort(function (a, b) { return b.fromPos - a.fromPos; });
+      });
+      function slotRatios(a) {
+        var fromR = incoming[a.from] ? 0.74 : 0.5;
+        var inList = incoming[a.to] || [a];
+        var idx = inList.indexOf(a);
+        var hasOut = !!outgoing[a.to];
+        var minR = hasOut ? 0.2 : 0.18, maxR = hasOut ? 0.56 : 0.82;
+        var toR = inList.length === 1 ? (hasOut ? 0.35 : 0.5) : minR + (idx / (inList.length - 1)) * (maxR - minR);
+        return [fromR, toR];
+      }
+
       var pre = {};
       (band.chunks || []).forEach(function (c) {
         var el = row.querySelector('.vg-ch[data-cid="' + c.id + '"] [data-anchor="1"]');
@@ -565,7 +657,8 @@ const COMMON_V2_JS: &str = r#"
       arcs.forEach(function (a) {
         var r1 = pre[a.from], r2 = pre[a.to];
         if (!r1 || !r2) return;
-        var cx1 = r1.left - sr0.left + r1.width * 0.5, cx2 = r2.left - sr0.left + r2.width * 0.5;
+        var srts = slotRatios(a);
+        var cx1 = r1.left - sr0.left + r1.width * srts[0], cx2 = r2.left - sr0.left + r2.width * srts[1];
         var mid = (cx1 + cx2) / 2, half = (a.label.length * 6.2 + 18) / 2;
         a.minX = Math.min(cx1, cx2, mid - half); a.maxX = Math.max(cx1, cx2, mid + half);
         var ti = 0;
@@ -591,8 +684,9 @@ const COMMON_V2_JS: &str = r#"
       arcs.forEach(function (a) {
         var r1 = rects[a.from], r2 = rects[a.to];
         if (!r1 || !r2) return;
-        var x1 = r1.left - sr.left + r1.width * 0.5, y1 = r1.top - sr.top - 2;
-        var x2 = r2.left - sr.left + r2.width * 0.5, y2 = r2.top - sr.top - 3;
+        var srts = slotRatios(a);
+        var x1 = r1.left - sr.left + r1.width * srts[0], y1 = r1.top - sr.top - 2;
+        var x2 = r2.left - sr.left + r2.width * srts[1], y2 = r2.top - sr.top - 3;
         var peakY = Math.min(y1, y2) - (20 + a.tier * 25);
         var cy = (peakY - 0.125 * (y1 + y2)) / 0.75;
         var g = document.createElementNS(ns, 'g');
@@ -630,10 +724,29 @@ const COMMON_V2_JS: &str = r#"
     });
   }
 
-  requestAnimationFrame(drawAllArcs);
-  window.addEventListener('resize', function () { requestAnimationFrame(drawAllArcs); });
+  function syncScrollHints(autoSwitchMobile) {
+    var anyBigOverflow = false;
+    host.querySelectorAll('.vg-pane[data-pane="map"] .vg-band').forEach(function (bandEl) {
+      var sc = bandEl.querySelector('.vg-scroll');
+      if (!sc || sc.clientWidth <= 0) return;
+      var ov = sc.scrollWidth - sc.clientWidth;
+      var hasOv = ov > 8;
+      bandEl.classList.toggle('has-scroll', hasOv);
+      bandEl.classList.toggle('at-end', !hasOv || sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 6);
+      if (ov > 28) anyBigOverflow = true;
+    });
+    if (autoSwitchMobile && !userPickedTab && window.innerWidth <= 520 && anyBigOverflow) {
+      setTab('list', null, false);
+    }
+  }
+  host.querySelectorAll('.vg-scroll').forEach(function (sc) {
+    sc.addEventListener('scroll', function () { syncScrollHints(false); }, { passive: true });
+  });
+
+  requestAnimationFrame(function () { drawAllArcs(); syncScrollHints(true); });
+  window.addEventListener('resize', function () { requestAnimationFrame(function () { drawAllArcs(); syncScrollHints(false); }); });
   root.querySelectorAll('details').forEach(function (dt) {
-    dt.addEventListener('toggle', function () { if (dt.open) requestAnimationFrame(drawAllArcs); });
+    dt.addEventListener('toggle', function () { if (dt.open) requestAnimationFrame(function () { drawAllArcs(); syncScrollHints(true); }); });
   });
 })();
 </script>
@@ -647,16 +760,16 @@ const BASE_CSS: &str = r#"
 .card {
   margin: 0; padding: 0; text-align: left;
   font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
-  --g-base: #334155; --g-voice: #0284c7; --g-voice2: #4f46e5; --g-desire: #7c3aed;
+  --g-base: #334155; --g-base-bg: #334155; --g-voice: #0284c7; --g-voice2: #4f46e5; --g-desire: #7c3aed;
   --g-neg: #e11d48; --g-past: #d97706; --g-tone: #ea580c; --g-focus: #059669;
   --vg-bg: rgba(255,255,255,.78); --vg-card: #ffffff; --vg-bd: rgba(100,116,139,.25); --vg-ink: #1e293b; --vg-mut: #64748b;
 }
 .nightMode.card, .night_mode .card, .nightMode .card, .v.escena {
-  --g-base: #cbd5e1; --g-voice: #38bdf8; --g-voice2: #818cf8; --g-desire: #a78bfa;
+  --g-base: #cbd5e1; --g-base-bg: #475569; --g-voice: #38bdf8; --g-voice2: #818cf8; --g-desire: #a78bfa;
   --g-neg: #fb7185; --g-past: #fbbf24; --g-tone: #fb923c; --g-focus: #34d399;
   --vg-bg: rgba(15,23,42,.62); --vg-card: rgba(30,41,59,.88); --vg-bd: rgba(148,163,184,.24); --vg-ink: #eef2ff; --vg-mut: #94a3b8;
 }
-.v { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 20px 16px 26px; line-height: 1.55; }
+.v { box-sizing: border-box; max-width: 860px; margin: 0 auto; padding: 20px 16px 26px; line-height: 1.55; }
 .v img { max-width: 100%; height: auto; display: block; }
 .v ol { margin: 4px 0 0; padding-left: 22px; }
 .v li { margin: 2px 0; }
@@ -732,8 +845,16 @@ const BASE_CSS: &str = r#"
 .vg-pane { display: none; } .vg-pane.on { display: block; }
 .vg-band { margin-bottom: 10px; padding: 10px 10px 8px; border-radius: 12px; background: var(--vg-bg); border: 1px solid var(--vg-bd); border-left: 4px solid var(--bc); }
 .vg-bhead { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
+.vg-bhead-solo { display: none; justify-content: flex-end; margin-bottom: 2px; }
+.vg-band.has-scroll .vg-bhead-solo { display: flex; }
+.vg-shint { display: none; margin-left: auto; font-size: 10px; font-weight: 700; color: var(--g-voice); padding: 1px 7px; border-radius: 999px; background: rgba(56,189,248,.12); }
+.vg-band.has-scroll:not(.at-end) .vg-shint { display: inline-flex; }
 .vg-bid { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: var(--bc); font-size: 11px; }
 .vg-brole { color: var(--vg-mut); }
+.vg-scroll-wrap { position: relative; }
+.vg-scroll-wrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: 4px; width: 26px; pointer-events: none; opacity: 0; transition: opacity .2s;
+  background: linear-gradient(90deg, transparent, var(--vg-card)); border-radius: 0 8px 8px 0; }
+.vg-band.has-scroll:not(.at-end) .vg-scroll-wrap::after { opacity: .88; }
 .vg-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
 .vg-stage { position: relative; display: inline-block; min-width: 100%; }
 .vg-arcs { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
@@ -755,14 +876,28 @@ const BASE_CSS: &str = r#"
 .vg-seg { display: inline-flex; flex-direction: column; align-items: center; background: color-mix(in srgb, var(--sc) 12%, transparent); }
 .vg-seg + .vg-seg { border-left: 1px dashed rgba(100,116,139,.4); }
 .vg-seg b { font-size: 16px; color: var(--sc); line-height: 1.2; padding: 4px 6px 3px; }
-.vg-seg i { width: 100%; text-align: center; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; background: var(--sc); padding: 1.5px 5px; line-height: 1.2; }
-.vg-gl { font-size: 11.5px; color: var(--vg-ink); opacity: .88; max-width: 140px; text-align: center; line-height: 1.25; }
-.vg-ex { font-size: 10px; font-weight: 700; opacity: .9; }
+.vg-seg i { width: 100%; text-align: center; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; background: var(--sb, var(--sc)); padding: 1.5px 5px; line-height: 1.2; }
+.vg-gl { font-size: 11.5px; color: var(--vg-ink); opacity: .88; max-width: 128px; text-align: center; line-height: 1.25; }
+.vg-ex { font-size: 10px; font-weight: 700; opacity: .9; max-width: 128px; text-align: center; line-height: 1.2; }
 .vg-vj { font-size: 10px; font-weight: 700; color: var(--g-voice); }
 .vg-gcard { display: inline-flex; flex-direction: column; align-items: center; padding: 5px 9px; border-radius: 10px; border: 1.5px dashed var(--g-voice); color: var(--g-voice); background: rgba(2,132,199,.07); }
 .vg-ges { font-size: 12px; font-weight: 800; }
 .vg-gjp { font-size: 11px; opacity: .75; }
 .vg-notes { margin-top: 6px; font-size: 12.5px; color: var(--vg-mut); display: grid; gap: 3px; }
+
+/* Vista Vertical (móvil sin scroll horizontal) */
+.vg-vlist { display: flex; flex-direction: column; gap: 7px; }
+.vg-li { padding: 8px 9px; border-radius: 10px; background: var(--vg-card); border: 1px solid var(--vg-bd); display: flex; flex-direction: column; gap: 5px; }
+.vg-li.core { box-shadow: inset 3px 0 0 var(--bc); }
+.vg-li.has-v { cursor: pointer; }
+.vg-ltop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vg-lmeta { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 110px; }
+.vg-lgl { font-size: 13px; font-weight: 700; color: var(--vg-ink); line-height: 1.25; }
+.vg-lex { font-size: 11px; font-weight: 600; line-height: 1.25; }
+.vg-lrel { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11px; color: var(--vg-mut); padding-top: 3px; border-top: 1px dashed var(--vg-bd); }
+.vg-lrel-tag { padding: 1px 7px; border-radius: 999px; font-weight: 700; color: var(--ac); border: 1px solid var(--ac); background: color-mix(in srgb, var(--ac) 12%, transparent); }
+.vg-lrel-arr { color: var(--ac); font-weight: 800; }
+.vg-lrel-tgt { color: var(--vg-ink); font-weight: 700; }
 
 /* Verbos Diseño A */
 .vg-vcard { margin-bottom: 10px; padding: 11px 12px; border-radius: 12px; background: var(--vg-card); border: 1px solid var(--vg-bd); border-top: 3px solid var(--bc); }
@@ -772,7 +907,7 @@ const BASE_CSS: &str = r#"
 .vg-flow { display: flex; flex-direction: column; gap: 4px; }
 .vg-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 8px; font-size: 11.5px; }
 .vg-arr { color: var(--sc); font-weight: 900; }
-.vg-add { padding: 1px 7px; border-radius: 999px; font-weight: 800; color: #fff; background: var(--sc); font-size: 11.5px; }
+.vg-add { padding: 1px 7px; border-radius: 999px; font-weight: 800; color: #fff; background: var(--sb, var(--sc)); font-size: 11.5px; }
 .vg-kind { color: var(--vg-mut); font-weight: 600; }
 .vg-step { padding: 7px 10px; border-radius: 9px; background: color-mix(in srgb, var(--sc) 8%, var(--vg-card)); border-left: 4px solid var(--sc); }
 .vg-step.last { background: color-mix(in srgb, var(--sc) 13%, var(--vg-card)); }
@@ -784,8 +919,17 @@ const BASE_CSS: &str = r#"
 .vg-why { margin-top: 3px; font-size: 12px; color: var(--vg-mut); line-height: 1.35; }
 
 @media (max-width: 520px) {
-  .v { padding: 12px 10px 22px; }
-  .vg-w { font-size: 15.5px; padding: 4px 7px; }
+  .v { padding: 10px 8px 20px; }
+  .vx-gfold-in { padding: 4px 6px 10px; }
+  .vg-band { padding: 8px 7px 7px; }
+  .vg-row { gap: 5px; }
+  .vg-w { font-size: 14.5px; padding: 4px 6px; }
+  .vg-pt { font-size: 12.5px; padding: 0 5px; }
+  .vg-seg b { font-size: 14px; padding: 3px 5px 2px; }
+  .vg-seg i { font-size: 9px; padding: 1px 4px; }
+  .vg-gl { font-size: 10.5px; max-width: 102px; }
+  .vg-ex { font-size: 9.5px; max-width: 102px; }
+  .vg-at { font-size: 9.5px; }
   .vg-vword { font-size: 19px; }
 }
 "#;
@@ -1028,9 +1172,9 @@ const ESCENA_CSS: &str = r#"
 .escena .stage { position: relative; }
 .escena .bg { border-radius: 16px; overflow: hidden; background: #000; cursor: zoom-in;
   box-shadow: 0 14px 40px rgba(0,0,0,.55), 0 0 0 1px hsl(var(--h) 80% 70% / .3); }
-.escena .bg img { width: 100%; }
+.escena .bg img { width: 100%; max-height: 460px; object-fit: cover; }
 .escena .stage.noimg .bg { display: none; }
-.escena .box { position: relative; margin: -17% 4% 0; padding: 20px 20px 18px; border-radius: 14px; border: 2px solid transparent; cursor: pointer;
+.escena .box { position: relative; margin: -68px 4% 0; min-height: 76px; padding: 20px 20px 18px; border-radius: 14px; border: 2px solid transparent; cursor: pointer;
   background: linear-gradient(rgba(12,14,30,.9), rgba(12,14,30,.9)) padding-box, linear-gradient(120deg, var(--a), var(--b), var(--c)) border-box;
   box-shadow: 0 12px 32px rgba(0,0,0,.5), 0 0 26px hsl(var(--h) 90% 60% / .3); backdrop-filter: blur(6px); }
 .escena .stage.noimg .box { margin: 16px 0 0; padding: 28px 20px 22px; }
@@ -1108,7 +1252,9 @@ const ESCENA_CSS: &str = r#"
 .escena .lb img { max-width: 100%; max-height: 100%; border-radius: 10px; }
 @media (max-width: 520px) {
   .escena .ask-word { font-size: 46px; }
-  .escena .box { margin: -12% 2% 0; padding: 16px 14px 14px; }
+  .escena .box { margin: -34px 2% 0; min-height: 64px; padding: 15px 12px 13px; }
+  .escena .panel, .escena .graph-panel { padding: 10px 8px; }
+  .escena .fold-in { padding: 2px 6px 10px; }
   .escena .s { font-size: 19px; }
 }
 "#;
@@ -1268,7 +1414,7 @@ const CONTEXTO_CSS: &str = r#"
 .contexto .hints img { margin: 10px auto 0; max-height: 260px; border-radius: 8px; }
 .contexto .tr { margin-top: 10px; text-align: center; font-size: 18px; opacity: .82; }
 .contexto .grid { display: flex; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
-.contexto .chip { flex: 1 1 260px; padding: 16px 16px; border-radius: 14px; background: #fff; box-shadow: 0 2px 10px rgba(20,40,80,.08); }
+.contexto .chip { flex: 1 1 260px; min-width: 0; padding: 16px 16px; border-radius: 14px; background: #fff; box-shadow: 0 2px 10px rgba(20,40,80,.08); }
 .nightMode .contexto .chip, .night_mode .contexto .chip { background: #1c2230; box-shadow: none; }
 .contexto .w { font-size: 30px; font-weight: 700; }
 .contexto .r { font-size: 16px; color: #2f80ed; margin-bottom: 8px; }
@@ -1394,6 +1540,9 @@ mod tests {
         assert_eq!(f["PistaFrase"].as_str(), Some("1"));
         assert_eq!(f["Nota"].as_str(), Some("Mi nota"));
         assert!(f["Escena"].as_str().unwrap().contains("Mira por la ventana"));
+        let mut g_dup = sample_graph();
+        g_dup.scene = "美咲 mira por la ventana.".into();
+        assert_eq!(scene_html(&l, Some(&g_dup)), r#"<b class="vx-who">美咲</b> mira por la ventana."#);
         let gjson = f["GraficoJSON"].as_str().unwrap();
         assert!(!gjson.contains('<') && !gjson.contains('>'), "GraficoJSON escapa HTML");
         let parsed: TranslationGraph = serde_json::from_str(gjson).expect("GraficoJSON sigue siendo JSON valido");

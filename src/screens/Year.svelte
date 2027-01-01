@@ -8,6 +8,7 @@
   import { MONTH_NAMES, MONTH_ABBR, WDAYS, fmtClock, fmtDate, fmtHM, fmtLongDay } from '../lib/stats';
   import HeroStrip from '../components/HeroStrip.svelte';
   import MiniCover from '../components/MiniCover.svelte';
+  import Odometer from '../components/Odometer.svelte';
 
   const Y = $derived(app.yr);
   const now = $derived(app.now.getTime());
@@ -82,27 +83,27 @@
         <div class="yk">{Y.year} · Tu año jugando</div>
         <div class="y1">
           <div class="ybig">
-            <div class="yhrs" style="background-image:{rainbow}"><b>{hours}</b><span>h</span>{#if mins}<em>{mins} min</em>{/if}</div>
+            <div class="yhrs" style="background-image:{rainbow}"><b><Odometer value={hours} gradient={rainbow} /></b><span>h</span>{#if mins}<em><Odometer value={mins} gradient={rainbow} /> min</em>{/if}</div>
             <div class="ysub">jugados en {Y.year}</div>
           </div>
           <div class="ystack">
-            <div class="rbox"><div class="k">Partidas</div><div class="v">{Y.n}</div><div class="s eq">{Y.n ? `media de ${fmtHM(Y.realMs / Y.n)}` : ''}</div></div>
-            <div class="rbox"><div class="k">Días jugados</div><div class="v">{Y.days} <small>de {Y.elapsed}</small></div><div class="s eq">{Math.round((Y.days / Y.elapsed) * 100)} % de los días</div></div>
-            <div class="rbox"><div class="k">Juegos distintos</div><div class="v">{Y.games.length}</div><div class="s eq">{finished ? `${finished} ${finished === 1 ? 'terminado' : 'terminados'} este año` : ''}</div></div>
+            <div class="rbox rb-rise" style="--rb-stagger:60ms"><div class="k">Partidas</div><div class="v"><Odometer value={Y.n} /></div><div class="s eq">{Y.n ? `media de ${fmtHM(Y.realMs / Y.n)}` : ''}</div></div>
+            <div class="rbox rb-rise" style="--rb-stagger:140ms"><div class="k">Días jugados</div><div class="v"><Odometer value={Y.days} /> <small>de {Y.elapsed}</small></div><div class="s eq">{Math.round((Y.days / Y.elapsed) * 100)} % de los días</div></div>
+            <div class="rbox rb-rise" style="--rb-stagger:220ms"><div class="k">Juegos distintos</div><div class="v"><Odometer value={Y.games.length} /></div><div class="s eq">{finished ? `${finished} ${finished === 1 ? 'terminado' : 'terminados'} este año` : ''}</div></div>
           </div>
         </div>
 
       {:else if card === 1}
       {#if top}
         {@const a = accOf(top.pi, top.ti)}
-        <div class="yk" style="color:{a}">{Y.year} · Juego del año</div>
+        <div class="yk" style="color:{a}"><span class="rb-shiny">{Y.year} · Juego del año</span></div>
         <div class="y2" style="--acc:{a};--accv:{accvOf(top.pi, top.ti)};--g:{a}">
           <div class="yleft">
             <div class="ybanner"><HeroStrip t={top.t} /></div>
             <div class="ystats">
-              <div class="rbox"><div class="k">Tiempo</div><div class="v acc">{fmtHM(top.ms)}</div></div>
-              <div class="rbox"><div class="k">Partidas</div><div class="v">{top.n || '—'}</div></div>
-              <div class="rbox"><div class="k">Del total del año</div><div class="v">{Math.round((top.ms / Math.max(1, Y.ms)) * 100)} <small>%</small></div></div>
+              <div class="rbox rb-rise" style="--rb-stagger:60ms"><div class="k">Tiempo</div><div class="v acc">{fmtHM(top.ms)}</div></div>
+              <div class="rbox rb-rise" style="--rb-stagger:140ms"><div class="k">Partidas</div><div class="v">{#if top.n}<Odometer value={top.n} />{:else}—{/if}</div></div>
+              <div class="rbox rb-rise" style="--rb-stagger:220ms"><div class="k">Del total del año</div><div class="v"><Odometer value={Math.round((top.ms / Math.max(1, Y.ms)) * 100)} /> <small>%</small></div></div>
             </div>
           </div>
           <div class="ycov"><MiniCover t={top.t} acc={a} /></div>
@@ -195,7 +196,7 @@
           {@const a = accOf(sh.pi, sh.ti)}
           <div class="y7" style="--acc:{a};--accv:{accvOf(sh.pi, sh.ti)};--g:{a}">
             <div class="yshots">
-              <div class="ybig"><div class="yhrs" style="background-image:{rainbow}"><b>{Y.shots}</b></div><div class="ysub">{Y.shots === 1 ? 'captura hecha' : 'capturas hechas'} en {Y.year}</div></div>
+              <div class="ybig"><div class="yhrs" style="background-image:{rainbow}"><b><Odometer value={Y.shots} gradient={rainbow} /></b></div><div class="ysub">{Y.shots === 1 ? 'captura hecha' : 'capturas hechas'} en {Y.year}</div></div>
               <div class="ysub b">Más capturas en</div>
               {#each Y.shotGames.slice(0, 3) as g (g.t.id)}
                 {@const ga = accOf(g.pi, g.ti)}

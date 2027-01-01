@@ -933,6 +933,8 @@ pub fn spawn(app: AppHandle) {
         let mut tr_up_hold_fired = false;
         let mut x_down_at: Option<Instant> = None;
         let mut x_hold_fired = false;
+        let mut down_down_at: Option<Instant> = None;
+        let mut down_hold_fired = false;
         const X_HOLD_MS: u64 = 380;
         loop {
             std::thread::sleep(Duration::from_millis(12));
@@ -1184,6 +1186,37 @@ pub fn spawn(app: AppHandle) {
                     x_hold_fired = false;
                 }
 
+                // Botón ↓ en reposo (sin traductor ni panel abierto):
+                // toque corto = guardar frase en 1 toque sin abrir traductor; mantener >= 380 ms = ajustar onda/captura.
+                if !tr_open && !panel_open {
+                    if newly & XI_DOWN != 0 {
+                        down_down_at = Some(Instant::now());
+                        down_hold_fired = false;
+                    } else if ov_btns & XI_DOWN != 0 {
+                        if !down_hold_fired {
+                            if let Some(t0) = down_down_at {
+                                if t0.elapsed() >= Duration::from_millis(X_HOLD_MS) {
+                                    down_hold_fired = true;
+                                    crate::reader::overlay::emit_pad_action(&app, "saveSentenceAdjust");
+                                    rumble_tick(connected_mask());
+                                }
+                            }
+                        }
+                    } else if released & XI_DOWN != 0 {
+                        let was_hold = down_hold_fired;
+                        let had_down = down_down_at.is_some();
+                        down_down_at = None;
+                        down_hold_fired = false;
+                        if had_down && !was_hold {
+                            crate::reader::overlay::emit_pad_action(&app, "saveSentenceQuick");
+                            rumble_tick(connected_mask());
+                        }
+                    }
+                } else {
+                    down_down_at = None;
+                    down_hold_fired = false;
+                }
+
                 if tr_open {
                     // Con el gráfico abierto: ↑ rápido cierra, mantener ↑ abre Verbos y al soltar vuelve al Mapa;
                     // ↓ alterna Mapa/Verbos; LB = Mapa; RB = Verbos; X = guardar frase (mantener = ajustar);
@@ -1239,10 +1272,13 @@ pub fn spawn(app: AppHandle) {
                         tr_up_opened = false;
                         tr_up_hold_fired = false;
                     }
-                    // Quitamos XI_X porque ya lo gestiona arriba el detector de toque corto / largo.
-                    let newly_no_x = newly & !XI_X;
-                    if let Some(act) = visor_core::jp::overlay::map_overlay_pad_action(newly_no_x, panel_open) {
-                        if act == "translate" || act == "explain" {
+                    // Quitamos XI_X (y XI_DOWN en reposo) porque ya los gestionan arriba los detectores toque corto / largo.
+                    let mut newly_filtered = newly & !XI_X;
+                    if !panel_open {
+                        newly_filtered &= !XI_DOWN;
+                    }
+                    if let Some(act) = visor_core::jp::overlay::map_overlay_pad_action(newly_filtered, panel_open) {
+                        if act == "translate" {
                             tr_up_down_at = Some(Instant::now());
                             tr_up_opened = true;
                             tr_up_hold_fired = false;
@@ -1262,6 +1298,8 @@ pub fn spawn(app: AppHandle) {
                 tr_up_hold_fired = false;
                 x_down_at = None;
                 x_hold_fired = false;
+                down_down_at = None;
+                down_hold_fired = false;
             }
         }
     });

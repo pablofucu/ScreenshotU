@@ -135,6 +135,7 @@
           onmouseleave={onAltarLeave}
         >
           {#if sel.holiday}<CopeteNieve variant="altar" />{/if}
+          {#if sel.done && !sel.holiday}<span class="rb-star-ring" aria-hidden="true"></span>{/if}
           <div class="face altar-f">
             <RachaHero
               track={sel}

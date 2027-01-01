@@ -22,8 +22,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use visor_core::audio::{
-    decide_clip, expand_timed_tokens, extract_and_normalize, morae_from_line, morae_from_text, resample_to_mono_f32,
-    wav_mono16, waveform_peaks, CandidateSegment, ClipDecision, Confidence, DecisionInput, UnvoicedReason,
+    decide_clip, expand_timed_tokens, extract_and_normalize, is_progressive_continuation, morae_from_line,
+    morae_from_text, resample_to_mono_f32, wav_mono16, waveform_peaks, CandidateSegment, ClipDecision, Confidence,
+    DecisionInput, UnvoicedReason,
 };
 use visor_core::jp::ReaderLine;
 
@@ -33,7 +34,8 @@ use self::sherpa::SherpaEngine;
 
 const PRE_CONTEXT_SECS: f32 = 1.60;
 const POST_CONTEXT_SECS: f32 = 0.60;
-const MAX_LINE_WINDOW_SECS: f32 = 28.0;
+const MAX_LINE_WINDOW_SECS: f32 = 42.0;
+const PROGRESSIVE_CHAIN_MAX_SECS: u64 = 38;
 const RESCUE_EXTRA_SECS: f32 = 4.0;
 const PAD_BEFORE_MS: u32 = 90;
 const PAD_AFTER_MS: u32 = 200;
@@ -85,6 +87,10 @@ pub struct AudioSessionDiag {
 struct LineMark {
     first_frame: u64,
     end_frame: Option<u64>,
+    /// Primera línea de la cadena progresiva (igual a `line_id` en líneas normales).
+    origin_id: u64,
+    /// Fotogramas de inicio de cada paso cuando la caja de diálogo crece progresivamente (1..N oraciones).
+    step_frames: Vec<u64>,
     morae: String,
     has_speaker: bool,
     who: Option<String>,
@@ -98,6 +104,8 @@ struct CachedExtraction {
     /// Dónde cae la línea N dentro de `window_pcm` (para sombrear en la forma de onda).
     line_start_ms: u32,
     line_end_ms: u32,
+    /// Inicios de pasos progresivos dentro de `window_pcm` (si la caja creció en varias entregas).
+    step_starts_ms: Vec<u32>,
     peaks: Vec<u8>,
     /// Clip MP3 ya codificado (si se detectó voz o el usuario hizo recorte manual).
     clip_mp3: Option<Arc<Vec<u8>>>,
@@ -170,27 +178,47 @@ pub fn current_frame() -> u64 {
 }
 
 /// Registra una frase emitida por LunaHook con su fotograma inicial exacto (`first_frame`).
+/// Si la frase es una continuación progresiva de la caja anterior (p. ej. oración 1 -> oración 1+2 -> 1+2+3),
+/// hereda el `first_frame` y `origin_id` del inicio de la cadena para capturar todas las oraciones sin corte.
 /// También cierra la ventana temporal de la frase anterior (`end_frame = Some(first_frame)`).
 pub fn on_line(line: &ReaderLine, first_frame: u64) {
     let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
     let Some(sess) = g.as_mut() else { return };
     let now_frame = sess.ring.current_frame();
     let start_f = if first_frame > 0 && first_frame <= now_frame { first_frame } else { now_frame };
+    let morae = morae_from_line(line);
+
+    let mut chain_first = start_f;
+    let mut chain_origin = line.id;
+    let mut step_frames = vec![start_f];
+
     if let Some(prev_id) = sess.last_line_id {
         if prev_id != line.id {
             if let Some(prev) = sess.timeline.get_mut(&prev_id) {
+                let same_speaker = prev.who == line.who || prev.who.is_none() || line.who.is_none();
+                let within_chain = start_f.saturating_sub(prev.first_frame)
+                    <= PROGRESSIVE_CHAIN_MAX_SECS.saturating_mul(SAMPLE_RATE as u64);
+                if same_speaker && within_chain && is_progressive_continuation(&prev.text, &line.text, &prev.morae, &morae) {
+                    chain_first = prev.first_frame;
+                    chain_origin = prev.origin_id;
+                    step_frames = prev.step_frames.clone();
+                    if step_frames.last().copied() != Some(start_f) {
+                        step_frames.push(start_f);
+                    }
+                }
                 if prev.end_frame.is_none() {
                     prev.end_frame = Some(start_f);
                 }
             }
         }
     }
-    let morae = morae_from_line(line);
     sess.timeline.insert(
         line.id,
         LineMark {
-            first_frame: start_f,
+            first_frame: chain_first,
             end_frame: None,
+            origin_id: chain_origin,
+            step_frames,
             morae,
             has_speaker: line.who.is_some(),
             who: line.who.clone(),
@@ -256,6 +284,8 @@ struct AudioInfoPayload {
     window_dur_ms: u32,
     line_start_ms: u32,
     line_end_ms: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    step_starts_ms: Vec<u32>,
     trim_start_ms: u32,
     trim_end_ms: u32,
     peaks: Vec<u8>,
@@ -296,6 +326,7 @@ fn emit_cached(cfg_dir: &PathBuf, line_id: u64, c: &CachedExtraction) {
         window_dur_ms: c.window_dur_ms,
         line_start_ms: c.line_start_ms,
         line_end_ms: c.line_end_ms,
+        step_starts_ms: c.step_starts_ms.clone(),
         trim_start_ms: c.trim_start_ms,
         trim_end_ms: c.trim_end_ms,
         peaks: c.peaks.clone(),
@@ -486,6 +517,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
                 window_dur_ms: 0,
                 line_start_ms: 0,
                 line_end_ms: 0,
+                step_starts_ms: Vec::new(),
                 trim_start_ms: 0,
                 trim_end_ms: 0,
                 peaks: Vec::new(),
@@ -511,6 +543,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
                 window_dur_ms: 0,
                 line_start_ms: 0,
                 line_end_ms: 0,
+                step_starts_ms: Vec::new(),
                 trim_start_ms: 0,
                 trim_end_ms: 0,
                 peaks: Vec::new(),
@@ -522,8 +555,17 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
             });
             return;
         };
-        let prev = sess.timeline.range(..line_id).next_back().map(|(_, p)| p.morae.clone());
-        let next = sess.timeline.range((line_id + 1)..).next().map(|(_, n)| n.morae.clone());
+        let prev = sess
+            .timeline
+            .range(..m.origin_id)
+            .rev()
+            .find(|(_, p)| !is_progressive_continuation(&p.text, &m.text, &p.morae, &m.morae))
+            .map(|(_, p)| p.morae.clone());
+        let next = sess
+            .timeline
+            .range((line_id + 1)..)
+            .find(|(_, n)| !is_progressive_continuation(&m.text, &n.text, &m.morae, &n.morae))
+            .map(|(_, n)| n.morae.clone());
         let is_latest = sess.last_line_id == Some(line_id);
         (m, prev, next, is_latest)
     };
@@ -545,6 +587,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
                 window_dur_ms: raw_cache.window_dur_ms,
                 line_start_ms: raw_cache.line_start_ms,
                 line_end_ms: raw_cache.line_end_ms,
+                step_starts_ms: raw_cache.step_starts_ms.clone(),
                 trim_start_ms: raw_cache.line_start_ms,
                 trim_end_ms: raw_cache.line_end_ms,
                 peaks: raw_cache.peaks.clone(),
@@ -571,6 +614,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
                 window_dur_ms: 0,
                 line_start_ms: 0,
                 line_end_ms: 0,
+                step_starts_ms: Vec::new(),
                 trim_start_ms: 0,
                 trim_end_ms: 0,
                 peaks: Vec::new(),
@@ -598,6 +642,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
         window_dur_ms: 0,
         line_start_ms: 0,
         line_end_ms: 0,
+        step_starts_ms: Vec::new(),
         trim_start_ms: 0,
         trim_end_ms: 0,
         peaks: Vec::new(),
@@ -622,6 +667,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
             window_dur_ms: 0,
             line_start_ms: 0,
             line_end_ms: 0,
+            step_starts_ms: Vec::new(),
             trim_start_ms: 0,
             trim_end_ms: 0,
             peaks: Vec::new(),
@@ -635,8 +681,11 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
     }
 
     // 4. Si es la última línea y el personaje sigue hablando ahora mismo, esperamos suavemente a que termine.
+    let is_compound = mark.step_frames.len() > 1
+        || mark.morae.chars().count() >= 18
+        || mark.text.matches(['。', '！', '？', '!', '?']).count() >= 2;
     if is_latest && mark.end_frame.is_none() {
-        wait_live_tail(cfg_dir, line_id, mark.first_frame);
+        wait_live_tail(cfg_dir, line_id, mark.first_frame, is_compound);
     }
 
     // 5. Releer la marca (por si llegó `end_frame` mientras esperábamos) y recortar la ventana del búfer.
@@ -670,6 +719,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
             window_dur_ms: 0,
             line_start_ms: 0,
             line_end_ms: 0,
+            step_starts_ms: Vec::new(),
             trim_start_ms: 0,
             trim_end_ms: 0,
             peaks: Vec::new(),
@@ -759,6 +809,11 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
     let window_dur_ms = (window_dur_s * 1000.0).round() as u32;
     let line_start_ms = (line_start_s * 1000.0).round() as u32;
     let line_end_ms = (line_end_s * 1000.0).round() as u32;
+    let step_starts_ms: Vec<u32> = actual_mark
+        .step_frames
+        .iter()
+        .map(|&f| (f.saturating_sub(actual_start_f) * 1000 / SAMPLE_RATE as u64).min(window_dur_ms as u64) as u32)
+        .collect();
 
     let cached = match decision {
         ClipDecision::Voiced { start_s, end_s, confidence, score, transcript } => {
@@ -777,6 +832,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
                 window_dur_ms,
                 line_start_ms,
                 line_end_ms,
+                step_starts_ms,
                 peaks,
                 clip_mp3: encoded.map(Arc::new),
                 window_mp3: None,
@@ -803,6 +859,7 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
                 window_dur_ms,
                 line_start_ms,
                 line_end_ms,
+                step_starts_ms,
                 peaks,
                 clip_mp3: None,
                 window_mp3: None,
@@ -825,12 +882,14 @@ fn extract_worker(app: &AppHandle, cfg_dir: &PathBuf, line_id: u64) {
 }
 
 /// Espera suavemente mientras el personaje sigue hablando al final del búfer (si el usuario abrió Anki a mitad de frase).
-fn wait_live_tail(cfg_dir: &PathBuf, line_id: u64, first_frame: u64) {
+fn wait_live_tail(cfg_dir: &PathBuf, line_id: u64, first_frame: u64, is_compound: bool) {
     let started = Instant::now();
+    let max_wait = Duration::from_secs(if is_compound { 10 } else { 8 });
+    let quiet_needed: u8 = if is_compound { 4 } else { 2 };
     let mut notified = false;
     let mut quiet_streak = 0u8;
 
-    while started.elapsed() < Duration::from_secs(8) {
+    while started.elapsed() < max_wait {
         let (closed, age_s, tail_pcm) = {
             let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
             let Some(sess) = g.as_ref() else { return };
@@ -870,6 +929,7 @@ fn wait_live_tail(cfg_dir: &PathBuf, line_id: u64, first_frame: u64) {
                     window_dur_ms: 0,
                     line_start_ms: 0,
                     line_end_ms: 0,
+                    step_starts_ms: Vec::new(),
                     trim_start_ms: 0,
                     trim_end_ms: 0,
                     peaks: Vec::new(),
@@ -883,7 +943,7 @@ fn wait_live_tail(cfg_dir: &PathBuf, line_id: u64, first_frame: u64) {
             std::thread::sleep(Duration::from_millis(220));
         } else {
             quiet_streak += 1;
-            if quiet_streak >= 2 {
+            if quiet_streak >= quiet_needed {
                 break;
             }
             std::thread::sleep(Duration::from_millis(200));
@@ -904,6 +964,11 @@ fn build_raw_window_only(line_id: u64, mark: &LineMark) -> Option<CachedExtracti
     let dur_ms = (total_frames as u64 * 1000 / SAMPLE_RATE as u64) as u32;
     let ls_ms = (mark.first_frame.saturating_sub(a) * 1000 / SAMPLE_RATE as u64) as u32;
     let le_ms = (line_end_f.saturating_sub(a) * 1000 / SAMPLE_RATE as u64).min(dur_ms as u64) as u32;
+    let step_starts_ms: Vec<u32> = mark
+        .step_frames
+        .iter()
+        .map(|&f| (f.saturating_sub(a) * 1000 / SAMPLE_RATE as u64).min(dur_ms as u64) as u32)
+        .collect();
     let peaks = waveform_peaks(&pcm, CHANNELS, WAVEFORM_BARS);
     let _ = line_id;
     Some(CachedExtraction {
@@ -911,6 +976,7 @@ fn build_raw_window_only(line_id: u64, mark: &LineMark) -> Option<CachedExtracti
         window_dur_ms: dur_ms,
         line_start_ms: ls_ms,
         line_end_ms: le_ms.max(ls_ms + 100).min(dur_ms),
+        step_starts_ms,
         peaks,
         clip_mp3: None,
         window_mp3: None,
@@ -955,6 +1021,11 @@ pub fn expand_rescue_window(app: &AppHandle, line_id: u64) {
         let dur_ms = ((pcm.len() / CHANNELS) as u64 * 1000 / SAMPLE_RATE as u64) as u32;
         let ls_ms = (mark.first_frame.saturating_sub(a) * 1000 / SAMPLE_RATE as u64) as u32;
         let le_ms = (line_end_f.saturating_sub(a) * 1000 / SAMPLE_RATE as u64).min(dur_ms as u64) as u32;
+        let step_starts_ms: Vec<u32> = mark
+            .step_frames
+            .iter()
+            .map(|&f| (f.saturating_sub(a) * 1000 / SAMPLE_RATE as u64).min(dur_ms as u64) as u32)
+            .collect();
         let peaks = waveform_peaks(&pcm, CHANNELS, WAVEFORM_BARS);
         let ver = VERSION_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let c = CachedExtraction {
@@ -962,6 +1033,7 @@ pub fn expand_rescue_window(app: &AppHandle, line_id: u64) {
             window_dur_ms: dur_ms,
             line_start_ms: ls_ms,
             line_end_ms: le_ms.max(ls_ms + 150).min(dur_ms),
+            step_starts_ms,
             peaks,
             clip_mp3: None,
             window_mp3: None,
