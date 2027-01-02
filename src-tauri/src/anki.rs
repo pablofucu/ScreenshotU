@@ -97,7 +97,11 @@ fn ensure_model(url: &str, style: &str) -> Result<(), String> {
     let tpls = call(url, "modelTemplates", json!({ "modelName": OWN_MODEL })).ok();
     let front = tpls.as_ref().and_then(|t| t["Tarjeta"]["Front"].as_str()).unwrap_or("");
     let back = tpls.as_ref().and_then(|t| t["Tarjeta"]["Back"].as_str()).unwrap_or("");
-    let needs_tpl_update = added_any || (tpls.is_some() && !back.contains("vg-vlist"));
+    let needs_tpl_update = added_any
+        || (tpls.is_some()
+            && (!back.contains("vg-vlist")
+                || !front.contains("AudioPalabra")
+                || !back.contains("AudioFraseArchivo")));
     if needs_tpl_update {
         // Conserva el diseño que ya tenía la plantilla en Anki para no pisarlo con un valor antiguo de config.json.
         let target_style = anki_tpl::detect_style(front, back).unwrap_or(style);
@@ -347,6 +351,8 @@ pub fn send_note(app: &AppHandle, req: Value) {
                     "deck": outcome.deck,
                     "kind": outcome.kind.as_str(),
                     "hasAudio": outcome.has_audio,
+                    "hasWordAudio": outcome.has_word_audio,
+                    "wordAudioSource": outcome.word_audio_source,
                     "audioVerdict": outcome.audio_verdict,
                     "audioReason": outcome.audio_reason,
                     "audioScore": outcome.audio_score,
@@ -383,6 +389,8 @@ struct EnqueueOutcome {
     deck: String,
     word_base: Option<String>,
     has_audio: bool,
+    has_word_audio: bool,
+    word_audio_source: String,
     audio_verdict: Option<String>,
     audio_reason: Option<String>,
     audio_score: f32,
@@ -390,6 +398,30 @@ struct EnqueueOutcome {
     audio_transcript: String,
     has_graph: bool,
     need_bg_graph: bool,
+}
+
+/// Determina la lectura de una palabra desde su entrada de diccionario o, si falta, desde los furigana del token.
+fn word_reading_for(line: &visor_core::jp::ReaderLine, word: &visor_core::jp::WordInfo) -> Option<String> {
+    if let Some(rd) = word.defs.first().map(|d| d.reading.trim()).filter(|r| !r.is_empty()) {
+        return Some(rd.to_string());
+    }
+    let tok = line.toks.get(word.tok as usize)?;
+    let mut rd = String::new();
+    let mut had_furi = false;
+    for (surf, furi) in &tok.parts {
+        if let Some(f) = furi.as_deref().filter(|s| !s.is_empty()) {
+            rd.push_str(f);
+            had_furi = true;
+        } else {
+            rd.push_str(surf);
+        }
+    }
+    let trimmed = rd.trim();
+    if had_furi && !trimmed.is_empty() {
+        Some(trimmed.to_string())
+    } else {
+        None
+    }
 }
 
 fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<EnqueueOutcome, String> {
@@ -521,6 +553,18 @@ fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<Enque
         }
     }
 
+    // Pronunciación propia de la palabra (base de datos japonesa / respaldo TTS, cacheada en local).
+    // Se resuelve siempre en tarjetas de palabra, con independencia de si la frase estaba doblada o no.
+    let (word_audio_file, word_audio_source) = if let Some(w) = word.as_ref() {
+        let reading = word_reading_for(&line, w);
+        match crate::word_audio::resolve(app, &w.base, reading.as_deref()) {
+            Some(res) => (Some(res.filename), res.source),
+            None => (None, String::new()),
+        }
+    } else {
+        (None, String::new())
+    };
+
     let now = glossary::now_ms();
     let word_base = word.as_ref().map(|w| w.base.clone());
     let cid = card_id(&phrase.game_id, &phrase.id, kind, word_base.as_deref());
@@ -550,6 +594,8 @@ fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<Enque
         shot: shot_file,
         audio: audio_file.clone(),
         audio_kind,
+        word_audio: word_audio_file.clone(),
+        word_audio_source: word_audio_source.clone(),
         word_hint,
         note: if user_note.is_empty() { phrase.note.clone() } else { user_note },
         tags,
@@ -576,6 +622,8 @@ fn enqueue_line_card(app: &AppHandle, req: &Value, line_id: u64) -> Result<Enque
         deck,
         word_base,
         has_audio: audio_file.is_some(),
+        has_word_audio: word_audio_file.is_some(),
+        word_audio_source,
         audio_verdict,
         audio_reason,
         audio_score,
@@ -733,6 +781,8 @@ fn enqueue_stored_phrase(app: &AppHandle, phrase_id: &str) -> Result<(String, bo
         shot: existing(&p.shot),
         audio,
         audio_kind,
+        word_audio: None,
+        word_audio_source: String::new(),
         word_hint: false,
         note: p.note.clone(),
         tags: card_tags(&p.game_name, CardKind::Sentence, &p.tags),
@@ -852,6 +902,31 @@ fn flush_pending_inner(app: &AppHandle, allow_launch: bool, run_ankiweb_sync: bo
             .as_deref()
             .filter(|f| media.join(f).is_file())
             .map(|f| (abs(f), format!("visor_{}.{}", card.phrase_id, ext_of(f))));
+        // Si es tarjeta de palabra y aún no tiene pronunciación (p. ej. cola anterior o cliente viejo),
+        // la resolvemos en el host justo antes de subir a Anki.
+        let mut word_audio_name = card
+            .word_audio
+            .as_deref()
+            .filter(|f| media.join(f).is_file())
+            .map(String::from);
+        if card.kind == CardKind::Word && word_audio_name.is_none() {
+            if let Some(term) = card
+                .word
+                .as_ref()
+                .map(|w| w.base.as_str())
+                .or(card.word_base.as_deref())
+            {
+                let reading = card.word.as_ref().and_then(|w| word_reading_for(&line, w));
+                if let Some(res) = crate::word_audio::resolve(app, term, reading.as_deref()) {
+                    let now_w = glossary::now_ms();
+                    let _ = db(app).with(|conn| {
+                        cards::card_update_word_audio(conn, &card.id, Some(&res.filename), &res.source, now_w)
+                    });
+                    word_audio_name = Some(res.filename);
+                }
+            }
+        }
+        let word_audio = word_audio_name.map(|f| (abs(&f), format!("visor_{f}")));
         let input = NoteInput {
             line: &line,
             word: card.word.as_ref(),
@@ -864,6 +939,7 @@ fn flush_pending_inner(app: &AppHandle, allow_launch: bool, run_ankiweb_sync: bo
             tags: Some(&card.tags),
             shot,
             audio,
+            word_audio,
         };
         let model = if card.model.is_empty() {
             c.anki_model.as_str()
@@ -991,8 +1067,14 @@ pub fn ensure_running(app: &AppHandle) {
         broadcast_state(&app);
         if is_connect_up(&c.anki_url) {
             let _ = flush_pending_inner(&app, false, false);
-            if let Err(e) = repair_audio(&app, &c) {
-                let _ = app.emit("th-log", format!("Anki: no se pudo reparar el audio: {e}"));
+            match repair_audio(&app, &c) {
+                Ok(rep) if rep.updated_notes > 0 => {
+                    schedule_debounced_ankiweb_sync(app.clone());
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    let _ = app.emit("th-log", format!("Anki: no se pudo reparar el audio: {e}"));
+                }
             }
             broadcast_state(&app);
         }
@@ -1069,51 +1151,170 @@ pub fn flush_from_client(app: &AppHandle, allow_launch: bool) -> Result<SyncRepo
     Ok(rep)
 }
 
-/// Repara notas previas sin `{{Audio}}` y adjunta audio faltante si existía en el glosario.
-fn repair_audio(app: &AppHandle, c: &visor_core::Config) -> Result<(), String> {
-    let url = &c.anki_url;
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairReport {
+    pub updated_notes: usize,
+    pub added_word_audio: usize,
+    pub linked_sentence_audio: usize,
+    pub skipped: usize,
+    pub ankiweb_synced: bool,
+    pub message: String,
+}
+
+/// Actualiza la plantilla `Visor · Japonés` (añadiendo `AudioPalabra` y `AudioFraseArchivo` sin pisar el diseño)
+/// y migra las tarjetas de palabra antiguas para que tengan su propia pronunciación y el botón de frase bajo demanda.
+fn repair_existing_anki_notes<F>(
+    url: &str,
+    style: &str,
+    media: &std::path::Path,
+    mut on_word_audio: F,
+) -> Result<RepairReport, String>
+where
+    F: FnMut(i64, &str, &str),
+{
     if !strings(&call(url, "modelNames", json!({}))?).iter().any(|m| m == OWN_MODEL) {
-        return Ok(());
+        return Ok(RepairReport {
+            message: "Todavía no existe el tipo de nota «Visor · Japonés» en Anki.".into(),
+            ..Default::default()
+        });
     }
-    let tpl = call(url, "modelTemplates", json!({ "modelName": OWN_MODEL }))?;
-    let front = tpl["Tarjeta"]["Front"].as_str().unwrap_or("");
-    let back = tpl["Tarjeta"]["Back"].as_str().unwrap_or("");
-    if !front.is_empty() && !front.contains("{{Audio}}") {
-        let target_style = anki_tpl::detect_style(front, back).unwrap_or(&c.anki_style);
-        apply_style(url, target_style)?;
+    ensure_model(url, style)?;
+
+    let mut report = RepairReport::default();
+
+    // Revisar todas las notas existentes del tipo propio: añadir `AudioPalabra` y enlazar `AudioFraseArchivo`.
+    let note_ids: Vec<i64> = call(url, "findNotes", json!({ "query": format!(r#"note:"{OWN_MODEL}""#) }))?
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_i64).collect())
+        .unwrap_or_default();
+
+    if !note_ids.is_empty() {
+        let infos = call(url, "notesInfo", json!({ "notes": note_ids }))?;
+        for info in infos.as_array().cloned().unwrap_or_default() {
+            let Some(nid) = info["noteId"].as_i64() else { continue };
+            if info["modelName"] != OWN_MODEL {
+                continue;
+            }
+            let field = |k: &str| info["fields"][k]["value"].as_str().unwrap_or("").trim().to_string();
+            let is_sentence = !field("EsFrase").is_empty();
+            if is_sentence {
+                continue;
+            }
+
+            let mut patch = serde_json::Map::new();
+            let audio_val = field("Audio");
+            let sent_file_val = field("AudioFraseArchivo");
+            let word_audio_val = field("AudioPalabra");
+
+            if sent_file_val.is_empty() {
+                if let Some(fname) = anki_tpl::extract_sound_filename(&audio_val) {
+                    patch.insert("AudioFraseArchivo".into(), json!(fname));
+                    report.linked_sentence_audio += 1;
+                }
+            }
+
+            if word_audio_val.is_empty() {
+                let expr = field("Expresion");
+                let lectura = field("Lectura");
+                let reading = if !lectura.is_empty() {
+                    Some(lectura)
+                } else {
+                    anki_tpl::extract_reading_from_furigana(&field("FraseFurigana"))
+                };
+                if let Some(res) = crate::word_audio::resolve_in_dir(media, &expr, reading.as_deref()) {
+                    let anki_name = format!("visor_{}", res.filename);
+                    let abs_path = media.join(&res.filename).to_string_lossy().into_owned();
+                    if call(url, "storeMediaFile", json!({ "filename": anki_name, "path": abs_path })).is_ok() {
+                        patch.insert("AudioPalabra".into(), json!(format!("[sound:{anki_name}]")));
+                        report.added_word_audio += 1;
+                        on_word_audio(nid, &res.filename, &res.source);
+                    } else {
+                        report.skipped += 1;
+                    }
+                } else {
+                    report.skipped += 1;
+                }
+            }
+
+            if !patch.is_empty() {
+                call(url, "updateNoteFields", json!({ "note": { "id": nid, "fields": patch } }))?;
+                report.updated_notes += 1;
+            }
+        }
     }
+
+    report.message = if report.updated_notes > 0 {
+        format!(
+            "{} tarjeta(s) actualizadas ({} con pronunciación de palabra, {} con frase en pista).",
+            report.updated_notes, report.added_word_audio, report.linked_sentence_audio
+        )
+    } else {
+        "Plantilla y tarjetas de Anki ya estaban al día.".into()
+    };
+    Ok(report)
+}
+
+/// Actualiza la plantilla `Visor · Japonés`, migra las tarjetas de palabra antiguas y repara el audio de frases.
+fn repair_audio(app: &AppHandle, c: &visor_core::Config) -> Result<RepairReport, String> {
+    let url = &c.anki_url;
     let media = glossary::media_dir(app);
+    let mut report = repair_existing_anki_notes(url, &c.anki_style, &media, |nid, filename, source| {
+        let now = glossary::now_ms();
+        let _ = db(app).with(|conn| {
+            cards::card_update_word_audio_by_note_id(conn, nid, filename, source, now)
+        });
+    })?;
+
+    // 2. Reparar notas antiguas de frase que tenían audio en el glosario pero campo `Audio` vacío en Anki.
     let phrases: Vec<Phrase> = glossary::list(app, None, &Default::default())
         .into_iter()
         .filter(|p| p.anki_note_id.is_some())
         .collect();
-    if phrases.is_empty() {
-        return Ok(());
-    }
-    let ids: Vec<i64> = phrases.iter().filter_map(|p| p.anki_note_id).collect();
-    let infos = call(url, "notesInfo", json!({ "notes": ids }))?;
-    for info in infos.as_array().cloned().unwrap_or_default() {
-        let (Some(nid), Some(audio)) = (info["noteId"].as_i64(), info["fields"]["Audio"]["value"].as_str()) else {
-            continue;
-        };
-        if !audio.trim().is_empty() || info["modelName"] != OWN_MODEL {
-            continue;
+    if !phrases.is_empty() {
+        let ids: Vec<i64> = phrases.iter().filter_map(|p| p.anki_note_id).collect();
+        let infos = call(url, "notesInfo", json!({ "notes": ids }))?;
+        for info in infos.as_array().cloned().unwrap_or_default() {
+            let (Some(nid), Some(audio)) = (info["noteId"].as_i64(), info["fields"]["Audio"]["value"].as_str()) else {
+                continue;
+            };
+            if !audio.trim().is_empty() || info["modelName"] != OWN_MODEL {
+                continue;
+            }
+            let Some(p) = phrases.iter().find(|p| p.anki_note_id == Some(nid)) else { continue };
+            let Some(file) = [&p.audio, &p.synth].into_iter().flatten().find(|f| media.join(f).is_file()) else {
+                continue;
+            };
+            let ext = std::path::Path::new(file).extension().and_then(|e| e.to_str()).unwrap_or("mp3");
+            let name = format!("visor_{}.{ext}", p.id);
+            let path = media.join(file).to_string_lossy().into_owned();
+            call(url, "storeMediaFile", json!({ "filename": name, "path": path }))?;
+            call(
+                url,
+                "updateNoteFields",
+                json!({
+                    "note": {
+                        "id": nid,
+                        "fields": {
+                            "Audio": format!("[sound:{name}]"),
+                            "AudioFraseArchivo": name,
+                        }
+                    }
+                }),
+            )?;
+            report.updated_notes += 1;
         }
-        let Some(p) = phrases.iter().find(|p| p.anki_note_id == Some(nid)) else { continue };
-        let Some(file) = [&p.audio, &p.synth].into_iter().flatten().find(|f| media.join(f).is_file()) else {
-            continue;
-        };
-        let ext = std::path::Path::new(file).extension().and_then(|e| e.to_str()).unwrap_or("mp3");
-        let name = format!("visor_{}.{ext}", p.id);
-        let path = media.join(file).to_string_lossy().into_owned();
-        call(url, "storeMediaFile", json!({ "filename": name, "path": path }))?;
-        call(
-            url,
-            "updateNoteFields",
-            json!({ "note": { "id": nid, "fields": { "Audio": format!("[sound:{name}]") } } }),
-        )?;
     }
-    Ok(())
+
+    report.message = if report.updated_notes > 0 {
+        format!(
+            "{} tarjeta(s) actualizadas ({} con pronunciación de palabra, {} con frase en pista).",
+            report.updated_notes, report.added_word_audio, report.linked_sentence_audio
+        )
+    } else {
+        "Plantilla y tarjetas de Anki ya estaban al día.".into()
+    };
+    Ok(report)
 }
 
 /* ------------------------------------------------------------------ */
@@ -1198,9 +1399,47 @@ pub async fn anki_apply_style(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 pub async fn anki_sync_now(app: AppHandle) -> Result<SyncReport, String> {
     let a = app.clone();
-    let rep = tauri::async_runtime::spawn_blocking(move || flush_pending_inner(&a, true, true))
-        .await
-        .map_err(|e| e.to_string())??;
+    let rep = tauri::async_runtime::spawn_blocking(move || {
+        let mut r = flush_pending_inner(&a, true, true)?;
+        let c = cfg(&a);
+        if is_connect_up(&c.anki_url) {
+            let _guard = SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            if let Ok(repaired) = repair_audio(&a, &c) {
+                if repaired.updated_notes > 0 {
+                    if call(&c.anki_url, "sync", json!({})).is_ok() {
+                        r.ankiweb_synced = true;
+                    }
+                    if r.synced == 0 {
+                        r.message = repaired.message;
+                    } else {
+                        r.message = format!("{} · {}", r.message, repaired.message);
+                    }
+                }
+            }
+        }
+        Ok::<SyncReport, String>(r)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    broadcast_state(&app);
+    Ok(rep)
+}
+
+/// Actualiza la plantilla `Visor · Japonés` y rellena `AudioPalabra` + `AudioFraseArchivo` en las tarjetas antiguas de Anki.
+#[tauri::command]
+pub async fn anki_repair_word_audio(app: AppHandle) -> Result<RepairReport, String> {
+    let a = app.clone();
+    let rep = tauri::async_runtime::spawn_blocking(move || {
+        let _guard = SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let c = cfg(&a);
+        let mut r = repair_audio(&a, &c)?;
+        if call(&c.anki_url, "sync", json!({})).is_ok() {
+            r.ankiweb_synced = true;
+        }
+        Ok::<RepairReport, String>(r)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     broadcast_state(&app);
     Ok(rep)
 }
@@ -1259,4 +1498,28 @@ pub async fn anki_fields(app: AppHandle, model: String) -> Result<Vec<String>, S
 #[tauri::command]
 pub async fn anki_guess_map(app: AppHandle, model: String) -> Result<AnkiMap, String> {
     Ok(guess_map(&anki_fields(app, model).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Migración real manual sobre el AnkiConnect local (`cargo test --lib anki::tests::migrate_live_anki_now -- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn migrate_live_anki_now() {
+        let appdata = std::env::var_os("APPDATA").expect("APPDATA");
+        let media = std::path::PathBuf::from(appdata)
+            .join("app.visorcapturas.desktop")
+            .join("phrases")
+            .join("media");
+        let url = "http://127.0.0.1:8765";
+        let rep = repair_existing_anki_notes(url, "escena", &media, |nid, file, src| {
+            println!("  note {nid}: word_audio={file} (src={src})");
+        })
+        .expect("repair_existing_anki_notes");
+        println!("REPAIR: {:?}", rep);
+        let synced = call(url, "sync", json!({})).is_ok();
+        println!("ANKIWEB SYNC: {synced}");
+    }
 }

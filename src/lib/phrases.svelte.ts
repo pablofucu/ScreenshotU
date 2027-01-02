@@ -219,7 +219,7 @@ let engineProgressListening = false;
 
 function matchesCardFilter(c: QueuedCard, f: CardFilter): boolean {
   if (f === 'pending') return c.status === 'pending' || (!c.hostSyncedMs && !!ph.hostName);
-  if (f === 'noaudio') return !c.audio;
+  if (f === 'noaudio') return !c.audio && !c.wordAudio;
   if (f === 'error') return c.status === 'error';
   if (f === 'word') return c.kind === 'word';
   if (f === 'sentence') return c.kind === 'sentence';
@@ -233,7 +233,7 @@ function applyCardFilter() {
     if (c.status === 'pending' || (!c.hostSyncedMs && !!ph.hostName)) counts.pending++;
     if (c.status === 'error') counts.error++;
     if (c.status === 'synced') counts.synced++;
-    if (!c.audio) counts.noaudio++;
+    if (!c.audio && !c.wordAudio) counts.noaudio++;
     else counts.withAudio++;
     if (c.kind === 'word') counts.word++;
     else counts.sentence++;
@@ -469,25 +469,32 @@ function stopAudio() {
   ph.playingId = null;
 }
 
-export function playCardAudio(c: QueuedCard | undefined) {
+export function playCardAudio(c: QueuedCard | undefined, which: 'auto' | 'word' | 'sentence' = 'auto') {
   if (!c) return;
-  if (ph.playingId === c.id) {
+  const file =
+    which === 'word'
+      ? (c.wordAudio ?? null)
+      : which === 'sentence'
+        ? (c.audio ?? null)
+        : (c.kind === 'word' ? (c.wordAudio ?? c.audio ?? null) : (c.audio ?? c.wordAudio ?? null));
+  const playKey = `${c.id}:${which === 'sentence' ? 's' : which === 'word' ? 'w' : 'a'}`;
+  if (ph.playingId === playKey || ph.playingId === c.id) {
     stopAudio();
     return;
   }
-  const u = cardMediaUrl(c, c.audio ?? null);
+  const u = cardMediaUrl(c, file);
   if (!u) { toast('Esta tarjeta no tiene audio', 1800); return; }
   stopAudio();
   const a = new Audio(u);
   player = a;
-  ph.playingId = c.id;
-  a.onended = () => { if (ph.playingId === c.id) ph.playingId = null; };
+  ph.playingId = playKey;
+  a.onended = () => { if (ph.playingId === playKey) ph.playingId = null; };
   a.onerror = () => {
-    if (ph.playingId === c.id) ph.playingId = null;
+    if (ph.playingId === playKey) ph.playingId = null;
     toast('No se pudo reproducir el audio', 2200);
   };
   void a.play().catch(() => {
-    if (ph.playingId === c.id) ph.playingId = null;
+    if (ph.playingId === playKey) ph.playingId = null;
     toast('No se pudo reproducir el audio', 2200);
   });
 }

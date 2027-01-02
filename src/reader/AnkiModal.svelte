@@ -306,12 +306,16 @@
           <div class="lbl">Anverso {word && wordHint ? '· Click Card' : ''}</div>
           {#if word}
             <div class="big jp" lang="ja">{word.base}</div>
+            <div style="margin-top:4px"><span class="audpill ok">Pronunciación de la palabra</span></div>
             {#if wordHint}
               <button type="button" class="audlnk" style="margin-top:6px" onclick={() => (pvHintOpen = !pvHintOpen)}>
                 {pvHintOpen ? 'Ocultar frase' : 'Ver frase de pista'}
               </button>
               {#if pvHintOpen}
                 <div class="sent" lang="ja" style="margin-top:6px">{@html sentenceWithWord(line, word.tok)}</div>
+                {#if audio !== 'none'}
+                  <div style="margin-top:4px"><span class="audpill mut">♪ Botón para oír la frase</span></div>
+                {/if}
               {/if}
             {:else}
               <div class="sent" lang="ja">{@html sentenceWithWord(line, word.tok)}</div>
@@ -321,7 +325,7 @@
           {/if}
         </div>
         <div class="side">
-          <div class="lbl">Reverso {graph ? '· con Gráfico v2' : autoGraph ? '· Gráfico v2 en cola' : ''}</div>
+          <div class="lbl">Reverso {word ? '· repite palabra' : ''}{graph ? ' · Gráfico v2' : autoGraph ? ' · Gráfico v2 en cola' : ''}</div>
           <div class="back">
             {#if word}
               <div class="jp" lang="ja" style="font-size:var(--t-xl);font-weight:700">{word.base}{#if showReading(word.base, r)}【{r}】{/if}</div>
@@ -387,7 +391,10 @@
           <input type="text" placeholder="Matiz, recordatorio…" bind:value={note} />
         </label>
 
-        <div class="field">Audio de la frase
+        <div class="field">{word ? 'Audio de la frase (pista opcional)' : 'Audio de la frase'}
+          {#if word}
+            <div class="audsub" style="margin-top:2px">La pronunciación propia de «{word.base}» se añade automáticamente y suena al frente y al revelar.</div>
+          {/if}
           <div class="audsel">
             <div class="seg">
               <button class:on={audio === 'clip'} disabled={!hasClip} onclick={() => pickAudio('clip')}>Voz</button>

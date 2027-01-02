@@ -157,6 +157,8 @@ export interface QueuedCard {
   shot: string | null;
   audio: string | null;
   audioKind: 'clip' | 'synth' | 'none';
+  wordAudio?: string | null;
+  wordAudioSource?: string;
   wordHint: boolean;
   note: string;
   tags: string[];
@@ -261,7 +263,7 @@ export type ReaderMsg =
   | { type: 'audioDiag'; diag: AudioSessionDiag }
   | { type: 'anki'; state: AnkiState }
   | { type: 'shots'; shots: ShotRef[] }
-  | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; queued?: boolean; quick?: boolean; cardId?: string; deck?: string; kind?: 'word' | 'sentence'; hasAudio?: boolean; audioVerdict?: string | null; audioReason?: string | null; audioScore?: number; audioDurationMs?: number; audioTranscript?: string; hasGraph?: boolean; queue?: QueueSummary; error?: string }
+  | { type: 'ankiResult'; lineId: number; word?: string; ok: boolean; noteId?: number; queued?: boolean; quick?: boolean; cardId?: string; deck?: string; kind?: 'word' | 'sentence'; hasAudio?: boolean; hasWordAudio?: boolean; wordAudioSource?: string; audioVerdict?: string | null; audioReason?: string | null; audioScore?: number; audioDurationMs?: number; audioTranscript?: string; hasGraph?: boolean; queue?: QueueSummary; error?: string }
   | { type: 'toast'; msg: string; bad?: boolean }
   | { type: 'glossary'; phrases: Phrase[]; dueCount: number }
   | { type: 'notebook'; cards: QueuedCard[]; summary: QueueSummary; allSummary?: QueueSummary; scopeAll?: boolean }

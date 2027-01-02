@@ -67,9 +67,10 @@ pub struct NoteInput<'a> {
     pub note: Option<&'a str>,
     /// Etiquetas explicitas de Anki (si es `None`, usa `visor-lectura` + nombre del juego).
     pub tags: Option<&'a [String]>,
-    /// Rutas absolutas de la captura y del audio (ya guardados en disco) y el nombre con el que viajan a Anki.
+    /// Rutas absolutas de la captura, del audio de frase y del audio de pronunciación de la palabra (ya guardados en disco) y su nombre en Anki.
     pub shot: Option<(String, String)>,
     pub audio: Option<(String, String)>,
+    pub word_audio: Option<(String, String)>,
 }
 
 /// Parametros de `addNote`. Los campos sin asignar en `map` (cadena vacia) no se envian.
@@ -109,7 +110,8 @@ pub fn build_add_note(deck: &str, model: &str, map: &AnkiMap, n: &NoteInput) -> 
     if let (Some((path, filename)), false) = (&n.shot, map.shot.trim().is_empty()) {
         note["picture"] = json!([{ "path": path, "filename": filename, "fields": [map.shot.trim()] }]);
     }
-    if let (Some((path, filename)), false) = (&n.audio, map.audio.trim().is_empty()) {
+    let ext_audio = n.audio.as_ref().or(n.word_audio.as_ref());
+    if let (Some((path, filename)), false) = (ext_audio, map.audio.trim().is_empty()) {
         note["audio"] = json!([{ "path": path, "filename": filename, "fields": [map.audio.trim()] }]);
     }
     json!({ "note": note })
@@ -185,7 +187,7 @@ mod tests {
     #[test]
     fn nota_de_palabra_con_adjuntos() {
         let l = line();
-        let n = NoteInput { line: &l, word: Some(&l.words[0]), translation: Some("Nieva & mucho"), game_name: "Mi juego", explanation: None, graph: None, word_hint: true, note: None, tags: None, shot: Some(("C:/a.jpg".into(), "a.jpg".into())), audio: Some(("C:/a.wav".into(), "a.wav".into())) };
+        let n = NoteInput { line: &l, word: Some(&l.words[0]), translation: Some("Nieva & mucho"), game_name: "Mi juego", explanation: None, graph: None, word_hint: true, note: None, tags: None, shot: Some(("C:/a.jpg".into(), "a.jpg".into())), audio: Some(("C:/a.wav".into(), "a.wav".into())), word_audio: None };
         let v = build_add_note("Mazo", "Modelo", &map(), &n);
         let note = &v["note"];
         assert_eq!(note["deckName"], "Mazo");
@@ -206,7 +208,7 @@ mod tests {
         m.shot.clear();
         m.audio.clear();
         m.reading.clear();
-        let n = NoteInput { line: &l, word: None, translation: None, game_name: "J", explanation: None, graph: None, word_hint: false, note: None, tags: None, shot: Some(("x".into(), "x.jpg".into())), audio: Some(("y".into(), "y.wav".into())) };
+        let n = NoteInput { line: &l, word: None, translation: None, game_name: "J", explanation: None, graph: None, word_hint: false, note: None, tags: None, shot: Some(("x".into(), "x.jpg".into())), audio: Some(("y".into(), "y.wav".into())), word_audio: None };
         let v = build_add_note("D", "M", &m, &n);
         let note = &v["note"];
         assert_eq!(note["fields"]["Word"], "雪が&lt;降る&gt;");

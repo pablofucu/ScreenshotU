@@ -545,7 +545,12 @@
         ankiFor = null;
         ankiErr = '';
         const target = m.word ? `«${m.word}» → Vocabulario` : 'Frase → Frases';
-        if (m.hasAudio) {
+        if (m.word) {
+          if (m.hasWordAudio && m.hasAudio) showToast(`${target} · pronunciación + audio de frase`);
+          else if (m.hasWordAudio) showToast(`${target} · con pronunciación`);
+          else if (m.hasAudio) showToast(`${target} · solo audio de frase`);
+          else showToast(`${target} · sin audio`);
+        } else if (m.hasAudio) {
           const aud = m.audioScore && m.audioScore > 0 ? ` · voz ${Math.round(m.audioScore * 100)} %` : ' · con audio';
           showToast(`${target}${aud}`);
         } else if (m.audioReason === 'noEngine') {

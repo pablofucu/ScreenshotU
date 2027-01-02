@@ -312,6 +312,8 @@ pub const MIGRATIONS: &[&str] = &[
     crate::jp::cards::SCHEMA,
     // 32: Sincronización multi-PC de `anki_cards` desde clientes al PC principal (GDF-3).
     crate::jp::cards::SYNC_SCHEMA,
+    // 33: Audio propio de pronunciación de la palabra (`word_audio` + `word_audio_source`, ADP-1).
+    crate::jp::cards::WORD_AUDIO_SCHEMA,
 ];
 
 /// Version del esquema que entiende esta compilacion.
@@ -1412,6 +1414,59 @@ mod tests {
             )
             .unwrap();
             assert_eq!(card_get(c, "c1").unwrap().unwrap().host_synced_ms, None);
+        });
+    }
+
+    #[test]
+    fn migration_33_adds_word_audio_columns() {
+        use crate::jp::cards::{
+            card_get, card_media_of, card_update_word_audio, card_upsert, CardKind, QueuedCard, DEFAULT_DECK_WORDS,
+        };
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("visor.db");
+        {
+            let mut c = Connection::open(&p).unwrap();
+            migrate(&mut c, &MIGRATIONS[..32]).unwrap();
+            c.execute(
+                "INSERT INTO anki_cards(id, game_id, game_name, phrase_id, kind, deck, word_base, text, created_at, updated_at)
+                 VALUES ('w1', 'jvn:1', 'Demo', 'ph1', 'word', ?1, '雪', '雪が降る', 100, 100)",
+                [DEFAULT_DECK_WORDS],
+            )
+            .unwrap();
+        }
+        let db = Db::open_path(&p).unwrap();
+        assert_eq!(
+            db.with(|c| c.query_row::<i64, _, _>("PRAGMA user_version", [], |r| r.get(0))).unwrap(),
+            latest_version()
+        );
+        db.with(|c| {
+            let old = card_get(c, "w1").unwrap().unwrap();
+            assert_eq!(old.word_audio, None);
+            assert_eq!(old.word_audio_source, "");
+            assert!(card_update_word_audio(c, "w1", Some("word_yuki.mp3"), "jpod101", 200).unwrap());
+            let upd = card_get(c, "w1").unwrap().unwrap();
+            assert_eq!(upd.word_audio.as_deref(), Some("word_yuki.mp3"));
+            assert_eq!(upd.word_audio_source, "jpod101");
+            assert_eq!(card_media_of(&upd), vec!["word_yuki.mp3"]);
+            // Un upsert sin word_audio conserva el ya guardado.
+            let _ = card_upsert(
+                c,
+                &QueuedCard {
+                    id: "w1".into(),
+                    game_id: "jvn:1".into(),
+                    game_name: "Demo".into(),
+                    phrase_id: "ph1".into(),
+                    kind: CardKind::Word,
+                    deck: DEFAULT_DECK_WORDS.into(),
+                    word_base: Some("雪".into()),
+                    text: "雪が降る".into(),
+                    created_at: 100,
+                    updated_at: 300,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(card_get(c, "w1").unwrap().unwrap().word_audio.as_deref(), Some("word_yuki.mp3"));
         });
     }
 }

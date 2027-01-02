@@ -59,6 +59,12 @@ ALTER TABLE anki_cards ADD COLUMN source_device TEXT NOT NULL DEFAULT '';
 CREATE INDEX anki_cards_host_sync ON anki_cards(host_synced_ms);
 "#;
 
+/// Migración #33: audio propio de pronunciación de la palabra (`word_audio` + origen `jpod101`/`tts`/`synth`).
+pub const WORD_AUDIO_SCHEMA: &str = r#"
+ALTER TABLE anki_cards ADD COLUMN word_audio TEXT;
+ALTER TABLE anki_cards ADD COLUMN word_audio_source TEXT NOT NULL DEFAULT '';
+"#;
+
 pub const DEFAULT_DECK_WORDS: &str = "Japonés::Vocabulario";
 pub const DEFAULT_DECK_SENTENCES: &str = "Japonés::Frases";
 
@@ -140,6 +146,10 @@ pub struct QueuedCard {
     pub audio: Option<String>,
     /// `"clip"` | `"synth"` | `"none"`
     pub audio_kind: String,
+    /// Audio MP3 de pronunciación propia de la palabra (en `glossary/media/`, solo tarjetas de palabra).
+    pub word_audio: Option<String>,
+    /// Origen de `word_audio`: `"jpod101"` | `"tts"` | `"synth"` | `""`.
+    pub word_audio_source: String,
     /// `true` = estilo *Click Card* (en tarjetas de palabra, muestra la frase al tocar pista).
     pub word_hint: bool,
     pub note: String,
@@ -180,6 +190,8 @@ impl Default for QueuedCard {
             shot: None,
             audio: None,
             audio_kind: "none".into(),
+            word_audio: None,
+            word_audio_source: String::new(),
             word_hint: true,
             note: String::new(),
             tags: Vec::new(),
@@ -316,7 +328,7 @@ pub fn card_tags(game_name: &str, kind: CardKind, extra: &[String]) -> Vec<Strin
 const COLS: &str = "id, game_id, game_name, phrase_id, kind, deck, model, word_base, word_tok, word_json,
     who, text, toks_json, words_json, grammar_json, translation, explanation_json, graph_json,
     shot, audio, audio_kind, word_hint, note, tags_json, status, anki_note_id, last_error,
-    created_at, updated_at, synced_at, host_synced_ms, source_device";
+    created_at, updated_at, synced_at, host_synced_ms, source_device, word_audio, word_audio_source";
 
 fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QueuedCard> {
     let kind_s: String = r.get(4)?;
@@ -352,6 +364,8 @@ fn from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QueuedCard> {
         shot: r.get(18)?,
         audio: r.get(19)?,
         audio_kind: r.get(20)?,
+        word_audio: r.get(32)?,
+        word_audio_source: r.get::<_, String>(33).unwrap_or_default(),
         word_hint: word_hint != 0,
         note: r.get(22)?,
         tags: serde_json::from_str(&tags_json).unwrap_or_default(),
@@ -385,7 +399,7 @@ pub fn card_upsert(c: &Connection, card: &QueuedCard) -> Result<String> {
             "INSERT INTO anki_cards({COLS}) VALUES (
                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
                 ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
-                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32
+                ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34
             )
             ON CONFLICT(id) DO UPDATE SET
                 game_name = excluded.game_name,
@@ -405,6 +419,8 @@ pub fn card_upsert(c: &Connection, card: &QueuedCard) -> Result<String> {
                 shot = COALESCE(excluded.shot, anki_cards.shot),
                 audio = COALESCE(excluded.audio, anki_cards.audio),
                 audio_kind = CASE WHEN excluded.audio IS NOT NULL THEN excluded.audio_kind ELSE anki_cards.audio_kind END,
+                word_audio = COALESCE(excluded.word_audio, anki_cards.word_audio),
+                word_audio_source = CASE WHEN excluded.word_audio IS NOT NULL THEN excluded.word_audio_source ELSE anki_cards.word_audio_source END,
                 word_hint = excluded.word_hint,
                 note = excluded.note,
                 tags_json = excluded.tags_json,
@@ -449,6 +465,8 @@ pub fn card_upsert(c: &Connection, card: &QueuedCard) -> Result<String> {
             card.synced_at,
             card.host_synced_ms,
             card.source_device,
+            card.word_audio,
+            card.word_audio_source,
         ],
     )?;
     Ok(id)
@@ -552,6 +570,36 @@ pub fn card_update_audio(
     Ok(n > 0)
 }
 
+/// Actualiza el audio de pronunciación propia de una tarjeta de palabra.
+pub fn card_update_word_audio(
+    c: &Connection,
+    id: &str,
+    word_audio: Option<&str>,
+    word_audio_source: &str,
+    now_ms: i64,
+) -> Result<bool> {
+    let n = c.execute(
+        "UPDATE anki_cards SET word_audio = ?1, word_audio_source = ?2, updated_at = ?3, host_synced_ms = NULL WHERE id = ?4",
+        params![word_audio, word_audio_source, now_ms, id],
+    )?;
+    Ok(n > 0)
+}
+
+/// Actualiza `word_audio` en las tarjetas locales ya sincronizadas con un `anki_note_id` concreto.
+pub fn card_update_word_audio_by_note_id(
+    c: &Connection,
+    anki_note_id: i64,
+    word_audio: &str,
+    word_audio_source: &str,
+    now_ms: i64,
+) -> Result<usize> {
+    let n = c.execute(
+        "UPDATE anki_cards SET word_audio = ?1, word_audio_source = ?2, updated_at = ?3 WHERE anki_note_id = ?4",
+        params![word_audio, word_audio_source, now_ms, anki_note_id],
+    )?;
+    Ok(n)
+}
+
 /// Re-encola una tarjeta sincronizada o con error para volver a subir/actualizar en Anki.
 pub fn card_requeue(c: &Connection, id: &str, now_ms: i64) -> Result<bool> {
     let n = c.execute(
@@ -565,14 +613,15 @@ pub fn card_requeue(c: &Connection, id: &str, now_ms: i64) -> Result<bool> {
 /* Sincronización Multi-PC (cliente → PC principal)                   */
 /* ------------------------------------------------------------------ */
 
-/// Nombres de archivo de media (`shot`, `audio`) que acompañan a una tarjeta.
+/// Nombres de archivo de media (`shot`, `audio`, `word_audio`) que acompañan a una tarjeta.
 pub fn card_media_of(card: &QueuedCard) -> Vec<String> {
-    [&card.shot, &card.audio]
-        .into_iter()
-        .flatten()
-        .filter(|m| !m.is_empty())
-        .cloned()
-        .collect()
+    let mut out = Vec::new();
+    for m in [&card.shot, &card.audio, &card.word_audio].into_iter().flatten() {
+        if !m.is_empty() && !out.contains(m) {
+            out.push(m.clone());
+        }
+    }
+    out
 }
 
 /// Tarjetas creadas en este PC cliente que aún no se han subido al PC principal.
@@ -639,6 +688,10 @@ pub fn card_put_from_client(c: &Connection, device_id: &str, card: &QueuedCard, 
         if merged.audio.is_none() {
             merged.audio = existing.audio;
             merged.audio_kind = existing.audio_kind;
+        }
+        if merged.word_audio.is_none() {
+            merged.word_audio = existing.word_audio;
+            merged.word_audio_source = existing.word_audio_source;
         }
         if merged.note.trim().is_empty() {
             merged.note = existing.note;
@@ -840,6 +893,11 @@ mod tests {
             let pending = cards_unsynced_to_host(c, 50).unwrap();
             assert_eq!(pending.len(), 1);
             assert_eq!(card_media_of(&pending[0]), vec!["shot-p9.jpg", "audio-p9.mp3"]);
+            assert!(card_update_word_audio(c, &id, Some("word_abc.mp3"), "jpod101", 1500).unwrap());
+            let with_wa = card_get(c, &id).unwrap().unwrap();
+            assert_eq!(with_wa.word_audio.as_deref(), Some("word_abc.mp3"));
+            assert_eq!(with_wa.word_audio_source, "jpod101");
+            assert_eq!(card_media_of(&with_wa), vec!["shot-p9.jpg", "audio-p9.mp3", "word_abc.mp3"]);
             cards_mark_host_synced(c, &[id.clone()], 2000).unwrap();
             assert!(cards_unsynced_to_host(c, 50).unwrap().is_empty());
             // Si luego cambia el audio localmente, vuelve a quedar pendiente de subir al host.

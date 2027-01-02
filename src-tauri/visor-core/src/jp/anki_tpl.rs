@@ -14,7 +14,7 @@ pub const OWN_MODEL: &str = "Visor · Japonés";
 
 /// Campos del tipo de nota, en orden (el primero decide los duplicados). Los nuevos van al final: a un tipo de nota
 /// ya creado se le añaden ahí automáticamente (`modelFieldAdd`).
-pub const FIELDS: [&str; 16] = [
+pub const FIELDS: [&str; 18] = [
     "Expresion",
     "Lectura",
     "Significado",
@@ -31,7 +31,69 @@ pub const FIELDS: [&str; 16] = [
     "PistaFrase",
     "GraficoJSON",
     "Nota",
+    "AudioPalabra",
+    "AudioFraseArchivo",
 ];
+
+/// Extrae el nombre de archivo de un campo Anki con `[sound:archivo.mp3]`.
+pub fn extract_sound_filename(raw: &str) -> Option<String> {
+    let start = raw.find("[sound:")? + 7;
+    let rest = &raw[start..];
+    let end = rest.find(']')?;
+    let name = rest[..end].trim();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_string())
+    }
+}
+
+/// Extrae la lectura de la palabra resaltada `<b>...</b>` en `FraseFurigana` (ej. `<b> 徹[とおる]</b>` -> `"とおる"`).
+/// Útil como respaldo cuando `Lectura` venía vacía en tarjetas antiguas.
+pub fn extract_reading_from_furigana(furi: &str) -> Option<String> {
+    let b_start = furi.find("<b>")? + 3;
+    let rest = &furi[b_start..];
+    let b_end = rest.find("</b>")?;
+    let inside = rest[..b_end].trim();
+    if inside.is_empty() || !inside.contains('[') {
+        return None;
+    }
+    let mut reading = String::new();
+    let mut chars = inside.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == ' ' {
+            continue;
+        }
+        // Si este segmento lleva `[lectura]`, tomamos solo la lectura entre corchetes.
+        let mut seg = String::new();
+        seg.push(ch);
+        while let Some(&next) = chars.peek() {
+            if next == '[' || next == ' ' {
+                break;
+            }
+            seg.push(chars.next().unwrap());
+        }
+        if chars.peek() == Some(&'[') {
+            chars.next();
+            let mut rd = String::new();
+            for c in chars.by_ref() {
+                if c == ']' {
+                    break;
+                }
+                rd.push(c);
+            }
+            if !rd.is_empty() {
+                reading.push_str(&rd);
+            } else {
+                reading.push_str(&seg);
+            }
+        } else {
+            reading.push_str(&seg);
+        }
+    }
+    let trimmed = reading.trim();
+    if trimmed.is_empty() { None } else { Some(trimmed.to_string()) }
+}
 
 /// Diseños disponibles: (id, nombre visible).
 pub const STYLES: [(&str, &str); 4] = [
@@ -306,6 +368,27 @@ pub fn build_own_note(deck: &str, n: &NoteInput) -> Value {
     f["PistaFrase"] = json!(if n.word.is_some() && n.word_hint { "1" } else { "" });
     f["GraficoJSON"] = json!(graph_json_for_anki(n.graph));
     f["Nota"] = json!(n.note.map(|s| esc(s.trim())).unwrap_or_default());
+    f["AudioPalabra"] = json!("");
+    f["AudioFraseArchivo"] = json!(n.audio.as_ref().map(|(_, fname)| fname.as_str()).unwrap_or(""));
+
+    // En «Visor · Japonés» separamos el audio de la frase (`Audio`, que también registra el archivo en Anki)
+    // y el audio propio de pronunciación de la palabra (`AudioPalabra`, que auto-suena al frente y al revelar).
+    let mut audio_arr: Vec<Value> = Vec::new();
+    if let Some((path, filename)) = &n.audio {
+        audio_arr.push(json!({ "path": path, "filename": filename, "fields": ["Audio"] }));
+    }
+    if n.word.is_some() {
+        if let Some((path, filename)) = &n.word_audio {
+            audio_arr.push(json!({ "path": path, "filename": filename, "fields": ["AudioPalabra"] }));
+        }
+    }
+    if let Some(obj) = v["note"].as_object_mut() {
+        if audio_arr.is_empty() {
+            obj.remove("audio");
+        } else {
+            obj.insert("audio".into(), Value::Array(audio_arr));
+        }
+    }
     v
 }
 
@@ -375,6 +458,60 @@ const COMMON_V2_JS: &str = r#"
       e.stopPropagation();
       root.classList.toggle('hint-open');
       btn.textContent = root.classList.contains('hint-open') ? 'Ocultar frase' : 'Ver frase de pista';
+    });
+  });
+
+  // 1B. Reproducción bajo demanda del audio de la frase en tarjetas de palabra (HTML5 Audio: nunca auto-suena).
+  var sentPlayer = null;
+  var activeSaudBtn = null;
+  function stopSentAudio() {
+    if (sentPlayer) {
+      try { sentPlayer.pause(); sentPlayer.currentTime = 0; } catch (e) {}
+      sentPlayer = null;
+    }
+    if (activeSaudBtn) {
+      activeSaudBtn.classList.remove('playing');
+      activeSaudBtn = null;
+    }
+  }
+  function playSentAudio(src, btn) {
+    if (!src) return;
+    var same = activeSaudBtn === btn && sentPlayer && !sentPlayer.paused;
+    stopSentAudio();
+    if (same) return;
+    try {
+      var a = new Audio(encodeURI(src));
+      sentPlayer = a;
+      activeSaudBtn = btn || null;
+      if (activeSaudBtn) activeSaudBtn.classList.add('playing');
+      var done = function () {
+        if (sentPlayer === a) stopSentAudio();
+      };
+      a.addEventListener('ended', done);
+      a.addEventListener('error', done);
+      var p = a.play();
+      if (p && typeof p.catch === 'function') p.catch(done);
+    } catch (e) {
+      stopSentAudio();
+    }
+  }
+  root.querySelectorAll('.vx-saud-btn[data-src]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      playSentAudio(btn.getAttribute('data-src'), btn);
+    });
+  });
+
+  // 1C. Tocar la palabra o su botón dedicado repite el audio principal de Anki (AudioPalabra).
+  function replayPrimaryAudio() {
+    stopSentAudio();
+    var b = root.querySelector('.aud .replay-button, .aud .replaybutton, .aud a[href*="playsound"], .aud .soundLink, .v-audio .replay-button, .v-audio .replaybutton, .v-audio a[href*="playsound"], .v-audio .soundLink');
+    if (b) b.click();
+  }
+  root.querySelectorAll('.vx-word-replay').forEach(function (el) {
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      replayPrimaryAudio();
     });
   });
 
@@ -802,6 +939,26 @@ const BASE_CSS: &str = r#"
 .vx-hint-sent { display: none; margin-top: 12px; }
 .v.hint-open .vx-hint-sent { display: block; }
 
+/* Botón compacto para escuchar la frase bajo demanda en tarjetas de palabra */
+.vx-saud-row { margin-top: 8px; display: flex; justify-content: center; }
+.vx-saud-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px;
+  border: 1px solid rgba(128,128,128,.38); background: rgba(128,128,128,.13); color: inherit;
+  font: 700 12px/1.2 inherit; cursor: pointer; transition: background .15s, border-color .15s, transform .12s;
+}
+.vx-saud-btn:hover { background: rgba(128,128,128,.22); }
+.vx-saud-btn:active { transform: scale(.96); }
+.vx-saud-btn.playing { border-color: var(--g-voice); background: color-mix(in srgb, var(--g-voice) 20%, transparent); color: var(--g-voice); }
+.vx-saud-ic { font-size: 11px; line-height: 1; }
+.vx-word-tap { cursor: pointer; }
+.vx-waud-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  margin-top: 6px; padding: 5px 13px; border-radius: 999px;
+  border: 1px solid rgba(128,128,128,.35); background: rgba(128,128,128,.12); color: inherit;
+  font: 700 12.5px/1.2 inherit; cursor: pointer;
+}
+.vx-waud-btn:hover { background: rgba(128,128,128,.22); }
+
 /* Escena y nota personal */
 .vx-scene {
   margin: 10px 0 6px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; text-align: left;
@@ -955,17 +1112,26 @@ const LIMPIO_FRONT: &str = r#"
 <div class="v limpio">
   <div class="v-game">{{Juego}}</div>
   {{^EsFrase}}
-  <div class="w jp">{{Expresion}}</div>
+  <div class="w jp vx-word-tap vx-word-replay">{{Expresion}}</div>
   {{#PistaFrase}}
   <div class="vx-hint-wrap">
     <button type="button" class="vx-hint-btn" tabindex="-1">Ver frase de pista</button>
-    <div class="s jp vx-hint-sent">{{Frase}}</div>
+    <div class="vx-hint-sent">
+      <div class="s jp">{{Frase}}</div>
+      {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
+    </div>
   </div>
   {{/PistaFrase}}
-  {{^PistaFrase}}<div class="s jp">{{Frase}}</div>{{/PistaFrase}}
+  {{^PistaFrase}}
+  <div class="s jp">{{Frase}}</div>
+  {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
+  {{/PistaFrase}}
+  <div class="v-audio">{{AudioPalabra}}</div>
   {{/EsFrase}}
-  {{#EsFrase}}<div class="s big jp">{{Frase}}</div>{{/EsFrase}}
+  {{#EsFrase}}
+  <div class="s big jp">{{Frase}}</div>
   <div class="v-audio">{{Audio}}</div>
+  {{/EsFrase}}
 </div>
 "#;
 
@@ -973,8 +1139,9 @@ const LIMPIO_BACK: &str = r#"
 <div class="v limpio">
   <div class="v-game">{{Juego}}</div>
   {{^EsFrase}}
-  <div class="w jp"><ruby>{{Expresion}}<rt>{{Lectura}}</rt></ruby></div>
+  <div class="w jp vx-word-tap vx-word-replay"><ruby>{{Expresion}}<rt>{{Lectura}}</rt></ruby></div>
   <div class="s jp">{{furigana:FraseFurigana}}</div>
+  {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
   <hr>
   <div class="def">{{Significado}}</div>
   {{#Traduccion}}<div class="tr">{{Traduccion}}</div>{{/Traduccion}}
@@ -986,6 +1153,8 @@ const LIMPIO_BACK: &str = r#"
   {{^GraficoJSON}}{{#Explicacion}}
   <details class="vx-gfold"><summary>Explicación de la frase</summary><div class="vx-gfold-in">{{Explicacion}}</div></details>
   {{/Explicacion}}{{/GraficoJSON}}
+  {{#Captura}}<div class="shot">{{Captura}}</div>{{/Captura}}
+  <div class="v-audio">{{AudioPalabra}}</div>
   {{/EsFrase}}
   {{#EsFrase}}
   <div class="s big jp">{{furigana:FraseFurigana}}</div>
@@ -998,9 +1167,9 @@ const LIMPIO_BACK: &str = r#"
   {{#Vocabulario}}
   <details class="vx-gfold"><summary>Vocabulario de la frase</summary><div class="vx-gfold-in words jp">{{Vocabulario}}</div></details>
   {{/Vocabulario}}
-  {{/EsFrase}}
   {{#Captura}}<div class="shot">{{Captura}}</div>{{/Captura}}
   <div class="v-audio">{{Audio}}</div>
+  {{/EsFrase}}
   <div class="vx-gdata" hidden>{{GraficoJSON}}</div>
 </div>
 "#;
@@ -1030,12 +1199,15 @@ const LIMPIO_CSS: &str = r#"
 /* ------------------------------------------------------------------ */
 
 const ESCENA_FRONT: &str = r#"
-<div class="v escena{{#PistaFrase}} click-mode{{/PistaFrase}}">
+<div class="v escena{{#PistaFrase}} click-mode{{/PistaFrase}}{{#EsFrase}} is-sentence{{/EsFrase}}">
   <div class="amb">{{Captura}}</div>
   {{^EsFrase}}{{#PistaFrase}}
   <div class="word-hero">
     <div class="v-game">{{Juego}}</div>
-    <div class="ask-word jp">{{Expresion}}</div>
+    <div class="ask-word jp vx-word-tap vx-word-replay">{{Expresion}}</div>
+    {{#AudioPalabra}}
+    <div class="vx-waud-row"><button type="button" class="vx-waud-btn vx-word-replay" tabindex="-1">▶ Escuchar palabra</button></div>
+    {{/AudioPalabra}}
     <div class="vx-hint-wrap">
       <button type="button" class="vx-hint-btn" tabindex="-1">Ver frase de pista</button>
     </div>
@@ -1046,18 +1218,25 @@ const ESCENA_FRONT: &str = r#"
     <div class="box">
       <div class="name">{{Juego}}</div>
       <div class="s jp tw">{{Frase}}</div>
-      <div class="more">▼</div>
+      {{^EsFrase}}{{#AudioFraseArchivo}}
+      <div class="box-saud"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1" aria-label="Escuchar frase"><span class="vx-saud-ic">♪</span><span>Frase</span></button></div>
+      {{/AudioFraseArchivo}}{{/EsFrase}}
+      {{#EsFrase}}<div class="more">▼</div>{{/EsFrase}}
+      {{^EsFrase}}{{^AudioFraseArchivo}}<div class="more">▼</div>{{/AudioFraseArchivo}}{{/EsFrase}}
     </div>
   </div>
-  {{^EsFrase}}{{^PistaFrase}}<div class="ask">¿Qué significa <span class="jp">{{Expresion}}</span>?</div>{{/PistaFrase}}{{/EsFrase}}
+  {{^EsFrase}}{{^PistaFrase}}
+  <div class="ask">¿Qué significa <span class="jp vx-word-tap vx-word-replay">{{Expresion}}</span>?</div>
+  {{#AudioPalabra}}<div class="vx-waud-row" style="text-align:center"><button type="button" class="vx-waud-btn vx-word-replay" tabindex="-1">▶ Escuchar palabra</button></div>{{/AudioPalabra}}
+  {{/PistaFrase}}{{/EsFrase}}
   {{#EsFrase}}<div class="ask">¿Qué dice?</div>{{/EsFrase}}
-  <div class="aud">{{Audio}}</div>
+  <div class="aud">{{^EsFrase}}{{AudioPalabra}}{{/EsFrase}}{{#EsFrase}}{{Audio}}{{/EsFrase}}</div>
   <div class="lb"></div>
 </div>
 "#;
 
 const ESCENA_BACK: &str = r#"
-<div class="v escena back">
+<div class="v escena back{{#EsFrase}} is-sentence{{/EsFrase}}">
   <div class="amb">{{Captura}}</div>
   <div class="stage{{^Captura}} noimg{{/Captura}}">
     <div class="bg">{{Captura}}</div>
@@ -1065,18 +1244,27 @@ const ESCENA_BACK: &str = r#"
       <div class="name">{{Juego}}</div>
       <div class="s jp furi">{{furigana:FraseFurigana}}</div>
       {{#Traduccion}}<div class="trw"><div class="tr">{{Traduccion}}</div></div>{{/Traduccion}}
-      {{#Audio}}<div class="more">♪</div>{{/Audio}}
+      {{#EsFrase}}{{#Audio}}<div class="more">♪</div>{{/Audio}}{{/EsFrase}}
+      {{^EsFrase}}{{#AudioFraseArchivo}}
+      <div class="box-saud"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1" aria-label="Escuchar frase"><span class="vx-saud-ic">♪</span><span>Frase</span></button></div>
+      {{/AudioFraseArchivo}}{{/EsFrase}}
     </div>
   </div>
   <div class="tools">
     <button type="button" class="t-furi" tabindex="-1">ふりがな</button>
+    {{^EsFrase}}
+    {{#AudioPalabra}}<button type="button" class="t-audio" tabindex="-1">▶ Palabra</button>{{/AudioPalabra}}
+    {{#AudioFraseArchivo}}<button type="button" class="t-saud vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Frase</span></button>{{/AudioFraseArchivo}}
+    {{/EsFrase}}
+    {{#EsFrase}}
     {{#Audio}}<button type="button" class="t-audio" tabindex="-1">▶ Escuchar</button>{{/Audio}}
+    {{/EsFrase}}
   </div>
   {{#Escena}}<div class="vx-scene">{{Escena}}</div>{{/Escena}}
   {{#Nota}}<div class="vx-note">{{Nota}}</div>{{/Nota}}
   {{^EsFrase}}
   <div class="panel">
-    <div class="w jp"><ruby>{{Expresion}}<rt>{{Lectura}}</rt></ruby></div>
+    <div class="w jp vx-word-tap vx-word-replay"><ruby>{{Expresion}}<rt>{{Lectura}}</rt></ruby></div>
     <div class="def">{{Significado}}</div>
   </div>
   {{#GraficoJSON}}
@@ -1096,7 +1284,7 @@ const ESCENA_BACK: &str = r#"
   <details class="fold"><summary>Palabras de la frase</summary><div class="fold-in jp">{{Vocabulario}}</div></details>
   {{/Vocabulario}}
   {{/EsFrase}}
-  <div class="aud">{{Audio}}</div>
+  <div class="aud">{{^EsFrase}}{{AudioPalabra}}{{/EsFrase}}{{#EsFrase}}{{Audio}}{{/EsFrase}}</div>
   <div class="lb"></div>
   <div class="vx-gdata" hidden>{{GraficoJSON}}</div>
 </div>
@@ -1148,8 +1336,22 @@ const ESCENA_JS: &str = r#"
     if (b) b.click();
   };
   on('.t-audio', 'click', play);
+  var playBoxSentence = function () {
+    var sb = root.querySelector('.box .vx-saud-btn[data-src]');
+    if (sb) { sb.click(); return true; }
+    return false;
+  };
   if (root.classList.contains('back')) {
-    on('.box', 'click', function (e) { if (!e.target.closest('ruby, .trw')) play(); });
+    on('.box', 'click', function (e) {
+      if (e.target.closest('ruby, .trw, .vx-saud-btn')) return;
+      if (root.classList.contains('is-sentence')) play();
+      else playBoxSentence();
+    });
+  } else if (!root.classList.contains('is-sentence')) {
+    on('.box', 'click', function (e) {
+      if (e.target.closest('.vx-saud-btn')) return;
+      playBoxSentence();
+    });
   }
 
   var KEY = 'visor-escena-furigana';
@@ -1218,6 +1420,13 @@ const ESCENA_CSS: &str = r#"
   cursor: pointer; background: linear-gradient(120deg, var(--a), var(--b)); box-shadow: 0 4px 14px hsl(var(--h) 90% 45% / .4); }
 .escena .tools .t-furi { background: rgba(255,255,255,.07); border-color: hsl(var(--h) 80% 70% / .55); box-shadow: none; }
 .escena.furi-on .tools .t-furi { background: hsl(var(--h) 80% 60% / .35); }
+.escena .tools .t-saud { background: rgba(255,255,255,.09); border-color: hsl(var(--h) 80% 70% / .55); box-shadow: none; padding: 8px 15px; font-size: 13.5px; }
+.escena .tools .t-saud.playing { background: hsl(var(--h) 80% 60% / .38); color: #fff; border-color: var(--a); }
+.escena .box-saud { display: flex; justify-content: flex-end; margin-top: 8px; }
+.escena .box-saud .vx-saud-btn { background: rgba(255,255,255,.08); border-color: hsl(var(--h) 80% 70% / .48); color: #dbe4ff; padding: 3px 10px; font-size: 11.5px; }
+.escena .box-saud .vx-saud-btn.playing { background: hsl(var(--h) 80% 60% / .35); border-color: var(--b); color: #fff; }
+.escena .vx-waud-btn { background: rgba(255,255,255,.08); border-color: hsl(var(--h) 80% 70% / .45); color: #dbe4ff; }
+.escena .vx-waud-btn:hover { background: hsl(var(--h) 80% 60% / .25); }
 .escena .panel { margin-top: 14px; padding: 16px 18px; border-radius: 14px; background: rgba(18,21,40,.88);
   border: 1px solid hsl(var(--h) 60% 60% / .3); box-shadow: inset 0 3px 0 var(--b), 0 10px 28px rgba(0,0,0,.35); }
 .escena .graph-panel { padding: 14px 14px 12px; }
@@ -1282,21 +1491,28 @@ const CUADERNO_FRONT: &str = r#"
     <div class="stamp v-game">{{Juego}}</div>
     {{^EsFrase}}
     {{#PistaFrase}}
-    <div class="tate-solo jp">{{Expresion}}</div>
+    <div class="tate-solo jp vx-word-tap vx-word-replay">{{Expresion}}</div>
     <div class="vx-hint-wrap">
       <button type="button" class="vx-hint-btn" tabindex="-1">Ver frase de pista</button>
-      <div class="s jp vx-hint-sent">{{Frase}}</div>
+      <div class="vx-hint-sent">
+        <div class="s jp">{{Frase}}</div>
+        {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
+      </div>
     </div>
     {{/PistaFrase}}
     {{^PistaFrase}}
     <div class="row">
-      <div class="tate jp">{{Expresion}}</div>
+      <div class="tate jp vx-word-tap vx-word-replay">{{Expresion}}</div>
       <div class="s jp">{{Frase}}</div>
     </div>
+    {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
     {{/PistaFrase}}
+    <div class="v-audio">{{AudioPalabra}}</div>
     {{/EsFrase}}
-    {{#EsFrase}}<div class="s big jp">{{Frase}}</div>{{/EsFrase}}
+    {{#EsFrase}}
+    <div class="s big jp">{{Frase}}</div>
     <div class="v-audio">{{Audio}}</div>
+    {{/EsFrase}}
   </div>
 </div>
 "#;
@@ -1307,14 +1523,17 @@ const CUADERNO_BACK: &str = r#"
     <div class="stamp v-game">{{Juego}}</div>
     {{^EsFrase}}
     <div class="row">
-      <div class="tate jp"><ruby>{{Expresion}}<rt>{{Lectura}}</rt></ruby></div>
+      <div class="tate jp vx-word-tap vx-word-replay"><ruby>{{Expresion}}<rt>{{Lectura}}</rt></ruby></div>
       <div class="s jp">{{furigana:FraseFurigana}}</div>
     </div>
+    {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
     <div class="notes"><div class="h">意味</div>{{Significado}}</div>
     {{#Traduccion}}<div class="notes"><div class="h">訳</div>{{Traduccion}}</div>{{/Traduccion}}
     {{#Escena}}<div class="vx-scene">{{Escena}}</div>{{/Escena}}
     {{#Nota}}<div class="vx-note">{{Nota}}</div>{{/Nota}}
     {{#GraficoJSON}}<details class="vx-gfold"><summary>Mapa y verbos</summary><div class="vx-gfold-in"><div class="vx-graph-host"></div><div class="vx-graph-fallback">{{Explicacion}}</div></div></details>{{/GraficoJSON}}
+    {{#Captura}}<div class="polaroid">{{Captura}}</div>{{/Captura}}
+    <div class="v-audio">{{AudioPalabra}}</div>
     {{/EsFrase}}
     {{#EsFrase}}
     <div class="s big jp">{{furigana:FraseFurigana}}</div>
@@ -1324,9 +1543,9 @@ const CUADERNO_BACK: &str = r#"
     {{#GraficoJSON}}<div class="vx-graph-host"></div>{{/GraficoJSON}}
     <div class="vx-graph-fallback">{{Explicacion}}</div>
     <div class="notes"><div class="h">語彙</div>{{Vocabulario}}</div>
-    {{/EsFrase}}
     {{#Captura}}<div class="polaroid">{{Captura}}</div>{{/Captura}}
     <div class="v-audio">{{Audio}}</div>
+    {{/EsFrase}}
     <div class="vx-gdata" hidden>{{GraficoJSON}}</div>
   </div>
 </div>
@@ -1364,41 +1583,51 @@ const CONTEXTO_FRONT: &str = r#"
 <div class="v contexto">
   {{^EsFrase}}
   {{#PistaFrase}}
-  <div class="w-solo jp">{{Expresion}}</div>
+  <div class="w-solo jp vx-word-tap vx-word-replay">{{Expresion}}</div>
   <div class="vx-hint-wrap">
     <button type="button" class="vx-hint-btn" tabindex="-1">Ver frase de pista</button>
-    <div class="s jp vx-hint-sent">{{Frase}}</div>
+    <div class="vx-hint-sent">
+      <div class="s jp">{{Frase}}</div>
+      {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
+    </div>
   </div>
   {{/PistaFrase}}
   {{^PistaFrase}}
   <div class="s jp">{{Frase}}</div>
-  <div class="target jp">{{Expresion}}</div>
+  {{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}
+  <div class="target jp vx-word-tap vx-word-replay">{{Expresion}}</div>
   {{/PistaFrase}}
+  <div class="hints">{{#Captura}}{{hint:Captura}}{{/Captura}}</div>
+  <div class="v-audio">{{AudioPalabra}}</div>
   {{/EsFrase}}
-  {{#EsFrase}}<div class="s jp">{{Frase}}</div>{{/EsFrase}}
+  {{#EsFrase}}
+  <div class="s jp">{{Frase}}</div>
   <div class="hints">{{#Captura}}{{hint:Captura}}{{/Captura}}</div>
   <div class="v-audio">{{Audio}}</div>
+  {{/EsFrase}}
 </div>
 "#;
 
 const CONTEXTO_BACK: &str = r#"
 <div class="v contexto">
   <div class="s jp">{{furigana:FraseFurigana}}</div>
+  {{^EsFrase}}{{#AudioFraseArchivo}}<div class="vx-saud-row"><button type="button" class="vx-saud-btn" data-src="{{AudioFraseArchivo}}" tabindex="-1"><span class="vx-saud-ic">♪</span><span>Escuchar frase</span></button></div>{{/AudioFraseArchivo}}{{/EsFrase}}
   {{#Traduccion}}<div class="tr">{{Traduccion}}</div>{{/Traduccion}}
   {{#Escena}}<div class="vx-scene">{{Escena}}</div>{{/Escena}}
   {{#Nota}}<div class="vx-note">{{Nota}}</div>{{/Nota}}
   <div class="grid">
     <div class="chip">
       {{^EsFrase}}
-      <div class="w jp">{{Expresion}}</div>
+      <div class="w jp vx-word-tap vx-word-replay">{{Expresion}}</div>
       <div class="r jp">{{Lectura}}</div>
       <div class="def">{{Significado}}</div>
+      <div class="v-audio">{{AudioPalabra}}</div>
       {{/EsFrase}}
       {{#EsFrase}}
       {{#GraficoJSON}}<div class="vx-graph-host"></div>{{/GraficoJSON}}
       <div class="vx-graph-fallback">{{Explicacion}}</div>
-      {{/EsFrase}}
       <div class="v-audio">{{Audio}}</div>
+      {{/EsFrase}}
     </div>
     {{#Captura}}<div class="thumb">{{Captura}}</div>{{/Captura}}
   </div>
@@ -1544,7 +1773,8 @@ mod tests {
             note: Some("Mi nota"),
             tags: None,
             shot: None,
-            audio: None,
+            audio: Some(("C:/frase.mp3".into(), "visor_ph1.mp3".into())),
+            word_audio: Some(("C:/palabra.mp3".into(), "visor_word_1234.mp3".into())),
         };
         let v = build_own_note("Japonés::Vocabulario", &n);
         let f = &v["note"]["fields"];
@@ -1552,6 +1782,13 @@ mod tests {
         assert_eq!((f["Expresion"].as_str(), f["Lectura"].as_str(), f["EsFrase"].as_str()), (Some("降る"), Some("ふる"), Some("")));
         assert_eq!(f["PistaFrase"].as_str(), Some("1"));
         assert_eq!(f["Nota"].as_str(), Some("Mi nota"));
+        assert_eq!(f["AudioFraseArchivo"].as_str(), Some("visor_ph1.mp3"));
+        let audios = v["note"]["audio"].as_array().expect("dos audios adjuntos");
+        assert_eq!(audios.len(), 2);
+        assert_eq!(audios[0]["fields"][0], "Audio");
+        assert_eq!(audios[0]["filename"], "visor_ph1.mp3");
+        assert_eq!(audios[1]["fields"][0], "AudioPalabra");
+        assert_eq!(audios[1]["filename"], "visor_word_1234.mp3");
         assert!(f["Escena"].as_str().unwrap().contains("Mira por la ventana"));
         let mut g_dup = sample_graph();
         g_dup.scene = "美咲 mira por la ventana.".into();
@@ -1561,11 +1798,14 @@ mod tests {
         let parsed: TranslationGraph = serde_json::from_str(gjson).expect("GraficoJSON sigue siendo JSON valido");
         assert_eq!(parsed.translation, g.translation);
 
-        // Tarjeta de frase: EsFrase=1 y PistaFrase=""
+        // Tarjeta de frase: EsFrase=1, PistaFrase="" y solo adjunta Audio (nunca AudioPalabra).
         let ns = NoteInput { word: None, ..n };
         let vs = build_own_note("Japonés::Frases", &ns);
         assert_eq!(vs["note"]["fields"]["EsFrase"], "1");
         assert_eq!(vs["note"]["fields"]["PistaFrase"], "");
+        let sa = vs["note"]["audio"].as_array().expect("audio de frase");
+        assert_eq!(sa.len(), 1);
+        assert_eq!(sa[0]["fields"][0], "Audio");
 
         for k in v["note"]["fields"].as_object().unwrap().keys() {
             assert!(FIELDS.contains(&k.as_str()), "campo desconocido {k}");
@@ -1573,9 +1813,29 @@ mod tests {
     }
 
     #[test]
+    fn helpers_audio_y_lectura_para_migracion() {
+        assert_eq!(extract_sound_filename("[sound:visor_e1d0.mp3]").as_deref(), Some("visor_e1d0.mp3"));
+        assert_eq!(extract_sound_filename("  [sound:a.wav]  ").as_deref(), Some("a.wav"));
+        assert_eq!(extract_sound_filename(""), None);
+        assert_eq!(
+            extract_reading_from_furigana("「……また<b> 徹[とおる]</b> 卓[たく]をしてしまったか」").as_deref(),
+            Some("とおる")
+        );
+        assert_eq!(
+            extract_reading_from_furigana("<b> 降[ふ]る</b>").as_deref(),
+            Some("ふる")
+        );
+        assert_eq!(extract_reading_from_furigana("<b>良一</b>"), None);
+    }
+
+    #[test]
     fn plantillas_usan_solo_campos_propios() {
         for (id, _) in STYLES {
             let (front, back, _) = templates(id);
+            assert!(front.contains("{{AudioPalabra}}"), "{id}: front debe reproducir AudioPalabra");
+            assert!(back.contains("{{AudioPalabra}}"), "{id}: back debe repetir AudioPalabra");
+            assert!(front.contains("{{AudioFraseArchivo}}"), "{id}: front debe permitir escuchar frase bajo demanda");
+            assert!(back.contains("{{AudioFraseArchivo}}"), "{id}: back debe permitir escuchar frase bajo demanda");
             for t in [front, back] {
                 for cap in t.split("{{").skip(1) {
                     let name = cap.split("}}").next().unwrap().trim_start_matches(['#', '^', '/']);

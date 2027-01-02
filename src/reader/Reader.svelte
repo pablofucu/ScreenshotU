@@ -330,7 +330,12 @@
           lineSt(m.lineId).inAnki = true;
         }
         const target = m.word ? `«${m.word}» → Vocabulario` : 'Frase → Frases';
-        if (m.hasAudio) {
+        if (m.word) {
+          if (m.hasWordAudio && m.hasAudio) toast(`${target} · pronunciación + audio de frase`);
+          else if (m.hasWordAudio) toast(`${target} · con pronunciación`);
+          else if (m.hasAudio) toast(`${target} · solo audio de frase`);
+          else toast(`${target} · sin audio`);
+        } else if (m.hasAudio) {
           const aud = m.audioScore && m.audioScore > 0 ? ` · voz ${Math.round(m.audioScore * 100)} %` : ' · con audio';
           toast(`${target}${aud}`);
         } else if (m.audioReason === 'noEngine') {

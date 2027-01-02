@@ -56,6 +56,7 @@ mod texthook;
 mod tray;
 mod trash;
 mod voice;
+mod word_audio;
 
 use state::AppState;
 use std::path::{Path, PathBuf};
@@ -2019,6 +2020,7 @@ pub fn run() {
             anki::anki_create_deck,
             anki::anki_apply_style,
             anki::anki_sync_now,
+            anki::anki_repair_word_audio,
             anki::anki_queue_list,
             anki::anki_queue_summary,
             anki::anki_queue_delete,

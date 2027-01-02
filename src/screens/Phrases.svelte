@@ -106,6 +106,12 @@
     return { label: 'Pendiente', tone: 'mut' };
   }
   function cardAudioLabel(c: QueuedCard): { label: string; tone: 'ok' | 'info' | 'warn' } {
+    if (c.kind === 'word') {
+      if (c.wordAudio && c.audio) return { label: 'Palabra + frase', tone: 'ok' };
+      if (c.wordAudio) return { label: 'Pronunciación', tone: 'ok' };
+      if (c.audio) return { label: 'Solo frase', tone: 'info' };
+      return { label: 'Sin audio', tone: 'warn' };
+    }
     if (c.audio && c.audioKind === 'synth') return { label: 'Sintético', tone: 'info' };
     if (c.audio) return { label: 'Audio MP3', tone: 'ok' };
     return { label: 'Sin audio', tone: 'warn' };
@@ -339,7 +345,10 @@
                 {#if selCard}
                   {@const shot = cardMediaUrl(selCard, selCard.shot)}
                   {@const stInfo = cardStatusLabel(selCard)}
-                  {@const isPlaying = ph.playingId === selCard.id}
+                  {@const hasAnyAudio = !!(selCard.wordAudio || selCard.audio)}
+                  {@const isPlayingWord = ph.playingId === `${selCard.id}:w` || ph.playingId === `${selCard.id}:a`}
+                  {@const isPlayingSent = ph.playingId === `${selCard.id}:s` || (!selCard.wordAudio && ph.playingId === `${selCard.id}:a`)}
+                  {@const isPlaying = isPlayingWord || isPlayingSent || ph.playingId === selCard.id}
                   <div class="det-hero" class:noshot={!shot}>
                     {#if shot}
                       <img src={shot} alt="Captura de la novela" />
@@ -370,10 +379,20 @@
                   <p class="phtr">{selCard.translation ?? 'Traducción pendiente de generar en segundo plano.'}</p>
 
                   <!-- Módulo de audio con onda -->
-                  <div class="det-audio" class:missing={!selCard.audio}>
+                  <div class="det-audio" class:missing={!hasAnyAudio}>
                     <div class="det-audio-top">
                       <span class="det-audio-title">
-                        {#if selCard.audio}
+                        {#if selCard.kind === 'word'}
+                          {#if selCard.wordAudio && selCard.audio}
+                            Pronunciación de palabra + audio de frase
+                          {:else if selCard.wordAudio}
+                            Pronunciación de la palabra · MP3
+                          {:else if selCard.audio}
+                            Solo audio de la frase (la palabra se completará al sincronizar)
+                          {:else}
+                            Sin audio guardado todavía
+                          {/if}
+                        {:else if selCard.audio}
                           {selCard.audioKind === 'synth' ? 'Voz sintética guardada' : 'Audio del juego · MP3'}
                         {:else}
                           Sin audio capturado
@@ -381,11 +400,18 @@
                       </span>
                       <span class="det-audio-date">{fmtDate(selCard.updatedAt || selCard.createdAt)}</span>
                     </div>
-                    {#if selCard.audio}
+                    {#if hasAnyAudio}
                       <div class="det-wf-row">
-                        <button type="button" class="hbtn" class:playing={isPlaying} onclick={() => playCardAudio(selCard)}>
-                          {isPlaying ? 'Parar' : 'Oír'}
-                        </button>
+                        {#if selCard.wordAudio}
+                          <button type="button" class="hbtn" class:playing={isPlayingWord} onclick={() => playCardAudio(selCard, 'word')}>
+                            {isPlayingWord ? 'Parar' : 'Oír palabra'}
+                          </button>
+                        {/if}
+                        {#if selCard.audio}
+                          <button type="button" class="hbtn" class:playing={isPlayingSent} onclick={() => playCardAudio(selCard, 'sentence')}>
+                            {isPlayingSent ? 'Parar' : selCard.wordAudio ? 'Oír frase' : 'Oír'}
+                          </button>
+                        {/if}
                         <div class="det-wf" class:playing={isPlaying} aria-hidden="true">
                           {#each WAVE_BARS as h, idx}
                             <i class:on={idx > 2 && idx < 25} style="height:{h}%"></i>
@@ -432,9 +458,14 @@
                         Ver gráfico v2
                       </button>
                     {/if}
+                    {#if selCard.wordAudio}
+                      <button type="button" class="hbtn" onclick={() => playCardAudio(selCard, 'word')}>
+                        {isPlayingWord ? 'Parar palabra' : 'Oír palabra'}
+                      </button>
+                    {/if}
                     {#if selCard.audio}
-                      <button type="button" class="hbtn" onclick={() => playCardAudio(selCard)}>
-                        {isPlaying ? 'Parar audio' : 'Oír audio'}
+                      <button type="button" class="hbtn" onclick={() => playCardAudio(selCard, 'sentence')}>
+                        {isPlayingSent ? 'Parar frase' : selCard.wordAudio ? 'Oír frase' : 'Oír audio'}
                       </button>
                     {/if}
                     {#if selCard.status !== 'pending'}

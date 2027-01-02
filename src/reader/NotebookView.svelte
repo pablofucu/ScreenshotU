@@ -56,6 +56,7 @@
   let graphCard = $state<QueuedCard | null>(null);
   let graphScreen = $state<'map' | 'verbs'>('map');
   let audioEl = $state<HTMLAudioElement | undefined>();
+  let wordAudioEl = $state<HTMLAudioElement | undefined>();
 
   onMount(() => {
     onrefresh(scopeAll);
@@ -123,6 +124,11 @@
     return mediaUrl(c.audio);
   }
 
+  function wordAudioSrc(c: QueuedCard): string {
+    if (demo || !c.wordAudio) return '';
+    return mediaUrl(c.wordAudio);
+  }
+
   function statusInfo(c: QueuedCard): { label: string; cls: 'ok' | 'bad' | 'info' } {
     if (c.status === 'synced') return { label: 'En Anki', cls: 'ok' };
     if (c.status === 'error') return { label: 'Error', cls: 'bad' };
@@ -130,13 +136,31 @@
   }
 
   function audioLabel(c: QueuedCard): string {
+    if (c.kind === 'word') {
+      if (c.wordAudio && c.audio) return 'Palabra + frase';
+      if (c.wordAudio) return 'Pronunciación';
+      if (c.audio) return 'Solo frase';
+      return 'Sin audio';
+    }
     if (c.audio && c.audioKind === 'synth') return 'Voz sintética';
     if (c.audio) return 'Audio MP3';
     return 'Sin audio';
   }
 
+  function playSelWordAudio() {
+    if (!wordAudioEl) return;
+    audioEl?.pause();
+    wordAudioEl.currentTime = 0;
+    void wordAudioEl.play().catch(() => {});
+  }
+
   function playSelAudio() {
+    if (wordAudioEl && !audioEl) {
+      playSelWordAudio();
+      return;
+    }
     if (!audioEl) return;
+    wordAudioEl?.pause();
     audioEl.currentTime = 0;
     void audioEl.play().catch(() => {});
   }
@@ -190,7 +214,8 @@
     } else if (action === 'scrollDown' || action === 'explain') {
       stepSelection(1);
     } else if (action === 'advanceClose' || action === 'trConfirm') {
-      if (sel?.audio) playSelAudio();
+      if (sel?.wordAudio) playSelWordAudio();
+      else if (sel?.audio) playSelAudio();
       else if (sel?.graph) {
         graphCard = sel;
         graphScreen = 'map';
@@ -328,7 +353,7 @@
             <small>{c.gameName} · {c.translation ?? c.deck}</small>
           </div>
           <div class="nb-row-tags">
-            {#if c.audio}
+            {#if c.wordAudio || c.audio}
               <span class="nb-tag ok" title={audioLabel(c)}>
                 <svg class="nb-ic xs" viewBox="0 0 24 24" aria-hidden="true">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -360,6 +385,7 @@
         {@const st = statusInfo(sel)}
         {@const hero = shotSrc(sel)}
         {@const aud = audioSrc(sel)}
+        {@const waud = wordAudioSrc(sel)}
         <div class="nb-hero" class:nohero={!hero}>
           {#if hero}
             <img src={hero} alt="Captura de la escena" />
@@ -399,6 +425,12 @@
           <div class="nb-err">{sel.lastError}</div>
         {/if}
 
+        {#if waud}
+          <div class="nb-aud">
+            <audio bind:this={wordAudioEl} controls src={waud}></audio>
+          </div>
+        {/if}
+
         {#if aud}
           <div class="nb-aud">
             <audio bind:this={audioEl} controls src={aud}></audio>
@@ -406,12 +438,20 @@
         {/if}
 
         <div class="nb-acts">
-          {#if aud}
-            <button type="button" class="nb-btn primary" onclick={playSelAudio}>
+          {#if waud}
+            <button type="button" class="nb-btn primary" onclick={playSelWordAudio}>
               <svg class="nb-ic s" viewBox="0 0 24 24" aria-hidden="true">
                 <polygon points="6 4 20 12 6 20 6 4" />
               </svg>
-              Oír audio
+              Oír palabra
+            </button>
+          {/if}
+          {#if aud}
+            <button type="button" class="nb-btn" class:primary={!waud} onclick={playSelAudio}>
+              <svg class="nb-ic s" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              {waud ? 'Oír frase' : 'Oír audio'}
             </button>
           {/if}
           {#if sel.graph}

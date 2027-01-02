@@ -234,6 +234,7 @@ pub fn dispatch(app: &AppHandle, caller: &visor_core::remote::Caller, cmd: &str,
         "anki_create_deck" => out(block(anki::anki_create_deck(app.clone()))),
         "anki_apply_style" => out(block(anki::anki_apply_style(app.clone()))),
         "anki_sync_now" => out(block(anki::anki_sync_now(app.clone()))),
+        "anki_repair_word_audio" => out(block(anki::anki_repair_word_audio(app.clone()))),
         "anki_queue_list" => val(anki::anki_queue_list(
             app.clone(),
             arg(a, "gameId")?,
