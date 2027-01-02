@@ -22500,6 +22500,242 @@
           }
         }
       ]
+    },
+    {
+      "key": "ADP",
+      "name": "Audio de palabras en Anki",
+      "goal": "Guardar pronunciación propia de cada palabra desde base de datos/TTS, escuchar solo la palabra al frente y al revelar, y escuchar la frase bajo demanda desde la pista",
+      "icon": "🔊",
+      "color": 0,
+      "created": "2027-01-02T14:20:20+01:00",
+      "by": "antigravity",
+      "next_id": 9,
+      "phases": [
+        {
+          "name": "Núcleo y plantillas",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADP-1",
+              "title": "Campos AudioPalabra y AudioFraseArchivo y migración SQLite #33",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:20:29+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T14:21:51+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Añadidos word_audio y word_audio_source en QueuedCard, card_media_of, NoteInput y migración SQLite #33 en db.rs con prueba"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2027-01-02T14:21:51+01:00",
+              "result": "Añadidos word_audio y word_audio_source en QueuedCard, card_media_of, NoteInput y migración SQLite #33 en db.rs con prueba"
+            },
+            {
+              "id": "ADP-2",
+              "title": "Plantillas Anki v3 con audio de palabra y botón de frase en pista",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:21:51+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T14:24:21+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Plantillas Visor · Japonés v3 (4 estilos) con AudioPalabra en anverso/reverso y AudioFraseArchivo bajo demanda en pista/reverso"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2027-01-02T14:24:21+01:00",
+              "result": "Plantillas Visor · Japonés v3 (4 estilos) con AudioPalabra en anverso/reverso y AudioFraseArchivo bajo demanda en pista/reverso"
+            },
+            {
+              "id": "ADP-3",
+              "title": "Pruebas unitarias en visor-core",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:21:51+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T14:24:21+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "509 pruebas unitarias de visor-core en verde (migración #33, card_media_of, plantillas y helpers)"
+                }
+              ],
+              "cat": "pruebas",
+              "together": true,
+              "updated": "2027-01-02T14:24:21+01:00",
+              "result": "509 pruebas unitarias de visor-core en verde (migración #33, card_media_of, plantillas y helpers)"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2027-01-02T14:24:21+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Motor de pronunciación y sincronización",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADP-4",
+              "title": "Resolvedor cacheado de pronunciación japonesa (JPod101 + TTS)",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:24:21+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T14:27:02+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Creado word_audio.rs con caché local en media/word_*.mp3, JapanesePod101 (descartando placeholder 52288B), respaldo Google TTS y fallback offline Windows SpeechSynthesis a MP3"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2027-01-02T14:27:02+01:00",
+              "result": "Creado word_audio.rs con caché local en media/word_*.mp3, JapanesePod101 (descartando placeholder 52288B), respaldo Google TTS y fallback offline Windows SpeechSynthesis a MP3"
+            },
+            {
+              "id": "ADP-5",
+              "title": "Integración en cola local, AnkiConnect, Multi-PC y reparación de tarjetas antiguas",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:24:22+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T14:27:03+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Integrado en anki.rs (cola local, flush_pending_inner con fallback en host, repair_audio y anki_repair_word_audio) y sincronización Multi-PC vía card_media_of y remote_call"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2027-01-02T14:27:03+01:00",
+              "result": "Integrado en anki.rs (cola local, flush_pending_inner con fallback en host, repair_audio y anki_repair_word_audio) y sincronización Multi-PC vía card_media_of y remote_call"
+            },
+            {
+              "id": "ADP-6",
+              "title": "Vista previa y reproducción dual palabra/frase en lector y cuaderno",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:27:03+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T14:27:03+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Actualizados AnkiModal, Reader, Overlay, NotebookView, Phrases y phrases.svelte.ts para vista previa y reproducción separada palabra/frase"
+                }
+              ],
+              "cat": "interfaz",
+              "updated": "2027-01-02T14:27:03+01:00",
+              "result": "Actualizados AnkiModal, Reader, Overlay, NotebookView, Phrases y phrases.svelte.ts para vista previa y reproducción separada palabra/frase"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2027-01-02T14:27:03+01:00",
+            "seen": true
+          }
+        },
+        {
+          "name": "Migración, publicación y actualización",
+          "icon": "",
+          "steps": [
+            {
+              "id": "ADP-7",
+              "title": "Verificación frontend, Rust y migración real en Anki + AnkiWeb",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:27:04+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T14:29:37+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "svelte-check (0 errores), 19 pruebas Node, 509 visor-core, 27 src-tauri en verde; migradas en vivo las 10 tarjetas de palabra de Visor · Japonés conservando escena"
+                }
+              ],
+              "cat": "pruebas",
+              "updated": "2027-01-02T14:29:37+01:00",
+              "result": "svelte-check (0 errores), 19 pruebas Node, 509 visor-core, 27 src-tauri en verde; migradas en vivo las 10 tarjetas de palabra de Visor · Japonés conservando escena"
+            },
+            {
+              "id": "ADP-8",
+              "title": "Publicar v3.14.0 en GitHub, actualizar este PC y reabrir la app",
+              "desc": "",
+              "state": "done",
+              "notes": [
+                {
+                  "at": "2027-01-02T14:29:37+01:00",
+                  "by": "antigravity",
+                  "kind": "start",
+                  "text": "Empezado."
+                },
+                {
+                  "at": "2027-01-02T15:00:09+01:00",
+                  "by": "antigravity",
+                  "kind": "done",
+                  "text": "Publicada release v3.14.0 en GitHub Actions (Windows + APK + latest.json), instalada en este PC y reabierta"
+                }
+              ],
+              "cat": "codigo",
+              "updated": "2027-01-02T15:00:09+01:00",
+              "result": "Publicada release v3.14.0 en GitHub Actions (Windows + APK + latest.json), instalada en este PC y reabierta"
+            }
+          ],
+          "review": {
+            "state": "waiting",
+            "text": "",
+            "by": "antigravity",
+            "at": "2027-01-02T15:00:09+01:00",
+            "seen": true
+          }
+        }
+      ]
     }
   ],
   "asks": [
@@ -27287,6 +27523,34 @@
           "kind": "arreglo",
           "by": "ia",
           "at": "2027-01-02T00:46:35+01:00"
+        }
+      ]
+    },
+    {
+      "version": "3.14.0",
+      "at": "2027-01-02T15:00:28+01:00",
+      "by": "antigravity",
+      "news": [
+        {
+          "text": "🔊 Audio de palabras en Anki: Núcleo y plantillas",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2027-01-02T14:24:21+01:00",
+          "ref": "ADP/Núcleo y plantillas"
+        },
+        {
+          "text": "🔊 Audio de palabras en Anki: Motor de pronunciación y sincronización",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2027-01-02T14:27:03+01:00",
+          "ref": "ADP/Motor de pronunciación y sincronización"
+        },
+        {
+          "text": "🔊 Audio de palabras en Anki: Migración, publicación y actualización",
+          "kind": "fase",
+          "by": "antigravity",
+          "at": "2027-01-02T15:00:09+01:00",
+          "ref": "ADP/Migración, publicación y actualización"
         }
       ]
     }
